@@ -5,7 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { useVoice } from '../context/VoiceContext';
 import { getTierEntitlements } from '../lib/subscriptions';
 import { DoveMark } from './Layout';
-import { cx } from './ui';
+import { Badge, TierBadge, cx } from './ui';
 
 type OrbSize = 'sm' | 'md' | 'lg';
 type OrbMood = 'encouraging' | 'focused' | 'celebratory';
@@ -220,17 +220,22 @@ export function FloatingDoveWidget() {
         <div
           role="dialog"
           aria-label="Dove quick menu"
-          className="w-76 rounded-2xl border border-white/[0.12] bg-[#0c0c10]/95 p-4 text-zinc-100 shadow-[0_24px_60px_-12px_rgba(0,0,0,0.95)] backdrop-blur-xl"
+          className="w-80 rounded-2xl border border-white/[0.12] bg-[#0c0c10]/95 p-4 text-zinc-100 shadow-[0_24px_60px_-12px_rgba(0,0,0,0.95)] backdrop-blur-xl"
         >
-          <div className="flex items-start justify-between gap-2">
+          <div className="flex items-start justify-between gap-2 border-b border-white/[0.08] pb-3">
             <div>
-              <p className="text-sm font-semibold text-white">Ask Dove</p>
-              <p className="text-xs text-zinc-400">Daily coaching, skills &amp; business ideas</p>
+              <div className="flex items-center gap-2">
+                <p className="text-sm font-semibold text-white">Dove Assistant</p>
+                {user && <TierBadge tier={user.subscriptionTier} />}
+              </div>
+              <p className="mt-0.5 text-xs text-zinc-400">
+                Daily coaching, skill planning &amp; market tests
+              </p>
             </div>
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="rounded-lg p-1 text-zinc-400 hover:bg-white/[0.08] hover:text-white"
+              className="rounded-lg p-1 text-zinc-400 transition hover:bg-white/[0.08] hover:text-white"
               aria-label="Close Dove quick menu"
             >
               <X className="h-4 w-4" aria-hidden />
@@ -243,9 +248,12 @@ export function FloatingDoveWidget() {
               onClick={() => setOpen(false)}
               className="flex items-center justify-between rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-3 py-2 text-xs font-medium text-emerald-100 transition hover:border-emerald-400/40 hover:bg-emerald-500/15"
             >
-              <span className="inline-flex items-center gap-1.5">
+              <span className="inline-flex items-center gap-2">
                 <Mic className="h-3.5 w-3.5 text-emerald-400" aria-hidden />
-                Talk to Dove ({entitlements.capabilities.handsFreeAutoSend ? 'Hands-free' : 'Dictate'})
+                <span>Talk to Dove</span>
+                <Badge tone="emerald">
+                  {entitlements.capabilities.handsFreeAutoSend ? 'Hands-free' : 'Voice'}
+                </Badge>
               </span>
               <ArrowRight className="h-3.5 w-3.5 text-emerald-300" aria-hidden />
             </Link>
@@ -262,7 +270,7 @@ export function FloatingDoveWidget() {
               onClick={() => setOpen(false)}
               className="flex items-center justify-between rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-xs font-medium text-zinc-200 transition hover:border-white/15 hover:bg-white/[0.07]"
             >
-              <span>Review my habit progress</span>
+              <span>Review habit progress</span>
               <ArrowRight className="h-3.5 w-3.5 text-zinc-400" aria-hidden />
             </Link>
             <Link
@@ -270,14 +278,14 @@ export function FloatingDoveWidget() {
               onClick={() => setOpen(false)}
               className="flex items-center justify-between rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-xs font-medium text-zinc-200 transition hover:border-white/15 hover:bg-white/[0.07]"
             >
-              <span className="inline-flex items-center gap-1.5">
+              <span className="inline-flex items-center gap-2">
                 <BarChart3 className="h-3.5 w-3.5 text-zinc-300" aria-hidden />
-                Run 100-Customer Test
+                <span>100-Customer Market Test</span>
               </span>
               <ArrowRight className="h-3.5 w-3.5 text-zinc-400" aria-hidden />
             </Link>
             {voice.supported && (
-              <>
+              <div className="space-y-1.5 border-t border-white/[0.08] pt-2.5">
                 <button
                   type="button"
                   onClick={() => voice.setAutoSpeak(!voice.autoSpeak)}
@@ -289,18 +297,11 @@ export function FloatingDoveWidget() {
                     ) : (
                       <VolumeX className="h-3.5 w-3.5 text-zinc-400" aria-hidden />
                     )}
-                    Dove Auto-Voice
+                    Auto-speak replies
                   </span>
-                  <span
-                    className={cx(
-                      'rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase',
-                      voice.autoSpeak
-                        ? 'bg-emerald-500/20 text-emerald-300'
-                        : 'bg-white/[0.08] text-zinc-400',
-                    )}
-                  >
+                  <Badge tone={voice.autoSpeak ? 'emerald' : 'neutral'}>
                     {voice.autoSpeak ? 'On' : 'Off'}
-                  </span>
+                  </Badge>
                 </button>
                 <div className="flex items-center justify-between rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 text-xs">
                   <span className="font-medium text-zinc-300">App voice</span>
@@ -315,7 +316,7 @@ export function FloatingDoveWidget() {
                           : 'text-zinc-400 hover:text-zinc-200',
                       )}
                     >
-                      Female
+                      Ava
                     </button>
                     <button
                       type="button"
@@ -327,11 +328,11 @@ export function FloatingDoveWidget() {
                           : 'text-zinc-400 hover:text-zinc-200',
                       )}
                     >
-                      Male
+                      Andrew
                     </button>
                   </div>
                 </div>
-              </>
+              </div>
             )}
           </div>
         </div>

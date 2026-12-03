@@ -30,6 +30,7 @@ import {
   Modal,
   ProgressRing,
   Skeleton,
+  TierBadge,
   cx,
 } from '../components/ui';
 import { useUser } from '../context/AuthContext';
@@ -257,7 +258,7 @@ function HabitRow({
       )}
 
       {/* Busy Day Minimum button */}
-      {habit.minimumLabel && !isDone && !isFrozen && (busyDayMode || true) && (
+      {habit.minimumLabel && !isDone && !isFrozen && (
         <div className={cx('mt-2 flex items-center gap-2 pl-12', !busyDayMode && 'opacity-85')}>
           <button
             type="button"
@@ -534,31 +535,31 @@ export default function TodayPage() {
               <BarChart3 className="h-3.5 w-3.5 text-sky-400" aria-hidden />
               100-Customer Test
             </Link>
-            <span className="chip border border-white/10 bg-white/[0.04] text-zinc-400 capitalize">
-              {user.subscriptionTier} plan
-            </span>
+            <Link to="/plans" aria-label="Manage subscription plan">
+              <TierBadge tier={user.subscriptionTier} />
+            </Link>
           </>
         }
       />
 
       {/* Active Focus Countdown Timer */}
       {timer && (
-        <section className="card border-indigo-500/30 bg-indigo-500/10 p-4 sm:p-5">
+        <section className="card border-indigo-500/30 bg-indigo-500/10 p-4 sm:p-5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-indigo-500 text-white">
                 <Timer className="h-5 w-5" aria-hidden />
               </span>
               <div>
-                <p className="text-xs font-semibold tracking-wide text-indigo-300 uppercase">
-                  Focus timer
+                <p className="text-[11px] font-semibold tracking-wide text-indigo-300 uppercase">
+                  Focus session
                 </p>
                 <p className="font-semibold text-white">{timer.habitName}</p>
               </div>
             </div>
 
-            <div className="flex items-center gap-3">
-              <span className="font-mono text-3xl font-bold tracking-tight text-white">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="font-mono text-3xl font-bold tracking-tight text-white tabular-nums">
                 {formatClock(timer.remainingSeconds)}
               </span>
               <div className="flex items-center gap-1.5">
@@ -601,6 +602,14 @@ export default function TodayPage() {
                 </Button>
               </div>
             </div>
+          </div>
+          <div className="h-1.5 overflow-hidden rounded-full bg-white/10" aria-hidden>
+            <div
+              className="h-full rounded-full bg-indigo-400 transition-all duration-1000"
+              style={{
+                width: `${Math.round(((timer.totalSeconds - timer.remainingSeconds) / Math.max(1, timer.totalSeconds)) * 100)}%`,
+              }}
+            />
           </div>
         </section>
       )}

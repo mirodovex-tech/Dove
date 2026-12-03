@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { DoveCardList } from '../components/DoveCards';
 import { DoveMark } from '../components/Layout';
-import { Alert, Button, ErrorAlert, PageHeader, cx } from '../components/ui';
+import { Alert, Badge, Button, ErrorAlert, PageHeader, cx } from '../components/ui';
 import { useUser } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { useVoice } from '../context/VoiceContext';
@@ -81,8 +81,8 @@ type ConversationEntry =
 
 const STARTERS: Array<{ label: string; message: string; intent: ChatIntent }> = [
   {
-    label: 'New Year, New You',
-    message: 'Hi Dove! Help me set up a simple New Year habit roadmap.',
+    label: 'Daily routine roadmap',
+    message: 'Help me set up a realistic daily habit roadmap tailored to my goals.',
     intent: 'chat',
   },
   {
@@ -96,8 +96,8 @@ const STARTERS: Array<{ label: string; message: string; intent: ChatIntent }> = 
     intent: 'chat',
   },
   {
-    label: 'Grow my business',
-    message: 'I want to launch a small business this year and test my product idea.',
+    label: 'Validate a business idea',
+    message: 'I want to launch a small business and test my product idea.',
     intent: 'chat',
   },
 ];
@@ -336,9 +336,9 @@ export default function ChatPage() {
     <div className="flex flex-col">
       <PageHeader
         title="Dove"
-        subtitle="Your New Year goal companion and business assistant."
+        subtitle="Your personal goal companion, routine architect, and business assistant."
         actions={
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {voice.supported && (
               <>
                 <Button
@@ -346,23 +346,23 @@ export default function ChatPage() {
                   size="sm"
                   onClick={() => voice.setAutoSpeak(!voice.autoSpeak)}
                   aria-pressed={voice.autoSpeak}
-                  title={voice.autoSpeak ? 'Dove speaks replies automatically' : 'Auto-voice muted'}
+                  title={voice.autoSpeak ? 'Dove speaks replies automatically' : 'Auto-speak muted'}
                 >
                   {voice.autoSpeak ? (
                     <>
                       <Volume2 className="h-4 w-4" aria-hidden />
-                      Voice On
+                      Auto-speak
                     </>
                   ) : (
                     <>
                       <VolumeX className="h-4 w-4" aria-hidden />
-                      Voice Off
+                      Muted
                     </>
                   )}
                 </Button>
                 <div
                   role="group"
-                  aria-label="App voice gender"
+                  aria-label="App voice"
                   className="inline-flex items-center rounded-xl border border-white/12 bg-white/[0.04] p-0.5"
                 >
                   <button
@@ -375,7 +375,7 @@ export default function ChatPage() {
                         : 'text-zinc-400 hover:text-zinc-100'
                     }`}
                   >
-                    Female
+                    Ava
                   </button>
                   <button
                     type="button"
@@ -387,7 +387,7 @@ export default function ChatPage() {
                         : 'text-zinc-400 hover:text-zinc-100'
                     }`}
                   >
-                    Male
+                    Andrew
                   </button>
                 </div>
               </>
@@ -448,11 +448,11 @@ export default function ChatPage() {
               </span>
               <div>
                 <p className="font-semibold text-white">
-                  Hi {user.name.trim().split(/\s+/)[0]}, I&apos;m Dove
+                  Hello {user.name.trim().split(/\s+/)[0]}, I&apos;m Dove
                 </p>
                 <p className="text-sm text-zinc-400">
-                  Start with a New Year roadmap, review your habits, learn a skill, or test a
-                  business pitch.
+                  Design a daily routine, review your 14-day streaks, learn a skill, or stress-test
+                  a business pitch.
                 </p>
               </div>
             </div>
@@ -540,11 +540,11 @@ export default function ChatPage() {
       <div className="sticky bottom-16 z-10 -mx-1 space-y-2 bg-[#050507]/95 px-1 pt-2 pb-2 backdrop-blur md:bottom-0 md:pb-4">
         {listening && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-100 shadow-sm">
-            <div className="flex items-center gap-2 min-w-0">
+            <div className="flex min-w-0 items-center gap-2">
               <span className="h-2.5 w-2.5 shrink-0 animate-ping rounded-full bg-emerald-400" />
               <span className="truncate font-medium">
                 {input.trim()
-                  ? `Heard: "${input.trim()}"`
+                  ? `Transcript: "${input.trim()}"`
                   : 'Listening… speak your message to Dove'}
               </span>
             </div>
@@ -559,17 +559,13 @@ export default function ChatPage() {
                       ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-200'
                       : 'border-white/15 bg-white/[0.06] text-zinc-300',
                   )}
-                  title="Automatically send as soon as you finish speaking"
+                  title="Automatically send when you finish speaking"
                 >
                   {autoSendVoice ? 'Auto-send On' : 'Auto-send Off'}
                 </button>
               ) : (
-                <Link
-                  to="/plans"
-                  className="rounded-lg border border-sky-500/30 bg-sky-500/15 px-2 py-1 text-[11px] font-medium text-sky-300 hover:bg-sky-500/25"
-                  title="Plus & Business unlock hands-free automatic sending"
-                >
-                  Auto-send (Plus)
+                <Link to="/plans" title="Plus & Business unlock hands-free automatic sending">
+                  <Badge tone="sky">Auto-send · Plus</Badge>
                 </Link>
               )}
               {input.trim() && (
@@ -612,7 +608,10 @@ export default function ChatPage() {
           </div>
         )}
 
-        <form onSubmit={submit} className="flex gap-2">
+        <form
+          onSubmit={submit}
+          className="flex items-center gap-1.5 rounded-2xl border border-white/[0.12] bg-[#0c0c10] p-1.5 shadow-[0_12px_32px_-12px_rgba(0,0,0,0.9)] focus-within:border-white/25"
+        >
           <input
             ref={fileInputRef}
             type="file"
@@ -622,7 +621,8 @@ export default function ChatPage() {
           />
           <Button
             type="button"
-            variant="secondary"
+            variant="ghost"
+            size="sm"
             disabled={!aiReady || sending}
             onClick={() => fileInputRef.current?.click()}
             title="Attach product CSV or list"
@@ -632,7 +632,8 @@ export default function ChatPage() {
           </Button>
           <Button
             type="button"
-            variant={listening ? 'primary' : 'secondary'}
+            variant={listening ? 'primary' : 'ghost'}
+            size="sm"
             disabled={!aiReady || sending}
             onClick={toggleVoiceInput}
             title={listening ? 'Stop voice input' : 'Speak to Dove'}
@@ -642,7 +643,7 @@ export default function ChatPage() {
             {listening ? <MicOff className="h-4 w-4" aria-hidden /> : <Mic className="h-4 w-4" aria-hidden />}
           </Button>
           <input
-            className="input flex-1 shadow-sm"
+            className="min-w-0 flex-1 bg-transparent px-2 py-2 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none disabled:opacity-50"
             value={input}
             onChange={(event) => setInput(event.target.value)}
             placeholder={
@@ -658,6 +659,7 @@ export default function ChatPage() {
           />
           <Button
             type="submit"
+            size="sm"
             loading={sending}
             disabled={!aiReady || (!input.trim() && !attachedFile)}
             aria-label="Send"

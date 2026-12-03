@@ -1,5 +1,6 @@
 import { Check, CircleAlert, Info, LoaderCircle, X, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import type { ApiError } from '../lib/api';
 
 /** Joins class names, skipping anything falsy. */
@@ -79,9 +80,17 @@ export function Alert({
   );
 }
 
+const PLAN_ERROR_CODES = new Set([
+  'PLAN_LIMIT_REACHED',
+  'PLAN_UPGRADE_REQUIRED',
+  'VOICE_DAILY_LIMIT',
+  'AI_DAILY_LIMIT',
+]);
+
 /** Shows an API error, including the per-field messages when there are any. */
 export function ErrorAlert({ error }: { error: ApiError | null }) {
   if (!error) return null;
+  const showUpgradeLink = PLAN_ERROR_CODES.has(error.code);
   return (
     <Alert tone="error" title={error.message}>
       {error.details.length > 0 && (
@@ -90,6 +99,16 @@ export function ErrorAlert({ error }: { error: ApiError | null }) {
             <li key={`${detail.field}-${index}`}>{detail.message}</li>
           ))}
         </ul>
+      )}
+      {showUpgradeLink && (
+        <div className="mt-2">
+          <Link
+            to="/plans"
+            className="inline-flex items-center rounded-lg border border-white/15 bg-white/[0.08] px-2.5 py-1 text-xs font-medium text-white transition hover:bg-white/[0.14]"
+          >
+            Compare plans &amp; limits
+          </Link>
+        </div>
       )}
     </Alert>
   );
@@ -295,5 +314,57 @@ export function Modal({
         {children}
       </div>
     </div>
+  );
+}
+
+export type BadgeTone = 'neutral' | 'sky' | 'emerald' | 'amber' | 'violet';
+
+const BADGE_TONES: Record<BadgeTone, string> = {
+  neutral: 'border-white/10 bg-white/[0.05] text-zinc-300',
+  sky: 'border-sky-500/30 bg-sky-500/15 text-sky-300',
+  emerald: 'border-emerald-500/30 bg-emerald-500/15 text-emerald-300',
+  amber: 'border-amber-500/30 bg-amber-500/15 text-amber-300',
+  violet: 'border-violet-500/30 bg-violet-500/15 text-violet-300',
+};
+
+export function Badge({
+  tone = 'neutral',
+  className,
+  children,
+}: {
+  tone?: BadgeTone;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <span
+      className={cx(
+        'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium tracking-tight',
+        BADGE_TONES[tone],
+        className,
+      )}
+    >
+      {children}
+    </span>
+  );
+}
+
+export function TierBadge({
+  tier,
+  className,
+}: {
+  tier: 'free' | 'plus' | 'business';
+  className?: string;
+}) {
+  const meta =
+    tier === 'business'
+      ? { label: 'Business', tone: 'emerald' as const }
+      : tier === 'plus'
+        ? { label: 'Plus', tone: 'sky' as const }
+        : { label: 'Free', tone: 'neutral' as const };
+  return (
+    <Badge tone={meta.tone} className={className}>
+      {meta.label}
+    </Badge>
   );
 }

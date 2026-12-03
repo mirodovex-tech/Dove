@@ -14,7 +14,7 @@ import {
   Trash2,
   Volume2,
 } from 'lucide-react';
-import { Button, ErrorAlert, PageHeader, cx } from '../components/ui';
+import { Badge, Button, ErrorAlert, PageHeader, TierBadge, cx } from '../components/ui';
 import { useAuth, useUser } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { useToast } from '../context/ToastContext';
@@ -211,10 +211,35 @@ export default function SettingsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Settings"
-        subtitle="Profile, daily availability, vacation protection, and calendar sync."
+        subtitle="Profile, daily availability, calendar sync, voice preferences, and account security."
+        actions={
+          <Link to="/plans" aria-label="Manage subscription plan">
+            <TierBadge tier={user.subscriptionTier} />
+          </Link>
+        }
       />
 
-      <section className="card p-4 sm:p-5">
+      <nav
+        aria-label="Settings sections"
+        className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-white/[0.08] bg-[#0c0c10] p-1.5"
+      >
+        {[
+          { href: '#profile', label: 'Profile' },
+          { href: '#schedule', label: 'Schedule & Calendar' },
+          { href: '#voice', label: 'Voice & AI' },
+          { href: '#account', label: 'Security & Plan' },
+        ].map((item) => (
+          <a
+            key={item.href}
+            href={item.href}
+            className="rounded-xl px-3 py-1.5 text-xs font-medium text-zinc-400 transition hover:bg-white/[0.06] hover:text-white"
+          >
+            {item.label}
+          </a>
+        ))}
+      </nav>
+
+      <section id="profile" className="card p-4 sm:p-5 scroll-mt-6">
         <h2 className="mb-4 text-sm font-semibold text-white">Profile</h2>
         <form onSubmit={saveProfile} className="space-y-4">
           <div>
@@ -290,7 +315,7 @@ export default function SettingsPage() {
       </section>
 
       {/* Daily Availability, Working Hours & Vacation Mode */}
-      <section className="card p-4 sm:p-5">
+      <section id="schedule" className="card p-4 sm:p-5 scroll-mt-6">
         <h2 className="mb-1 text-sm font-semibold text-white">
           Daily availability &amp; vacation mode
         </h2>
@@ -417,11 +442,7 @@ export default function SettingsPage() {
               <span className="inline-flex items-center gap-1.5 text-sm font-medium text-white">
                 <Plane className="h-4 w-4 text-sky-400" aria-hidden />
                 Vacation / away mode
-                {!entitlements.capabilities.vacationMode && (
-                  <span className="rounded-full border border-sky-500/30 bg-sky-500/15 px-2 py-0.5 text-[10px] font-semibold text-sky-300">
-                    Plus
-                  </span>
-                )}
+                {!entitlements.capabilities.vacationMode && <Badge tone="sky">Plus</Badge>}
               </span>
               {(vacationStart || vacationEnd) && (
                 <button
@@ -691,17 +712,18 @@ export default function SettingsPage() {
         </form>
       </section>
 
-      <section className="card flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
+      <section id="account" className="card flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5 scroll-mt-6">
         <div>
-          <h2 className="text-sm font-semibold text-white">Subscription plan</h2>
-          <p className="text-sm text-zinc-400">
-            Current tier:{' '}
-            <span className="font-medium text-white capitalize">{user.subscriptionTier}</span>{' '}
+          <div className="flex items-center gap-2">
+            <h2 className="text-sm font-semibold text-white">Subscription plan</h2>
+            <TierBadge tier={user.subscriptionTier} />
+          </div>
+          <p className="mt-0.5 text-sm text-zinc-400">
             {user.subscriptionTier === 'free'
-              ? '($0/month · 5 habits · 10 AI chats · 20 voice clips/day)'
+              ? '$0/month · 5 habits · 10 AI chats · 20 voice clips/day'
               : user.subscriptionTier === 'plus'
-                ? '($9/month · unlimited habits & voice accents · 100 AI chats · 150 voice clips/day)'
-                : '($29/month · 250 AI chats · 500 voice clips/day · 100-Customer Test)'}
+                ? '$9/month · unlimited habits & voice accents · 100 AI chats · 150 voice clips/day'
+                : '$29/month · 250 AI chats · 500 voice clips/day · 100-Customer Test'}
           </p>
         </div>
         <Link to="/plans" className="btn btn-secondary">
@@ -711,17 +733,17 @@ export default function SettingsPage() {
 
       <section className="card flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
         <div>
-          <h2 className="text-sm font-semibold text-white">Onboarding profile &amp; dreams</h2>
+          <h2 className="text-sm font-semibold text-white">Onboarding profile &amp; goals</h2>
           <p className="text-sm text-zinc-400">
-            Update your background, skills, or spoken dream to refresh your Dove schedule.
+            Update your background, skills, or spoken goal to refresh your Dove schedule.
           </p>
         </div>
         <Link to="/onboarding" className="btn btn-secondary">
-          Update profile &amp; dreams
+          Update profile &amp; goals
         </Link>
       </section>
 
-      <section className="card p-4 sm:p-5 space-y-4">
+      <section id="voice" className="card p-4 sm:p-5 space-y-4 scroll-mt-6">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-start gap-3">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.05] text-zinc-200">
@@ -730,14 +752,13 @@ export default function SettingsPage() {
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-sm font-semibold text-white">Dove Voice</h2>
-                <span
-                  className={cx(
-                    'rounded-full border px-2 py-0.5 text-[10px] font-semibold',
+                <Badge
+                  tone={
                     (voice.localVoiceboxEnabled && entitlements.capabilities.voiceboxStudio) ||
-                      voice.cloudStatus.configured
-                      ? 'border-emerald-500/30 bg-emerald-500/15 text-emerald-300'
-                      : 'border-white/12 bg-white/[0.05] text-zinc-400',
-                  )}
+                    voice.cloudStatus.configured
+                      ? 'emerald'
+                      : 'neutral'
+                  }
                 >
                   {voice.localVoiceboxEnabled && entitlements.capabilities.voiceboxStudio
                     ? voice.localVoiceboxReachable === false
@@ -746,13 +767,11 @@ export default function SettingsPage() {
                     : voice.cloudStatus.configured
                       ? `Neural: ${voice.cloudStatus.providerLabel}`
                       : 'Browser voice · Voicebox / API ready'}
-                </span>
-                <span className="rounded-full border border-white/10 bg-white/[0.05] px-2 py-0.5 text-[10px] font-semibold text-zinc-300">
-                  {entitlements.limits.voiceDailyLimit} neural clips/day
-                </span>
+                </Badge>
+                <Badge tone="neutral">{entitlements.limits.voiceDailyLimit} neural clips/day</Badge>
               </div>
-              <p className="text-xs text-zinc-400">
-                Let Dove read its replies aloud automatically in chat, check-ins, and briefings.
+              <p className="mt-0.5 text-xs text-zinc-400">
+                Let Dove read replies aloud automatically in chat, check-ins, and briefings.
               </p>
             </div>
           </div>
@@ -799,7 +818,7 @@ export default function SettingsPage() {
                       : 'text-zinc-400 hover:text-zinc-200',
                   )}
                 >
-                  Female
+                  Female (Ava)
                 </button>
                 <button
                   type="button"
@@ -812,7 +831,7 @@ export default function SettingsPage() {
                       : 'text-zinc-400 hover:text-zinc-200',
                   )}
                 >
-                  Male
+                  Male (Andrew)
                 </button>
               </div>
             </div>
@@ -1003,11 +1022,7 @@ export default function SettingsPage() {
                 <div>
                   <p className="flex items-center gap-2 text-xs font-semibold text-white">
                     Voicebox Local Studio (Open Source)
-                    {!entitlements.capabilities.voiceboxStudio && (
-                      <span className="rounded-full border border-sky-500/30 bg-sky-500/15 px-2 py-0.5 text-[10px] font-semibold text-sky-300">
-                        Plus
-                      </span>
-                    )}
+                    {!entitlements.capabilities.voiceboxStudio && <Badge tone="sky">Plus</Badge>}
                   </p>
                   <p className="text-[11px] text-zinc-400">
                     Connect directly to Voicebox running on your computer (free, no API key).

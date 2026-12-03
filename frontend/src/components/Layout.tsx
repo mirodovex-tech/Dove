@@ -3,24 +3,21 @@ import { BarChart3, CalendarCheck, Crown, Feather, ListChecks, Plus, Settings } 
 import { Link, NavLink, Outlet } from 'react-router-dom';
 import { useUser } from '../context/AuthContext';
 import { FloatingDoveWidget } from './DoveBubble3D';
-import { cx } from './ui';
+import { TierBadge, cx } from './ui';
 
-const NAV = [
+const PRIMARY_NAV = [
   { to: '/', label: 'Today', icon: CalendarCheck, end: true },
   { to: '/habits', label: 'Habits', icon: ListChecks, end: false },
   { to: '/chat', label: 'Dove', icon: Feather, end: false },
   { to: '/customer-test', label: 'Market Test', icon: BarChart3, end: false },
+];
+
+const ACCOUNT_NAV = [
   { to: '/plans', label: 'Plans', icon: Crown, end: false },
   { to: '/settings', label: 'Settings', icon: Settings, end: false },
 ];
 
-const MOBILE_NAV = NAV.filter((item) => item.to !== '/plans');
-
-const TIER_LABEL = {
-  free: 'Free',
-  plus: 'Plus',
-  business: 'Business',
-} as const;
+const MOBILE_NAV = [...PRIMARY_NAV, ACCOUNT_NAV[1]];
 
 /**
  * Pure Dove "D + 3-feather" mark (no outer squircle), usable inside icons and the 3D AI bubble.
@@ -133,15 +130,17 @@ function initials(name: string): string {
 
 export default function Layout() {
   const user = useUser();
-  const tierLabel = TIER_LABEL[user.subscriptionTier] ?? 'Free';
 
   return (
     <div className="min-h-screen bg-[#050507] text-zinc-100">
       {/* Sidebar, on wide screens (right-docked Copilot-style panel) */}
       <aside className="fixed inset-y-0 right-0 z-20 hidden w-64 flex-col border-l border-white/[0.08] bg-[#08080b] md:flex">
-        <Link to="/" className="flex h-16 items-center gap-3 px-6">
-          <Logo />
-          <span className="text-lg font-bold tracking-tight text-white">Dove</span>
+        <Link to="/" className="flex h-16 items-center justify-between px-5">
+          <span className="flex items-center gap-3">
+            <Logo />
+            <span className="text-lg font-bold tracking-tight text-white">Dove</span>
+          </span>
+          <TierBadge tier={user.subscriptionTier} />
         </Link>
 
         <div className="px-4">
@@ -151,34 +150,66 @@ export default function Layout() {
           </Link>
         </div>
 
-        <nav className="mt-6 flex-1 space-y-1 px-3">
-          {NAV.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.end}
-              className={({ isActive }) =>
-                cx(
-                  'flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition',
-                  isActive
-                    ? 'bg-white/[0.08] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]'
-                    : 'text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100',
-                )
-              }
-            >
-              <item.icon className="h-4 w-4" aria-hidden />
-              <span className="flex-1">{item.label}</span>
-              {item.to === '/plans' && (
-                <span className="rounded-full border border-white/10 bg-white/[0.06] px-2 py-0.5 text-[11px] font-medium text-zinc-300">
-                  {tierLabel}
-                </span>
-              )}
-            </NavLink>
-          ))}
+        <nav className="mt-6 flex-1 space-y-5 overflow-y-auto px-3">
+          <div>
+            <p className="px-3 pb-1.5 text-[10px] font-semibold tracking-wider text-zinc-500 uppercase">
+              Workspace
+            </p>
+            <div className="space-y-1">
+              {PRIMARY_NAV.map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.end}
+                  className={({ isActive }) =>
+                    cx(
+                      'flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition',
+                      isActive
+                        ? 'bg-white/[0.09] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.07)]'
+                        : 'text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100',
+                    )
+                  }
+                >
+                  <item.icon className="h-4 w-4 shrink-0" aria-hidden />
+                  <span className="flex-1">{item.label}</span>
+                </NavLink>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <p className="px-3 pb-1.5 text-[10px] font-semibold tracking-wider text-zinc-500 uppercase">
+              Account
+            </p>
+            <div className="space-y-1">
+              {ACCOUNT_NAV.map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.end}
+                  className={({ isActive }) =>
+                    cx(
+                      'flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition',
+                      isActive
+                        ? 'bg-white/[0.09] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.07)]'
+                        : 'text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100',
+                    )
+                  }
+                >
+                  <item.icon className="h-4 w-4 shrink-0" aria-hidden />
+                  <span className="flex-1">{item.label}</span>
+                  {item.to === '/plans' && <TierBadge tier={user.subscriptionTier} />}
+                </NavLink>
+              ))}
+            </div>
+          </div>
         </nav>
 
         <div className="border-t border-white/[0.08] p-4">
-          <div className="flex items-center gap-3">
+          <Link
+            to="/settings"
+            className="flex items-center gap-3 rounded-xl p-1 -m-1 transition hover:bg-white/[0.04]"
+          >
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/[0.08] text-xs font-semibold text-white">
               {initials(user.name)}
             </div>
@@ -186,7 +217,7 @@ export default function Layout() {
               <p className="truncate text-sm font-medium text-zinc-100">{user.name}</p>
               <p className="truncate text-xs text-zinc-500">{user.email}</p>
             </div>
-          </div>
+          </Link>
         </div>
       </aside>
 
@@ -197,12 +228,8 @@ export default function Layout() {
           <span className="text-base font-bold tracking-tight text-white">Dove</span>
         </Link>
         <div className="flex items-center gap-2">
-          <Link
-            to="/plans"
-            className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.05] px-2.5 py-1 text-xs font-medium text-zinc-200"
-          >
-            <Crown className="h-3 w-3 text-amber-400" aria-hidden />
-            {tierLabel}
+          <Link to="/plans" aria-label="Manage subscription plan">
+            <TierBadge tier={user.subscriptionTier} />
           </Link>
           <Link to="/habits/new" className="btn btn-primary btn-sm">
             <Plus className="h-4 w-4" aria-hidden />
