@@ -53,7 +53,7 @@ export const scheduleSchema = z
 export const createHabitSchema = z
   .object({
     name: z.string().trim().min(1, 'Name is required').max(80),
-    description: z.string().trim().max(500).optional(),
+    description: z.string().trim().max(1200).optional(),
     color: colorSchema.optional(),
     icon: iconSchema.optional(),
     schedule: scheduleSchema,
@@ -78,7 +78,7 @@ export const createHabitSchema = z
 export const updateHabitSchema = z
   .object({
     name: z.string().trim().min(1, 'Name is required').max(80).optional(),
-    description: z.string().trim().max(500).nullable().optional(),
+    description: z.string().trim().max(1200).nullable().optional(),
     color: colorSchema.nullable().optional(),
     icon: iconSchema.nullable().optional(),
     schedule: scheduleSchema.optional(),

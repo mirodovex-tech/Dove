@@ -93,9 +93,9 @@ export function createOnboardingRoutes({
     const activeCount = countActiveHabits(db, authUser.id);
     const availableSlots =
       plan.limits.maxActiveHabits === null
-        ? 4
+        ? 5
         : Math.max(0, plan.limits.maxActiveHabits - activeCount);
-    const targetActivities = Math.min(4, availableSlots);
+    const targetActivities = Math.min(5, availableSlots);
 
     const schedule = await generateDreamSchedule({
       ai,

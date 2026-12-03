@@ -100,10 +100,12 @@ function HabitRow({
   onStartTimer: () => void;
   onOpenProgress: () => void;
 }) {
+  const [showFullPlan, setShowFullPlan] = useState(false);
   const timeBlock = formatTimeBlock(habit.startTime, habit.durationMinutes);
   const isDone = habit.status === 'completed';
   const isFrozen = habit.status === 'frozen';
   const isPartial = habit.status === 'partial';
+  const hasLongDescription = Boolean(habit.description && habit.description.length > 105);
   const targetRatio =
     habit.targetValue && habit.progressValue !== null
       ? Math.min(1, habit.progressValue / habit.targetValue)
@@ -174,6 +176,17 @@ function HabitRow({
                 </span>
               )}
             </span>
+
+            {habit.description && !isDone && (
+              <span
+                className={cx(
+                  'mt-1.5 block text-xs leading-relaxed text-zinc-400',
+                  !showFullPlan && 'line-clamp-2',
+                )}
+              >
+                {habit.description}
+              </span>
+            )}
           </span>
         </Link>
 
@@ -252,6 +265,18 @@ function HabitRow({
             )}
           >
             Log progress
+          </button>
+        </div>
+      )}
+
+      {hasLongDescription && !isDone && (
+        <div className="mt-1.5 pl-12">
+          <button
+            type="button"
+            onClick={() => setShowFullPlan((v) => !v)}
+            className="text-[11px] font-medium text-sky-400 hover:underline"
+          >
+            {showFullPlan ? 'Hide full protocol' : 'Show full protocol'}
           </button>
         </div>
       )}

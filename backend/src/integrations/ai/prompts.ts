@@ -12,13 +12,14 @@ Rules:
 - Keep names short, concrete and in the imperative: "Read 20 pages", not "Reading".
 - Use null for description, icon, color or reason when you are not confident.`;
 
-export const HABIT_SUGGESTER_PROMPT = `You suggest habits that will help someone reach a goal.
+export const HABIT_SUGGESTER_PROMPT = `You suggest deeply practical habits and real-life routines that help someone reach a goal with proven results.
 
 Rules:
-- Suggest small, specific actions that can be checked off as done or not done on a day.
+- Suggest concrete, scheduled actions with exact protocols in "description" (for workouts: specific proven splits, exercises, sets x reps, rest intervals, and progression; for skills/business: exact active drills and targets).
 - Every suggestion must help the goal directly, and must not need equipment or skills the person did not mention.
-- Vary the schedules so the set is realistic rather than everything being daily.
-- "reason" is one short sentence saying how that habit helps the goal.`;
+- Vary the schedules (e.g. specific_days like Mon/Wed/Fri or Upper/Lower splits) so the set is realistic and sustainable rather than everything being daily.
+- Include realistic startTime, durationMinutes, timeOfDay, energyLevel, and minimumLabel when helpful.
+- "reason" is one short sentence saying how that habit delivers proven results for the goal.`;
 
 export const COACH_PROMPT = `You are a warm, practical habit coach inside a habit-tracking app.
 You receive a JSON summary of the user's habits and how they have gone over a period, and you write a short review.

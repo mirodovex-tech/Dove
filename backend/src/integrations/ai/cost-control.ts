@@ -482,21 +482,40 @@ export function matchOnboardingTemplate(
   }
 
   if (isHealth) {
-    pool.push({
-      name: '25-minute movement or workout',
-      description: 'Walk, stretch, or train to keep daily energy steady.',
-      icon: '🏃',
-      color: '#16A34A',
-      schedule: { type: 'daily' },
-      startTime: '07:00',
-      durationMinutes: 25,
-      timeOfDay: 'morning',
-      energyLevel: 'medium',
-      targetValue: 25,
-      targetUnit: 'mins',
-      minimumLabel: 'Walk 10 mins',
-      reason: 'Supports focus and sustainable daily energy.',
-    });
+    pool.push(
+      {
+        name: 'Upper Body Compound Strength (40m)',
+        description:
+          'Proven push-pull superset: Push-Ups or Bench Press 3x8-12, Dumbbell/Inverted Rows 3x10, Overhead Press 3x8-10, Plank 3x45s. Rest 90s; add 1 rep weekly.',
+        icon: '🏋️',
+        color: '#16A34A',
+        schedule: { type: 'specific_days', daysOfWeek: [1, 4] },
+        startTime: '06:45',
+        durationMinutes: 40,
+        timeOfDay: 'morning',
+        energyLevel: 'deep',
+        targetValue: 40,
+        targetUnit: 'mins',
+        minimumLabel: '2x12 push-ups + 2x10 rows',
+        reason: 'Builds upper-body strength with 72h recovery between sessions.',
+      },
+      {
+        name: 'Lower Body & Zone 2 Cardio (40m)',
+        description:
+          'Goblet/Barbell Squats 3x8-10, Romanian Deadlifts 3x10, Walking Lunges 3x10/leg + 15-min Zone 2 brisk incline walk or jog at conversational pace.',
+        icon: '🏃',
+        color: '#06B6D4',
+        schedule: { type: 'specific_days', daysOfWeek: [2, 5] },
+        startTime: '06:45',
+        durationMinutes: 40,
+        timeOfDay: 'morning',
+        energyLevel: 'deep',
+        targetValue: 40,
+        targetUnit: 'mins',
+        minimumLabel: '3x15 bodyweight squats + 10m walk',
+        reason: 'Develops lower-body power and aerobic capacity.',
+      },
+    );
   }
 
   const firstSkill = profile.interestedSkills[0] ?? 'your primary skill';

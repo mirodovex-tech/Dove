@@ -76,7 +76,14 @@ export const modelScheduleSchema = z
 
 export const modelHabitSchema = z.object({
   name: z.string().trim().min(1).max(80).describe('Short, concrete, in the imperative.'),
-  description: z.string().trim().max(500).nullable().describe('Optional extra detail, or null.'),
+  description: z
+    .string()
+    .trim()
+    .max(1200)
+    .nullable()
+    .describe(
+      'Actionable protocol: exact exercises/sets/reps/rest or concrete practice steps and progression rule, or null.',
+    ),
   icon: z.string().max(16).nullable().describe('A single emoji that fits the habit, or null.'),
   color: z.string().max(20).nullable().describe('A hex colour such as #4F46E5, or null.'),
   schedule: modelScheduleSchema,

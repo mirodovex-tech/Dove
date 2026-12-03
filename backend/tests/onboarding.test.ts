@@ -140,4 +140,29 @@ describe('onboarding API', () => {
     expect(res.status).toBe(200);
     expect(res.body.habits).toHaveLength(1);
   });
+
+  it('builds a real-life scheduled workout split with sets and reps when fitness is selected', async () => {
+    const { app } = createTestApp({ ai: null });
+    const { token } = await registerTestUser(app);
+
+    const res = await request(app, '/api/v1/onboarding', {
+      method: 'POST',
+      token,
+      body: {
+        gender: 'Man',
+        age: 27,
+        educationLevel: "Bachelor's Degree",
+        interestedSkills: ['Health & Fitness'],
+        dreamsText: 'I want a proven workout plan to build lean muscle and stamina.',
+      },
+    });
+
+    expect(res.status).toBe(200);
+    expect(res.body.habits.length).toBeGreaterThanOrEqual(4);
+    const workoutHabits = res.body.habits.filter(
+      (h: { schedule: { type: string }; description: string | null }) =>
+        h.schedule.type === 'specific_days' && h.description && /\d+x\d+/.test(h.description),
+    );
+    expect(workoutHabits.length).toBeGreaterThanOrEqual(2);
+  });
 });

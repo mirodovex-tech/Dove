@@ -410,7 +410,8 @@ describe('AI Cost-Control Suite', () => {
       { firstName: 'A', educationLevel: 'College', interestedSkills: ['Fitness'], dreamsText: 'Run a marathon' },
       3,
     );
-    expect(tpl.activities[0].name.toLowerCase()).toContain('movement');
+    expect(tpl.activities[0].name.toLowerCase()).toContain('strength');
+    expect(tpl.activities[0].description).toMatch(/\d+x\d+/);
 
     const cache = createAiCache(db);
     cache.set('ns', 'expired', { ok: true }, -1000);

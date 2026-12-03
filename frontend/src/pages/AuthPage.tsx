@@ -17,7 +17,7 @@ const HIGHLIGHTS = [
 ];
 
 export default function AuthPage() {
-  const { status, login, register } = useAuth();
+  const { status, user, login, register } = useAuth();
   const location = useLocation();
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [name, setName] = useState('');
@@ -27,6 +27,9 @@ export default function AuthPage() {
   const [busy, setBusy] = useState(false);
 
   if (status === 'authenticated') {
+    if (user && !user.onboardingCompleted) {
+      return <Navigate to="/onboarding" replace />;
+    }
     const from = (location.state as { from?: string } | null)?.from;
     return <Navigate to={from && from !== '/login' ? from : '/'} replace />;
   }
@@ -109,7 +112,7 @@ export default function AuthPage() {
           <p className="mt-1 text-sm text-zinc-400">
             {mode === 'login'
               ? 'Sign in to check in on your habits.'
-              : 'It takes a few seconds. No email confirmation needed.'}
+              : 'Create your account — then answer 5 quick questions so Dove builds your schedule.'}
           </p>
 
           <div className="mt-6 grid grid-cols-2 gap-1 rounded-xl border border-white/[0.08] bg-white/[0.04] p-1">

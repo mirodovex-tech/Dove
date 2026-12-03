@@ -5,9 +5,11 @@ import {
   ArrowRight,
   Check,
   CheckCircle2,
+  ExternalLink,
   GraduationCap,
   Mic,
   MicOff,
+  Music,
   Plus,
   Square,
   User as UserIcon,
@@ -16,11 +18,12 @@ import {
 import { DoveOrb3D } from '../components/DoveBubble3D';
 import { HabitIcon } from '../components/HabitIcon';
 import { TypingLoader } from '../components/TypingLoader';
-import { Alert, Button, ErrorAlert, cx } from '../components/ui';
+import { Alert, Badge, Button, ErrorAlert, cx } from '../components/ui';
 import { useAuth, useUser } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { useVoice } from '../context/VoiceContext';
 import { ApiError, api } from '../lib/api';
+import { getDailyInspiration, songListenUrl } from '../lib/dailyInspiration';
 import { describeSchedule } from '../lib/dates';
 import type { OnboardingResponse } from '../lib/types';
 
@@ -122,6 +125,7 @@ export default function OnboardingPage() {
   const firstName = user.name.trim().split(/\s+/)[0] || user.name;
   const effectiveGender = gender === 'Other' ? customGender.trim() : gender;
   const parsedAge = Number(age);
+  const dailyInspiration = getDailyInspiration();
 
   const toggleSkill = (skill: string) => {
     setSelectedSkills((prev) =>
@@ -322,9 +326,18 @@ export default function OnboardingPage() {
                     <p className="font-medium text-white">{habit.name}</p>
                     <p className="text-xs text-zinc-400">
                       {describeSchedule(habit.schedule, user.weekStartsOn)}
+                      {habit.startTime ? ` · ${habit.startTime}` : ''}
+                      {habit.durationMinutes ? ` (${habit.durationMinutes} min)` : ''}
                     </p>
                     {habit.description && (
-                      <p className="mt-1 text-sm text-zinc-300">{habit.description}</p>
+                      <p className="mt-1.5 text-sm leading-relaxed text-zinc-300">
+                        {habit.description}
+                      </p>
+                    )}
+                    {habit.minimumLabel && (
+                      <p className="mt-1 text-xs text-amber-300/90">
+                        Busy-day minimum: {habit.minimumLabel}
+                      </p>
                     )}
                   </div>
                   <span className="chip border border-white/10 bg-white/[0.05] text-zinc-300">
@@ -367,15 +380,50 @@ export default function OnboardingPage() {
         {/* Question Card */}
         <section className="card p-6 shadow-[0_24px_60px_-16px_rgba(0,0,0,0.95)] sm:p-7">
           {submitting ? (
-            <div className="flex flex-col items-center py-8 text-center">
+            <div className="flex flex-col items-center space-y-5 py-4 text-center">
               <TypingLoader label="Processing your dreams and goals" />
-              <h2 className="mt-5 text-lg font-semibold text-white">
-                Dove is processing your dreams & goals…
-              </h2>
-              <p className="mt-1.5 max-w-sm text-sm text-zinc-400">
-                Connecting your background, skills, and dream into daily activities you can tick off
-                each day.
-              </p>
+              <div>
+                <h2 className="text-lg font-semibold text-white">
+                  Dove is building your structured plan…
+                </h2>
+                <p className="mt-1 max-w-sm text-sm text-zinc-400">
+                  Crafting proven routines, sets, and weekly schedules tailored to your background,
+                  skills, and goals.
+                </p>
+              </div>
+
+              <div className="w-full rounded-2xl border border-white/[0.08] bg-white/[0.03] p-4 text-left space-y-3">
+                <p className="text-[10px] font-semibold tracking-wider text-zinc-500 uppercase">
+                  Today&apos;s motivational words
+                </p>
+                <p className="text-sm leading-relaxed text-zinc-200 italic">
+                  “{dailyInspiration.quote}”
+                </p>
+                <p className="text-xs text-zinc-400">
+                  — <strong className="text-zinc-200">{dailyInspiration.speaker}</strong>
+                </p>
+                <div className="flex items-center justify-between gap-2 border-t border-white/[0.08] pt-3">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <Music className="h-3.5 w-3.5 shrink-0 text-zinc-300" aria-hidden />
+                    <span className="truncate text-xs text-zinc-300">
+                      <strong className="text-white">Song of the Day:</strong>{' '}
+                      {dailyInspiration.song.title} — {dailyInspiration.song.artist}
+                    </span>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <Badge tone="neutral">{dailyInspiration.song.genre}</Badge>
+                    <a
+                      href={songListenUrl(dailyInspiration.song)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/[0.05] px-2 py-1 text-[11px] font-medium text-zinc-200 hover:bg-white/[0.1]"
+                    >
+                      Listen
+                      <ExternalLink className="h-3 w-3" aria-hidden />
+                    </a>
+                  </div>
+                </div>
+              </div>
             </div>
           ) : (
             <>
