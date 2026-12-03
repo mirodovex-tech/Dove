@@ -230,7 +230,7 @@ export function HabitForm({
 
       <div>
         <label className="label" htmlFor="habit-description">
-          Description <span className="font-normal text-stone-400">(optional)</span>
+          Description <span className="font-normal text-zinc-500">(optional)</span>
         </label>
         <textarea
           id="habit-description"
@@ -255,8 +255,8 @@ export function HabitForm({
                 className={cx(
                   'flex h-8 w-8 items-center justify-center rounded-xl border text-base transition',
                   icon === emoji
-                    ? 'border-stone-900 bg-stone-100'
-                    : 'border-stone-200 bg-white hover:bg-stone-50',
+                    ? 'border-white bg-white/15'
+                    : 'border-white/10 bg-white/[0.03] hover:bg-white/[0.08]',
                 )}
               >
                 {emoji}
@@ -277,7 +277,9 @@ export function HabitForm({
                 aria-pressed={color === value}
                 className={cx(
                   'flex h-8 w-8 items-center justify-center rounded-full text-white transition',
-                  color === value ? 'ring-2 ring-stone-900 ring-offset-2' : 'hover:opacity-80',
+                  color === value
+                    ? 'ring-2 ring-white ring-offset-2 ring-offset-[#0c0c10]'
+                    : 'hover:opacity-85',
                 )}
                 style={{ backgroundColor: value }}
               >
@@ -300,8 +302,8 @@ export function HabitForm({
               className={cx(
                 'rounded-xl border px-2.5 py-2 text-xs font-medium transition sm:text-sm',
                 scheduleType === option.value
-                  ? 'border-stone-900 bg-stone-900 text-white'
-                  : 'border-stone-300 bg-white text-stone-700 hover:bg-stone-50',
+                  ? 'border-white bg-white text-zinc-950'
+                  : 'border-white/12 bg-white/[0.04] text-zinc-300 hover:bg-white/[0.08]',
               )}
             >
               {option.label}
@@ -320,8 +322,8 @@ export function HabitForm({
                 className={cx(
                   'h-10 w-10 rounded-xl border text-xs font-medium transition sm:h-11 sm:w-11 sm:text-sm',
                   daysOfWeek.includes(day)
-                    ? 'border-stone-900 bg-stone-900 text-white'
-                    : 'border-stone-300 bg-white text-stone-700 hover:bg-stone-50',
+                    ? 'border-white bg-white text-zinc-950'
+                    : 'border-white/12 bg-white/[0.04] text-zinc-300 hover:bg-white/[0.08]',
                 )}
               >
                 {WEEKDAYS[day]}
@@ -339,9 +341,9 @@ export function HabitForm({
               value={targetPerWeek}
               onChange={(event) => setTargetPerWeek(Number(event.target.value))}
               aria-label="Days per week"
-              className="h-2 flex-1 accent-stone-900"
+              className="h-2 flex-1 accent-white"
             />
-            <span className="w-24 text-sm text-stone-600">
+            <span className="w-24 text-sm text-zinc-400">
               {targetPerWeek} {targetPerWeek === 1 ? 'day' : 'days'} / wk
             </span>
           </div>
@@ -349,7 +351,7 @@ export function HabitForm({
 
         {scheduleType === 'every_n_days' && (
           <div className="mt-3 flex items-center gap-3">
-            <label htmlFor="interval-days" className="text-sm text-stone-600">
+            <label htmlFor="interval-days" className="text-sm text-zinc-400">
               Repeat every
             </label>
             <input
@@ -361,13 +363,13 @@ export function HabitForm({
               value={intervalDays}
               onChange={(event) => setIntervalDays(Number(event.target.value) || 2)}
             />
-            <span className="text-sm text-stone-600">days</span>
+            <span className="text-sm text-zinc-400">days</span>
           </div>
         )}
 
         {scheduleType === 'monthly' && (
           <div className="mt-3 flex items-center gap-3">
-            <label htmlFor="day-of-month" className="text-sm text-stone-600">
+            <label htmlFor="day-of-month" className="text-sm text-zinc-400">
               Day of month
             </label>
             <input
@@ -379,22 +381,22 @@ export function HabitForm({
               value={dayOfMonth}
               onChange={(event) => setDayOfMonth(Number(event.target.value) || 1)}
             />
-            <span className="text-xs text-stone-500">
+            <span className="text-xs text-zinc-500">
               (clamps to the last day on shorter months)
             </span>
           </div>
         )}
       </fieldset>
 
-      <div className="rounded-2xl border border-stone-200 bg-stone-50/70 p-3.5 space-y-4">
-        <p className="text-xs font-semibold tracking-wide text-stone-500 uppercase">
+      <div className="rounded-2xl border border-white/[0.08] bg-white/[0.025] p-3.5 space-y-4">
+        <p className="text-xs font-semibold tracking-wide text-zinc-400 uppercase">
           Time blocking &amp; energy
         </p>
 
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <label className="label" htmlFor="habit-start-time">
-              Start time <span className="font-normal text-stone-400">(optional)</span>
+              Start time <span className="font-normal text-zinc-500">(optional)</span>
             </label>
             <input
               id="habit-start-time"
@@ -427,8 +429,8 @@ export function HabitForm({
                   className={cx(
                     'rounded-lg border px-2 py-1 text-xs font-medium transition',
                     Number(durationMinutes) === mins
-                      ? 'border-stone-900 bg-stone-900 text-white'
-                      : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-100',
+                      ? 'border-white bg-white text-zinc-950'
+                      : 'border-white/10 bg-white/[0.04] text-zinc-300 hover:bg-white/[0.08]',
                   )}
                 >
                   {mins}m
@@ -450,8 +452,8 @@ export function HabitForm({
                   className={cx(
                     'rounded-xl border px-2.5 py-1.5 text-xs font-medium transition',
                     timeOfDay === opt.value
-                      ? 'border-stone-900 bg-stone-900 text-white'
-                      : 'border-stone-200 bg-white text-stone-700 hover:bg-stone-100',
+                      ? 'border-white bg-white text-zinc-950'
+                      : 'border-white/10 bg-white/[0.04] text-zinc-300 hover:bg-white/[0.08]',
                   )}
                 >
                   {opt.label}
@@ -471,8 +473,8 @@ export function HabitForm({
                   className={cx(
                     'rounded-xl border px-2 py-1.5 text-xs font-medium transition',
                     energyLevel === opt.value
-                      ? 'border-stone-900 bg-stone-900 text-white'
-                      : 'border-stone-200 bg-white text-stone-700 hover:bg-stone-100',
+                      ? 'border-white bg-white text-zinc-950'
+                      : 'border-white/10 bg-white/[0.04] text-zinc-300 hover:bg-white/[0.08]',
                   )}
                 >
                   {opt.label}
@@ -487,14 +489,14 @@ export function HabitForm({
         <button
           type="button"
           onClick={() => setShowAdvanced((v) => !v)}
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-stone-700 hover:text-stone-900"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-zinc-300 hover:text-white"
         >
           {showAdvanced ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
           Habit stacking, measurable targets, busy-day fallback &amp; sprints
         </button>
 
         {showAdvanced && (
-          <div className="mt-3 space-y-4 rounded-2xl border border-stone-200 bg-white p-4">
+          <div className="mt-3 space-y-4 rounded-2xl border border-white/[0.08] bg-[#0a0a0e] p-4">
             {stackCandidates.length > 0 && (
               <div>
                 <label className="label" htmlFor="habit-stack">
@@ -520,7 +522,7 @@ export function HabitForm({
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
                 <label className="label" htmlFor="habit-target-value">
-                  Measurable target <span className="font-normal text-stone-400">(optional)</span>
+                  Measurable target <span className="font-normal text-zinc-500">(optional)</span>
                 </label>
                 <input
                   id="habit-target-value"
@@ -535,7 +537,7 @@ export function HabitForm({
               </div>
               <div>
                 <label className="label" htmlFor="habit-target-unit">
-                  Unit <span className="font-normal text-stone-400">(e.g. pages, mins, km)</span>
+                  Unit <span className="font-normal text-zinc-500">(e.g. pages, mins, km)</span>
                 </label>
                 <input
                   id="habit-target-unit"
@@ -551,7 +553,7 @@ export function HabitForm({
             <div>
               <label className="label" htmlFor="habit-minimum">
                 Busy-day minimum fallback{' '}
-                <span className="font-normal text-stone-400">(keeps streak alive on hard days)</span>
+                <span className="font-normal text-zinc-500">(keeps streak alive on hard days)</span>
               </label>
               <input
                 id="habit-minimum"
@@ -605,7 +607,7 @@ export function HabitForm({
         )}
       </div>
 
-      {problem && <p className="text-sm text-red-600">{problem}</p>}
+      {problem && <p className="text-sm text-red-400">{problem}</p>}
       <ErrorAlert error={error} />
 
       <div className="flex justify-end gap-2 pt-1">

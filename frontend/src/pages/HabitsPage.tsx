@@ -13,12 +13,15 @@ import type { HabitWithStats } from '../lib/types';
 function HabitCard({ habit, weekStartsOn }: { habit: HabitWithStats; weekStartsOn: number }) {
   const { stats } = habit;
   return (
-    <Link to={`/habits/${habit.id}`} className="card block p-4 transition hover:border-stone-300">
+    <Link
+      to={`/habits/${habit.id}`}
+      className="card block p-4 transition hover:border-white/20 hover:bg-[#101016]"
+    >
       <div className="flex items-start gap-3">
         <HabitIcon icon={habit.icon} color={habit.color} name={habit.name} />
         <div className="min-w-0 flex-1">
-          <h2 className="truncate font-medium text-stone-900">{habit.name}</h2>
-          <p className="mt-0.5 text-xs text-stone-500">
+          <h2 className="truncate font-medium text-white">{habit.name}</h2>
+          <p className="mt-0.5 text-xs text-zinc-400">
             {describeSchedule(habit.schedule, weekStartsOn)}
             {habit.startTime ? ` · ${habit.startTime}` : ''}
             {habit.durationMinutes ? ` (${habit.durationMinutes}m)` : ''}
@@ -26,7 +29,7 @@ function HabitCard({ habit, weekStartsOn }: { habit: HabitWithStats; weekStartsO
           </p>
         </div>
         {stats.completedToday && (
-          <span className="chip shrink-0 bg-emerald-50 text-emerald-700">
+          <span className="chip shrink-0 border border-emerald-500/25 bg-emerald-500/15 text-emerald-300">
             <Check className="h-3.5 w-3.5" strokeWidth={3} aria-hidden />
             Done today
           </span>
@@ -34,26 +37,26 @@ function HabitCard({ habit, weekStartsOn }: { habit: HabitWithStats; weekStartsO
       </div>
 
       <dl className="mt-4 grid grid-cols-3 gap-2 text-center">
-        <div className="rounded-xl bg-stone-50 px-2 py-2">
-          <dt className="text-[11px] text-stone-500">Streak</dt>
-          <dd className="mt-0.5 inline-flex items-center gap-1 text-sm font-semibold text-stone-900">
-            {stats.currentStreak > 0 && <Flame className="h-3.5 w-3.5 text-amber-500" aria-hidden />}
+        <div className="rounded-xl border border-white/[0.06] bg-white/[0.03] px-2 py-2">
+          <dt className="text-[11px] text-zinc-500">Streak</dt>
+          <dd className="mt-0.5 inline-flex items-center gap-1 text-sm font-semibold text-zinc-100">
+            {stats.currentStreak > 0 && <Flame className="h-3.5 w-3.5 text-amber-400" aria-hidden />}
             {countUnit(stats.currentStreak, stats.streakUnit)}
           </dd>
         </div>
-        <div className="rounded-xl bg-stone-50 px-2 py-2">
-          <dt className="text-[11px] text-stone-500">Best</dt>
-          <dd className="mt-0.5 text-sm font-semibold text-stone-900">
+        <div className="rounded-xl border border-white/[0.06] bg-white/[0.03] px-2 py-2">
+          <dt className="text-[11px] text-zinc-500">Best</dt>
+          <dd className="mt-0.5 text-sm font-semibold text-zinc-100">
             {countUnit(stats.longestStreak, stats.streakUnit)}
           </dd>
         </div>
-        <div className="rounded-xl bg-stone-50 px-2 py-2">
-          <dt className="text-[11px] text-stone-500">Last {stats.range.days} days</dt>
-          <dd className="mt-0.5 text-sm font-semibold text-stone-900">{percent(stats.range.rate)}</dd>
+        <div className="rounded-xl border border-white/[0.06] bg-white/[0.03] px-2 py-2">
+          <dt className="text-[11px] text-zinc-500">Last {stats.range.days} days</dt>
+          <dd className="mt-0.5 text-sm font-semibold text-zinc-100">{percent(stats.range.rate)}</dd>
         </div>
       </dl>
 
-      <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-stone-100" aria-hidden>
+      <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/[0.07]" aria-hidden>
         <div
           className="h-full rounded-full transition-[width] duration-500"
           style={{
@@ -90,7 +93,7 @@ export default function HabitsPage() {
         }
       />
 
-      <div className="mb-5 inline-flex gap-1 rounded-xl bg-stone-200/70 p-1">
+      <div className="mb-5 inline-flex gap-1 rounded-xl border border-white/[0.08] bg-white/[0.04] p-1">
         {(
           [
             ['active', `Active (${active.length})`],
@@ -103,7 +106,9 @@ export default function HabitsPage() {
             onClick={() => setTab(value)}
             className={cx(
               'rounded-lg px-3 py-1.5 text-sm font-medium transition',
-              tab === value ? 'bg-white text-stone-900 shadow-sm' : 'text-stone-600 hover:text-stone-900',
+              tab === value
+                ? 'bg-white text-zinc-950 shadow-sm'
+                : 'text-zinc-400 hover:text-zinc-100',
             )}
           >
             {label}

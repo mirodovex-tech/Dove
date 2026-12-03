@@ -76,15 +76,15 @@ export default function PlansPage() {
         <>
           <section className="card grid gap-4 p-4 sm:grid-cols-3 sm:p-5">
             <div>
-              <p className="text-xs font-medium text-stone-500 uppercase">Current tier</p>
-              <p className="mt-1 flex items-center gap-2 text-lg font-semibold text-stone-900">
-                <Crown className="h-4 w-4 text-amber-500" aria-hidden />
+              <p className="text-xs font-medium text-zinc-500 uppercase">Current tier</p>
+              <p className="mt-1 flex items-center gap-2 text-lg font-semibold text-white">
+                <Crown className="h-4 w-4 text-amber-400" aria-hidden />
                 {currentPlan ? `${currentPlan.name} · ${currentPlan.priceLabel}` : currentTier}
               </p>
             </div>
             <div>
-              <p className="text-xs font-medium text-stone-500 uppercase">Active habits</p>
-              <p className="mt-1 text-lg font-semibold text-stone-900">
+              <p className="text-xs font-medium text-zinc-500 uppercase">Active habits</p>
+              <p className="mt-1 text-lg font-semibold text-white">
                 {sub.data ? (
                   <>
                     {sub.data.usage.activeHabits}
@@ -101,8 +101,8 @@ export default function PlansPage() {
               </p>
             </div>
             <div>
-              <p className="text-xs font-medium text-stone-500 uppercase">Daily Dove AI allowance</p>
-              <p className="mt-1 text-lg font-semibold text-stone-900">
+              <p className="text-xs font-medium text-zinc-500 uppercase">Daily Dove AI allowance</p>
+              <p className="mt-1 text-lg font-semibold text-white">
                 {sub.data
                   ? `${sub.data.usage.aiDailyLimit} chats / day${
                       sub.data.usage.customerTestDailyLimit > 0
@@ -132,40 +132,44 @@ export default function PlansPage() {
                   className={cx(
                     'flex flex-col justify-between rounded-2xl border p-5 transition',
                     isCurrent
-                      ? 'border-stone-900 bg-white shadow-md ring-1 ring-stone-900'
+                      ? 'border-white/40 bg-[#101016] shadow-[0_16px_40px_-16px_rgba(0,0,0,0.9)] ring-1 ring-white/25'
                       : isPopular
-                        ? 'border-sky-300 bg-gradient-to-b from-sky-50/50 to-white shadow-sm'
-                        : 'border-stone-200 bg-white shadow-xs',
+                        ? 'border-sky-500/35 bg-gradient-to-b from-sky-500/[0.08] to-[#0c0c10]'
+                        : 'border-white/[0.08] bg-[#0c0c10]',
                   )}
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-stone-100 text-stone-800">
+                      <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/[0.05] text-zinc-200">
                         <Icon className="h-4 w-4" aria-hidden />
                       </span>
                       {isCurrent ? (
-                        <span className="chip bg-stone-900 text-white">Current plan</span>
+                        <span className="chip bg-white text-zinc-950">Current plan</span>
                       ) : isPopular ? (
-                        <span className="chip bg-sky-100 text-sky-800">Most popular</span>
+                        <span className="chip border border-sky-500/30 bg-sky-500/15 text-sky-300">
+                          Most popular
+                        </span>
                       ) : (
-                        <span className="chip bg-stone-100 text-stone-600">{plan.tagline}</span>
+                        <span className="chip border border-white/10 bg-white/[0.04] text-zinc-400">
+                          {plan.tagline}
+                        </span>
                       )}
                     </div>
 
-                    <h2 className="mt-4 text-xl font-semibold text-stone-900">{plan.name}</h2>
+                    <h2 className="mt-4 text-xl font-semibold text-white">{plan.name}</h2>
                     <p className="mt-1 flex items-baseline gap-1">
-                      <span className="text-3xl font-bold tracking-tight text-stone-900">
+                      <span className="text-3xl font-bold tracking-tight text-white">
                         ${plan.priceMonthly}
                       </span>
-                      <span className="text-sm text-stone-500">/ month</span>
+                      <span className="text-sm text-zinc-400">/ month</span>
                     </p>
-                    <p className="mt-2 text-sm text-stone-600">{plan.description}</p>
+                    <p className="mt-2 text-sm text-zinc-400">{plan.description}</p>
 
-                    <ul className="mt-5 space-y-2.5 border-t border-stone-100 pt-4 text-sm text-stone-700">
+                    <ul className="mt-5 space-y-2.5 border-t border-white/[0.08] pt-4 text-sm text-zinc-300">
                       {plan.features.map((feature) => (
                         <li key={feature} className="flex items-start gap-2">
                           <Check
-                            className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600"
+                            className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400"
                             aria-hidden
                           />
                           <span>{feature}</span>
@@ -195,11 +199,11 @@ export default function PlansPage() {
             })}
           </section>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-stone-200 bg-stone-50 px-4 py-3 text-xs text-stone-600">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/[0.08] bg-[#0c0c10] px-4 py-3 text-xs text-zinc-400">
             <span>
               Plan changes apply immediately to your Dove account limits (demo billing preview).
             </span>
-            <Link to="/" className="font-medium text-stone-900 hover:underline">
+            <Link to="/" className="font-medium text-white hover:underline">
               Back to Today
             </Link>
           </div>

@@ -24,18 +24,18 @@ import { Button, cx } from './ui';
 const MOOD_STYLES: Record<BubbleMood, { label: string; badge: string; border: string }> = {
   encouraging: {
     label: 'Encouraging',
-    badge: 'bg-amber-50 text-amber-800 border-amber-200',
-    border: 'border-amber-200/80',
+    badge: 'border-amber-500/30 bg-amber-500/15 text-amber-300',
+    border: 'border-amber-500/25',
   },
   focused: {
     label: 'Focused',
-    badge: 'bg-sky-50 text-sky-800 border-sky-200',
-    border: 'border-sky-200/80',
+    badge: 'border-sky-500/30 bg-sky-500/15 text-sky-300',
+    border: 'border-sky-500/25',
   },
   celebratory: {
     label: 'Celebratory',
-    badge: 'bg-emerald-50 text-emerald-800 border-emerald-200',
-    border: 'border-emerald-200/80',
+    badge: 'border-emerald-500/30 bg-emerald-500/15 text-emerald-300',
+    border: 'border-emerald-500/25',
   },
 };
 
@@ -88,14 +88,14 @@ function ChecklistCard({
   };
 
   return (
-    <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-[0_1px_2px_rgba(28,25,23,0.04)]">
+    <div className="card p-4">
       <div className="flex items-start gap-2.5">
-        <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-stone-100 text-stone-700">
+        <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.06] text-zinc-200">
           <ListTodo className="h-4 w-4" aria-hidden />
         </span>
         <div className="min-w-0 flex-1">
-          <h3 className="text-sm font-semibold text-stone-900">{card.title}</h3>
-          <p className="mt-1 text-sm text-stone-600">{card.body}</p>
+          <h3 className="text-sm font-semibold text-white">{card.title}</h3>
+          <p className="mt-1 text-sm text-zinc-400">{card.body}</p>
         </div>
       </div>
 
@@ -103,13 +103,13 @@ function ChecklistCard({
         <ul className="mt-3 space-y-2">
           {items.map((item, index) => (
             <li key={index}>
-              <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-stone-200/80 bg-stone-50/70 px-3 py-2 text-sm text-stone-800 transition hover:bg-stone-100/70">
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-sm text-zinc-200 transition hover:bg-white/[0.06]">
                 <input
                   type="checkbox"
                   checked={selected[index] ?? false}
                   disabled={savedCount !== null}
                   onChange={() => toggle(index)}
-                  className="mt-0.5 h-4 w-4 rounded border-stone-300 text-stone-900 focus:ring-stone-900"
+                  className="mt-0.5 h-4 w-4 rounded border-white/20 bg-black text-white accent-white focus:ring-white"
                 />
                 <span>{item}</span>
               </label>
@@ -123,7 +123,7 @@ function ChecklistCard({
           (savedCount !== null ? (
             <Link
               to="/habits"
-              className="chip bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+              className="chip border border-emerald-500/25 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25"
             >
               <Check className="h-3.5 w-3.5" strokeWidth={3} aria-hidden />
               Saved {savedCount} {savedCount === 1 ? 'habit' : 'habits'} — View Habits
@@ -159,9 +159,9 @@ function VideoCard({ card }: { card: DoveCard }) {
   const href = video?.url || fallbackUrl;
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-[0_1px_2px_rgba(28,25,23,0.04)]">
+    <div className="card overflow-hidden">
       {video?.isDirectVideo && video.thumbnailUrl && (
-        <a href={href} target="_blank" rel="noopener noreferrer" className="block bg-stone-100">
+        <a href={href} target="_blank" rel="noopener noreferrer" className="block bg-black">
           <img
             src={video.thumbnailUrl}
             alt={video.title ?? card.title}
@@ -171,21 +171,21 @@ function VideoCard({ card }: { card: DoveCard }) {
       )}
       <div className="p-4">
         <div className="flex items-start gap-2.5">
-          <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-red-50 text-red-600">
+          <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-rose-500/15 text-rose-400">
             <Play className="h-4 w-4" aria-hidden />
           </span>
           <div className="min-w-0 flex-1">
-            <h3 className="text-sm font-semibold text-stone-900">
+            <h3 className="text-sm font-semibold text-white">
               {video?.isDirectVideo && video.title ? video.title : card.title}
             </h3>
             {video?.isDirectVideo && video.channel && (
-              <p className="text-xs text-stone-500">{video.channel}</p>
+              <p className="text-xs text-zinc-400">{video.channel}</p>
             )}
-            <p className="mt-1 text-sm text-stone-600">{card.body}</p>
+            <p className="mt-1 text-sm text-zinc-400">{card.body}</p>
           </div>
         </div>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-          <span className="truncate text-xs text-stone-400">Query: {query}</span>
+          <span className="truncate text-xs text-zinc-500">Query: {query}</span>
           <a
             href={href}
             target="_blank"
@@ -214,14 +214,14 @@ function ActionDraftCard({
 
   if (isCustomerTestLabel(card.action_label)) {
     return (
-      <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-[0_1px_2px_rgba(28,25,23,0.04)]">
+      <div className="card p-4">
         <div className="flex items-start gap-2.5">
-          <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-700">
+          <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-400">
             <BarChart3 className="h-4 w-4" aria-hidden />
           </span>
           <div className="min-w-0 flex-1">
-            <h3 className="text-sm font-semibold text-stone-900">{card.title}</h3>
-            <p className="mt-1 text-sm text-stone-600">{card.body}</p>
+            <h3 className="text-sm font-semibold text-white">{card.title}</h3>
+            <p className="mt-1 text-sm text-zinc-400">{card.body}</p>
           </div>
         </div>
         <div className="mt-3">
@@ -247,21 +247,21 @@ function ActionDraftCard({
   const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(draft)}`;
 
   return (
-    <div className="rounded-2xl border border-amber-200 bg-amber-50/40 p-4">
+    <div className="rounded-2xl border border-amber-500/25 bg-amber-500/[0.06] p-4">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-800">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-400">
             <Mail className="h-4 w-4" aria-hidden />
           </span>
-          <h3 className="text-sm font-semibold text-stone-900">{card.title}</h3>
+          <h3 className="text-sm font-semibold text-white">{card.title}</h3>
         </div>
-        <span className="chip border border-amber-200 bg-white text-amber-800">
+        <span className="chip border border-amber-500/30 bg-amber-500/15 text-amber-300">
           {approved ? 'Approved draft (not sent)' : 'Draft — awaiting approval'}
         </span>
       </div>
 
       <textarea
-        className="input mt-3 min-h-24 resize-y bg-white text-sm"
+        className="input mt-3 min-h-24 resize-y text-sm"
         value={draft}
         onChange={(event) => setDraft(event.target.value)}
         aria-label="Message draft"
@@ -269,7 +269,7 @@ function ActionDraftCard({
 
       {!approved ? (
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-          <p className="text-xs text-stone-500">
+          <p className="text-xs text-zinc-400">
             Review or edit this draft first. Nothing is sent automatically.
           </p>
           <Button size="sm" onClick={() => setApproved(true)}>
@@ -278,8 +278,8 @@ function ActionDraftCard({
           </Button>
         </div>
       ) : (
-        <div className="mt-3 space-y-2 rounded-xl border border-emerald-200 bg-white p-3">
-          <p className="text-xs font-medium text-emerald-800">
+        <div className="mt-3 space-y-2 rounded-xl border border-emerald-500/25 bg-[#0a0f0d] p-3">
+          <p className="text-xs font-medium text-emerald-300">
             Draft approved for your handoff — this app never sends messages on your behalf. Choose
             how to send it from your own app:
           </p>
@@ -333,10 +333,10 @@ export function DoveCardList({
   return (
     <div className="space-y-3">
       <div className="flex items-center gap-2">
-        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-stone-900 text-white">
+        <span className="flex h-7 w-7 items-center justify-center rounded-full border border-white/15 bg-white/[0.08] text-sky-400">
           <Feather className="h-3.5 w-3.5" aria-hidden />
         </span>
-        <span className="text-xs font-semibold tracking-wide text-stone-700 uppercase">Dove</span>
+        <span className="text-xs font-semibold tracking-wide text-zinc-300 uppercase">Dove</span>
         <span className={cx('chip border', mood.badge)}>{mood.label}</span>
       </div>
 
@@ -347,17 +347,17 @@ export function DoveCardList({
               <div
                 key={index}
                 className={cx(
-                  'rounded-2xl border bg-white p-4 shadow-[0_1px_2px_rgba(28,25,23,0.04)]',
+                  'rounded-2xl border bg-[#0c0c10] p-4 shadow-[0_12px_32px_-16px_rgba(0,0,0,0.85)]',
                   mood.border,
                 )}
               >
                 <div className="flex items-start gap-2.5">
-                  <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-stone-100 text-stone-700">
+                  <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.06] text-zinc-200">
                     <MessageSquareText className="h-4 w-4" aria-hidden />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <h3 className="text-sm font-semibold text-stone-900">{card.title}</h3>
-                    <p className="mt-1 text-sm leading-relaxed text-stone-700">{card.body}</p>
+                    <h3 className="text-sm font-semibold text-white">{card.title}</h3>
+                    <p className="mt-1 text-sm leading-relaxed text-zinc-300">{card.body}</p>
                   </div>
                 </div>
                 {card.action_label && (
@@ -382,15 +382,15 @@ export function DoveCardList({
             return (
               <div
                 key={index}
-                className="rounded-2xl border border-stone-200 bg-gradient-to-br from-amber-50/70 to-stone-50 p-4"
+                className="rounded-2xl border border-amber-500/20 bg-gradient-to-br from-amber-500/10 via-[#0e0c09] to-[#0c0c10] p-4"
               >
                 <div className="flex items-start gap-2.5">
-                  <Quote className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-hidden />
+                  <Quote className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" aria-hidden />
                   <div>
-                    <p className="text-xs font-semibold tracking-wide text-amber-900/80 uppercase">
+                    <p className="text-xs font-semibold tracking-wide text-amber-300/90 uppercase">
                       {card.title}
                     </p>
-                    <p className="mt-1 text-sm font-medium text-stone-800 italic">“{card.body}”</p>
+                    <p className="mt-1 text-sm font-medium text-zinc-100 italic">“{card.body}”</p>
                   </div>
                 </div>
               </div>
@@ -423,17 +423,14 @@ export function DoveCardList({
 
           // insight_stat
           return (
-            <div
-              key={index}
-              className="rounded-2xl border border-stone-200 bg-white p-4 shadow-[0_1px_2px_rgba(28,25,23,0.04)]"
-            >
+            <div key={index} className="card p-4">
               <div className="flex items-start gap-2.5">
-                <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700">
+                <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-sky-500/15 text-sky-400">
                   <BarChart3 className="h-4 w-4" aria-hidden />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <h3 className="text-sm font-semibold text-stone-900">{card.title}</h3>
-                  <p className="mt-1 text-sm text-stone-600">{card.body}</p>
+                  <h3 className="text-sm font-semibold text-white">{card.title}</h3>
+                  <p className="mt-1 text-sm text-zinc-400">{card.body}</p>
                 </div>
               </div>
               {card.items && card.items.length > 0 && (
@@ -441,10 +438,10 @@ export function DoveCardList({
                   {card.items.map((item, itemIdx) => (
                     <li
                       key={itemIdx}
-                      className="flex items-start gap-2 rounded-xl bg-stone-50 px-3 py-2 text-sm text-stone-700"
+                      className="flex items-start gap-2 rounded-xl border border-white/[0.06] bg-white/[0.03] px-3 py-2 text-sm text-zinc-200"
                     >
                       <span
-                        className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-sky-500"
+                        className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-sky-400"
                         aria-hidden
                       />
                       <span>{item}</span>
@@ -479,7 +476,7 @@ export function DoveCardList({
               type="button"
               disabled={disabledQuickReplies}
               onClick={() => onQuickReply(label)}
-              className="rounded-full border border-stone-300 bg-white px-3.5 py-1.5 text-xs font-medium text-stone-700 transition hover:border-stone-900 hover:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-50"
+              className="rounded-full border border-white/15 bg-white/[0.04] px-3.5 py-1.5 text-xs font-medium text-zinc-200 transition hover:border-white/35 hover:bg-white/[0.09] disabled:cursor-not-allowed disabled:opacity-45"
             >
               {label}
             </button>

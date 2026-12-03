@@ -1,14 +1,5 @@
-import { cx } from './ui';
+const FALLBACK_COLOR = '#27272a';
 
-const DEFAULT_COLOR = '#78716c';
-
-const SIZES = {
-  sm: 'h-9 w-9 rounded-xl text-base',
-  md: 'h-11 w-11 rounded-2xl text-xl',
-  lg: 'h-14 w-14 rounded-2xl text-2xl',
-} as const;
-
-/** A habit's emoji (or its initial) on a tinted square. */
 export function HabitIcon({
   icon,
   color,
@@ -18,16 +9,24 @@ export function HabitIcon({
   icon: string | null;
   color: string | null;
   name: string;
-  size?: keyof typeof SIZES;
+  size?: 'sm' | 'md' | 'lg';
 }) {
-  const tint = color ?? DEFAULT_COLOR;
+  const sizes = {
+    sm: 'h-8 w-8 text-sm rounded-xl',
+    md: 'h-10 w-10 text-lg rounded-2xl',
+    lg: 'h-12 w-12 text-xl rounded-2xl',
+  }[size];
+
+  const letter = name.trim().charAt(0).toUpperCase() || '•';
+  const accent = color ?? FALLBACK_COLOR;
+
   return (
     <span
-      className={cx('inline-flex shrink-0 items-center justify-center font-semibold', SIZES[size])}
-      style={{ backgroundColor: `${tint}1f`, color: tint }}
+      className={`flex shrink-0 items-center justify-center border border-white/10 font-semibold ${sizes}`}
+      style={{ backgroundColor: `${accent}24`, color: color ? accent : '#e4e4e7' }}
       aria-hidden
     >
-      {icon || name.trim().charAt(0).toUpperCase() || '?'}
+      {icon || letter}
     </span>
   );
 }

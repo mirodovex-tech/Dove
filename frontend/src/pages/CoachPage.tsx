@@ -47,7 +47,7 @@ export default function CoachPage() {
       )}
 
       <section className="card flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
-        <p className="max-w-md text-sm text-stone-600">
+        <p className="max-w-md text-sm text-zinc-400">
           Dove reviews your habit names, schedules, streaks, and recent check-ins to celebrate wins
           and suggest small next steps.
         </p>
@@ -60,7 +60,7 @@ export default function CoachPage() {
       <ErrorAlert error={error} />
 
       {busy && !review && (
-        <p className="text-center text-sm text-stone-500" role="status">
+        <p className="text-center text-sm text-zinc-500" role="status">
           Dove is reading your progress…
         </p>
       )}

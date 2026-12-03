@@ -251,18 +251,18 @@ export default function OnboardingPage() {
 
   if (result) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-gradient-to-b from-sky-50/70 via-stone-50 to-indigo-50/50 px-4 py-10">
+      <div className="flex min-h-screen items-center justify-center bg-[#050507] px-4 py-10 text-zinc-100">
         <div className="w-full max-w-xl space-y-6">
           <div className="flex flex-col items-center text-center">
             <DoveOrb3D size="lg" mood="celebratory" />
-            <span className="mt-4 chip bg-emerald-50 text-emerald-800 border border-emerald-200">
+            <span className="mt-4 chip border border-emerald-500/25 bg-emerald-500/15 text-emerald-300">
               <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />
               Personal schedule ready
             </span>
-            <h1 className="mt-3 text-2xl font-semibold tracking-tight text-stone-900 sm:text-3xl">
+            <h1 className="mt-3 text-2xl font-semibold tracking-tight text-white sm:text-3xl">
               Your daily plan, {firstName}
             </h1>
-            <p className="mt-2 max-w-md text-sm leading-relaxed text-stone-600">
+            <p className="mt-2 max-w-md text-sm leading-relaxed text-zinc-400">
               {result.strategyNote}
             </p>
           </div>
@@ -274,24 +274,26 @@ export default function OnboardingPage() {
             </Alert>
           )}
 
-          <div className="card divide-y divide-stone-100 overflow-hidden">
-            <div className="bg-stone-50/80 px-4 py-3 text-xs font-semibold tracking-wide text-stone-500 uppercase">
+          <div className="card divide-y divide-white/[0.06] overflow-hidden">
+            <div className="bg-white/[0.03] px-4 py-3 text-xs font-semibold tracking-wide text-zinc-400 uppercase">
               Daily activities added to Today ({result.habits.length})
             </div>
-            <ul className="divide-y divide-stone-100">
+            <ul className="divide-y divide-white/[0.06]">
               {result.habits.map((habit) => (
                 <li key={habit.id} className="flex items-start gap-3 p-4">
                   <HabitIcon icon={habit.icon} color={habit.color} name={habit.name} />
                   <div className="min-w-0 flex-1">
-                    <p className="font-medium text-stone-900">{habit.name}</p>
-                    <p className="text-xs text-stone-500">
+                    <p className="font-medium text-white">{habit.name}</p>
+                    <p className="text-xs text-zinc-400">
                       {describeSchedule(habit.schedule, user.weekStartsOn)}
                     </p>
                     {habit.description && (
-                      <p className="mt-1 text-sm text-stone-600">{habit.description}</p>
+                      <p className="mt-1 text-sm text-zinc-300">{habit.description}</p>
                     )}
                   </div>
-                  <span className="chip bg-stone-100 text-stone-600">Ready to tick</span>
+                  <span className="chip border border-white/10 bg-white/[0.05] text-zinc-300">
+                    Ready to tick
+                  </span>
                 </li>
               ))}
             </ul>
@@ -307,7 +309,7 @@ export default function OnboardingPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-b from-sky-50/70 via-stone-50 to-indigo-50/50 px-4 py-10">
+    <div className="flex min-h-screen items-center justify-center bg-[#050507] px-4 py-10 text-zinc-100">
       <div className="w-full max-w-lg space-y-6">
         {/* Dove Orb + Progress */}
         <div className="flex flex-col items-center text-center">
@@ -315,26 +317,26 @@ export default function OnboardingPage() {
             size="md"
             mood={submitting ? 'celebratory' : step === 5 ? 'focused' : 'encouraging'}
           />
-          <p className="mt-4 text-xs font-semibold tracking-wide text-sky-700 uppercase">
+          <p className="mt-4 text-xs font-semibold tracking-wide text-sky-400 uppercase">
             Question {step} of {TOTAL_STEPS}
           </p>
-          <div className="mt-2 h-1.5 w-48 overflow-hidden rounded-full bg-stone-200">
+          <div className="mt-2 h-1.5 w-48 overflow-hidden rounded-full bg-white/10">
             <div
-              className="h-full rounded-full bg-stone-900 transition-all duration-300"
+              className="h-full rounded-full bg-white transition-all duration-300"
               style={{ width: `${(step / TOTAL_STEPS) * 100}%` }}
             />
           </div>
         </div>
 
         {/* Question Card */}
-        <section className="card p-6 shadow-[0_14px_40px_-16px_rgba(15,23,42,0.18)] sm:p-7">
+        <section className="card p-6 shadow-[0_24px_60px_-16px_rgba(0,0,0,0.95)] sm:p-7">
           {submitting ? (
             <div className="flex flex-col items-center py-8 text-center">
               <TypingLoader label="Processing your dreams and goals" />
-              <h2 className="mt-5 text-lg font-semibold text-stone-900">
+              <h2 className="mt-5 text-lg font-semibold text-white">
                 Dove is processing your dreams & goals…
               </h2>
-              <p className="mt-1.5 max-w-sm text-sm text-stone-500">
+              <p className="mt-1.5 max-w-sm text-sm text-zinc-400">
                 Connecting your background, skills, and dream into daily activities you can tick off
                 each day.
               </p>
@@ -344,14 +346,14 @@ export default function OnboardingPage() {
               {step === 1 && (
                 <div className="space-y-4">
                   <div className="flex items-center gap-2.5">
-                    <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-50 text-sky-700">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-500/15 text-sky-400">
                       <UserIcon className="h-4 w-4" aria-hidden />
                     </span>
                     <div>
-                      <h1 className="text-xl font-semibold text-stone-900">
+                      <h1 className="text-xl font-semibold text-white">
                         Welcome, {firstName}. What is your gender?
                       </h1>
-                      <p className="text-xs text-stone-500">
+                      <p className="text-xs text-zinc-400">
                         Helps Dove tailor tone and personal examples for you.
                       </p>
                     </div>
@@ -368,8 +370,8 @@ export default function OnboardingPage() {
                           className={cx(
                             'flex items-center justify-between rounded-xl border px-4 py-3 text-left text-sm font-medium transition',
                             active
-                              ? 'border-stone-900 bg-stone-900 text-white'
-                              : 'border-stone-200 bg-white text-stone-700 hover:border-stone-400',
+                              ? 'border-white bg-white text-zinc-950'
+                              : 'border-white/10 bg-white/[0.03] text-zinc-200 hover:border-white/25 hover:bg-white/[0.06]',
                           )}
                         >
                           <span>{option}</span>
@@ -396,8 +398,8 @@ export default function OnboardingPage() {
               {step === 2 && (
                 <div className="space-y-4">
                   <div>
-                    <h1 className="text-xl font-semibold text-stone-900">How old are you?</h1>
-                    <p className="mt-1 text-xs text-stone-500">
+                    <h1 className="text-xl font-semibold text-white">How old are you?</h1>
+                    <p className="mt-1 text-xs text-zinc-400">
                       Dove adjusts pacing and life-stage recommendations around your age.
                     </p>
                   </div>
@@ -428,8 +430,8 @@ export default function OnboardingPage() {
                         className={cx(
                           'rounded-full border px-3 py-1.5 text-xs font-medium transition',
                           Number(age) === preset.value
-                            ? 'border-stone-900 bg-stone-900 text-white'
-                            : 'border-stone-200 bg-stone-50 text-stone-700 hover:border-stone-400',
+                            ? 'border-white bg-white text-zinc-950'
+                            : 'border-white/10 bg-white/[0.04] text-zinc-300 hover:border-white/25',
                         )}
                       >
                         {preset.label}
@@ -442,14 +444,14 @@ export default function OnboardingPage() {
               {step === 3 && (
                 <div className="space-y-4">
                   <div className="flex items-center gap-2.5">
-                    <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-500/15 text-indigo-400">
                       <GraduationCap className="h-4 w-4" aria-hidden />
                     </span>
                     <div>
-                      <h1 className="text-xl font-semibold text-stone-900">
+                      <h1 className="text-xl font-semibold text-white">
                         What is your level of education?
                       </h1>
-                      <p className="text-xs text-stone-500">
+                      <p className="text-xs text-zinc-400">
                         So Dove picks learning steps and guides at the right depth.
                       </p>
                     </div>
@@ -466,8 +468,8 @@ export default function OnboardingPage() {
                           className={cx(
                             'flex w-full items-center justify-between rounded-xl border px-4 py-3 text-left text-sm font-medium transition',
                             active
-                              ? 'border-stone-900 bg-stone-900 text-white'
-                              : 'border-stone-200 bg-white text-stone-700 hover:border-stone-400',
+                              ? 'border-white bg-white text-zinc-950'
+                              : 'border-white/10 bg-white/[0.03] text-zinc-200 hover:border-white/25 hover:bg-white/[0.06]',
                           )}
                         >
                           <span>{option}</span>
@@ -482,10 +484,10 @@ export default function OnboardingPage() {
               {step === 4 && (
                 <div className="space-y-4">
                   <div>
-                    <h1 className="text-xl font-semibold text-stone-900">
+                    <h1 className="text-xl font-semibold text-white">
                       Which skills are you interested in learning?
                     </h1>
-                    <p className="mt-1 text-xs text-stone-500">
+                    <p className="mt-1 text-xs text-zinc-400">
                       Pick one or more skills — Dove will weave them into your daily activities.
                     </p>
                   </div>
@@ -501,8 +503,8 @@ export default function OnboardingPage() {
                           className={cx(
                             'inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-medium transition',
                             active
-                              ? 'border-stone-900 bg-stone-900 text-white'
-                              : 'border-stone-200 bg-white text-stone-700 hover:border-stone-400',
+                              ? 'border-white bg-white text-zinc-950'
+                              : 'border-white/10 bg-white/[0.04] text-zinc-200 hover:border-white/25',
                           )}
                         >
                           {active && <Check className="h-3.5 w-3.5" aria-hidden />}
@@ -522,7 +524,7 @@ export default function OnboardingPage() {
                             key={skill}
                             type="button"
                             onClick={() => toggleSkill(skill)}
-                            className="inline-flex items-center gap-1.5 rounded-full border border-sky-300 bg-sky-50 px-3 py-1.5 text-xs font-medium text-sky-900"
+                            className="inline-flex items-center gap-1.5 rounded-full border border-sky-500/30 bg-sky-500/15 px-3 py-1.5 text-xs font-medium text-sky-300"
                           >
                             <Check className="h-3 w-3" aria-hidden />
                             {skill}
@@ -562,10 +564,10 @@ export default function OnboardingPage() {
               {step === 5 && (
                 <div className="space-y-4">
                   <div>
-                    <h1 className="text-xl font-semibold text-stone-900">
+                    <h1 className="text-xl font-semibold text-white">
                       Speak your dreams & desires
                     </h1>
-                    <p className="mt-1 text-xs text-stone-500">
+                    <p className="mt-1 text-xs text-zinc-400">
                       Tap the microphone and tell Dove what you want to achieve. Your voice turns
                       straight into text, and Dove builds your daily schedule from it.
                     </p>
@@ -576,8 +578,8 @@ export default function OnboardingPage() {
                     className={cx(
                       'flex flex-col items-center justify-center rounded-2xl border p-5 text-center transition',
                       listening
-                        ? 'border-sky-400 bg-gradient-to-b from-sky-50 to-indigo-50/60'
-                        : 'border-stone-200 bg-stone-50/70',
+                        ? 'border-sky-400/50 bg-sky-500/10'
+                        : 'border-white/[0.08] bg-white/[0.03]',
                     )}
                   >
                     <button
@@ -585,10 +587,10 @@ export default function OnboardingPage() {
                       onClick={toggleVoice}
                       aria-label={listening ? 'Stop voice recording' : 'Speak your dream'}
                       className={cx(
-                        'relative flex h-16 w-16 items-center justify-center rounded-full shadow-lg transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 focus-visible:ring-offset-2',
+                        'relative flex h-16 w-16 items-center justify-center rounded-full shadow-lg transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#0c0c10]',
                         listening
-                          ? 'bg-sky-600 text-white ring-8 ring-sky-200 animate-pulse'
-                          : 'bg-stone-900 text-white hover:bg-stone-800',
+                          ? 'bg-sky-500 text-zinc-950 ring-8 ring-sky-500/25 animate-pulse'
+                          : 'bg-white text-zinc-950 hover:bg-zinc-200',
                       )}
                     >
                       {listening ? (
@@ -597,7 +599,7 @@ export default function OnboardingPage() {
                         <Mic className="h-7 w-7" aria-hidden />
                       )}
                     </button>
-                    <p className="mt-3 text-sm font-medium text-stone-900">
+                    <p className="mt-3 text-sm font-medium text-white">
                       {listening
                         ? 'Listening… speak your dream clearly (tap to stop)'
                         : speechSupported
@@ -605,7 +607,7 @@ export default function OnboardingPage() {
                           : 'Voice-to-text unavailable here — type your dream below'}
                     </p>
                     {interimTranscript && (
-                      <p className="mt-1 text-xs italic text-sky-700">“{interimTranscript}”</p>
+                      <p className="mt-1 text-xs italic text-sky-300">“{interimTranscript}”</p>
                     )}
                   </div>
 

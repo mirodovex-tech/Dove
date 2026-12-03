@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowRight,
+  BarChart3,
   CalendarClock,
   CalendarPlus,
   Flame,
@@ -56,9 +57,9 @@ const SECTION_META: Array<{ id: TimeOfDay; label: string }> = [
 ];
 
 const ENERGY_STYLES: Record<string, string> = {
-  deep: 'bg-indigo-50 text-indigo-700 border-indigo-200',
-  medium: 'bg-sky-50 text-sky-700 border-sky-200',
-  low: 'bg-stone-100 text-stone-600 border-stone-200',
+  deep: 'border-indigo-500/30 bg-indigo-500/15 text-indigo-300',
+  medium: 'border-sky-500/30 bg-sky-500/15 text-sky-300',
+  low: 'border-white/10 bg-white/[0.06] text-zinc-300',
 };
 
 const ENERGY_LABELS: Record<string, string> = {
@@ -108,7 +109,7 @@ function HabitRow({
       : 0;
 
   return (
-    <li className="rounded-2xl border border-stone-200/90 bg-white p-3.5 shadow-[0_1px_2px_rgba(28,25,23,0.05)] transition hover:border-stone-300">
+    <li className="rounded-2xl border border-white/[0.08] bg-[#0c0c10] p-3.5 shadow-[0_8px_24px_-12px_rgba(0,0,0,0.8)] transition hover:border-white/[0.16] hover:bg-[#101016]">
       <div className="flex items-start gap-3">
         <Link to={`/habits/${habit.id}`} className="flex min-w-0 flex-1 items-start gap-3">
           <HabitIcon icon={habit.icon} color={habit.color} name={habit.name} />
@@ -117,34 +118,34 @@ function HabitRow({
               <span
                 className={cx(
                   'truncate font-medium',
-                  isDone ? 'text-stone-400 line-through' : 'text-stone-900',
+                  isDone ? 'text-zinc-500 line-through' : 'text-white',
                 )}
               >
                 {habit.name}
               </span>
               {habit.isMinimum && isDone && (
-                <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700 border border-amber-200">
+                <span className="rounded-full border border-amber-500/25 bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-300">
                   Minimum done
                 </span>
               )}
               {isFrozen && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-medium text-sky-700 border border-sky-200">
+                <span className="inline-flex items-center gap-1 rounded-full border border-sky-500/25 bg-sky-500/15 px-2 py-0.5 text-[11px] font-medium text-sky-300">
                   <Snowflake className="h-3 w-3" aria-hidden />
                   Frozen
                 </span>
               )}
               {habit.isRescheduled && (
-                <span className="rounded-full bg-violet-50 px-2 py-0.5 text-[11px] font-medium text-violet-700 border border-violet-200">
+                <span className="rounded-full border border-violet-500/25 bg-violet-500/15 px-2 py-0.5 text-[11px] font-medium text-violet-300">
                   Rescheduled
                 </span>
               )}
             </span>
 
-            <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-stone-500">
+            <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-zinc-400">
               <span>{describeSchedule(habit.schedule, weekStartsOn)}</span>
               {timeBlock && (
-                <span className="inline-flex items-center gap-1 font-medium text-stone-700">
-                  <CalendarClock className="h-3 w-3 text-stone-400" aria-hidden />
+                <span className="inline-flex items-center gap-1 font-medium text-zinc-200">
+                  <CalendarClock className="h-3 w-3 text-zinc-400" aria-hidden />
                   {timeBlock}
                 </span>
               )}
@@ -160,13 +161,13 @@ function HabitRow({
                 </span>
               )}
               {habit.stackedAfterHabitName && (
-                <span className="inline-flex items-center gap-1 text-stone-500">
+                <span className="inline-flex items-center gap-1 text-zinc-400">
                   <Link2 className="h-3 w-3" aria-hidden />
                   After {habit.stackedAfterHabitName}
                 </span>
               )}
               {streak && streak.currentStreak > 0 && (
-                <span className="inline-flex items-center gap-1 font-medium text-amber-600">
+                <span className="inline-flex items-center gap-1 font-medium text-amber-400">
                   <Flame className="h-3.5 w-3.5" aria-hidden />
                   {describeStreak(streak.currentStreak, streak.streakUnit)}
                 </span>
@@ -182,7 +183,7 @@ function HabitRow({
                 type="button"
                 onClick={onStartTimer}
                 title={`Start ${habit.durationMinutes ?? 25}-minute focus timer`}
-                className="flex h-9 w-9 items-center justify-center rounded-xl border border-stone-200 bg-stone-50 text-stone-600 transition hover:bg-stone-100 hover:text-stone-900"
+                className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-zinc-300 transition hover:bg-white/[0.1] hover:text-white"
                 aria-label={`Start focus timer for ${habit.name}`}
               >
                 <Timer className="h-4 w-4" aria-hidden />
@@ -192,7 +193,7 @@ function HabitRow({
                 onClick={onFreeze}
                 disabled={pending}
                 title="Freeze streak for today"
-                className="flex h-9 w-9 items-center justify-center rounded-xl border border-stone-200 bg-stone-50 text-sky-600 transition hover:bg-sky-50"
+                className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-sky-400 transition hover:bg-sky-500/15"
                 aria-label={`Freeze streak for ${habit.name}`}
               >
                 <Snowflake className="h-4 w-4" aria-hidden />
@@ -208,7 +209,7 @@ function HabitRow({
                 target="_blank"
                 rel="noreferrer"
                 title="Add to Google Calendar"
-                className="hidden h-9 w-9 items-center justify-center rounded-xl border border-stone-200 bg-stone-50 text-stone-500 transition hover:bg-stone-100 hover:text-stone-900 sm:flex"
+                className="hidden h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-zinc-400 transition hover:bg-white/[0.1] hover:text-white sm:flex"
                 aria-label={`Add ${habit.name} to Google Calendar`}
               >
                 <CalendarPlus className="h-4 w-4" aria-hidden />
@@ -227,7 +228,7 @@ function HabitRow({
       {/* Target progress bar + quick log */}
       {habit.targetValue && !isDone && !isFrozen && (
         <div className="mt-2.5 flex items-center gap-3 pl-12">
-          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-stone-100">
+          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/[0.08]">
             <div
               className="h-full rounded-full transition-all duration-300"
               style={{
@@ -236,7 +237,7 @@ function HabitRow({
               }}
             />
           </div>
-          <span className="text-xs font-medium text-stone-600">
+          <span className="text-xs font-medium text-zinc-400">
             {habit.progressValue ?? 0} / {habit.targetValue} {habit.targetUnit ?? ''}
           </span>
           <button
@@ -245,8 +246,8 @@ function HabitRow({
             className={cx(
               'rounded-lg border px-2 py-0.5 text-xs font-medium transition',
               isPartial
-                ? 'border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100'
-                : 'border-stone-200 bg-stone-50 text-stone-700 hover:bg-stone-100',
+                ? 'border-indigo-500/30 bg-indigo-500/15 text-indigo-300 hover:bg-indigo-500/25'
+                : 'border-white/10 bg-white/[0.04] text-zinc-300 hover:bg-white/[0.08]',
             )}
           >
             Log progress
@@ -264,8 +265,8 @@ function HabitRow({
             className={cx(
               'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition',
               busyDayMode
-                ? 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100'
-                : 'border-stone-200 bg-stone-50 text-stone-600 hover:bg-stone-100',
+                ? 'border-amber-500/35 bg-amber-500/15 text-amber-300 hover:bg-amber-500/25'
+                : 'border-white/10 bg-white/[0.04] text-zinc-300 hover:bg-white/[0.08]',
             )}
           >
             <ShieldCheck className="h-3.5 w-3.5" aria-hidden />
@@ -278,7 +279,7 @@ function HabitRow({
       {habit.conflicts.length > 0 && !isDone && !isFrozen && (
         <div className="mt-2 space-y-1 pl-12">
           {habit.conflicts.map((msg, idx) => (
-            <p key={idx} className="flex items-center gap-1.5 text-xs font-medium text-amber-700">
+            <p key={idx} className="flex items-center gap-1.5 text-xs font-medium text-amber-400">
               <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden />
               {msg}
             </p>
@@ -489,8 +490,8 @@ export default function TodayPage() {
     <div className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-sm text-stone-500">{formatLongDate(date)}</p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-stone-900">
+          <p className="text-sm text-zinc-400">{formatLongDate(date)}</p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-white">
             {greeting()}, {firstName}
           </h1>
         </div>
@@ -502,8 +503,8 @@ export default function TodayPage() {
             className={cx(
               'inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition',
               busyDayMode
-                ? 'border-amber-400 bg-amber-50 text-amber-800'
-                : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-50',
+                ? 'border-amber-500/40 bg-amber-500/15 text-amber-300'
+                : 'border-white/10 bg-white/[0.04] text-zinc-300 hover:bg-white/[0.08]',
             )}
           >
             <ShieldCheck className="h-3.5 w-3.5" aria-hidden />
@@ -513,30 +514,49 @@ export default function TodayPage() {
       </header>
 
       <DoveHeroBubble
-        firstName={firstName}
-        dueCount={dueCount}
-        doneCount={doneCount}
-        tier={user.subscriptionTier}
+        greeting={
+          dueCount > 0 && doneCount === dueCount
+            ? `All caught up for today, ${firstName}`
+            : `Let's build momentum today, ${firstName}`
+        }
+        message={
+          dueCount === 0
+            ? 'You have no habits scheduled yet. Ask Dove to craft a daily routine or build one manually.'
+            : `${doneCount} of ${dueCount} ${dueCount === 1 ? 'habit' : 'habits'} completed today. Ask Dove to review your streaks, adapt your schedule, or coach your next step.`
+        }
+        mood={dueCount > 0 && doneCount === dueCount ? 'celebratory' : 'encouraging'}
+        primaryAction={{ label: 'Ask Dove', to: '/chat' }}
+        secondaryActions={
+          <>
+            <Link to="/customer-test" className="btn btn-secondary btn-sm">
+              <BarChart3 className="h-3.5 w-3.5 text-sky-400" aria-hidden />
+              100-Customer Test
+            </Link>
+            <span className="chip border border-white/10 bg-white/[0.04] text-zinc-400 capitalize">
+              {user.subscriptionTier} plan
+            </span>
+          </>
+        }
       />
 
       {/* Active Focus Countdown Timer */}
       {timer && (
-        <section className="card border-indigo-200 bg-indigo-50/70 p-4 sm:p-5">
+        <section className="card border-indigo-500/30 bg-indigo-500/10 p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-indigo-600 text-white">
+              <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-indigo-500 text-white">
                 <Timer className="h-5 w-5" aria-hidden />
               </span>
               <div>
-                <p className="text-xs font-semibold tracking-wide text-indigo-700 uppercase">
+                <p className="text-xs font-semibold tracking-wide text-indigo-300 uppercase">
                   Focus timer
                 </p>
-                <p className="font-semibold text-stone-900">{timer.habitName}</p>
+                <p className="font-semibold text-white">{timer.habitName}</p>
               </div>
             </div>
 
             <div className="flex items-center gap-3">
-              <span className="font-mono text-3xl font-bold tracking-tight text-indigo-950">
+              <span className="font-mono text-3xl font-bold tracking-tight text-white">
                 {formatClock(timer.remainingSeconds)}
               </span>
               <div className="flex items-center gap-1.5">
@@ -601,13 +621,13 @@ export default function TodayPage() {
 
       {/* Missed habits auto-reschedule */}
       {missedSuggestions.length > 0 && (
-        <section className="card border-violet-200 bg-violet-50/50 p-4">
+        <section className="card border-violet-500/25 bg-violet-500/[0.07] p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-sm font-semibold text-stone-900">
+              <h2 className="text-sm font-semibold text-white">
                 Missed yesterday ({missedSuggestions.length})
               </h2>
-              <p className="text-xs text-stone-600">
+              <p className="text-xs text-zinc-400">
                 Dove found open windows in your schedule today to catch up without overloading you.
               </p>
             </div>
@@ -619,14 +639,14 @@ export default function TodayPage() {
             {missedSuggestions.map((item) => (
               <li
                 key={item.habitId}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-violet-200/80 bg-white px-3 py-2"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#0c0c10] px-3 py-2"
               >
                 <div className="min-w-0">
-                  <p className="text-sm font-medium text-stone-900">
+                  <p className="text-sm font-medium text-white">
                     {item.icon ? `${item.icon} ` : ''}
                     {item.habitName}
                   </p>
-                  <p className="text-xs text-stone-500">
+                  <p className="text-xs text-zinc-400">
                     {item.suggestedStartTime
                       ? `Suggested slot: ${item.suggestedStartTime} (${item.durationMinutes}m)`
                       : `${item.durationMinutes}m anytime today`}
@@ -688,14 +708,14 @@ export default function TodayPage() {
             <div className="flex items-center gap-4 sm:gap-5">
               <ProgressRing value={progress} label={`${doneCount} of ${dueCount} done`} />
               <div className="min-w-0 flex-1">
-                <p className="font-semibold text-stone-900">
+                <p className="font-semibold text-white">
                   {dueCount === 0
                     ? 'Nothing is scheduled today'
                     : doneCount === dueCount
                       ? 'All done for today'
                       : `${dueCount - doneCount} to go`}
                 </p>
-                <p className="mt-0.5 text-sm text-stone-500">
+                <p className="mt-0.5 text-sm text-zinc-400">
                   {dueCount === 0
                     ? 'Enjoy the rest day.'
                     : doneCount === dueCount
@@ -703,7 +723,7 @@ export default function TodayPage() {
                       : `${doneCount} of ${dueCount} ${dueCount === 1 ? 'habit' : 'habits'} due today ${dueCount === 1 ? 'is' : 'are'} done.`}
                 </p>
                 {bestStreak?.stats && (
-                  <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-amber-700">
+                  <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-amber-400">
                     <Flame className="h-3.5 w-3.5" aria-hidden />
                     Longest streak: {bestStreak.habit.name},{' '}
                     {describeStreak(bestStreak.stats.currentStreak, bestStreak.stats.streakUnit)}
@@ -713,20 +733,20 @@ export default function TodayPage() {
             </div>
 
             {availability && (
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-stone-100 pt-3 text-xs text-stone-500">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.07] pt-3 text-xs text-zinc-400">
                 <span>
                   Awake {availability.wakeTime}–{availability.sleepTime} ·{' '}
-                  <strong className="text-stone-700">
+                  <strong className="text-zinc-200">
                     {formatDuration(availability.plannedMinutes)}
                   </strong>{' '}
                   remaining planned ·{' '}
-                  <strong className="text-stone-700">
+                  <strong className="text-zinc-200">
                     {formatDuration(availability.freeMinutes)}
                   </strong>{' '}
                   free
                   {busyBlocks.length > 0 && ` · ${busyBlocks.length} calendar event(s)`}
                 </span>
-                <Link to="/settings" className="font-medium text-stone-700 hover:underline">
+                <Link to="/settings" className="font-medium text-zinc-200 hover:underline">
                   Availability &amp; calendar
                 </Link>
               </div>
@@ -741,7 +761,7 @@ export default function TodayPage() {
             )}
 
             {conflicts.length > 0 && !availability?.overbooked && (
-              <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs text-amber-800">
+              <div className="rounded-xl border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
                 <strong>{conflicts.length}</strong> time{' '}
                 {conflicts.length === 1 ? 'conflict' : 'conflicts'} detected on today’s blocks.
               </div>
@@ -757,7 +777,7 @@ export default function TodayPage() {
               if (items.length === 0) return null;
               return (
                 <section key={section.id}>
-                  <h2 className="mb-2.5 text-xs font-semibold tracking-wide text-stone-500 uppercase">
+                  <h2 className="mb-2.5 text-xs font-semibold tracking-wide text-zinc-500 uppercase">
                     {section.label}
                   </h2>
                   <ul className="space-y-2.5">
@@ -788,17 +808,17 @@ export default function TodayPage() {
           {/* Calendar Busy Events Today */}
           {busyBlocks.length > 0 && (
             <section>
-              <h2 className="mb-2.5 text-xs font-semibold tracking-wide text-stone-500 uppercase">
+              <h2 className="mb-2.5 text-xs font-semibold tracking-wide text-zinc-500 uppercase">
                 Calendar events today
               </h2>
               <ul className="grid gap-2 sm:grid-cols-2">
                 {busyBlocks.map((b) => (
                   <li
                     key={b.id}
-                    className="flex items-center justify-between rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-xs"
+                    className="flex items-center justify-between rounded-xl border border-white/[0.08] bg-[#0c0c10] px-3 py-2 text-xs"
                   >
-                    <span className="font-medium text-stone-800 truncate">{b.title}</span>
-                    <span className="text-stone-500 shrink-0 ml-2">
+                    <span className="font-medium text-zinc-200 truncate">{b.title}</span>
+                    <span className="text-zinc-400 shrink-0 ml-2">
                       {b.startTime}–{b.endTime}
                     </span>
                   </li>
@@ -810,7 +830,7 @@ export default function TodayPage() {
           {/* Done & Frozen */}
           {(done.length > 0 || frozen.length > 0) && (
             <section>
-              <h2 className="mb-2.5 text-xs font-semibold tracking-wide text-stone-500 uppercase">
+              <h2 className="mb-2.5 text-xs font-semibold tracking-wide text-zinc-500 uppercase">
                 Completed &amp; protected
               </h2>
               <ul className="space-y-2.5">
@@ -847,7 +867,7 @@ export default function TodayPage() {
       >
         {progressModalHabit && (
           <div className="space-y-4">
-            <p className="text-sm text-stone-600">
+            <p className="text-sm text-zinc-400">
               Goal: {progressModalHabit.targetValue} {progressModalHabit.targetUnit ?? 'units'}.
               Logging less than the target saves partial progress; reaching the target completes it.
             </p>
@@ -861,7 +881,7 @@ export default function TodayPage() {
                 onChange={(e) => setProgressDraft(e.target.value)}
                 autoFocus
               />
-              <span className="text-sm text-stone-600">
+              <span className="text-sm text-zinc-400">
                 / {progressModalHabit.targetValue} {progressModalHabit.targetUnit ?? ''}
               </span>
             </div>
@@ -880,36 +900,36 @@ export default function TodayPage() {
       <section className="grid gap-3 sm:grid-cols-2">
         <Link
           to="/habits/new"
-          className="card group flex items-center gap-3 p-4 transition hover:border-stone-300"
+          className="card group flex items-center gap-3 p-4 transition hover:border-white/20 hover:bg-[#101016]"
         >
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-stone-100 text-stone-700">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.05] text-zinc-200">
             <PenLine className="h-5 w-5" aria-hidden />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block text-sm font-semibold text-stone-900">Quick habit builder</span>
-            <span className="block text-xs text-stone-500">
+            <span className="block text-sm font-semibold text-white">Quick habit builder</span>
+            <span className="block text-xs text-zinc-400">
               Describe routines naturally or explore goal ideas
             </span>
           </span>
           <ArrowRight
-            className="h-4 w-4 text-stone-400 transition group-hover:translate-x-0.5"
+            className="h-4 w-4 text-zinc-500 transition group-hover:translate-x-0.5 group-hover:text-zinc-200"
             aria-hidden
           />
         </Link>
 
         <Link
           to="/chat"
-          className="card group flex items-center gap-3 p-4 transition hover:border-stone-300"
+          className="card group flex items-center gap-3 p-4 transition hover:border-white/20 hover:bg-[#101016]"
         >
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-stone-100 text-stone-700">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.05] text-zinc-200">
             <MessageCircle className="h-5 w-5" aria-hidden />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block text-sm font-semibold text-stone-900">Ask the assistant</span>
-            <span className="block text-xs text-stone-500">"Mark my run done for today"</span>
+            <span className="block text-sm font-semibold text-white">Ask the assistant</span>
+            <span className="block text-xs text-zinc-400">"Mark my run done for today"</span>
           </span>
           <ArrowRight
-            className="h-4 w-4 text-stone-400 transition group-hover:translate-x-0.5"
+            className="h-4 w-4 text-zinc-500 transition group-hover:translate-x-0.5 group-hover:text-zinc-200"
             aria-hidden
           />
         </Link>

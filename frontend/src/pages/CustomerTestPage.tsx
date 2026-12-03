@@ -151,14 +151,14 @@ export default function CustomerTestPage() {
             placeholder="Example: A monthly box of freshly roasted Zambian specialty coffee beans delivered to your door in Ndola and Lusaka for K280 per bag."
             disabled={!aiReady || busy}
           />
-          <p className="mt-1 text-xs text-stone-500">
+          <p className="mt-1 text-xs text-zinc-500">
             Include what you sell, who it is for, and your target price if you have one.
           </p>
         </div>
 
         <div>
           <div className="mb-1.5 flex items-center justify-between gap-2">
-            <label htmlFor="catalog" className="text-sm font-medium text-stone-700">
+            <label htmlFor="catalog" className="text-sm font-medium text-zinc-300">
               Product catalog or CSV (optional)
             </label>
             <input
@@ -191,7 +191,7 @@ export default function CustomerTestPage() {
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-xs text-stone-500">
+          <p className="text-xs text-zinc-500">
             Simulates 100 diverse personas across incomes, professions, and locations.
           </p>
           <Button
@@ -208,7 +208,7 @@ export default function CustomerTestPage() {
       <ErrorAlert error={error} />
 
       {busy && (
-        <div className="card p-6 text-center text-sm text-stone-600" role="status">
+        <div className="card p-6 text-center text-sm text-zinc-400" role="status">
           Testing your pitch across 100 diverse customer personas… this takes a few seconds.
         </div>
       )}
@@ -218,32 +218,32 @@ export default function CustomerTestPage() {
           {/* Summary metrics */}
           <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div className="card p-4">
-              <p className="text-xs font-medium text-stone-500">Would buy</p>
-              <p className="mt-1 text-2xl font-semibold text-emerald-700">
+              <p className="text-xs font-medium text-zinc-400">Would buy</p>
+              <p className="mt-1 text-2xl font-semibold text-emerald-400">
                 {result.stats.wouldBuy}
-                <span className="text-sm font-normal text-stone-400">/{result.stats.tested}</span>
+                <span className="text-sm font-normal text-zinc-500">/{result.stats.tested}</span>
               </p>
             </div>
             <div className="card p-4">
-              <p className="text-xs font-medium text-stone-500">Maybe</p>
-              <p className="mt-1 text-2xl font-semibold text-amber-700">{result.stats.maybe}</p>
+              <p className="text-xs font-medium text-zinc-400">Maybe</p>
+              <p className="mt-1 text-2xl font-semibold text-amber-400">{result.stats.maybe}</p>
             </div>
             <div className="card p-4">
-              <p className="text-xs font-medium text-stone-500">Avg. interest</p>
-              <p className="mt-1 text-2xl font-semibold text-stone-900">
+              <p className="text-xs font-medium text-zinc-400">Avg. interest</p>
+              <p className="mt-1 text-2xl font-semibold text-white">
                 {result.stats.averageInterest}
-                <span className="text-sm font-normal text-stone-400">/5</span>
+                <span className="text-sm font-normal text-zinc-500">/5</span>
               </p>
             </div>
             <div className="card p-4">
-              <p className="text-xs font-medium text-stone-500">Typical price</p>
-              <p className="mt-1 text-2xl font-semibold text-stone-900">
+              <p className="text-xs font-medium text-zinc-400">Typical price</p>
+              <p className="mt-1 text-2xl font-semibold text-white">
                 {result.stats.typicalPrice !== null
                   ? `${result.stats.currency} ${result.stats.typicalPrice}`
                   : '—'}
               </p>
               {result.stats.priceLow !== null && result.stats.priceHigh !== null && (
-                <p className="mt-0.5 text-xs text-stone-500">
+                <p className="mt-0.5 text-xs text-zinc-500">
                   Range: {result.stats.currency} {result.stats.priceLow}–{result.stats.priceHigh}
                 </p>
               )}
@@ -264,13 +264,13 @@ export default function CustomerTestPage() {
           {/* Individual persona reactions */}
           <section className="card p-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="flex items-center gap-2 text-base font-semibold text-stone-900">
-                <Users className="h-4 w-4 text-stone-600" aria-hidden />
+              <h2 className="flex items-center gap-2 text-base font-semibold text-white">
+                <Users className="h-4 w-4 text-zinc-400" aria-hidden />
                 Customer reactions ({filteredPersonas.length})
               </h2>
               <div className="relative w-full sm:w-64">
                 <Search
-                  className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-stone-400"
+                  className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-zinc-500"
                   aria-hidden
                 />
                 <input
@@ -299,8 +299,8 @@ export default function CustomerTestPage() {
                   className={cx(
                     'chip border transition',
                     filter === key
-                      ? 'border-stone-900 bg-stone-900 text-white'
-                      : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-50',
+                      ? 'border-white bg-white text-zinc-950'
+                      : 'border-white/10 bg-white/[0.04] text-zinc-400 hover:bg-white/[0.08] hover:text-zinc-200',
                   )}
                 >
                   {label}
@@ -312,42 +312,45 @@ export default function CustomerTestPage() {
               {(showAll ? filteredPersonas : filteredPersonas.slice(0, 12)).map((persona) => (
                 <li
                   key={persona.id}
-                  className="rounded-xl border border-stone-200/90 bg-stone-50/50 p-3.5"
+                  className="rounded-xl border border-white/[0.08] bg-white/[0.025] p-3.5"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <p className="text-sm font-semibold text-stone-900">
+                      <p className="text-sm font-semibold text-white">
                         {persona.name}, {persona.age} · {persona.role}
                       </p>
-                      <p className="text-xs text-stone-500">
+                      <p className="text-xs text-zinc-400">
                         {persona.location} · {persona.income} income
                       </p>
                     </div>
                     <div className="flex items-center gap-2">
                       {persona.maxPrice !== null && (
-                        <span className="chip border border-stone-200 bg-white text-stone-700">
+                        <span className="chip border border-white/10 bg-white/[0.05] text-zinc-300">
                           Max {result.stats.currency} {persona.maxPrice}
                         </span>
                       )}
                       <span
                         className={cx(
-                          'chip',
-                          persona.wouldBuy === 'yes' && 'bg-emerald-50 text-emerald-700',
-                          persona.wouldBuy === 'maybe' && 'bg-amber-50 text-amber-800',
-                          persona.wouldBuy === 'no' && 'bg-stone-200 text-stone-700',
+                          'chip border',
+                          persona.wouldBuy === 'yes' &&
+                            'border-emerald-500/25 bg-emerald-500/15 text-emerald-300',
+                          persona.wouldBuy === 'maybe' &&
+                            'border-amber-500/25 bg-amber-500/15 text-amber-300',
+                          persona.wouldBuy === 'no' &&
+                            'border-white/10 bg-white/[0.06] text-zinc-300',
                         )}
                       >
                         {persona.interest}/5 · {persona.wouldBuy}
                       </span>
                     </div>
                   </div>
-                  <p className="mt-2 text-xs text-stone-500">{persona.context}</p>
+                  <p className="mt-2 text-xs text-zinc-400">{persona.context}</p>
                   <div className="mt-2 grid gap-1.5 text-sm sm:grid-cols-2">
-                    <p className="text-stone-700">
-                      <span className="font-medium text-emerald-700">Liked:</span> {persona.liked}
+                    <p className="text-zinc-300">
+                      <span className="font-medium text-emerald-400">Liked:</span> {persona.liked}
                     </p>
-                    <p className="text-stone-700">
-                      <span className="font-medium text-amber-700">Objection:</span>{' '}
+                    <p className="text-zinc-300">
+                      <span className="font-medium text-amber-400">Objection:</span>{' '}
                       {persona.objection}
                     </p>
                   </div>

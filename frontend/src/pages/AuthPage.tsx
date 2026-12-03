@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { CheckCircle2, Compass, Flame } from 'lucide-react';
+import { DoveOrb3D } from '../components/DoveBubble3D';
 import { Logo } from '../components/Layout';
 import { TypingLoader } from '../components/TypingLoader';
 import { Button, cx, ErrorAlert } from '../components/ui';
@@ -53,49 +54,65 @@ export default function AuthPage() {
   };
 
   return (
-    <div className="flex min-h-screen">
-      <div className="hidden w-1/2 flex-col justify-between bg-stone-900 p-12 text-white lg:flex">
-        <div className="flex items-center gap-2.5">
-          <Logo className="h-7 w-7" />
-          <span className="text-lg font-semibold">Dove</span>
+    <div className="flex min-h-screen bg-[#050507] text-zinc-100">
+      <div className="relative hidden w-1/2 flex-col justify-between overflow-hidden border-r border-white/[0.08] bg-gradient-to-br from-[#0b0c12] via-[#070709] to-[#040406] p-12 text-white lg:flex">
+        <div
+          className="pointer-events-none absolute -top-24 -left-24 h-96 w-96 rounded-full bg-sky-500/[0.08] blur-3xl"
+          aria-hidden
+        />
+        <div
+          className="pointer-events-none absolute -right-24 -bottom-24 h-96 w-96 rounded-full bg-indigo-500/[0.07] blur-3xl"
+          aria-hidden
+        />
+
+        <div className="relative flex items-center gap-3">
+          <Logo className="h-8 w-8" />
+          <span className="text-lg font-semibold tracking-tight text-white">Dove</span>
         </div>
 
-        <div className="max-w-md">
-          <h1 className="text-4xl font-semibold tracking-tight">Small steps, every day.</h1>
-          <p className="mt-4 text-stone-300">
-            Check in, keep your streaks, learn new skills, and test business ideas with Dove —
-            your personal goal companion and business assistant.
-          </p>
-          <ul className="mt-8 space-y-3 text-sm text-stone-300">
+        <div className="relative max-w-md space-y-6">
+          <DoveOrb3D size="md" mood="encouraging" />
+          <div>
+            <h1 className="text-4xl font-semibold tracking-tight text-white">
+              Small steps, every day.
+            </h1>
+            <p className="mt-4 text-zinc-400">
+              Check in, keep your streaks, learn new skills, and test business ideas with Dove —
+              your personal goal companion and business assistant.
+            </p>
+          </div>
+          <ul className="space-y-3 text-sm text-zinc-300">
             {HIGHLIGHTS.map((item) => (
               <li key={item.text} className="flex items-center gap-3">
-                <item.icon className="h-4 w-4 shrink-0 text-amber-400" aria-hidden />
+                <item.icon className="h-4 w-4 shrink-0 text-sky-400" aria-hidden />
                 {item.text}
               </li>
             ))}
           </ul>
         </div>
 
-        <p className="text-xs text-stone-500">Free, Plus, and Business plans available inside.</p>
+        <p className="relative text-xs text-zinc-500">
+          Free, Plus, and Business plans available inside.
+        </p>
       </div>
 
       <div className="flex flex-1 items-center justify-center px-4 py-12">
         <div className="w-full max-w-sm">
           <div className="mb-8 flex items-center gap-2.5 lg:hidden">
             <Logo />
-            <span className="text-base font-semibold text-stone-900">Dove</span>
+            <span className="text-base font-semibold text-white">Dove</span>
           </div>
 
-          <h2 className="text-2xl font-semibold tracking-tight text-stone-900">
+          <h2 className="text-2xl font-semibold tracking-tight text-white">
             {mode === 'login' ? 'Welcome back' : 'Create your account'}
           </h2>
-          <p className="mt-1 text-sm text-stone-500">
+          <p className="mt-1 text-sm text-zinc-400">
             {mode === 'login'
               ? 'Sign in to check in on your habits.'
               : 'It takes a few seconds. No email confirmation needed.'}
           </p>
 
-          <div className="mt-6 grid grid-cols-2 gap-1 rounded-xl bg-stone-200/70 p-1">
+          <div className="mt-6 grid grid-cols-2 gap-1 rounded-xl border border-white/[0.08] bg-white/[0.04] p-1">
             {(['login', 'register'] as const).map((value) => (
               <button
                 key={value}
@@ -104,8 +121,8 @@ export default function AuthPage() {
                 className={cx(
                   'rounded-lg py-2 text-sm font-medium transition',
                   mode === value
-                    ? 'bg-white text-stone-900 shadow-sm'
-                    : 'text-stone-600 hover:text-stone-900',
+                    ? 'bg-white text-zinc-950 shadow-sm'
+                    : 'text-zinc-400 hover:text-zinc-100',
                 )}
               >
                 {value === 'login' ? 'Sign in' : 'Create account'}
@@ -171,16 +188,16 @@ export default function AuthPage() {
             </Button>
 
             {busy && (
-              <div className="flex flex-col items-center gap-2 rounded-2xl border border-stone-200 bg-stone-50/90 py-4 text-center">
+              <div className="flex flex-col items-center gap-2 rounded-2xl border border-white/[0.08] bg-[#0c0c10] py-4 text-center">
                 <TypingLoader label={mode === 'login' ? 'Signing in' : 'Creating your account'} />
-                <p className="text-xs font-medium text-stone-600">
+                <p className="text-xs font-medium text-zinc-400">
                   {mode === 'login' ? 'Signing you in…' : 'Creating your Dove account…'}
                 </p>
               </div>
             )}
           </form>
 
-          <div className="mt-6 border-t border-stone-200 pt-5">
+          <div className="mt-6 border-t border-white/[0.08] pt-5">
             <Button
               type="button"
               variant="secondary"
@@ -190,7 +207,7 @@ export default function AuthPage() {
             >
               Try the demo account
             </Button>
-            <p className="mt-2 text-center text-xs text-stone-500">
+            <p className="mt-2 text-center text-xs text-zinc-500">
               90 days of sample habits and check-ins.
             </p>
           </div>

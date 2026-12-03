@@ -36,7 +36,7 @@ export function Button({
 
 export function Spinner({ label = 'Loading' }: { label?: string }) {
   return (
-    <div className="flex items-center justify-center py-12 text-stone-400" role="status">
+    <div className="flex items-center justify-center py-12 text-zinc-500" role="status">
       <LoaderCircle className="h-6 w-6 animate-spin" aria-hidden />
       <span className="sr-only">{label}</span>
     </div>
@@ -44,15 +44,15 @@ export function Spinner({ label = 'Loading' }: { label?: string }) {
 }
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div className={cx('animate-pulse rounded-xl bg-stone-200/70', className)} aria-hidden />;
+  return <div className={cx('animate-pulse rounded-xl bg-white/[0.06]', className)} aria-hidden />;
 }
 
 type Tone = 'error' | 'warning' | 'info';
 
 const ALERT_STYLES: Record<Tone, string> = {
-  error: 'border-red-200 bg-red-50 text-red-800',
-  warning: 'border-amber-200 bg-amber-50 text-amber-900',
-  info: 'border-stone-200 bg-stone-100 text-stone-700',
+  error: 'border-red-500/25 bg-red-500/10 text-red-200',
+  warning: 'border-amber-500/25 bg-amber-500/10 text-amber-200',
+  info: 'border-sky-500/20 bg-sky-500/[0.08] text-sky-100',
 };
 
 export function Alert({
@@ -107,8 +107,8 @@ export function PageHeader({
   return (
     <header className="mb-6 flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-stone-900">{title}</h1>
-        {subtitle && <p className="mt-1 text-sm text-stone-500">{subtitle}</p>}
+        <h1 className="text-2xl font-semibold tracking-tight text-white">{title}</h1>
+        {subtitle && <p className="mt-1 text-sm text-zinc-400">{subtitle}</p>}
       </div>
       {actions && <div className="flex items-center gap-2">{actions}</div>}
     </header>
@@ -128,11 +128,11 @@ export function EmptyState({
 }) {
   return (
     <div className="card flex flex-col items-center px-6 py-12 text-center">
-      <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-stone-100 text-stone-500">
+      <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.05] text-zinc-400">
         <Icon className="h-6 w-6" aria-hidden />
       </div>
-      <h2 className="text-base font-semibold text-stone-900">{title}</h2>
-      <p className="mt-1 max-w-sm text-sm text-stone-500">{description}</p>
+      <h2 className="text-base font-semibold text-white">{title}</h2>
+      <p className="mt-1 max-w-sm text-sm text-zinc-400">{description}</p>
       {action && <div className="mt-5">{action}</div>}
     </div>
   );
@@ -165,7 +165,14 @@ export function ProgressRing({
       role="img"
       aria-label={label ?? `${Math.round(clamped * 100)}% complete`}
     >
-      <circle cx={center} cy={center} r={radius} fill="none" strokeWidth={stroke} className="stroke-stone-200" />
+      <circle
+        cx={center}
+        cy={center}
+        r={radius}
+        fill="none"
+        strokeWidth={stroke}
+        className="stroke-white/10"
+      />
       <circle
         cx={center}
         cy={center}
@@ -176,14 +183,14 @@ export function ProgressRing({
         strokeDasharray={circumference}
         strokeDashoffset={offset}
         transform={`rotate(-90 ${center} ${center})`}
-        className="stroke-emerald-500 transition-[stroke-dashoffset] duration-500"
+        className="stroke-emerald-400 transition-[stroke-dashoffset] duration-500"
       />
       <text
         x="50%"
         y="50%"
         dominantBaseline="central"
         textAnchor="middle"
-        className="fill-stone-900 text-[1.05rem] font-semibold"
+        className="fill-white text-[1.05rem] font-semibold"
       >
         {Math.round(clamped * 100)}%
       </text>
@@ -211,10 +218,10 @@ export function CheckButton({
       aria-pressed={checked}
       aria-label={label}
       className={cx(
-        'flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 focus-visible:ring-offset-2 disabled:opacity-60',
+        'flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#050507] disabled:opacity-50',
         checked
-          ? 'border-emerald-500 bg-emerald-500 text-white'
-          : 'border-stone-300 bg-white text-transparent hover:border-emerald-400 hover:text-emerald-300',
+          ? 'border-emerald-400 bg-emerald-500 text-zinc-950 shadow-[0_0_16px_rgba(16,185,129,0.35)]'
+          : 'border-white/20 bg-white/[0.03] text-transparent hover:border-emerald-400/70 hover:text-emerald-300/60',
       )}
     >
       <Check className="h-5 w-5" strokeWidth={3} aria-hidden />
@@ -258,7 +265,7 @@ export function Modal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-stone-950/40 backdrop-blur-[2px] sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 backdrop-blur-sm sm:items-center sm:p-4"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -270,16 +277,16 @@ export function Modal({
         aria-modal="true"
         aria-label={title}
         className={cx(
-          'max-h-[90vh] w-full overflow-y-auto rounded-t-3xl bg-white p-5 shadow-xl outline-none sm:rounded-2xl sm:p-6',
+          'max-h-[90vh] w-full overflow-y-auto rounded-t-3xl border border-white/[0.12] bg-[#0e0e13] p-5 text-zinc-100 shadow-2xl outline-none sm:rounded-2xl sm:p-6',
           wide ? 'sm:max-w-2xl' : 'sm:max-w-lg',
         )}
       >
         <div className="mb-4 flex items-start justify-between gap-4">
-          <h2 className="text-lg font-semibold text-stone-900">{title}</h2>
+          <h2 className="text-lg font-semibold text-white">{title}</h2>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-stone-400 hover:bg-stone-100 hover:text-stone-700"
+            className="rounded-lg p-1.5 text-zinc-400 hover:bg-white/[0.08] hover:text-white"
             aria-label="Close"
           >
             <X className="h-5 w-5" />

@@ -209,7 +209,7 @@ export default function SettingsPage() {
       />
 
       <section className="card p-4 sm:p-5">
-        <h2 className="mb-4 text-sm font-semibold text-stone-900">Profile</h2>
+        <h2 className="mb-4 text-sm font-semibold text-white">Profile</h2>
         <form onSubmit={saveProfile} className="space-y-4">
           <div>
             <label className="label" htmlFor="profile-name">
@@ -253,7 +253,7 @@ export default function SettingsPage() {
                 Use this device's
               </Button>
             </div>
-            <p className="mt-1.5 text-xs text-stone-500">
+            <p className="mt-1.5 text-xs text-zinc-400">
               Decides when a new day starts for your check-ins.
             </p>
           </div>
@@ -285,10 +285,10 @@ export default function SettingsPage() {
 
       {/* Daily Availability, Working Hours & Vacation Mode */}
       <section className="card p-4 sm:p-5">
-        <h2 className="mb-1 text-sm font-semibold text-stone-900">
+        <h2 className="mb-1 text-sm font-semibold text-white">
           Daily availability &amp; vacation mode
         </h2>
-        <p className="mb-4 text-xs text-stone-500">
+        <p className="mb-4 text-xs text-zinc-400">
           Used for overbooking checks, overlap warnings, and smart missed-task rescheduling.
         </p>
 
@@ -330,7 +330,7 @@ export default function SettingsPage() {
             </div>
 
             {workWindows.length === 0 ? (
-              <p className="text-xs text-stone-500">
+              <p className="text-xs text-zinc-400">
                 No work hours set. Add a block if you want Dove to warn when habits overlap work.
               </p>
             ) : (
@@ -338,7 +338,7 @@ export default function SettingsPage() {
                 {workWindows.map((win, idx) => (
                   <div
                     key={idx}
-                    className="rounded-xl border border-stone-200 bg-stone-50/70 p-3 space-y-2.5"
+                    className="rounded-xl border border-white/[0.08] bg-white/[0.03] p-3 space-y-2.5"
                   >
                     <div className="flex flex-wrap items-center gap-2">
                       <input
@@ -361,7 +361,7 @@ export default function SettingsPage() {
                           )
                         }
                       />
-                      <span className="text-xs text-stone-400">to</span>
+                      <span className="text-xs text-zinc-500">to</span>
                       <input
                         type="time"
                         className="input w-28"
@@ -377,7 +377,7 @@ export default function SettingsPage() {
                         onClick={() =>
                           setWorkWindows((prev) => prev.filter((_, i) => i !== idx))
                         }
-                        className="rounded-lg p-1.5 text-stone-400 hover:bg-stone-200 hover:text-red-600"
+                        className="rounded-lg p-1.5 text-zinc-400 hover:bg-white/[0.08] hover:text-red-400"
                         aria-label="Remove work block"
                       >
                         <Trash2 className="h-4 w-4" aria-hidden />
@@ -392,8 +392,8 @@ export default function SettingsPage() {
                           className={cx(
                             'rounded-lg border px-2 py-1 text-xs font-medium transition',
                             win.days.includes(d)
-                              ? 'border-stone-900 bg-stone-900 text-white'
-                              : 'border-stone-200 bg-white text-stone-600',
+                              ? 'border-white bg-white text-zinc-950'
+                              : 'border-white/10 bg-white/[0.04] text-zinc-400',
                           )}
                         >
                           {WEEKDAYS[d]}
@@ -406,10 +406,10 @@ export default function SettingsPage() {
             )}
           </div>
 
-          <div className="rounded-xl border border-stone-200 bg-stone-50/70 p-3.5 space-y-3">
+          <div className="rounded-xl border border-white/[0.08] bg-white/[0.03] p-3.5 space-y-3">
             <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-1.5 text-sm font-medium text-stone-900">
-                <Plane className="h-4 w-4 text-sky-600" aria-hidden />
+              <span className="inline-flex items-center gap-1.5 text-sm font-medium text-white">
+                <Plane className="h-4 w-4 text-sky-400" aria-hidden />
                 Vacation / away mode
               </span>
               {(vacationStart || vacationEnd) && (
@@ -419,13 +419,13 @@ export default function SettingsPage() {
                     setVacationStart('');
                     setVacationEnd('');
                   }}
-                  className="text-xs font-medium text-stone-500 hover:text-stone-900"
+                  className="text-xs font-medium text-zinc-400 hover:text-white"
                 >
                   Clear dates
                 </button>
               )}
             </div>
-            <p className="text-xs text-stone-500">
+            <p className="text-xs text-zinc-400">
               Scheduled days inside this window are paused without breaking your habit streaks.
             </p>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -469,20 +469,20 @@ export default function SettingsPage() {
       {/* Calendar Sync (.ics export & busy import) */}
       <section className="card p-4 sm:p-5 space-y-5">
         <div className="flex items-start gap-3">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-stone-100 text-stone-700">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.05] text-zinc-200">
             <Calendar className="h-5 w-5" aria-hidden />
           </span>
           <div>
-            <h2 className="text-sm font-semibold text-stone-900">Calendar sync (.ics)</h2>
-            <p className="text-xs text-stone-500">
+            <h2 className="text-sm font-semibold text-white">Calendar sync (.ics)</h2>
+            <p className="text-xs text-zinc-400">
               Subscribe to your Dove habits in Google/Apple/Outlook Calendar, or import external
               calendar events so Dove flags conflicts.
             </p>
           </div>
         </div>
 
-        <div className="rounded-xl border border-stone-200 bg-stone-50/70 p-3.5 space-y-2.5">
-          <p className="text-xs font-semibold text-stone-700">Your Dove .ics subscription feed</p>
+        <div className="rounded-xl border border-white/[0.08] bg-white/[0.03] p-3.5 space-y-2.5">
+          <p className="text-xs font-semibold text-zinc-300">Your Dove .ics subscription feed</p>
           <div className="flex flex-col gap-2 sm:flex-row">
             <input className="input flex-1 text-xs font-mono" value={feedUrl} readOnly />
             <Button type="button" size="sm" variant="secondary" onClick={() => void copyFeedUrl()}>
@@ -521,8 +521,8 @@ export default function SettingsPage() {
             </div>
           </div>
 
-          <details className="text-xs text-stone-500">
-            <summary className="cursor-pointer font-medium text-stone-600 hover:text-stone-900">
+          <details className="text-xs text-zinc-400">
+            <summary className="cursor-pointer font-medium text-zinc-300 hover:text-white">
               Or paste raw .ics file content
             </summary>
             <textarea
@@ -534,8 +534,8 @@ export default function SettingsPage() {
           </details>
         </form>
 
-        <div className="border-t border-stone-100 pt-4 space-y-3">
-          <p className="text-xs font-semibold text-stone-700">
+        <div className="border-t border-white/[0.08] pt-4 space-y-3">
+          <p className="text-xs font-semibold text-zinc-300">
             Busy blocks (next 14 days: {busyBlocksQuery.data?.busyBlocks.length ?? 0})
           </p>
           <form onSubmit={addBusyBlock} className="space-y-2">
@@ -560,7 +560,7 @@ export default function SettingsPage() {
                 value={busyStart}
                 onChange={(e) => setBusyStart(e.target.value)}
               />
-              <span className="text-xs text-stone-400">to</span>
+              <span className="text-xs text-zinc-500">to</span>
               <input
                 type="time"
                 className="input w-36"
@@ -578,15 +578,15 @@ export default function SettingsPage() {
               {busyBlocksQuery.data.busyBlocks.map((b) => (
                 <li
                   key={b.id}
-                  className="flex items-center justify-between rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-xs"
+                  className="flex items-center justify-between rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-xs"
                 >
-                  <span className="truncate font-medium text-stone-800">
+                  <span className="truncate font-medium text-zinc-200">
                     {b.date} · {b.startTime}–{b.endTime} · {b.title}
                   </span>
                   <button
                     type="button"
                     onClick={() => void removeBusyBlock(b.id)}
-                    className="ml-2 text-stone-400 hover:text-red-600"
+                    className="ml-2 text-zinc-400 hover:text-red-400"
                     aria-label={`Remove ${b.title}`}
                   >
                     <Trash2 className="h-3.5 w-3.5" aria-hidden />
@@ -599,7 +599,7 @@ export default function SettingsPage() {
       </section>
 
       <section className="card p-4 sm:p-5">
-        <h2 className="mb-4 text-sm font-semibold text-stone-900">Password</h2>
+        <h2 className="mb-4 text-sm font-semibold text-white">Password</h2>
         <form onSubmit={changePassword} className="space-y-4">
           <div>
             <label className="label" htmlFor="current-password">
@@ -650,7 +650,7 @@ export default function SettingsPage() {
             </div>
           </div>
 
-          <p className="text-xs text-stone-500">
+          <p className="text-xs text-zinc-400">
             Changing your password signs you out on every device.
           </p>
 
@@ -666,10 +666,10 @@ export default function SettingsPage() {
 
       <section className="card flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
         <div>
-          <h2 className="text-sm font-semibold text-stone-900">Subscription plan</h2>
-          <p className="text-sm text-stone-500">
+          <h2 className="text-sm font-semibold text-white">Subscription plan</h2>
+          <p className="text-sm text-zinc-400">
             Current tier:{' '}
-            <span className="font-medium text-stone-800 capitalize">{user.subscriptionTier}</span>{' '}
+            <span className="font-medium text-white capitalize">{user.subscriptionTier}</span>{' '}
             {user.subscriptionTier === 'free'
               ? '($0/month · up to 5 active habits)'
               : user.subscriptionTier === 'plus'
@@ -684,8 +684,8 @@ export default function SettingsPage() {
 
       <section className="card flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
         <div>
-          <h2 className="text-sm font-semibold text-stone-900">Onboarding profile &amp; dreams</h2>
-          <p className="text-sm text-stone-500">
+          <h2 className="text-sm font-semibold text-white">Onboarding profile &amp; dreams</h2>
+          <p className="text-sm text-zinc-400">
             Update your background, skills, or spoken dream to refresh your Dove schedule.
           </p>
         </div>
@@ -695,12 +695,12 @@ export default function SettingsPage() {
       </section>
 
       <section className="card flex items-center gap-3 p-4 sm:p-5">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-stone-100 text-stone-700">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.05] text-zinc-200">
           <SlidersHorizontal className="h-5 w-5" aria-hidden />
         </span>
         <div className="min-w-0 flex-1">
-          <h2 className="text-sm font-semibold text-stone-900">Assistant Engine</h2>
-          <p className="text-sm text-stone-500">
+          <h2 className="text-sm font-semibold text-white">Assistant Engine</h2>
+          <p className="text-sm text-zinc-400">
             {ai.loading
               ? 'Checking…'
               : ai.error
@@ -714,8 +714,8 @@ export default function SettingsPage() {
 
       <section className="card flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
         <div>
-          <h2 className="text-sm font-semibold text-stone-900">API documentation</h2>
-          <p className="text-sm text-stone-500">Browse and try every endpoint.</p>
+          <h2 className="text-sm font-semibold text-white">API documentation</h2>
+          <p className="text-sm text-zinc-400">Browse and try every endpoint.</p>
         </div>
         <a href="/docs" target="_blank" rel="noreferrer" className="btn btn-secondary">
           Open docs

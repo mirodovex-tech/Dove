@@ -39,9 +39,9 @@ const DONE_COLOR = '#10b981';
 function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
     <div className="card px-3 py-3 text-center">
-      <p className="text-[11px] text-stone-500">{label}</p>
-      <p className="mt-0.5 text-lg font-semibold text-stone-900">{value}</p>
-      {hint && <p className="text-[11px] text-stone-400">{hint}</p>}
+      <p className="text-[11px] text-zinc-400">{label}</p>
+      <p className="mt-0.5 text-lg font-semibold text-white">{value}</p>
+      {hint && <p className="text-[11px] text-zinc-500">{hint}</p>}
     </div>
   );
 }
@@ -165,7 +165,7 @@ export default function HabitDetailPage() {
   if (habit.error || !habit.data) {
     return (
       <div className="space-y-4">
-        <Link to="/habits" className="inline-flex items-center gap-1 text-sm text-stone-500 hover:text-stone-900">
+        <Link to="/habits" className="inline-flex items-center gap-1 text-sm text-zinc-400 hover:text-white">
           <ChevronLeft className="h-4 w-4" aria-hidden />
           Habits
         </Link>
@@ -184,7 +184,7 @@ export default function HabitDetailPage() {
     <div className="space-y-6">
       <Link
         to="/habits"
-        className="inline-flex items-center gap-1 text-sm text-stone-500 hover:text-stone-900"
+        className="inline-flex items-center gap-1 text-sm text-zinc-400 hover:text-white"
       >
         <ChevronLeft className="h-4 w-4" aria-hidden />
         Habits
@@ -194,8 +194,8 @@ export default function HabitDetailPage() {
         <div className="flex min-w-0 items-start gap-4">
           <HabitIcon icon={data.icon} color={data.color} name={data.name} size="lg" />
           <div className="min-w-0">
-            <h1 className="text-2xl font-semibold tracking-tight text-stone-900">{data.name}</h1>
-            <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-stone-500">
+            <h1 className="text-2xl font-semibold tracking-tight text-white">{data.name}</h1>
+            <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-zinc-400">
               <span>{describeSchedule(data.schedule, user.weekStartsOn)}</span>
               {data.startTime && (
                 <span className="inline-flex items-center gap-1">
@@ -209,17 +209,17 @@ export default function HabitDetailPage() {
               )}
               {data.timeOfDay && <span className="capitalize">{data.timeOfDay}</span>}
               {data.energyLevel && (
-                <span className="chip bg-stone-100 text-stone-700 capitalize">
+                <span className="chip border border-white/10 bg-white/[0.05] text-zinc-200 capitalize">
                   {data.energyLevel} focus
                 </span>
               )}
               {data.targetValue && (
-                <span className="chip bg-indigo-50 text-indigo-700">
+                <span className="chip border border-indigo-500/25 bg-indigo-500/15 text-indigo-300">
                   Target: {data.targetValue} {data.targetUnit ?? ''}
                 </span>
               )}
               {data.minimumLabel && (
-                <span className="chip bg-amber-50 text-amber-800">
+                <span className="chip border border-amber-500/25 bg-amber-500/15 text-amber-300">
                   Min: {data.minimumLabel}
                 </span>
               )}
@@ -235,11 +235,11 @@ export default function HabitDetailPage() {
                 </span>
               )}
               {data.archived && (
-                <span className="chip bg-stone-100 text-stone-600">Archived</span>
+                <span className="chip border border-white/10 bg-white/[0.05] text-zinc-400">Archived</span>
               )}
             </p>
             {data.description && (
-              <p className="mt-2 max-w-prose text-sm text-stone-600">{data.description}</p>
+              <p className="mt-2 max-w-prose text-sm text-zinc-400">{data.description}</p>
             )}
           </div>
         </div>
@@ -263,7 +263,7 @@ export default function HabitDetailPage() {
             )}
           </Button>
           <Button variant="ghost" size="sm" onClick={() => setDeleteOpen(true)} aria-label="Delete habit">
-            <Trash2 className="h-4 w-4 text-red-600" aria-hidden />
+            <Trash2 className="h-4 w-4 text-red-400" aria-hidden />
           </Button>
         </div>
       </header>
@@ -281,8 +281,8 @@ export default function HabitDetailPage() {
 
       <section className="card p-4 sm:p-5">
         <div className="mb-4 flex items-baseline justify-between gap-2">
-          <h2 className="text-sm font-semibold text-stone-900">Last {WEEKS} weeks</h2>
-          <p className="text-xs text-stone-500">Tap a day to mark or unmark it</p>
+          <h2 className="text-sm font-semibold text-white">Last {WEEKS} weeks</h2>
+          <p className="text-xs text-zinc-400">Tap a day to mark or unmark it</p>
         </div>
 
         {checkins.error ? (
@@ -291,7 +291,7 @@ export default function HabitDetailPage() {
           <Skeleton className="h-44" />
         ) : (
           <div className="flex gap-2">
-            <div className="grid grid-rows-7 gap-1.5 pr-1 text-[11px] text-stone-400">
+            <div className="grid grid-rows-7 gap-1.5 pr-1 text-[11px] text-zinc-500">
               {orderedWeekdays(user.weekStartsOn).map((day) => (
                 <span key={day} className="flex h-6 items-center">
                   {WEEKDAYS[day]}
@@ -299,7 +299,7 @@ export default function HabitDetailPage() {
               ))}
             </div>
             <div className="min-w-0 flex-1">
-              <div className="mb-1 grid grid-cols-12 gap-1.5 text-[11px] text-stone-400">
+              <div className="mb-1 grid grid-cols-12 gap-1.5 text-[11px] text-zinc-500">
                 {weekLabels.map((label, index) => (
                   <span key={index} className="truncate">
                     {label}
@@ -328,14 +328,16 @@ export default function HabitDetailPage() {
                           : isFrozen
                             ? { backgroundColor: '#38bdf8' }
                             : isPartial
-                              ? { backgroundColor: '#a5b4fc' }
+                              ? { backgroundColor: '#818cf8' }
                               : undefined
                       }
                       className={cx(
-                        'h-6 rounded-md transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-900',
-                        done || isFrozen || isPartial ? 'hover:opacity-85' : 'bg-stone-100 hover:bg-stone-200',
-                        future && 'cursor-default opacity-40 hover:bg-stone-100',
-                        date === today && 'ring-2 ring-stone-900 ring-offset-1',
+                        'h-6 rounded-md transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white',
+                        done || isFrozen || isPartial
+                          ? 'hover:opacity-85'
+                          : 'bg-white/[0.06] hover:bg-white/[0.14]',
+                        future && 'cursor-default opacity-30 hover:bg-white/[0.06]',
+                        date === today && 'ring-2 ring-white ring-offset-1 ring-offset-[#0c0c10]',
                         pendingDate === date && 'opacity-50',
                       )}
                     />
@@ -348,40 +350,40 @@ export default function HabitDetailPage() {
       </section>
 
       <section className="card p-4 sm:p-5">
-        <h2 className="mb-3 text-sm font-semibold text-stone-900">Recent check-ins</h2>
+        <h2 className="mb-3 text-sm font-semibold text-white">Recent check-ins</h2>
         {recent.length === 0 ? (
-          <p className="text-sm text-stone-500">
+          <p className="text-sm text-zinc-400">
             No check-ins yet. Mark today done from the Today screen, or tap a square above.
           </p>
         ) : (
-          <ul className="divide-y divide-stone-100">
+          <ul className="divide-y divide-white/[0.06]">
             {recent.map((checkin) => (
               <li key={checkin.id} className="py-2.5 first:pt-0 last:pb-0">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="text-sm font-medium text-stone-900">
+                    <p className="text-sm font-medium text-white">
                       {formatRelativeDate(checkin.date, today)}{' '}
-                      <span className="font-normal text-stone-400">· {formatShortDate(checkin.date)}</span>
+                      <span className="font-normal text-zinc-500">· {formatShortDate(checkin.date)}</span>
                       {checkin.status === 'frozen' && (
-                        <span className="ml-2 rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-medium text-sky-700">
+                        <span className="ml-2 rounded-full border border-sky-500/25 bg-sky-500/15 px-2 py-0.5 text-[11px] font-medium text-sky-300">
                           Frozen
                         </span>
                       )}
                       {checkin.status === 'partial' && (
-                        <span className="ml-2 rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-medium text-indigo-700">
+                        <span className="ml-2 rounded-full border border-indigo-500/25 bg-indigo-500/15 px-2 py-0.5 text-[11px] font-medium text-indigo-300">
                           Partial{checkin.progressValue !== null ? ` (${checkin.progressValue})` : ''}
                         </span>
                       )}
                       {checkin.isMinimum && (
-                        <span className="ml-2 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700">
+                        <span className="ml-2 rounded-full border border-amber-500/25 bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-300">
                           Minimum
                         </span>
                       )}
                     </p>
                     {editingNote === checkin.date ? null : checkin.note ? (
-                      <p className="mt-0.5 text-sm text-stone-600">{checkin.note}</p>
+                      <p className="mt-0.5 text-sm text-zinc-300">{checkin.note}</p>
                     ) : (
-                      <p className="mt-0.5 text-sm text-stone-400">No note</p>
+                      <p className="mt-0.5 text-sm text-zinc-500">No note</p>
                     )}
                   </div>
                   {editingNote !== checkin.date && (
@@ -391,7 +393,7 @@ export default function HabitDetailPage() {
                         setEditingNote(checkin.date);
                         setNoteDraft(checkin.note ?? '');
                       }}
-                      className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-stone-500 hover:bg-stone-100 hover:text-stone-900"
+                      className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-zinc-400 hover:bg-white/[0.07] hover:text-white"
                     >
                       <NotebookPen className="h-3.5 w-3.5" aria-hidden />
                       {checkin.note ? 'Edit note' : 'Add note'}
@@ -447,8 +449,8 @@ export default function HabitDetailPage() {
       </Modal>
 
       <Modal open={deleteOpen} onClose={() => setDeleteOpen(false)} title="Delete this habit?">
-        <p className="text-sm text-stone-600">
-          This permanently removes <strong className="font-medium text-stone-900">{data.name}</strong>{' '}
+        <p className="text-sm text-zinc-400">
+          This permanently removes <strong className="font-medium text-white">{data.name}</strong>{' '}
           and all {stats.totalCheckins} of its check-ins. Archive it instead if you want to keep the
           history.
         </p>

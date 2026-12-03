@@ -2,19 +2,22 @@
 
 @layer base {
   html {
+    color-scheme: dark;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
   }
 
   body {
-    @apply bg-stone-50 text-stone-900;
+    background-color: #050507;
+    color: #f4f4f5;
     font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue",
       Arial, "Noto Sans", sans-serif;
   }
 
   ::selection {
-    @apply bg-stone-900 text-white;
+    background-color: rgba(56, 189, 248, 0.28);
+    color: #ffffff;
   }
 }
 
@@ -23,56 +26,69 @@
     transform: translateY(0px) rotate(0deg);
   }
   50% {
-    transform: translateY(-5px) rotate(1deg);
+    transform: translateY(-4px) rotate(0.8deg);
   }
 }
 
 @keyframes dove-aura {
   0%, 100% {
-    opacity: 0.55;
-    transform: scale(0.96);
+    opacity: 0.45;
+    transform: scale(0.95);
   }
   50% {
-    opacity: 0.9;
+    opacity: 0.8;
     transform: scale(1.06);
+  }
+}
+
+@keyframes dove-orbit-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
   }
 }
 
 @layer components {
   .card {
-    @apply rounded-2xl border border-stone-200/90 bg-white shadow-[0_1px_2px_rgba(28,25,23,0.05)];
+    @apply rounded-2xl border border-white/[0.08] bg-[#0c0c10]
+      shadow-[0_1px_0_rgba(255,255,255,0.03),0_12px_32px_-16px_rgba(0,0,0,0.85)];
   }
 
   .input {
-    @apply w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-stone-900
-      placeholder:text-stone-400 focus:border-stone-900 focus:outline-none focus:ring-3
-      focus:ring-stone-900/10 disabled:bg-stone-100 disabled:text-stone-500;
+    @apply w-full rounded-xl border border-white/[0.12] bg-[#08080b] px-3.5 py-2.5 text-sm
+      text-zinc-100 placeholder:text-zinc-500 transition
+      focus:border-zinc-400 focus:outline-none focus:ring-3 focus:ring-white/10
+      disabled:bg-white/[0.04] disabled:text-zinc-500;
   }
 
   .label {
-    @apply mb-1.5 block text-sm font-medium text-stone-700;
+    @apply mb-1.5 block text-sm font-medium text-zinc-300;
   }
 
   .btn {
     @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium
-      transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-900
-      focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
+      transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-300
+      focus-visible:ring-offset-2 focus-visible:ring-offset-[#050507]
+      disabled:cursor-not-allowed disabled:opacity-45;
   }
 
   .btn-primary {
-    @apply bg-stone-900 text-white hover:bg-stone-800;
+    @apply bg-white text-zinc-950 hover:bg-zinc-200 shadow-[0_1px_2px_rgba(0,0,0,0.5)];
   }
 
   .btn-secondary {
-    @apply border border-stone-300 bg-white text-stone-700 hover:bg-stone-50;
+    @apply border border-white/[0.12] bg-white/[0.04] text-zinc-200
+      hover:border-white/[0.22] hover:bg-white/[0.08];
   }
 
   .btn-ghost {
-    @apply text-stone-600 hover:bg-stone-100 hover:text-stone-900;
+    @apply text-zinc-400 hover:bg-white/[0.06] hover:text-zinc-100;
   }
 
   .btn-danger {
-    @apply bg-red-600 text-white hover:bg-red-700;
+    @apply bg-red-600 text-white hover:bg-red-500;
   }
 
   .btn-sm {
@@ -83,17 +99,28 @@
     @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium;
   }
 
-  /* 3D Glossy Dove Bubble Sphere */
+  /* Obsidian Glass 3D Dove AI Orb */
   .dove-orb-stage {
-    perspective: 800px;
+    perspective: 900px;
   }
 
   .dove-orb-float {
-    animation: dove-float 4.8s ease-in-out infinite;
+    animation: dove-float 5.2s ease-in-out infinite;
   }
 
   .dove-orb-aura {
-    animation: dove-aura 4.8s ease-in-out infinite;
+    animation: dove-aura 5.2s ease-in-out infinite;
+  }
+
+  .dove-orb-orbit {
+    position: absolute;
+    inset: -3px;
+    border-radius: 9999px;
+    border: 1px solid transparent;
+    border-top-color: rgba(125, 211, 252, 0.72);
+    border-right-color: rgba(167, 139, 250, 0.35);
+    animation: dove-orbit-spin 8s linear infinite;
+    pointer-events: none;
   }
 
   .dove-orb-3d {
@@ -102,19 +129,19 @@
     transform-style: preserve-3d;
     transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 280ms ease;
     box-shadow:
-      0 18px 34px -10px rgba(15, 23, 42, 0.42),
-      0 6px 14px -4px rgba(14, 165, 233, 0.32),
-      inset 0 -12px 22px rgba(15, 23, 42, 0.48),
-      inset 0 6px 14px rgba(255, 255, 255, 0.65);
+      0 20px 44px -10px rgba(0, 0, 0, 0.9),
+      0 0 28px -4px rgba(56, 189, 248, 0.38),
+      inset 0 -14px 24px rgba(0, 0, 0, 0.78),
+      inset 0 4px 14px rgba(255, 255, 255, 0.36);
   }
 
   .dove-orb-3d:hover {
-    transform: translateY(-2px) rotateX(6deg) rotateY(-6deg) scale(1.04);
+    transform: translateY(-2px) rotateX(6deg) rotateY(-6deg) scale(1.045);
     box-shadow:
-      0 24px 40px -10px rgba(15, 23, 42, 0.46),
-      0 10px 22px -4px rgba(14, 165, 233, 0.42),
-      inset 0 -12px 22px rgba(15, 23, 42, 0.44),
-      inset 0 7px 16px rgba(255, 255, 255, 0.78);
+      0 24px 52px -10px rgba(0, 0, 0, 0.95),
+      0 0 36px -2px rgba(56, 189, 248, 0.55),
+      inset 0 -14px 24px rgba(0, 0, 0, 0.72),
+      inset 0 6px 16px rgba(255, 255, 255, 0.48);
   }
 
   .dove-orb-3d:active {
@@ -123,27 +150,27 @@
 
   .dove-orb-encouraging {
     background:
-      radial-gradient(circle at 30% 24%, rgba(255, 255, 255, 0.92) 0%, rgba(224, 242, 254, 0.68) 18%, rgba(56, 189, 248, 0.75) 45%, rgba(79, 70, 229, 0.88) 78%, rgba(30, 27, 75, 0.98) 100%);
+      radial-gradient(circle at 28% 22%, rgba(224, 242, 254, 0.52) 0%, rgba(56, 189, 248, 0.34) 24%, rgba(30, 58, 138, 0.55) 56%, #070912 88%, #030408 100%);
   }
 
   .dove-orb-focused {
     background:
-      radial-gradient(circle at 30% 24%, rgba(255, 255, 255, 0.92) 0%, rgba(224, 231, 255, 0.72) 18%, rgba(99, 102, 241, 0.82) 48%, rgba(67, 56, 202, 0.92) 78%, rgba(15, 23, 42, 0.98) 100%);
+      radial-gradient(circle at 28% 22%, rgba(224, 231, 255, 0.5) 0%, rgba(129, 140, 248, 0.38) 25%, rgba(67, 56, 202, 0.58) 58%, #070812 88%, #030408 100%);
   }
 
   .dove-orb-celebratory {
     background:
-      radial-gradient(circle at 30% 24%, rgba(255, 255, 255, 0.94) 0%, rgba(209, 250, 229, 0.75) 18%, rgba(16, 185, 129, 0.8) 46%, rgba(14, 116, 144, 0.92) 78%, rgba(6, 78, 59, 0.98) 100%);
+      radial-gradient(circle at 28% 22%, rgba(209, 250, 229, 0.52) 0%, rgba(16, 185, 129, 0.38) 25%, rgba(15, 118, 110, 0.58) 58%, #06100e 88%, #030606 100%);
   }
 
   .dove-orb-specular {
     position: absolute;
-    top: 10%;
+    top: 9%;
     left: 16%;
     width: 44%;
-    height: 26%;
+    height: 24%;
     border-radius: 9999px;
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0.08) 100%);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.78) 0%, rgba(255, 255, 255, 0.04) 100%);
     transform: rotate(-22deg);
     filter: blur(0.6px);
     pointer-events: none;
@@ -151,10 +178,10 @@
 
   .dove-orb-rim {
     position: absolute;
-    inset: 3px;
+    inset: 2px;
     border-radius: 9999px;
-    border: 1px solid rgba(255, 255, 255, 0.38);
-    mask-image: linear-gradient(160deg, rgba(0, 0, 0, 0.9) 0%, transparent 55%, rgba(0, 0, 0, 0.4) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    mask-image: linear-gradient(155deg, rgba(0, 0, 0, 0.95) 0%, transparent 55%, rgba(0, 0, 0, 0.35) 100%);
     pointer-events: none;
   }
 
@@ -174,7 +201,7 @@
     height: 8px;
     position: absolute;
     border-radius: 50%;
-    background-color: #000;
+    background-color: #f4f4f5;
     left: 15%;
     transform-origin: 50%;
     animation: uiverse-typing-circle7124 0.5s alternate infinite ease;
@@ -195,7 +222,7 @@
     width: 5px;
     height: 4px;
     border-radius: 50%;
-    background-color: rgba(0, 0, 0, 0.2);
+    background-color: rgba(255, 255, 255, 0.16);
     position: absolute;
     top: 30px;
     transform-origin: 50%;

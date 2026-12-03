@@ -204,14 +204,14 @@ export default function ChatPage() {
         {entries.length === 0 && !sending && (
           <div className="card p-5">
             <div className="flex items-center gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-stone-900 text-white">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-white/[0.08] text-sky-400">
                 <Feather className="h-5 w-5" aria-hidden />
               </span>
               <div>
-                <p className="font-semibold text-stone-900">
+                <p className="font-semibold text-white">
                   Hi {user.name.trim().split(/\s+/)[0]}, I&apos;m Dove
                 </p>
-                <p className="text-sm text-stone-500">
+                <p className="text-sm text-zinc-400">
                   Start with a New Year roadmap, review your habits, learn a skill, or test a
                   business pitch.
                 </p>
@@ -224,7 +224,7 @@ export default function ChatPage() {
                   type="button"
                   disabled={!aiReady}
                   onClick={() => void send(starter.message, starter.intent)}
-                  className="rounded-full border border-stone-300 bg-white px-3.5 py-1.5 text-left text-sm text-stone-700 transition hover:border-stone-400 hover:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="rounded-full border border-white/15 bg-white/[0.04] px-3.5 py-1.5 text-left text-sm text-zinc-200 transition hover:border-white/30 hover:bg-white/[0.08] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {starter.label}
                 </button>
@@ -237,7 +237,7 @@ export default function ChatPage() {
           if (entry.role === 'user') {
             return (
               <div key={index} className="flex justify-end">
-                <div className="max-w-[85%] rounded-2xl bg-stone-900 px-4 py-2.5 text-sm whitespace-pre-wrap text-white">
+                <div className="max-w-[85%] rounded-2xl border border-white/15 bg-white px-4 py-2.5 text-sm whitespace-pre-wrap text-zinc-950 font-medium">
                   {entry.content}
                 </div>
               </div>
@@ -262,10 +262,10 @@ export default function ChatPage() {
                   {changedActions.map((action, actionIndex) => (
                     <li
                       key={actionIndex}
-                      className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900"
+                      className="flex items-start gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-200"
                     >
                       <Check
-                        className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600"
+                        className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400"
                         strokeWidth={3}
                         aria-hidden
                       />
@@ -279,8 +279,8 @@ export default function ChatPage() {
         })}
 
         {sending && (
-          <div className="flex items-center gap-2 text-sm text-stone-500" role="status">
-            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-stone-900 text-white">
+          <div className="flex items-center gap-2 text-sm text-zinc-400" role="status">
+            <span className="flex h-7 w-7 items-center justify-center rounded-full border border-white/15 bg-white/[0.08] text-sky-400">
               <Feather className="h-3.5 w-3.5" aria-hidden />
             </span>
             Dove is thinking…
@@ -292,16 +292,16 @@ export default function ChatPage() {
 
       <ErrorAlert error={error} />
 
-      <div className="sticky bottom-16 z-10 -mx-1 space-y-2 bg-stone-50/95 px-1 pt-2 pb-2 backdrop-blur md:bottom-0 md:pb-4">
+      <div className="sticky bottom-16 z-10 -mx-1 space-y-2 bg-[#050507]/95 px-1 pt-2 pb-2 backdrop-blur md:bottom-0 md:pb-4">
         {attachedFile && (
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs text-stone-700 shadow-sm">
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#0c0c10] px-3 py-2 text-xs text-zinc-200 shadow-sm">
             <span className="truncate">
               Attached product file: <strong>{attachedFile.name}</strong>
             </span>
             <button
               type="button"
               onClick={() => setAttachedFile(null)}
-              className="rounded p-0.5 text-stone-400 hover:bg-stone-100 hover:text-stone-700"
+              className="rounded p-0.5 text-zinc-400 hover:bg-white/[0.08] hover:text-white"
               aria-label="Remove attached file"
             >
               <X className="h-4 w-4" aria-hidden />

@@ -22,22 +22,43 @@ const TIER_LABEL = {
   business: 'Business',
 } as const;
 
-export function Logo({ className = 'h-7 w-7' }: { className?: string }) {
-  const gradId = useId();
+export function Logo({ className = 'h-8 w-8' }: { className?: string }) {
+  const uid = useId();
+  const bgId = `${uid}-bg`;
+  const wingId = `${uid}-wing`;
   return (
     <svg viewBox="0 0 32 32" className={className} aria-hidden>
       <defs>
-        <radialGradient id={gradId} cx="32%" cy="28%" r="72%">
-          <stop offset="0%" stopColor="#e0f2fe" />
-          <stop offset="45%" stopColor="#38bdf8" />
-          <stop offset="100%" stopColor="#1e1b4b" />
-        </radialGradient>
+        <linearGradient id={bgId} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#1b1b22" />
+          <stop offset="100%" stopColor="#070709" />
+        </linearGradient>
+        <linearGradient id={wingId} x1="0.1" y1="1" x2="0.95" y2="0.05">
+          <stop offset="0%" stopColor="#38bdf8" />
+          <stop offset="55%" stopColor="#bae6fd" />
+          <stop offset="100%" stopColor="#ffffff" />
+        </linearGradient>
       </defs>
-      <circle cx="16" cy="16" r="15" fill={`url(#${gradId})`} />
+      <rect
+        x="1"
+        y="1"
+        width="30"
+        height="30"
+        rx="8.5"
+        fill={`url(#${bgId})`}
+        stroke="rgba(255,255,255,0.16)"
+        strokeWidth="1"
+      />
+      {/* Primary ascending Dove wing */}
       <path
-        d="M9.5 21.5c3.5-5.8 8-10 13-11.2-1 5-4.8 9.2-10 10.6l-3 .6z"
-        fill="#fff"
-        fillOpacity="0.96"
+        d="M7.5 22.6C10.5 14.5 16.5 9.2 24.5 7.5C23 13.8 18.6 19.2 12.2 21.4L7.5 22.6Z"
+        fill={`url(#${wingId})`}
+      />
+      {/* Secondary trailing feather */}
+      <path
+        d="M12.2 22.4C16.4 20.8 20.4 17.6 23.4 13.6C22.2 18.8 18.6 22.7 13.6 23.7L12.2 22.4Z"
+        fill="#ffffff"
+        fillOpacity="0.45"
       />
     </svg>
   );
@@ -59,12 +80,17 @@ export default function Layout() {
   const tierLabel = TIER_LABEL[user.subscriptionTier] ?? 'Free';
 
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen bg-[#050507] text-zinc-100">
       {/* Sidebar, on wide screens */}
-      <aside className="fixed inset-y-0 left-0 z-20 hidden w-64 flex-col border-r border-stone-200 bg-white md:flex">
-        <Link to="/" className="flex h-16 items-center gap-2.5 px-6">
+      <aside className="fixed inset-y-0 left-0 z-20 hidden w-64 flex-col border-r border-white/[0.08] bg-[#08080b] md:flex">
+        <Link to="/" className="flex h-16 items-center gap-3 px-6">
           <Logo />
-          <span className="text-base font-semibold tracking-tight text-stone-900">Dove</span>
+          <div className="flex items-baseline gap-2">
+            <span className="text-base font-semibold tracking-tight text-white">Dove</span>
+            <span className="text-[10px] font-medium tracking-widest text-zinc-500 uppercase">
+              Studio
+            </span>
+          </div>
         </Link>
 
         <div className="px-4">
@@ -84,15 +110,15 @@ export default function Layout() {
                 cx(
                   'flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition',
                   isActive
-                    ? 'bg-stone-100 text-stone-900'
-                    : 'text-stone-600 hover:bg-stone-50 hover:text-stone-900',
+                    ? 'bg-white/[0.08] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]'
+                    : 'text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100',
                 )
               }
             >
-              <item.icon className="h-5 w-5" aria-hidden />
+              <item.icon className="h-4 w-4" aria-hidden />
               <span className="flex-1">{item.label}</span>
               {item.to === '/plans' && (
-                <span className="rounded-full bg-stone-100 px-2 py-0.5 text-[11px] font-semibold text-stone-700">
+                <span className="rounded-full border border-white/10 bg-white/[0.06] px-2 py-0.5 text-[11px] font-medium text-zinc-300">
                   {tierLabel}
                 </span>
               )}
@@ -100,31 +126,31 @@ export default function Layout() {
           ))}
         </nav>
 
-        <div className="border-t border-stone-200 p-4">
+        <div className="border-t border-white/[0.08] p-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-stone-900 text-xs font-semibold text-white">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/[0.08] text-xs font-semibold text-white">
               {initials(user.name)}
             </div>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium text-stone-900">{user.name}</p>
-              <p className="truncate text-xs text-stone-500">{user.email}</p>
+              <p className="truncate text-sm font-medium text-zinc-100">{user.name}</p>
+              <p className="truncate text-xs text-zinc-500">{user.email}</p>
             </div>
           </div>
         </div>
       </aside>
 
       {/* Top bar, on small screens */}
-      <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-stone-200 bg-white/90 px-4 backdrop-blur md:hidden">
-        <Link to="/" className="flex items-center gap-2">
-          <Logo className="h-6 w-6" />
-          <span className="text-sm font-semibold text-stone-900">Dove</span>
+      <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-white/[0.08] bg-[#08080b]/90 px-4 backdrop-blur md:hidden">
+        <Link to="/" className="flex items-center gap-2.5">
+          <Logo className="h-7 w-7" />
+          <span className="text-sm font-semibold text-white">Dove</span>
         </Link>
         <div className="flex items-center gap-2">
           <Link
             to="/plans"
-            className="inline-flex items-center gap-1 rounded-full border border-stone-200 bg-stone-50 px-2.5 py-1 text-xs font-medium text-stone-700"
+            className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.05] px-2.5 py-1 text-xs font-medium text-zinc-200"
           >
-            <Crown className="h-3 w-3 text-amber-500" aria-hidden />
+            <Crown className="h-3 w-3 text-amber-400" aria-hidden />
             {tierLabel}
           </Link>
           <Link to="/habits/new" className="btn btn-primary btn-sm">
@@ -144,7 +170,7 @@ export default function Layout() {
       <FloatingDoveWidget />
 
       {/* Bottom navigation, on small screens */}
-      <nav className="fixed inset-x-0 bottom-0 z-20 flex border-t border-stone-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-20 flex border-t border-white/[0.08] bg-[#08080b]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
         {MOBILE_NAV.map((item) => (
           <NavLink
             key={item.to}
@@ -153,7 +179,7 @@ export default function Layout() {
             className={({ isActive }) =>
               cx(
                 'flex flex-1 flex-col items-center gap-1 py-2 text-[11px] font-medium transition',
-                isActive ? 'text-stone-900' : 'text-stone-400 hover:text-stone-600',
+                isActive ? 'text-white' : 'text-zinc-500 hover:text-zinc-300',
               )
             }
           >

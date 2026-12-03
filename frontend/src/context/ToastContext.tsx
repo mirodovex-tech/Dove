@@ -13,9 +13,9 @@ type ToastValue = {
 const ToastContext = createContext<ToastValue | null>(null);
 
 const TONE_STYLES: Record<ToastTone, string> = {
-  success: 'border-emerald-200 bg-white text-stone-800',
-  error: 'border-red-200 bg-white text-stone-800',
-  info: 'border-stone-200 bg-white text-stone-800',
+  success: 'border-emerald-500/30 bg-[#0e1412] text-zinc-100',
+  error: 'border-red-500/30 bg-[#160d0e] text-zinc-100',
+  info: 'border-white/15 bg-[#111116] text-zinc-100',
 };
 
 const TONE_ICONS: Record<ToastTone, typeof Info> = {
@@ -25,9 +25,9 @@ const TONE_ICONS: Record<ToastTone, typeof Info> = {
 };
 
 const TONE_ICON_STYLES: Record<ToastTone, string> = {
-  success: 'text-emerald-600',
-  error: 'text-red-600',
-  info: 'text-stone-500',
+  success: 'text-emerald-400',
+  error: 'text-red-400',
+  info: 'text-sky-400',
 };
 
 export function ToastProvider({ children }: { children: ReactNode }) {
@@ -62,7 +62,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               key={toast.id}
               role={toast.tone === 'error' ? 'alert' : 'status'}
               className={cx(
-                'pointer-events-auto flex w-full max-w-sm items-start gap-2.5 rounded-xl border px-3.5 py-3 text-sm shadow-lg',
+                'pointer-events-auto flex w-full max-w-sm items-start gap-2.5 rounded-xl border px-3.5 py-3 text-sm shadow-2xl backdrop-blur',
                 TONE_STYLES[toast.tone],
               )}
             >
@@ -71,7 +71,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               <button
                 type="button"
                 onClick={() => dismiss(toast.id)}
-                className="rounded-md p-0.5 text-stone-400 hover:text-stone-700"
+                className="rounded-md p-0.5 text-zinc-400 hover:text-white"
                 aria-label="Dismiss"
               >
                 <X className="h-4 w-4" />

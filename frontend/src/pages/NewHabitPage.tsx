@@ -50,7 +50,7 @@ function ProposalList({
         {items.map((item) => (
           <li
             key={item.key}
-            className="flex items-start gap-3 rounded-2xl border border-stone-200 bg-stone-50/60 p-3.5"
+            className="flex items-start gap-3 rounded-2xl border border-white/[0.08] bg-white/[0.03] p-3.5"
           >
             <HabitIcon
               icon={item.proposal.icon}
@@ -58,21 +58,21 @@ function ProposalList({
               name={item.proposal.name}
             />
             <div className="min-w-0 flex-1">
-              <p className="font-medium text-stone-900">{item.proposal.name}</p>
-              <p className="text-xs text-stone-500">
+              <p className="font-medium text-white">{item.proposal.name}</p>
+              <p className="text-xs text-zinc-400">
                 {describeSchedule(item.proposal.schedule, weekStartsOn)}
               </p>
               {item.proposal.description && (
-                <p className="mt-1 text-sm text-stone-600">{item.proposal.description}</p>
+                <p className="mt-1 text-sm text-zinc-300">{item.proposal.description}</p>
               )}
               {item.proposal.reason && (
-                <p className="mt-1 text-sm text-stone-500 italic">“{item.proposal.reason}”</p>
+                <p className="mt-1 text-sm text-zinc-400 italic">“{item.proposal.reason}”</p>
               )}
             </div>
             {item.habitId ? (
               <Link
                 to={`/habits/${item.habitId}`}
-                className="chip shrink-0 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                className="chip shrink-0 border border-emerald-500/25 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25"
               >
                 <Check className="h-3.5 w-3.5" strokeWidth={3} aria-hidden />
                 Added
@@ -242,7 +242,7 @@ export default function NewHabitPage() {
     <div className="space-y-6">
       <Link
         to="/habits"
-        className="inline-flex items-center gap-1 text-sm text-stone-500 hover:text-stone-900"
+        className="inline-flex items-center gap-1 text-sm text-zinc-400 hover:text-white"
       >
         <ChevronLeft className="h-4 w-4" aria-hidden />
         Habits
@@ -273,12 +273,12 @@ export default function NewHabitPage() {
 
       <section className="card p-4 sm:p-5">
         <div className="flex items-start gap-3">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-stone-100 text-stone-700">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.05] text-zinc-200">
             <PenLine className="h-5 w-5" aria-hidden />
           </span>
           <div>
-            <h2 className="text-sm font-semibold text-stone-900">Describe it in your own words</h2>
-            <p className="mt-0.5 text-sm text-stone-500">
+            <h2 className="text-sm font-semibold text-white">Describe it in your own words</h2>
+            <p className="mt-0.5 text-sm text-zinc-400">
               Write one or more habits the way you would say them and Dove structures the schedule
               automatically. Nothing is saved until you add it.
             </p>
@@ -309,20 +309,20 @@ export default function NewHabitPage() {
           />
         )}
         {notes && (
-          <p className="mt-3 text-sm text-stone-600">
-            <span className="font-medium">Note from the assistant:</span> {notes}
+          <p className="mt-3 text-sm text-zinc-400">
+            <span className="font-medium text-zinc-200">Note from the assistant:</span> {notes}
           </p>
         )}
       </section>
 
       <section className="card p-4 sm:p-5">
         <div className="flex items-start gap-3">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-stone-100 text-stone-700">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.05] text-zinc-200">
             <Target className="h-5 w-5" aria-hidden />
           </span>
           <div>
-            <h2 className="text-sm font-semibold text-stone-900">Get ideas for a goal</h2>
-            <p className="mt-0.5 text-sm text-stone-500">
+            <h2 className="text-sm font-semibold text-white">Get ideas for a goal</h2>
+            <p className="mt-0.5 text-sm text-zinc-400">
               Enter a goal to receive a structured set of practical daily habits.
             </p>
           </div>
@@ -369,7 +369,7 @@ export default function NewHabitPage() {
       <ErrorAlert error={aiError} />
 
       <section className="card p-4 sm:p-5">
-        <h2 className="mb-4 text-sm font-semibold text-stone-900">Build it yourself</h2>
+        <h2 className="mb-4 text-sm font-semibold text-white">Build it yourself</h2>
         <HabitForm
           initial={toFormValues()}
           submitLabel="Create habit"
