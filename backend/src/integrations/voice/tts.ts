@@ -1,6 +1,7 @@
 import { AppError } from '../../lib/errors.js';
 
 export type TtsProvider =
+  | 'voicebox'
   | 'groq'
   | 'gemini'
   | 'openai'
@@ -18,6 +19,7 @@ export type TtsVoiceOption = {
 export type TtsConfig = {
   provider: TtsProvider | null;
   apiKey?: string;
+  baseUrl?: string;
   voice?: string;
   model?: string;
 };
@@ -37,6 +39,7 @@ export type TtsSynthesisResult = {
 };
 
 export const PROVIDER_LABELS: Record<TtsProvider, string> = {
+  voicebox: 'Voicebox (Open Source)',
   groq: 'Groq Orpheus',
   gemini: 'Google Gemini TTS',
   openai: 'OpenAI Neural TTS',
@@ -46,6 +49,13 @@ export const PROVIDER_LABELS: Record<TtsProvider, string> = {
 };
 
 export const PROVIDER_VOICES: Record<TtsProvider, TtsVoiceOption[]> = {
+  voicebox: [
+    { id: 'kokoro:af_heart', label: 'Kokoro Heart (Warm & expressive)' },
+    { id: 'kokoro:af_bella', label: 'Kokoro Bella (Friendly & natural)' },
+    { id: 'kokoro:bf_emma', label: 'Kokoro Emma (British & clear)' },
+    { id: 'kokoro:am_adam', label: 'Kokoro Adam (Upbeat coach)' },
+    { id: 'default', label: 'Voicebox Default Profile' },
+  ],
   groq: [
     { id: 'autumn', label: 'Autumn (Warm & expressive)' },
     { id: 'diana', label: 'Diana (Bright & clear)' },
@@ -228,24 +238,149 @@ async function readUpstreamError(res: Response, provider: TtsProvider): Promise<
 
 export type TtsFetch = typeof fetch;
 
+export function isTtsConfigured(ttsConfig: TtsConfig): boolean {
+  if (!ttsConfig.provider) return false;
+  if (ttsConfig.provider === 'voicebox') return Boolean(ttsConfig.baseUrl);
+  return Boolean(ttsConfig.apiKey);
+}
+
+/**
+ * Fetches live voice profiles and preset voices from a running Voicebox server,
+ * falling back to built-in Kokoro presets if unreachable.
+ */
+export async function fetchVoiceboxVoices(
+  ttsConfig: TtsConfig,
+  fetchFn: TtsFetch = fetch,
+): Promise<TtsVoiceOption[]> {
+  const baseUrl = (ttsConfig.baseUrl || 'http://127.0.0.1:17493').replace(/\/+$/, '');
+  const headers: Record<string, string> = {};
+  if (ttsConfig.apiKey) headers.Authorization = `Bearer ${ttsConfig.apiKey}`;
+
+  try {
+    const res = await fetchFn(`${baseUrl}/v1/audio/voices`, {
+      headers,
+      signal: AbortSignal.timeout(2500),
+    });
+    if (res.ok) {
+      const data = (await res.json()) as
+        | Array<{ id?: string; name?: string; language?: string }>
+        | { voices?: Array<{ id?: string; name?: string; language?: string }> };
+      const list = Array.isArray(data) ? data : (data.voices ?? []);
+      const mapped = list
+        .filter((v) => v.id || v.name)
+        .map((v) => ({
+          id: String(v.id ?? v.name),
+          label: v.name && v.id && v.name !== v.id ? `${v.name} (${v.id})` : String(v.name ?? v.id),
+        }));
+      if (mapped.length > 0) return mapped;
+    }
+  } catch {
+    // Try /profiles fallback below
+  }
+
+  try {
+    const res = await fetchFn(`${baseUrl}/profiles`, {
+      headers,
+      signal: AbortSignal.timeout(2500),
+    });
+    if (res.ok) {
+      const profiles = (await res.json()) as Array<{ id?: string; name?: string; language?: string }>;
+      if (Array.isArray(profiles) && profiles.length > 0) {
+        const mapped = profiles
+          .filter((p) => p.id)
+          .map((p) => ({
+            id: String(p.id),
+            label: p.name ? `${p.name}${p.language ? ` (${p.language})` : ''}` : String(p.id),
+          }));
+        return [...mapped, ...PROVIDER_VOICES.voicebox];
+      }
+    }
+  } catch {
+    // Ignore when Voicebox is offline
+  }
+
+  return PROVIDER_VOICES.voicebox;
+}
+
 export async function synthesizeSpeech(
   ttsConfig: TtsConfig,
   input: TtsSynthesisInput,
   fetchFn: TtsFetch = fetch,
 ): Promise<TtsSynthesisResult> {
-  if (!ttsConfig.provider || !ttsConfig.apiKey) {
+  if (!isTtsConfigured(ttsConfig) || !ttsConfig.provider) {
     throw new AppError(
       503,
       'VOICE_NOT_CONFIGURED',
-      'No neural voice API key is configured on the server.',
+      'No neural voice provider is configured on the server.',
     );
   }
 
   const provider = ttsConfig.provider;
-  const apiKey = ttsConfig.apiKey;
+  const apiKey = ttsConfig.apiKey ?? '';
   const mood: TtsMood = input.mood ?? 'encouraging';
   const rate = Math.max(0.75, Math.min(1.5, input.rate ?? 1));
   const voice = defaultVoiceForProvider(provider, input.voice ?? ttsConfig.voice);
+
+  if (provider === 'voicebox') {
+    const baseUrl = (ttsConfig.baseUrl || 'http://127.0.0.1:17493').replace(/\/+$/, '');
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
+    };
+    const instructions = openaiInstructionsForMood(mood);
+
+    // Prefer Voicebox OpenAI-compatible /v1/audio/speech endpoint
+    const speechRes = await fetchFn(`${baseUrl}/v1/audio/speech`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        model: ttsConfig.model || 'tts-1',
+        voice: voice === 'default' ? undefined : voice,
+        input: input.text,
+        speed: rate,
+        instructions,
+        response_format: 'wav',
+      }),
+      signal: AbortSignal.timeout(30_000),
+    });
+
+    if (speechRes.ok) {
+      const ct = (speechRes.headers.get('content-type') ?? '').toLowerCase();
+      return {
+        audio: Buffer.from(await speechRes.arrayBuffer()),
+        contentType: ct.includes('mpeg') || ct.includes('mp3') ? 'audio/mpeg' : 'audio/wav',
+        provider,
+        voice,
+      };
+    }
+
+    // Fallback to classic /generate endpoint if running an older Voicebox server
+    if (speechRes.status === 404) {
+      const genRes = await fetchFn(`${baseUrl}/generate`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          text: input.text,
+          ...(voice !== 'default' ? { profile_id: voice } : {}),
+          ...(ttsConfig.model ? { engine: ttsConfig.model } : {}),
+          instruct: instructions,
+          language: 'en',
+        }),
+        signal: AbortSignal.timeout(30_000),
+      });
+      if (!genRes.ok) {
+        throw new AppError(502, 'VOICE_UPSTREAM_ERROR', await readUpstreamError(genRes, provider));
+      }
+      return {
+        audio: Buffer.from(await genRes.arrayBuffer()),
+        contentType: 'audio/wav',
+        provider,
+        voice,
+      };
+    }
+
+    throw new AppError(502, 'VOICE_UPSTREAM_ERROR', await readUpstreamError(speechRes, provider));
+  }
 
   if (provider === 'groq') {
     const prefix = groqMoodPrefix(mood);

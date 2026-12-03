@@ -141,13 +141,15 @@ const envSchema = z.object({
   YOUTUBE_API_KEY: z.string().min(1).optional(),
 
   // Optional Neural Text-to-Speech (Dove Voice).
-  // Set TTS_PROVIDER + TTS_API_KEY, or any provider-specific key below.
+  // Set TTS_PROVIDER + TTS_API_KEY, VOICEBOX_URL, or any provider-specific key below.
   TTS_PROVIDER: z
-    .enum(['auto', 'groq', 'gemini', 'openai', 'elevenlabs', 'cartesia', 'speechma'])
+    .enum(['auto', 'voicebox', 'groq', 'gemini', 'openai', 'elevenlabs', 'cartesia', 'speechma'])
     .default('auto'),
   TTS_API_KEY: z.string().min(1).optional(),
   TTS_VOICE: z.string().min(1).optional(),
   TTS_MODEL: z.string().min(1).optional(),
+  VOICEBOX_URL: z.string().url().optional(),
+  VOICEBOX_API_KEY: z.string().min(1).optional(),
   GROQ_TTS_API_KEY: z.string().min(1).optional(),
   GEMINI_TTS_API_KEY: z.string().min(1).optional(),
   OPENAI_TTS_API_KEY: z.string().min(1).optional(),
@@ -187,8 +189,9 @@ export type Config = {
     youtubeApiKey?: string;
   };
   tts: {
-    provider: 'groq' | 'gemini' | 'openai' | 'elevenlabs' | 'cartesia' | 'speechma' | null;
+    provider: 'voicebox' | 'groq' | 'gemini' | 'openai' | 'elevenlabs' | 'cartesia' | 'speechma' | null;
     apiKey?: string;
+    baseUrl?: string;
     voice?: string;
     model?: string;
   };
@@ -264,7 +267,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
 
   const resolveTts = (): Config['tts'] => {
     const candidates: Array<{
-      provider: NonNullable<Config['tts']['provider']>;
+      provider: Exclude<NonNullable<Config['tts']['provider']>, 'voicebox'>;
       key?: string;
     }> = [
       { provider: 'groq', key: data.GROQ_TTS_API_KEY },
@@ -275,12 +278,34 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       { provider: 'speechma', key: data.SPEECHMA_API_KEY },
     ];
 
+    const voiceboxBaseUrl = (data.VOICEBOX_URL || 'http://127.0.0.1:17493').replace(/\/+$/, '');
+
+    if (data.TTS_PROVIDER === 'voicebox') {
+      return {
+        provider: 'voicebox',
+        baseUrl: voiceboxBaseUrl,
+        apiKey: data.VOICEBOX_API_KEY ?? data.TTS_API_KEY,
+        voice: data.TTS_VOICE,
+        model: data.TTS_MODEL,
+      };
+    }
+
     if (data.TTS_PROVIDER !== 'auto') {
       const matched = candidates.find((c) => c.provider === data.TTS_PROVIDER)?.key;
       const apiKey = data.TTS_API_KEY ?? matched;
       return {
         provider: apiKey ? data.TTS_PROVIDER : null,
         apiKey,
+        voice: data.TTS_VOICE,
+        model: data.TTS_MODEL,
+      };
+    }
+
+    if (data.VOICEBOX_URL) {
+      return {
+        provider: 'voicebox',
+        baseUrl: voiceboxBaseUrl,
+        apiKey: data.VOICEBOX_API_KEY ?? data.TTS_API_KEY,
         voice: data.TTS_VOICE,
         model: data.TTS_MODEL,
       };

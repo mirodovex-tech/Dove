@@ -7,6 +7,8 @@ import {
   PROVIDER_LABELS,
   PROVIDER_VOICES,
   defaultVoiceForProvider,
+  fetchVoiceboxVoices,
+  isTtsConfigured,
   synthesizeSpeech,
   type TtsConfig,
   type TtsFetch,
@@ -106,9 +108,9 @@ export function createVoiceRoutes({
 
   router.use('*', requireAuth);
 
-  router.openapi(statusRoute, (c) => {
+  router.openapi(statusRoute, async (c) => {
     const provider = ttsConfig.provider;
-    if (!provider || !ttsConfig.apiKey) {
+    if (!isTtsConfigured(ttsConfig) || !provider) {
       return c.json(
         {
           configured: false,
@@ -121,13 +123,18 @@ export function createVoiceRoutes({
       );
     }
 
+    const voices =
+      provider === 'voicebox'
+        ? await fetchVoiceboxVoices(ttsConfig, fetchFn)
+        : PROVIDER_VOICES[provider];
+
     return c.json(
       {
         configured: true,
         provider,
         providerLabel: PROVIDER_LABELS[provider],
         defaultVoice: defaultVoiceForProvider(provider, ttsConfig.voice),
-        voices: PROVIDER_VOICES[provider],
+        voices,
       },
       200,
     );
@@ -142,7 +149,7 @@ export function createVoiceRoutes({
     const voice = provider ? defaultVoiceForProvider(provider, body.voice ?? ttsConfig.voice) : '';
     const cacheKey = `${provider ?? 'none'}|${voice}|${body.mood}|${body.rate.toFixed(2)}|${body.text}`;
 
-    if (cache && provider && ttsConfig.apiKey) {
+    if (cache && provider && isTtsConfigured(ttsConfig)) {
       const hit = cache.get<CachedAudio>('tts', cacheKey);
       if (hit) {
         const buf = Buffer.from(hit.base64, 'base64');

@@ -23,6 +23,11 @@ const STORAGE_AUTO_SPEAK = 'dove_voice_auto_speak';
 const STORAGE_VOICE_URI = 'dove_voice_uri';
 const STORAGE_CLOUD_VOICE = 'dove_voice_cloud_id';
 const STORAGE_RATE = 'dove_voice_rate';
+const STORAGE_LOCAL_VB_ENABLED = 'dove_voicebox_enabled';
+const STORAGE_LOCAL_VB_URL = 'dove_voicebox_url';
+const STORAGE_LOCAL_VB_VOICE = 'dove_voicebox_voice';
+
+const DEFAULT_VOICEBOX_URL = 'http://127.0.0.1:17493';
 
 const EMPTY_CLOUD_STATUS: VoiceStatus = {
   configured: false,
@@ -31,6 +36,15 @@ const EMPTY_CLOUD_STATUS: VoiceStatus = {
   defaultVoice: null,
   voices: [],
 };
+
+export type VoiceOption = { id: string; label: string };
+
+const DEFAULT_VOICEBOX_VOICES: VoiceOption[] = [
+  { id: 'kokoro:af_heart', label: 'Kokoro Heart (Warm & expressive)' },
+  { id: 'kokoro:af_bella', label: 'Kokoro Bella (Friendly & natural)' },
+  { id: 'kokoro:bf_emma', label: 'Kokoro Emma (British & clear)' },
+  { id: 'kokoro:am_adam', label: 'Kokoro Adam (Upbeat coach)' },
+];
 
 type VoiceContextValue = {
   supported: boolean;
@@ -46,6 +60,15 @@ type VoiceContextValue = {
   selectedCloudVoice: string;
   setSelectedCloudVoice: (voiceId: string) => void;
   refreshCloudStatus: () => Promise<void>;
+  localVoiceboxEnabled: boolean;
+  setLocalVoiceboxEnabled: (enabled: boolean) => void;
+  localVoiceboxUrl: string;
+  setLocalVoiceboxUrl: (url: string) => void;
+  localVoiceboxVoice: string;
+  setLocalVoiceboxVoice: (voice: string) => void;
+  localVoiceboxVoices: VoiceOption[];
+  localVoiceboxReachable: boolean | null;
+  probeLocalVoicebox: () => Promise<boolean>;
   rate: number;
   setRate: (rate: number) => void;
   speakText: (id: string, text: string, mood?: BubbleMood) => void;
@@ -85,6 +108,12 @@ function readNumber(key: string, fallback: number): number {
   }
 }
 
+function voiceboxInstruct(mood: BubbleMood): string {
+  if (mood === 'celebratory') return 'warm, cheerful, upbeat, playful';
+  if (mood === 'focused') return 'calm, clear, steady, encouraging';
+  return 'warm, friendly, natural, expressive';
+}
+
 export function VoiceProvider({ children }: { children: ReactNode }) {
   const { status: authStatus } = useAuth();
   const browserSupported = isSpeechSynthesisSupported();
@@ -95,6 +124,18 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
   const [selectedCloudVoice, setSelectedCloudVoiceState] = useState(() =>
     readString(STORAGE_CLOUD_VOICE, ''),
   );
+  const [localVoiceboxEnabled, setLocalVoiceboxEnabledState] = useState(() =>
+    readBool(STORAGE_LOCAL_VB_ENABLED, false),
+  );
+  const [localVoiceboxUrl, setLocalVoiceboxUrlState] = useState(() =>
+    readString(STORAGE_LOCAL_VB_URL, DEFAULT_VOICEBOX_URL),
+  );
+  const [localVoiceboxVoice, setLocalVoiceboxVoiceState] = useState(() =>
+    readString(STORAGE_LOCAL_VB_VOICE, 'kokoro:af_heart'),
+  );
+  const [localVoiceboxVoices, setLocalVoiceboxVoices] =
+    useState<VoiceOption[]>(DEFAULT_VOICEBOX_VOICES);
+  const [localVoiceboxReachable, setLocalVoiceboxReachable] = useState<boolean | null>(null);
   const [rate, setRateState] = useState(() => readNumber(STORAGE_RATE, 1));
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>(() => getAvailableVoices());
   const [cloudStatus, setCloudStatus] = useState<VoiceStatus>(EMPTY_CLOUD_STATUS);
@@ -105,7 +146,7 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
   const audioUrlRef = useRef<string | null>(null);
   const fetchControllerRef = useRef<AbortController | null>(null);
 
-  const supported = browserSupported || cloudStatus.configured;
+  const supported = browserSupported || cloudStatus.configured || localVoiceboxEnabled;
 
   useEffect(() => {
     if (!browserSupported) return;
@@ -133,6 +174,67 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     void refreshCloudStatus();
   }, [refreshCloudStatus]);
+
+  const probeLocalVoicebox = useCallback(async (): Promise<boolean> => {
+    const base = localVoiceboxUrl.trim().replace(/\/+$/, '');
+    if (!base) {
+      setLocalVoiceboxReachable(false);
+      return false;
+    }
+    try {
+      const res = await fetch(`${base}/v1/audio/voices`, {
+        signal: AbortSignal.timeout(2500),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as
+          | Array<{ id?: string; name?: string }>
+          | { voices?: Array<{ id?: string; name?: string }> };
+        const list = Array.isArray(data) ? data : (data.voices ?? []);
+        const mapped = list
+          .filter((v) => v.id || v.name)
+          .map((v) => ({
+            id: String(v.id ?? v.name),
+            label: v.name && v.id && v.name !== v.id ? `${v.name} (${v.id})` : String(v.name ?? v.id),
+          }));
+        if (mapped.length > 0) setLocalVoiceboxVoices(mapped);
+        setLocalVoiceboxReachable(true);
+        return true;
+      }
+    } catch {
+      // try /profiles fallback
+    }
+
+    try {
+      const res = await fetch(`${base}/profiles`, {
+        signal: AbortSignal.timeout(2500),
+      });
+      if (res.ok) {
+        const profiles = (await res.json()) as Array<{ id?: string; name?: string; language?: string }>;
+        if (Array.isArray(profiles) && profiles.length > 0) {
+          const mapped = profiles
+            .filter((p) => p.id)
+            .map((p) => ({
+              id: String(p.id),
+              label: p.name ? `${p.name}${p.language ? ` (${p.language})` : ''}` : String(p.id),
+            }));
+          setLocalVoiceboxVoices([...mapped, ...DEFAULT_VOICEBOX_VOICES]);
+        }
+        setLocalVoiceboxReachable(true);
+        return true;
+      }
+    } catch {
+      // ignore
+    }
+
+    setLocalVoiceboxReachable(false);
+    return false;
+  }, [localVoiceboxUrl]);
+
+  useEffect(() => {
+    if (localVoiceboxEnabled) {
+      void probeLocalVoicebox();
+    }
+  }, [localVoiceboxEnabled, probeLocalVoicebox]);
 
   const cleanupAudio = useCallback(() => {
     fetchControllerRef.current?.abort();
@@ -212,6 +314,35 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const setLocalVoiceboxEnabled = useCallback((enabled: boolean) => {
+    setLocalVoiceboxEnabledState(enabled);
+    if (!enabled) setLocalVoiceboxReachable(null);
+    try {
+      localStorage.setItem(STORAGE_LOCAL_VB_ENABLED, String(enabled));
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const setLocalVoiceboxUrl = useCallback((url: string) => {
+    setLocalVoiceboxUrlState(url);
+    setLocalVoiceboxReachable(null);
+    try {
+      localStorage.setItem(STORAGE_LOCAL_VB_URL, url);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const setLocalVoiceboxVoice = useCallback((voice: string) => {
+    setLocalVoiceboxVoiceState(voice);
+    try {
+      localStorage.setItem(STORAGE_LOCAL_VB_VOICE, voice);
+    } catch {
+      // ignore
+    }
+  }, []);
+
   const setRate = useCallback((next: number) => {
     const clamped = Math.max(0.75, Math.min(1.5, next));
     setRateState(clamped);
@@ -237,8 +368,7 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
       const activeVoices = voices.length > 0 ? voices : getAvailableVoices();
       const chosenVoice = pickPreferredVoice(activeVoices, selectedVoiceUri || null);
       const moodPitch = mood === 'celebratory' ? 1.07 : mood === 'focused' ? 0.97 : 1.02;
-      const moodRate =
-        mood === 'celebratory' ? Math.min(1.45, rate * 1.04) : rate;
+      const moodRate = mood === 'celebratory' ? Math.min(1.45, rate * 1.04) : rate;
 
       const speakChunk = (index: number) => {
         if (runTokenRef.current !== token) return;
@@ -273,11 +403,40 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
     [browserSupported, voices, selectedVoiceUri, rate],
   );
 
+  const playBlob = useCallback(
+    async (
+      id: string,
+      blob: Blob,
+      cleaned: string,
+      mood: BubbleMood,
+      token: number,
+      applyPlaybackRate: boolean,
+    ) => {
+      const objectUrl = URL.createObjectURL(blob);
+      audioUrlRef.current = objectUrl;
+      const audio = new Audio(objectUrl);
+      audioRef.current = audio;
+      if (applyPlaybackRate) audio.playbackRate = rate;
+      audio.onended = () => {
+        if (runTokenRef.current !== token) return;
+        cleanupAudio();
+        setSpeakingId((curr) => (curr === id ? null : curr));
+      };
+      audio.onerror = () => {
+        if (runTokenRef.current !== token) return;
+        cleanupAudio();
+        speakWithBrowser(id, cleaned, mood, token);
+      };
+      await audio.play();
+    },
+    [cleanupAudio, rate, speakWithBrowser],
+  );
+
   const speakText = useCallback(
     (id: string, text: string, mood: BubbleMood = 'encouraging') => {
       const cleaned = text.replace(/\s+/g, ' ').trim();
       if (!cleaned) return;
-      if (!browserSupported && !cloudStatus.configured) return;
+      if (!browserSupported && !cloudStatus.configured && !localVoiceboxEnabled) return;
 
       runTokenRef.current += 1;
       const token = runTokenRef.current;
@@ -293,6 +452,56 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
 
       setSpeakingId(id);
 
+      // 1. Direct local Voicebox studio if enabled by the user
+      if (localVoiceboxEnabled && localVoiceboxUrl.trim()) {
+        const controller = new AbortController();
+        fetchControllerRef.current = controller;
+        const base = localVoiceboxUrl.trim().replace(/\/+$/, '');
+        const instruct = voiceboxInstruct(mood);
+
+        void (async () => {
+          try {
+            let res = await fetch(`${base}/v1/audio/speech`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                model: 'tts-1',
+                voice: localVoiceboxVoice || undefined,
+                input: cleaned.slice(0, 1500),
+                speed: rate,
+                instructions: instruct,
+                response_format: 'wav',
+              }),
+              signal: controller.signal,
+            });
+            if (res.status === 404) {
+              res = await fetch(`${base}/generate`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  text: cleaned.slice(0, 1500),
+                  ...(localVoiceboxVoice ? { profile_id: localVoiceboxVoice } : {}),
+                  instruct,
+                  language: 'en',
+                }),
+                signal: controller.signal,
+              });
+            }
+            if (!res.ok) throw new Error(`Voicebox ${res.status}`);
+            const blob = await res.blob();
+            if (runTokenRef.current !== token) return;
+            setLocalVoiceboxReachable(true);
+            await playBlob(id, blob, cleaned, mood, token, false);
+          } catch {
+            if (runTokenRef.current !== token) return;
+            cleanupAudio();
+            speakWithBrowser(id, cleaned, mood, token);
+          }
+        })();
+        return;
+      }
+
+      // 2. Backend Neural Voice (supports Voicebox on server, Groq, Gemini, Cartesia, ElevenLabs, OpenAI, Speechma)
       if (cloudStatus.configured) {
         const controller = new AbortController();
         fetchControllerRef.current = controller;
@@ -309,25 +518,11 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
               controller.signal,
             );
             if (runTokenRef.current !== token) return;
-
-            const objectUrl = URL.createObjectURL(blob);
-            audioUrlRef.current = objectUrl;
-            const audio = new Audio(objectUrl);
-            audioRef.current = audio;
-            if (cloudStatus.provider !== 'openai' && cloudStatus.provider !== 'speechma') {
-              audio.playbackRate = rate;
-            }
-            audio.onended = () => {
-              if (runTokenRef.current !== token) return;
-              cleanupAudio();
-              setSpeakingId((curr) => (curr === id ? null : curr));
-            };
-            audio.onerror = () => {
-              if (runTokenRef.current !== token) return;
-              cleanupAudio();
-              speakWithBrowser(id, cleaned, mood, token);
-            };
-            await audio.play();
+            const applyClientRate =
+              cloudStatus.provider !== 'openai' &&
+              cloudStatus.provider !== 'speechma' &&
+              cloudStatus.provider !== 'voicebox';
+            await playBlob(id, blob, cleaned, mood, token, applyClientRate);
           } catch {
             if (runTokenRef.current !== token) return;
             cleanupAudio();
@@ -337,6 +532,7 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
         return;
       }
 
+      // 3. Mood-tuned browser Web Speech Synthesis fallback
       speakWithBrowser(id, cleaned, mood, token);
     },
     [
@@ -344,6 +540,10 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
       cloudStatus.configured,
       cloudStatus.provider,
       cleanupAudio,
+      localVoiceboxEnabled,
+      localVoiceboxUrl,
+      localVoiceboxVoice,
+      playBlob,
       rate,
       selectedCloudVoice,
       speakWithBrowser,
@@ -373,6 +573,15 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
       selectedCloudVoice,
       setSelectedCloudVoice,
       refreshCloudStatus,
+      localVoiceboxEnabled,
+      setLocalVoiceboxEnabled,
+      localVoiceboxUrl,
+      setLocalVoiceboxUrl,
+      localVoiceboxVoice,
+      setLocalVoiceboxVoice,
+      localVoiceboxVoices,
+      localVoiceboxReachable,
+      probeLocalVoicebox,
       rate,
       setRate,
       speakText,
@@ -392,6 +601,15 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
       selectedCloudVoice,
       setSelectedCloudVoice,
       refreshCloudStatus,
+      localVoiceboxEnabled,
+      setLocalVoiceboxEnabled,
+      localVoiceboxUrl,
+      setLocalVoiceboxUrl,
+      localVoiceboxVoice,
+      setLocalVoiceboxVoice,
+      localVoiceboxVoices,
+      localVoiceboxReachable,
+      probeLocalVoicebox,
       rate,
       setRate,
       speakText,

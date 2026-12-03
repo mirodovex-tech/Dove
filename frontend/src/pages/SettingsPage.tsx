@@ -710,14 +710,18 @@ export default function SettingsPage() {
                 <span
                   className={cx(
                     'rounded-full border px-2 py-0.5 text-[10px] font-semibold',
-                    voice.cloudStatus.configured
+                    voice.localVoiceboxEnabled || voice.cloudStatus.configured
                       ? 'border-emerald-500/30 bg-emerald-500/15 text-emerald-300'
                       : 'border-white/12 bg-white/[0.05] text-zinc-400',
                   )}
                 >
-                  {voice.cloudStatus.configured
-                    ? `Neural: ${voice.cloudStatus.providerLabel}`
-                    : 'Browser voice · Cloud API ready'}
+                  {voice.localVoiceboxEnabled
+                    ? voice.localVoiceboxReachable === false
+                      ? 'Voicebox offline · Browser fallback'
+                      : 'Voicebox (Open Source)'
+                    : voice.cloudStatus.configured
+                      ? `Neural: ${voice.cloudStatus.providerLabel}`
+                      : 'Browser voice · Voicebox / API ready'}
                 </span>
               </div>
               <p className="text-xs text-zinc-400">
@@ -748,96 +752,182 @@ export default function SettingsPage() {
             Browser speech synthesis is not available on this device.
           </p>
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2">
-            {voice.cloudStatus.configured ? (
-              <div>
-                <label className="label" htmlFor="dove-cloud-voice-select">
-                  Neural Voice ({voice.cloudStatus.providerLabel})
-                </label>
-                <select
-                  id="dove-cloud-voice-select"
-                  className="input"
-                  value={voice.selectedCloudVoice}
-                  onChange={(e) => voice.setSelectedCloudVoice(e.target.value)}
-                >
-                  <option value="">
-                    Default ({voice.cloudStatus.defaultVoice ?? 'Recommended'})
-                  </option>
-                  {voice.cloudStatus.voices.map((v) => (
-                    <option key={v.id} value={v.id}>
-                      {v.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            ) : (
-              <div>
-                <label className="label" htmlFor="dove-voice-select">
-                  Voice
-                </label>
-                <select
-                  id="dove-voice-select"
-                  className="input"
-                  value={voice.selectedVoiceUri}
-                  onChange={(e) => voice.setSelectedVoiceUri(e.target.value)}
-                >
-                  <option value="">Automatic (best English voice)</option>
-                  {voice.voices.map((v) => (
-                    <option key={v.voiceURI} value={v.voiceURI}>
-                      {v.name} ({v.lang})
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-
-            <div>
-              <label className="label" htmlFor="dove-voice-rate">
-                Speaking speed ({voice.rate.toFixed(2)}x)
-              </label>
-              <div className="flex flex-wrap items-center gap-2">
-                {[0.9, 1.0, 1.15, 1.3].map((speed) => (
-                  <button
-                    key={speed}
-                    type="button"
-                    onClick={() => voice.setRate(speed)}
-                    className={cx(
-                      'rounded-xl border px-3 py-2 text-xs font-medium transition',
-                      Math.abs(voice.rate - speed) < 0.02
-                        ? 'border-white bg-white text-zinc-950'
-                        : 'border-white/12 bg-white/[0.04] text-zinc-300 hover:bg-white/[0.08]',
-                    )}
+          <div className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              {voice.localVoiceboxEnabled ? (
+                <div>
+                  <label className="label" htmlFor="dove-voicebox-voice-select">
+                    Voicebox Voice / Profile
+                  </label>
+                  <select
+                    id="dove-voicebox-voice-select"
+                    className="input"
+                    value={voice.localVoiceboxVoice}
+                    onChange={(e) => voice.setLocalVoiceboxVoice(e.target.value)}
                   >
-                    {speed}x
-                  </button>
-                ))}
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="secondary"
-                  className="ml-auto shrink-0 whitespace-nowrap"
-                  onClick={() =>
-                    voice.speakingId === 'settings-test'
-                      ? voice.stop()
-                      : voice.speakText(
-                          'settings-test',
-                          `Hi ${user.name.trim().split(/\s+/)[0] || 'there'}, I am Dove. Small consistent steps build big momentum.`,
-                        )
-                  }
-                >
-                  {voice.speakingId === 'settings-test' ? (
-                    <>
-                      <Square className="h-3.5 w-3.5 fill-current" aria-hidden />
-                      Stop
-                    </>
-                  ) : (
-                    <>
-                      <Volume2 className="h-3.5 w-3.5" aria-hidden />
-                      Test voice
-                    </>
-                  )}
-                </Button>
+                    {voice.localVoiceboxVoices.map((v) => (
+                      <option key={v.id} value={v.id}>
+                        {v.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : voice.cloudStatus.configured ? (
+                <div>
+                  <label className="label" htmlFor="dove-cloud-voice-select">
+                    Neural Voice ({voice.cloudStatus.providerLabel})
+                  </label>
+                  <select
+                    id="dove-cloud-voice-select"
+                    className="input"
+                    value={voice.selectedCloudVoice}
+                    onChange={(e) => voice.setSelectedCloudVoice(e.target.value)}
+                  >
+                    <option value="">
+                      Default ({voice.cloudStatus.defaultVoice ?? 'Recommended'})
+                    </option>
+                    {voice.cloudStatus.voices.map((v) => (
+                      <option key={v.id} value={v.id}>
+                        {v.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : (
+                <div>
+                  <label className="label" htmlFor="dove-voice-select">
+                    Voice
+                  </label>
+                  <select
+                    id="dove-voice-select"
+                    className="input"
+                    value={voice.selectedVoiceUri}
+                    onChange={(e) => voice.setSelectedVoiceUri(e.target.value)}
+                  >
+                    <option value="">Automatic (best English voice)</option>
+                    {voice.voices.map((v) => (
+                      <option key={v.voiceURI} value={v.voiceURI}>
+                        {v.name} ({v.lang})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              <div>
+                <label className="label" htmlFor="dove-voice-rate">
+                  Speaking speed ({voice.rate.toFixed(2)}x)
+                </label>
+                <div className="flex flex-wrap items-center gap-2">
+                  {[0.9, 1.0, 1.15, 1.3].map((speed) => (
+                    <button
+                      key={speed}
+                      type="button"
+                      onClick={() => voice.setRate(speed)}
+                      className={cx(
+                        'rounded-xl border px-3 py-2 text-xs font-medium transition',
+                        Math.abs(voice.rate - speed) < 0.02
+                          ? 'border-white bg-white text-zinc-950'
+                          : 'border-white/12 bg-white/[0.04] text-zinc-300 hover:bg-white/[0.08]',
+                      )}
+                    >
+                      {speed}x
+                    </button>
+                  ))}
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    className="ml-auto shrink-0 whitespace-nowrap"
+                    onClick={() =>
+                      voice.speakingId === 'settings-test'
+                        ? voice.stop()
+                        : voice.speakText(
+                            'settings-test',
+                            `Hi ${user.name.trim().split(/\s+/)[0] || 'there'}, I am Dove. Small consistent steps build big momentum.`,
+                          )
+                    }
+                  >
+                    {voice.speakingId === 'settings-test' ? (
+                      <>
+                        <Square className="h-3.5 w-3.5 fill-current" aria-hidden />
+                        Stop
+                      </>
+                    ) : (
+                      <>
+                        <Volume2 className="h-3.5 w-3.5" aria-hidden />
+                        Test voice
+                      </>
+                    )}
+                  </Button>
+                </div>
               </div>
+            </div>
+
+            <div className="rounded-xl border border-white/[0.08] bg-white/[0.025] p-3.5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs font-semibold text-white">
+                    Voicebox Local Studio (Open Source)
+                  </p>
+                  <p className="text-[11px] text-zinc-400">
+                    Connect directly to Voicebox running on your computer (free, no API key).
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => voice.setLocalVoiceboxEnabled(!voice.localVoiceboxEnabled)}
+                  aria-pressed={voice.localVoiceboxEnabled}
+                  className={cx(
+                    'rounded-full border px-3 py-1 text-xs font-semibold transition',
+                    voice.localVoiceboxEnabled
+                      ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-200'
+                      : 'border-white/12 bg-white/[0.04] text-zinc-300 hover:bg-white/[0.08]',
+                  )}
+                >
+                  {voice.localVoiceboxEnabled ? 'Voicebox On' : 'Use Voicebox'}
+                </button>
+              </div>
+
+              {voice.localVoiceboxEnabled && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    type="url"
+                    aria-label="Voicebox server URL"
+                    className="input flex-1 min-w-52 text-xs"
+                    placeholder="http://127.0.0.1:17493"
+                    value={voice.localVoiceboxUrl}
+                    onChange={(e) => voice.setLocalVoiceboxUrl(e.target.value)}
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    onClick={async () => {
+                      const ok = await voice.probeLocalVoicebox();
+                      toast.show(
+                        ok
+                          ? 'Connected to Voicebox and loaded voices!'
+                          : 'Could not reach Voicebox at that URL — using browser fallback.',
+                      );
+                    }}
+                  >
+                    Connect &amp; refresh
+                  </Button>
+                  {voice.localVoiceboxReachable !== null && (
+                    <span
+                      className={cx(
+                        'text-[11px] font-medium',
+                        voice.localVoiceboxReachable ? 'text-emerald-400' : 'text-amber-300',
+                      )}
+                    >
+                      {voice.localVoiceboxReachable
+                        ? `Connected (${voice.localVoiceboxVoices.length} voices)`
+                        : 'Not reachable from browser (fallback active)'}
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         )}

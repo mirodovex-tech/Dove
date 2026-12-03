@@ -169,6 +169,72 @@ describe('Voice TTS routes & synthesis', () => {
     expect(wav.length).toBe(48);
   });
 
+  it('supports local open-source Voicebox without an API key, listing live voices and falling back to /generate', async () => {
+    const seenUrls: string[] = [];
+    const mockFetch: TtsFetch = async (url, init) => {
+      const target = String(url);
+      seenUrls.push(target);
+      if (target.endsWith('/v1/audio/voices')) {
+        return new Response(
+          JSON.stringify([{ id: 'kokoro:af_heart', name: 'Heart' }, { id: 'morgan-1', name: 'Morgan' }]),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (target.endsWith('/v1/audio/speech')) {
+        const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+        if (body.input === 'Trigger generate fallback') {
+          return new Response('Not found', { status: 404 });
+        }
+        return new Response(new Uint8Array(pcm16ToWav(Buffer.from([5, 6]), 24_000, 1)), {
+          status: 200,
+          headers: { 'Content-Type': 'audio/wav' },
+        });
+      }
+      if (target.endsWith('/generate')) {
+        return new Response(new Uint8Array(pcm16ToWav(Buffer.from([7, 8]), 24_000, 1)), {
+          status: 200,
+          headers: { 'Content-Type': 'audio/wav' },
+        });
+      }
+      return new Response('Unexpected', { status: 500 });
+    };
+
+    const { app } = createTestApp({
+      ttsConfig: { provider: 'voicebox', baseUrl: 'http://127.0.0.1:17493' },
+      ttsFetch: mockFetch,
+    });
+    const session = await registerTestUser(app);
+
+    const statusRes = await request(app, '/api/v1/voice/status', { token: session.token });
+    expect(statusRes.status).toBe(200);
+    expect(statusRes.body.configured).toBe(true);
+    expect(statusRes.body.provider).toBe('voicebox');
+    expect(statusRes.body.voices.some((v: { id: string }) => v.id === 'morgan-1')).toBe(true);
+
+    const res1 = await app.request('/api/v1/voice/speak', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${session.token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ text: 'Hello from Voicebox!', voice: 'morgan-1', mood: 'celebratory' }),
+    });
+    expect(res1.status).toBe(200);
+    expect(res1.headers.get('content-type')).toBe('audio/wav');
+    expect(res1.headers.get('x-voice-provider')).toBe('voicebox');
+
+    const res2 = await app.request('/api/v1/voice/speak', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${session.token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ text: 'Trigger generate fallback', voice: 'morgan-1' }),
+    });
+    expect(res2.status).toBe(200);
+    expect(seenUrls.some((u) => u.endsWith('/generate'))).toBe(true);
+  });
+
   it('splits sentences and concatenates WAV buffers cleanly', () => {
     const parts = splitTextForTts('One short sentence. Another sentence here! Third one?', 30);
     expect(parts.every((p) => p.length <= 30)).toBe(true);
