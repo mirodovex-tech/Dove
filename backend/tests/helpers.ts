@@ -3,7 +3,7 @@ import { createDatabase, type AppDatabase } from '../src/db/client.js';
 import { runMigrations } from '../src/db/migrate.js';
 import type { AiClient } from '../src/integrations/ai/types.js';
 import type { VideoLookup } from '../src/integrations/ai/videos.js';
-import type { TtsConfig, TtsFetch } from '../src/integrations/voice/tts.js';
+import type { EdgeSynthesizeFn, TtsConfig, TtsFetch } from '../src/integrations/voice/tts.js';
 
 export type TestApp = ReturnType<typeof createApp>;
 
@@ -18,6 +18,7 @@ export function createTestApp(
     videoLookup?: VideoLookup;
     ttsConfig?: TtsConfig;
     ttsFetch?: TtsFetch;
+    edgeSynthesizer?: EdgeSynthesizeFn;
   } = {},
 ): {
   app: TestApp;
@@ -33,6 +34,7 @@ export function createTestApp(
       videoLookup: options.videoLookup,
       ttsConfig: options.ttsConfig ?? { provider: null },
       ttsFetch: options.ttsFetch,
+      edgeSynthesizer: options.edgeSynthesizer,
     }),
     db,
   };

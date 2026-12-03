@@ -530,6 +530,7 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
             );
             if (runTokenRef.current !== token) return;
             const applyClientRate =
+              cloudStatus.provider !== 'edge' &&
               cloudStatus.provider !== 'openai' &&
               cloudStatus.provider !== 'speechma' &&
               cloudStatus.provider !== 'voicebox';

@@ -141,9 +141,21 @@ const envSchema = z.object({
   YOUTUBE_API_KEY: z.string().min(1).optional(),
 
   // Optional Neural Text-to-Speech (Dove Voice).
-  // Set TTS_PROVIDER + TTS_API_KEY, VOICEBOX_URL, or any provider-specific key below.
+  // Defaults to built-in free Dove Neural voices ('edge') when no API key is set.
+  // Set TTS_PROVIDER=browser to force browser-only speech, or paste a key below.
   TTS_PROVIDER: z
-    .enum(['auto', 'voicebox', 'groq', 'gemini', 'openai', 'elevenlabs', 'cartesia', 'speechma'])
+    .enum([
+      'auto',
+      'edge',
+      'browser',
+      'voicebox',
+      'groq',
+      'gemini',
+      'openai',
+      'elevenlabs',
+      'cartesia',
+      'speechma',
+    ])
     .default('auto'),
   TTS_API_KEY: z.string().min(1).optional(),
   TTS_VOICE: z.string().min(1).optional(),
@@ -189,7 +201,16 @@ export type Config = {
     youtubeApiKey?: string;
   };
   tts: {
-    provider: 'voicebox' | 'groq' | 'gemini' | 'openai' | 'elevenlabs' | 'cartesia' | 'speechma' | null;
+    provider:
+      | 'edge'
+      | 'voicebox'
+      | 'groq'
+      | 'gemini'
+      | 'openai'
+      | 'elevenlabs'
+      | 'cartesia'
+      | 'speechma'
+      | null;
     apiKey?: string;
     baseUrl?: string;
     voice?: string;
@@ -267,7 +288,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
 
   const resolveTts = (): Config['tts'] => {
     const candidates: Array<{
-      provider: Exclude<NonNullable<Config['tts']['provider']>, 'voicebox'>;
+      provider: Exclude<NonNullable<Config['tts']['provider']>, 'voicebox' | 'edge'>;
       key?: string;
     }> = [
       { provider: 'groq', key: data.GROQ_TTS_API_KEY },
@@ -279,6 +300,18 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     ];
 
     const voiceboxBaseUrl = (data.VOICEBOX_URL || 'http://127.0.0.1:17493').replace(/\/+$/, '');
+
+    if (data.TTS_PROVIDER === 'browser') {
+      return { provider: null, voice: data.TTS_VOICE, model: data.TTS_MODEL };
+    }
+
+    if (data.TTS_PROVIDER === 'edge') {
+      return {
+        provider: 'edge',
+        voice: data.TTS_VOICE,
+        model: data.TTS_MODEL,
+      };
+    }
 
     if (data.TTS_PROVIDER === 'voicebox') {
       return {
@@ -323,15 +356,16 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
 
     if (data.TTS_API_KEY) {
       const key = data.TTS_API_KEY;
-      const inferred: NonNullable<Config['tts']['provider']> = key.startsWith('gsk_')
-        ? 'groq'
-        : key.startsWith('AIza')
-          ? 'gemini'
-          : key.startsWith('sm_')
-            ? 'speechma'
-            : key.startsWith('sk-')
-              ? 'openai'
-              : 'elevenlabs';
+      const inferred: Exclude<NonNullable<Config['tts']['provider']>, 'voicebox' | 'edge'> =
+        key.startsWith('gsk_')
+          ? 'groq'
+          : key.startsWith('AIza')
+            ? 'gemini'
+            : key.startsWith('sm_')
+              ? 'speechma'
+              : key.startsWith('sk-')
+                ? 'openai'
+                : 'elevenlabs';
       return {
         provider: inferred,
         apiKey: key,
@@ -340,7 +374,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       };
     }
 
-    return { provider: null, voice: data.TTS_VOICE, model: data.TTS_MODEL };
+    // Default free zero-key built-in neural voices
+    return { provider: 'edge', voice: data.TTS_VOICE, model: data.TTS_MODEL };
   };
 
   // Keep legacy single-key configuration working cleanly alongside slots.

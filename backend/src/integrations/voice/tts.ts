@@ -1,6 +1,8 @@
+import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts';
 import { AppError } from '../../lib/errors.js';
 
 export type TtsProvider =
+  | 'edge'
   | 'voicebox'
   | 'groq'
   | 'gemini'
@@ -39,6 +41,7 @@ export type TtsSynthesisResult = {
 };
 
 export const PROVIDER_LABELS: Record<TtsProvider, string> = {
+  edge: 'Dove Neural (Free Built-in)',
   voicebox: 'Voicebox (Open Source)',
   groq: 'Groq Orpheus',
   gemini: 'Google Gemini TTS',
@@ -49,6 +52,15 @@ export const PROVIDER_LABELS: Record<TtsProvider, string> = {
 };
 
 export const PROVIDER_VOICES: Record<TtsProvider, TtsVoiceOption[]> = {
+  edge: [
+    { id: 'en-US-AvaMultilingualNeural', label: 'Ava (Warm & expressive)' },
+    { id: 'en-US-AndrewMultilingualNeural', label: 'Andrew (Friendly & upbeat)' },
+    { id: 'en-US-EmmaMultilingualNeural', label: 'Emma (Bright & cheerful)' },
+    { id: 'en-US-BrianMultilingualNeural', label: 'Brian (Calm & steady)' },
+    { id: 'en-GB-SoniaNeural', label: 'Sonia (British · Warm)' },
+    { id: 'en-GB-RyanNeural', label: 'Ryan (British · Crisp)' },
+    { id: 'en-AU-NatashaNeural', label: 'Natasha (Australian · Lively)' },
+  ],
   voicebox: [
     { id: 'kokoro:af_heart', label: 'Kokoro Heart (Warm & expressive)' },
     { id: 'kokoro:af_bella', label: 'Kokoro Bella (Friendly & natural)' },
@@ -240,9 +252,62 @@ export type TtsFetch = typeof fetch;
 
 export function isTtsConfigured(ttsConfig: TtsConfig): boolean {
   if (!ttsConfig.provider) return false;
+  if (ttsConfig.provider === 'edge') return true;
   if (ttsConfig.provider === 'voicebox') return Boolean(ttsConfig.baseUrl);
   return Boolean(ttsConfig.apiKey);
 }
+
+export function escapeSsmlText(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+export function edgeProsodyForMood(mood: TtsMood, rate: number): { rate: string; pitch: string } {
+  const effectiveRate = mood === 'celebratory' ? Math.min(1.5, rate * 1.04) : rate;
+  const pct = Math.round((effectiveRate - 1) * 100);
+  const rateStr = `${pct >= 0 ? '+' : ''}${pct}%`;
+  const pitch = mood === 'celebratory' ? '+4Hz' : mood === 'focused' ? '-2Hz' : '+2Hz';
+  return { rate: rateStr, pitch };
+}
+
+export type EdgeSynthesizeFn = (params: {
+  text: string;
+  voice: string;
+  mood: TtsMood;
+  rate: number;
+}) => Promise<Buffer>;
+
+export const defaultEdgeSynthesizer: EdgeSynthesizeFn = async ({ text, voice, mood, rate }) => {
+  const tts = new MsEdgeTTS({ connectionTimeoutMs: 10_000, synthesisTimeoutMs: 25_000 });
+  try {
+    await tts.setMetadata(voice, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
+    const prosody = edgeProsodyForMood(mood, rate);
+    const { audioStream } = tts.toStream(escapeSsmlText(text), prosody);
+    const chunks: Buffer[] = [];
+    for await (const chunk of audioStream) {
+      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+    }
+    const audio = Buffer.concat(chunks);
+    if (audio.length === 0) {
+      throw new AppError(502, 'VOICE_UPSTREAM_ERROR', 'Built-in neural TTS returned empty audio.');
+    }
+    return audio;
+  } catch (err) {
+    if (err instanceof AppError) throw err;
+    const msg = err instanceof Error ? err.message : 'Unknown neural TTS error';
+    throw new AppError(502, 'VOICE_UPSTREAM_ERROR', `Built-in neural TTS failed: ${msg}`);
+  } finally {
+    try {
+      tts.close();
+    } catch {
+      // ignore close errors
+    }
+  }
+};
 
 /**
  * Fetches live voice profiles and preset voices from a running Voicebox server,
@@ -308,6 +373,7 @@ export async function synthesizeSpeech(
   ttsConfig: TtsConfig,
   input: TtsSynthesisInput,
   fetchFn: TtsFetch = fetch,
+  edgeSynthesizeFn: EdgeSynthesizeFn = defaultEdgeSynthesizer,
 ): Promise<TtsSynthesisResult> {
   if (!isTtsConfigured(ttsConfig) || !ttsConfig.provider) {
     throw new AppError(
@@ -322,6 +388,16 @@ export async function synthesizeSpeech(
   const mood: TtsMood = input.mood ?? 'encouraging';
   const rate = Math.max(0.75, Math.min(1.5, input.rate ?? 1));
   const voice = defaultVoiceForProvider(provider, input.voice ?? ttsConfig.voice);
+
+  if (provider === 'edge') {
+    const audio = await edgeSynthesizeFn({ text: input.text, voice, mood, rate });
+    return {
+      audio,
+      contentType: 'audio/mpeg',
+      provider,
+      voice,
+    };
+  }
 
   if (provider === 'voicebox') {
     const baseUrl = (ttsConfig.baseUrl || 'http://127.0.0.1:17493')

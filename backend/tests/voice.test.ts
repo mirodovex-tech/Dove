@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   concatWavBuffers,
+  edgeProsodyForMood,
+  escapeSsmlText,
   pcm16ToWav,
   splitTextForTts,
+  type EdgeSynthesizeFn,
   type TtsFetch,
 } from '../src/integrations/voice/tts.js';
 import { createTestApp, registerTestUser, request } from './helpers.js';
@@ -233,6 +236,48 @@ describe('Voice TTS routes & synthesis', () => {
     });
     expect(res2.status).toBe(200);
     expect(seenUrls.some((u) => u.endsWith('/generate'))).toBe(true);
+  });
+
+  it('supports built-in free Edge Neural TTS with zero API key, mood prosody, and XML escaping', async () => {
+    const seen: Array<{ text: string; voice: string; mood: string; rate: number }> = [];
+    const mockEdge: EdgeSynthesizeFn = async (params) => {
+      seen.push(params);
+      return Buffer.from([0xff, 0xf3, 0x64, 0xc4]);
+    };
+
+    const { app } = createTestApp({
+      ttsConfig: { provider: 'edge' },
+      edgeSynthesizer: mockEdge,
+    });
+    const session = await registerTestUser(app);
+
+    const statusRes = await request(app, '/api/v1/voice/status', { token: session.token });
+    expect(statusRes.status).toBe(200);
+    expect(statusRes.body.configured).toBe(true);
+    expect(statusRes.body.provider).toBe('edge');
+    expect(statusRes.body.defaultVoice).toBe('en-US-AvaMultilingualNeural');
+    expect(statusRes.body.voices.length).toBeGreaterThanOrEqual(5);
+
+    const res = await app.request('/api/v1/voice/speak', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${session.token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        text: 'Awesome job today!',
+        voice: 'en-US-AndrewMultilingualNeural',
+        mood: 'celebratory',
+        rate: 1.1,
+      }),
+    });
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toBe('audio/mpeg');
+    expect(res.headers.get('x-voice-provider')).toBe('edge');
+    expect(seen[0].voice).toBe('en-US-AndrewMultilingualNeural');
+    expect(seen[0].mood).toBe('celebratory');
+    expect(edgeProsodyForMood('celebratory', 1.1)).toEqual({ rate: '+14%', pitch: '+4Hz' });
+    expect(escapeSsmlText('Run & Read < 10m')).toBe('Run &amp; Read &lt; 10m');
   });
 
   it('splits sentences and concatenates WAV buffers cleanly', () => {

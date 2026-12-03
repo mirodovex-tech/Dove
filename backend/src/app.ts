@@ -23,7 +23,7 @@ import { createOverviewRoutes } from './routes/overview.js';
 import { createSubscriptionRoutes } from './routes/subscriptions.js';
 import { createVoiceRoutes } from './routes/voice.js';
 import type { AppBindings } from './types.js';
-import type { TtsConfig, TtsFetch } from './integrations/voice/tts.js';
+import type { EdgeSynthesizeFn, TtsConfig, TtsFetch } from './integrations/voice/tts.js';
 
 export const API_VERSION = '0.1.0';
 
@@ -82,6 +82,7 @@ export function createApp({
   videoLookup,
   ttsConfig,
   ttsFetch,
+  edgeSynthesizer,
 }: {
   db: AppDatabase;
   ai?: AiClient | null;
@@ -89,6 +90,7 @@ export function createApp({
   videoLookup?: VideoLookup;
   ttsConfig?: TtsConfig;
   ttsFetch?: TtsFetch;
+  edgeSynthesizer?: EdgeSynthesizeFn;
 }) {
   const aiCache = createAiCache(db);
   const costTracker = createCostTracker(db, {
@@ -205,6 +207,7 @@ export function createApp({
       ttsConfig: ttsConfig ?? config.tts,
       cache: aiCache,
       fetchFn: ttsFetch,
+      edgeSynthesizer,
     }),
   );
   app.route('/', createDocsRoutes());

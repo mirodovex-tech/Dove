@@ -10,6 +10,7 @@ import {
   fetchVoiceboxVoices,
   isTtsConfigured,
   synthesizeSpeech,
+  type EdgeSynthesizeFn,
   type TtsConfig,
   type TtsFetch,
 } from '../integrations/voice/tts.js';
@@ -91,12 +92,14 @@ export function createVoiceRoutes({
   ttsConfig,
   cache,
   fetchFn,
+  edgeSynthesizer,
   limits,
 }: {
   db: AppDatabase;
   ttsConfig: TtsConfig;
   cache?: AiCache;
   fetchFn?: TtsFetch;
+  edgeSynthesizer?: EdgeSynthesizeFn;
   limits?: { perMinute?: number; perDay?: number };
 }) {
   const router = new OpenAPIHono<AppBindings>();
@@ -161,7 +164,7 @@ export function createVoiceRoutes({
       }
     }
 
-    const result = await synthesizeSpeech(ttsConfig, body, fetchFn);
+    const result = await synthesizeSpeech(ttsConfig, body, fetchFn, edgeSynthesizer);
 
     if (cache && result.audio.length > 0 && result.audio.length <= MAX_CACHED_AUDIO_BYTES) {
       const ttlMs = config.ai.cacheTtlHours * 3_600_000;
