@@ -11,6 +11,7 @@ A personal New Year goal companion, habit tracker, and business assistant built 
 - **Stats** – current streak, longest streak and a completion rate for every habit.
 - **Today** – one call that returns the daily screen: every active habit and whether it is done.
 - **Dove AI** – structured card responses (`dove_message`, `quote_banner`, `task_checklist`, `video_card`, `action_draft`, `insight_stat`), checklist-to-habits conversion, habit tools, and a 100-persona customer simulation.
+- **10-Slot Multi-API AI Router** – configure up to 10 AI providers (`AI_SLOT_1_*`..`AI_SLOT_10_*` in `backend/.env` across Groq, Google Gemini, OpenAI, OpenRouter, DeepSeek, and native Anthropic `/v1/messages`), routed automatically by task complexity (`low` / `medium` / `high`) and user subscription tier with 60s failure cooldown and automatic fallback.
 - **API docs** – an interactive page where you can try every endpoint.
 
 ## What the web app does

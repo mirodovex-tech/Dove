@@ -242,9 +242,13 @@ export function createAiClient(config: AiClientConfig): AiClient {
     const parse = (content: string | null) => {
       if (!content) return { ok: false as const, issues: ['The response was empty.'] };
 
+      let text = content.trim();
+      const fenced = text.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+      if (fenced) text = fenced[1].trim();
+
       let value: unknown;
       try {
-        value = JSON.parse(content);
+        value = JSON.parse(text);
       } catch {
         return { ok: false as const, issues: ['The response was not valid JSON.'] };
       }

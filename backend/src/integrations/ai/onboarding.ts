@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { SubscriptionTierId } from '../../lib/subscriptions.js';
 import { modelHabitSchema, toHabitProposal, type HabitProposal } from './proposals.js';
 import type { AiClient } from './types.js';
 
@@ -111,13 +112,14 @@ export async function generateDreamSchedule(options: {
   ai: AiClient | null;
   profile: OnboardingProfileInput;
   maxActivities: number;
+  tier?: SubscriptionTierId;
 }): Promise<{
   strategyNote: string;
   activities: HabitProposal[];
   generatedBy: 'ai' | 'fallback';
   warning: string | null;
 }> {
-  const { ai, profile, maxActivities } = options;
+  const { ai, profile, maxActivities, tier = 'free' } = options;
   const targetCount = Math.max(0, Math.min(5, maxActivities));
 
   if (targetCount === 0) {
@@ -144,6 +146,7 @@ export async function generateDreamSchedule(options: {
       name: 'dream_schedule',
       schema: dreamScheduleSchema,
       maxTokens: 1200,
+      meta: { task: 'dream_schedule', complexity: 'high', tier },
       messages: [
         { role: 'system', content: buildPrompt(profile, targetCount) },
         {

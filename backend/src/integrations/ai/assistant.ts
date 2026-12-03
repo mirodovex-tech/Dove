@@ -10,8 +10,9 @@ import {
   normalizeDoveReply,
   type ModelDoveReply,
 } from './dove.js';
+import { classifyChatComplexity } from './router.js';
 import { ToolError, createAssistantTools } from './tools.js';
-import type { AiClient, ChatMessage } from './types.js';
+import type { AiCallMeta, AiClient, ChatMessage } from './types.js';
 import { createVideoLookup, enrichDoveCards, type EnrichedDoveCard, type VideoLookup } from './videos.js';
 
 /** How many times the model may call tools before it has to answer. */
@@ -109,6 +110,11 @@ export async function runAssistant(options: {
 
   const tools = createAssistantTools(db, user);
   const actions: AssistantAction[] = [];
+  const meta: AiCallMeta = {
+    task: intent === 'check_in' ? 'dove_check_in' : 'dove_chat',
+    complexity: classifyChatComplexity({ message, historyCount: history.length, intent }),
+    tier: user.subscriptionTier,
+  };
 
   const messages: ChatMessage[] = [
     {
@@ -152,7 +158,7 @@ export async function runAssistant(options: {
   };
 
   for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
-    const result = await ai.chat({ messages, tools: tools.definitions, maxTokens: 900 });
+    const result = await ai.chat({ messages, tools: tools.definitions, maxTokens: 900, meta });
     messages.push({
       role: 'assistant',
       content: result.message.content,
@@ -168,6 +174,7 @@ export async function runAssistant(options: {
         name: 'dove_reply',
         schema: modelDoveReplySchema,
         maxTokens: 900,
+        meta,
         messages: [
           ...messages,
           {
@@ -200,6 +207,7 @@ export async function runAssistant(options: {
     name: 'dove_reply',
     schema: modelDoveReplySchema,
     maxTokens: 900,
+    meta,
     messages: [
       ...messages,
       {

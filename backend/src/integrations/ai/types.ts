@@ -1,4 +1,16 @@
 import type { z } from 'zod';
+import type { SubscriptionTierId } from '../../lib/subscriptions.js';
+
+export type AiComplexity = 'low' | 'medium' | 'high';
+
+export type AiCallMeta = {
+  /** Logical operation name, e.g. "parse_habits", "chat", "dream_schedule". */
+  task?: string;
+  /** Desired reasoning complexity for model selection. */
+  complexity?: AiComplexity;
+  /** User's subscription tier ("free" | "plus" | "business"). */
+  tier?: SubscriptionTierId;
+};
 
 /** A tool call requested by the model. Matches the provider's wire format. */
 export type ToolCall = {
@@ -48,6 +60,8 @@ export type ChatOptions = {
   maxTokens?: number;
   /** Passed through as `response_format`; used for structured output. */
   responseFormat?: Record<string, unknown>;
+  /** Routing hints (complexity & subscription tier) used by the multi-API router. */
+  meta?: AiCallMeta;
 };
 
 export type GenerateObjectOptions<T> = {
@@ -57,6 +71,8 @@ export type GenerateObjectOptions<T> = {
   /** A name for the schema, used in the provider's logs. */
   name: string;
   maxTokens?: number;
+  /** Routing hints (complexity & subscription tier) used by the multi-API router. */
+  meta?: AiCallMeta;
 };
 
 /**

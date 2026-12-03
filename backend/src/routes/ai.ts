@@ -214,12 +214,14 @@ export function createAiRoutes({
 
   app.openapi(parseHabitsRoute, async (c) => {
     const client = requireAi();
+    const user = c.get('user');
     const { text } = c.req.valid('json');
 
     const result = await client.generateObject({
       name: 'parsed_habits',
       schema: parsedHabitsSchema,
       maxTokens: 900,
+      meta: { task: 'parse_habits', complexity: 'low', tier: user.subscriptionTier },
       messages: [
         { role: 'system', content: HABIT_PARSER_PROMPT },
         { role: 'user', content: text },
@@ -231,12 +233,14 @@ export function createAiRoutes({
 
   app.openapi(suggestionsRoute, async (c) => {
     const client = requireAi();
+    const user = c.get('user');
     const { goal, count } = c.req.valid('json');
 
     const result = await client.generateObject({
       name: 'habit_suggestions',
       schema: habitSuggestionsSchema,
       maxTokens: 1000,
+      meta: { task: 'habit_suggestions', complexity: 'medium', tier: user.subscriptionTier },
       messages: [
         { role: 'system', content: HABIT_SUGGESTER_PROMPT },
         { role: 'user', content: `Goal: ${goal}\nNumber of suggestions: ${count}` },
@@ -256,6 +260,7 @@ export function createAiRoutes({
       name: 'checklist_habits',
       schema: parsedHabitsSchema,
       maxTokens: 1000,
+      meta: { task: 'checklist_habits', complexity: 'low', tier: user.subscriptionTier },
       messages: [
         { role: 'system', content: DOVE_CHECKLIST_PROMPT },
         { role: 'user', content: JSON.stringify({ items }) },
@@ -342,7 +347,8 @@ export function createAiRoutes({
 
   app.openapi(customerTestRoute, async (c) => {
     const client = requireAi();
-    assertCanRunCustomerTest(c.get('user'));
+    const user = c.get('user');
+    assertCanRunCustomerTest(user);
     const { pitch, catalog } = c.req.valid('json');
 
     const result = await runCustomerTest({
@@ -350,6 +356,7 @@ export function createAiRoutes({
       pitch,
       catalog,
       videoLookup: lookup,
+      tier: user.subscriptionTier,
     });
     return c.json(result, 200);
   });

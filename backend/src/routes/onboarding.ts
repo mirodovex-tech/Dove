@@ -106,6 +106,7 @@ export function createOnboardingRoutes({
         dreamsText: body.dreamsText,
       },
       maxActivities: targetActivities,
+      tier: authUser.subscriptionTier,
     });
 
     const now = new Date().toISOString();

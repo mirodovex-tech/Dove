@@ -2,6 +2,110 @@ import 'dotenv/config';
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 
+export type AiSlotConfig = {
+  slot: number;
+  name: string;
+  provider: 'openai' | 'anthropic';
+  apiKey: string;
+  baseUrl: string;
+  model: string;
+  complexity: 'low' | 'medium' | 'high';
+  timeoutMs: number;
+};
+
+const SLOT_PRESETS: Array<Omit<AiSlotConfig, 'apiKey' | 'timeoutMs'>> = [
+  {
+    slot: 1,
+    name: 'groq-fast',
+    provider: 'openai',
+    baseUrl: 'https://api.groq.com/openai/v1',
+    model: 'llama-3.1-8b-instant',
+    complexity: 'low',
+  },
+  {
+    slot: 2,
+    name: 'gemini-flash-lite',
+    provider: 'openai',
+    baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
+    model: 'gemini-2.5-flash-lite',
+    complexity: 'low',
+  },
+  {
+    slot: 3,
+    name: 'openai-mini',
+    provider: 'openai',
+    baseUrl: 'https://api.openai.com/v1',
+    model: 'gpt-4o-mini',
+    complexity: 'low',
+  },
+  {
+    slot: 4,
+    name: 'openrouter-fast',
+    provider: 'openai',
+    baseUrl: 'https://openrouter.ai/api/v1',
+    model: 'meta-llama/llama-3.3-70b-instruct',
+    complexity: 'low',
+  },
+  {
+    slot: 5,
+    name: 'groq-balanced',
+    provider: 'openai',
+    baseUrl: 'https://api.groq.com/openai/v1',
+    model: 'llama-3.3-70b-versatile',
+    complexity: 'medium',
+  },
+  {
+    slot: 6,
+    name: 'gemini-flash',
+    provider: 'openai',
+    baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
+    model: 'gemini-2.5-flash',
+    complexity: 'medium',
+  },
+  {
+    slot: 7,
+    name: 'deepseek-chat',
+    provider: 'openai',
+    baseUrl: 'https://api.deepseek.com/v1',
+    model: 'deepseek-chat',
+    complexity: 'medium',
+  },
+  {
+    slot: 8,
+    name: 'openai-flagship',
+    provider: 'openai',
+    baseUrl: 'https://api.openai.com/v1',
+    model: 'gpt-4.1',
+    complexity: 'high',
+  },
+  {
+    slot: 9,
+    name: 'anthropic-claude',
+    provider: 'anthropic',
+    baseUrl: 'https://api.anthropic.com/v1',
+    model: 'claude-sonnet-4-20250514',
+    complexity: 'high',
+  },
+  {
+    slot: 10,
+    name: 'openrouter-flagship',
+    provider: 'openai',
+    baseUrl: 'https://openrouter.ai/api/v1',
+    model: 'anthropic/claude-sonnet-4',
+    complexity: 'high',
+  },
+];
+
+const slotInputSchema = z.object({
+  name: z.string().trim().min(1),
+  provider: z.enum(['openai', 'anthropic']),
+  apiKey: z.string().trim().min(1),
+  baseUrl: z.string().url(),
+  model: z.string().trim().min(1),
+  complexity: z.enum(['low', 'medium', 'high']),
+  timeoutMs: z.coerce.number().int().min(1000).max(120_000),
+});
+
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
@@ -15,10 +119,10 @@ const envSchema = z.object({
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(365).default(30),
   CORS_ORIGINS: z.string().default('*'),
 
-  // AI provider. Any service that speaks OpenAI's chat-completions API works.
+  // Default / fallback AI provider. Any OpenAI-compatible service works.
   AI_API_KEY: z.string().min(1).optional(),
   AI_BASE_URL: z.string().url().default('https://api.openai.com/v1'),
-  AI_MODEL: z.string().min(1).default('gpt-6-luna'),
+  AI_MODEL: z.string().min(1).default('gpt-4o-mini'),
   AI_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120_000).default(30_000),
   // Budgets that keep a runaway client from spending the whole AI bill.
   AI_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(1000).default(20),
@@ -51,12 +155,47 @@ export type Config = {
     rateLimitPerMinute: number;
     dailyLimit: number;
     simulationDailyLimit: number;
+    /** Up to 10 configured AI API slots (+ optional legacy fallback slot). */
+    slots: AiSlotConfig[];
   };
   videos: {
     /** Absent when no YouTube key is configured. */
     youtubeApiKey?: string;
   };
 };
+
+function loadAiSlots(env: NodeJS.ProcessEnv, defaultTimeoutMs: number): AiSlotConfig[] {
+  const slots: AiSlotConfig[] = [];
+  for (const preset of SLOT_PRESETS) {
+    const prefix = `AI_SLOT_${preset.slot}_`;
+    const apiKey = env[`${prefix}API_KEY`]?.trim();
+    if (!apiKey) continue;
+
+    const parsed = slotInputSchema.safeParse({
+      name: env[`${prefix}NAME`] || preset.name,
+      provider: env[`${prefix}PROVIDER`] || preset.provider,
+      apiKey,
+      baseUrl: env[`${prefix}BASE_URL`] || preset.baseUrl,
+      model: env[`${prefix}MODEL`] || preset.model,
+      complexity: env[`${prefix}COMPLEXITY`] || preset.complexity,
+      timeoutMs: env[`${prefix}TIMEOUT_MS`] || defaultTimeoutMs,
+    });
+
+    if (!parsed.success) {
+      const problems = parsed.error.issues.map(
+        (issue) => `  - ${prefix}${issue.path.join('.')}: ${issue.message}`,
+      );
+      throw new Error(`Invalid AI slot #${preset.slot} configuration:\n${problems.join('\n')}`);
+    }
+
+    slots.push({
+      slot: preset.slot,
+      ...parsed.data,
+      baseUrl: parsed.data.baseUrl.replace(/\/+$/, ''),
+    });
+  }
+  return slots;
+}
 
 /**
  * Reads and validates configuration from environment variables.
@@ -81,8 +220,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
         'JWT_SECRET must be set in production (generate one with: openssl rand -hex 32)',
       );
     }
-    // Local development should work with zero setup. The downside is that
-    // restarting the server invalidates every access token already issued.
     jwtSecret = randomBytes(48).toString('hex');
     if (data.NODE_ENV !== 'test') {
       console.warn(
@@ -92,6 +229,22 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   }
 
   const origins = data.CORS_ORIGINS.trim();
+  const baseUrl = data.AI_BASE_URL.replace(/\/+$/, '');
+  const slots = loadAiSlots(env, data.AI_TIMEOUT_MS);
+
+  // Keep legacy single-key configuration working cleanly alongside slots.
+  if (data.AI_API_KEY) {
+    slots.push({
+      slot: slots.length === 0 ? 1 : 99,
+      name: 'default',
+      provider: 'openai',
+      apiKey: data.AI_API_KEY,
+      baseUrl,
+      model: data.AI_MODEL,
+      complexity: 'medium',
+      timeoutMs: data.AI_TIMEOUT_MS,
+    });
+  }
 
   return {
     nodeEnv: data.NODE_ENV,
@@ -111,12 +264,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
             .filter(Boolean),
     ai: {
       apiKey: data.AI_API_KEY,
-      baseUrl: data.AI_BASE_URL.replace(/\/+$/, ''),
+      baseUrl,
       model: data.AI_MODEL,
       timeoutMs: data.AI_TIMEOUT_MS,
       rateLimitPerMinute: data.AI_RATE_LIMIT_PER_MINUTE,
       dailyLimit: data.AI_DAILY_LIMIT,
       simulationDailyLimit: data.AI_SIMULATION_DAILY_LIMIT,
+      slots,
     },
     videos: {
       youtubeApiKey: data.YOUTUBE_API_KEY,

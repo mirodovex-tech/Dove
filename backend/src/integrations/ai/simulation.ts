@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { SubscriptionTierId } from '../../lib/subscriptions.js';
 import {
   DOVE_CUSTOMER_BATCH_PROMPT,
   DOVE_CUSTOMER_SUMMARY_PROMPT,
@@ -222,20 +223,22 @@ export async function runCustomerTest(options: {
   pitch: string;
   catalog?: string;
   videoLookup: VideoLookup;
+  tier?: SubscriptionTierId;
 }): Promise<CustomerTestOutput> {
-  const { ai, pitch, catalog, videoLookup } = options;
+  const { ai, pitch, catalog, videoLookup, tier = 'business' } = options;
 
   const batches: PersonaProfile[][] = [];
   for (let start = 0; start < PERSONAS.length; start += 10) {
     batches.push(PERSONAS.slice(start, start + 10));
   }
 
-  const batchOutputs = await runWithConcurrency(batches, 5, async (batch, ) => {
+  const batchOutputs = await runWithConcurrency(batches, 5, async (batch) => {
     const batchNumber = Math.floor((batch[0].id - 1) / 10) + 1;
     return ai.generateObject({
       name: `customer_batch_${batchNumber}`,
       schema: customerBatchSchema,
       maxTokens: 1600,
+      meta: { task: 'customer_test_batch', complexity: 'low', tier },
       messages: [
         { role: 'system', content: DOVE_CUSTOMER_BATCH_PROMPT },
         {
@@ -296,6 +299,7 @@ export async function runCustomerTest(options: {
     name: 'customer_test_summary',
     schema: modelDoveReplySchema,
     maxTokens: 900,
+    meta: { task: 'customer_test_summary', complexity: 'high', tier },
     messages: [
       { role: 'system', content: DOVE_CUSTOMER_SUMMARY_PROMPT },
       {
