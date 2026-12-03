@@ -4,13 +4,13 @@ import {
   BarChart3,
   Check,
   ClipboardCheck,
-  Feather,
   Paperclip,
   RotateCcw,
   Send,
   X,
 } from 'lucide-react';
 import { DoveCardList } from '../components/DoveCards';
+import { DoveMark } from '../components/Layout';
 import { Alert, Button, ErrorAlert, PageHeader } from '../components/ui';
 import { useUser } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
@@ -204,8 +204,8 @@ export default function ChatPage() {
         {entries.length === 0 && !sending && (
           <div className="card p-5">
             <div className="flex items-center gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-white/[0.08] text-sky-400">
-                <Feather className="h-5 w-5" aria-hidden />
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-black text-white">
+                <DoveMark className="h-6 w-6" />
               </span>
               <div>
                 <p className="font-semibold text-white">
@@ -280,8 +280,8 @@ export default function ChatPage() {
 
         {sending && (
           <div className="flex items-center gap-2 text-sm text-zinc-400" role="status">
-            <span className="flex h-7 w-7 items-center justify-center rounded-full border border-white/15 bg-white/[0.08] text-sky-400">
-              <Feather className="h-3.5 w-3.5" aria-hidden />
+            <span className="flex h-7 w-7 items-center justify-center rounded-full border border-white/15 bg-black text-white">
+              <DoveMark className="h-4 w-4" />
             </span>
             Dove is thinking…
           </div>

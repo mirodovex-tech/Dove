@@ -5,7 +5,6 @@ import {
   Check,
   Copy,
   ExternalLink,
-  Feather,
   ListTodo,
   Mail,
   MessageSquare,
@@ -20,6 +19,7 @@ import { useToast } from '../context/ToastContext';
 import { api, errorMessage } from '../lib/api';
 import type { BubbleMood, DoveCard, DoveReply } from '../lib/types';
 import { Button, cx } from './ui';
+import { DoveMark } from './Layout';
 
 const MOOD_STYLES: Record<BubbleMood, { label: string; badge: string; border: string }> = {
   encouraging: {
@@ -333,8 +333,8 @@ export function DoveCardList({
   return (
     <div className="space-y-3">
       <div className="flex items-center gap-2">
-        <span className="flex h-7 w-7 items-center justify-center rounded-full border border-white/15 bg-white/[0.08] text-sky-400">
-          <Feather className="h-3.5 w-3.5" aria-hidden />
+        <span className="flex h-7 w-7 items-center justify-center rounded-full border border-white/15 bg-black text-white">
+          <DoveMark className="h-4 w-4" />
         </span>
         <span className="text-xs font-semibold tracking-wide text-zinc-300 uppercase">Dove</span>
         <span className={cx('chip border', mood.badge)}>{mood.label}</span>

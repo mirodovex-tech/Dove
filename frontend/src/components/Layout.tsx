@@ -22,44 +22,100 @@ const TIER_LABEL = {
   business: 'Business',
 } as const;
 
+/**
+ * Pure Dove "D + 3-feather" mark (no outer squircle), usable inside icons and the 3D AI bubble.
+ */
+export function DoveMark({
+  className = 'h-6 w-6',
+  fill = '#ffffff',
+}: {
+  className?: string;
+  fill?: string;
+}) {
+  const uid = useId();
+  const maskId = `${uid}-dove-mask`;
+  return (
+    <svg viewBox="24 21 56 58" className={className} aria-hidden>
+      <defs>
+        <mask id={maskId}>
+          <rect x="0" y="0" width="100" height="100" fill="black" />
+          <path
+            d="M28.5 24.5 H51.2 C66.2 24.5 76.8 35.2 76.8 50.0 C76.8 64.8 66.2 75.5 51.2 75.5 H28.5 Z"
+            fill="white"
+          />
+          <path
+            d="M39.6 63.8 C38.5 50.5 47.0 39.2 63.8 35.2 C61.8 49.0 53.5 58.6 39.6 63.8 Z"
+            fill="black"
+          />
+          <path
+            d="M40.6 62.6 Q49.5 49.0 62.8 36.2"
+            fill="none"
+            stroke="white"
+            strokeWidth="1.55"
+            strokeLinecap="round"
+          />
+          <path
+            d="M44.2 64.4 C51.6 60.4 58.2 54.6 63.6 48.2 L69.6 46.8 C66.2 56.4 57.6 62.6 44.2 64.4 Z"
+            fill="black"
+          />
+          <path
+            d="M46.8 66.8 C53.4 64.6 59.0 61.8 62.6 58.6 L66.4 58.6 C62.8 64.4 55.8 67.2 46.8 66.8 Z"
+            fill="black"
+          />
+        </mask>
+      </defs>
+      <rect x="0" y="0" width="100" height="100" fill={fill} mask={`url(#${maskId})`} />
+    </svg>
+  );
+}
+
+/**
+ * Official Dove App Icon: black rounded squircle framing the white "D" + 3-feather mark.
+ */
 export function Logo({ className = 'h-8 w-8' }: { className?: string }) {
   const uid = useId();
-  const bgId = `${uid}-bg`;
-  const wingId = `${uid}-wing`;
+  const maskId = `${uid}-logo-mask`;
   return (
-    <svg viewBox="0 0 32 32" className={className} aria-hidden>
+    <svg viewBox="0 0 100 100" className={className} aria-hidden>
       <defs>
-        <linearGradient id={bgId} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#1b1b22" />
-          <stop offset="100%" stopColor="#070709" />
-        </linearGradient>
-        <linearGradient id={wingId} x1="0.1" y1="1" x2="0.95" y2="0.05">
-          <stop offset="0%" stopColor="#38bdf8" />
-          <stop offset="55%" stopColor="#bae6fd" />
-          <stop offset="100%" stopColor="#ffffff" />
-        </linearGradient>
+        <mask id={maskId}>
+          <rect x="0" y="0" width="100" height="100" fill="black" />
+          <path
+            d="M28.5 24.5 H51.2 C66.2 24.5 76.8 35.2 76.8 50.0 C76.8 64.8 66.2 75.5 51.2 75.5 H28.5 Z"
+            fill="white"
+          />
+          <path
+            d="M39.6 63.8 C38.5 50.5 47.0 39.2 63.8 35.2 C61.8 49.0 53.5 58.6 39.6 63.8 Z"
+            fill="black"
+          />
+          <path
+            d="M40.6 62.6 Q49.5 49.0 62.8 36.2"
+            fill="none"
+            stroke="white"
+            strokeWidth="1.55"
+            strokeLinecap="round"
+          />
+          <path
+            d="M44.2 64.4 C51.6 60.4 58.2 54.6 63.6 48.2 L69.6 46.8 C66.2 56.4 57.6 62.6 44.2 64.4 Z"
+            fill="black"
+          />
+          <path
+            d="M46.8 66.8 C53.4 64.6 59.0 61.8 62.6 58.6 L66.4 58.6 C62.8 64.4 55.8 67.2 46.8 66.8 Z"
+            fill="black"
+          />
+        </mask>
       </defs>
       <rect
-        x="1"
-        y="1"
-        width="30"
-        height="30"
-        rx="8.5"
-        fill={`url(#${bgId})`}
-        stroke="rgba(255,255,255,0.16)"
-        strokeWidth="1"
+        x="2"
+        y="2"
+        width="96"
+        height="96"
+        rx="22"
+        fill="#000000"
+        stroke="rgba(255,255,255,0.18)"
+        strokeWidth="2.5"
       />
-      {/* Primary ascending Dove wing */}
-      <path
-        d="M7.5 22.6C10.5 14.5 16.5 9.2 24.5 7.5C23 13.8 18.6 19.2 12.2 21.4L7.5 22.6Z"
-        fill={`url(#${wingId})`}
-      />
-      {/* Secondary trailing feather */}
-      <path
-        d="M12.2 22.4C16.4 20.8 20.4 17.6 23.4 13.6C22.2 18.8 18.6 22.7 13.6 23.7L12.2 22.4Z"
-        fill="#ffffff"
-        fillOpacity="0.45"
-      />
+      <rect x="0" y="0" width="100" height="100" fill="#ffffff" mask={`url(#${maskId})`} />
     </svg>
   );
 }
@@ -85,12 +141,7 @@ export default function Layout() {
       <aside className="fixed inset-y-0 left-0 z-20 hidden w-64 flex-col border-r border-white/[0.08] bg-[#08080b] md:flex">
         <Link to="/" className="flex h-16 items-center gap-3 px-6">
           <Logo />
-          <div className="flex items-baseline gap-2">
-            <span className="text-base font-semibold tracking-tight text-white">Dove</span>
-            <span className="text-[10px] font-medium tracking-widest text-zinc-500 uppercase">
-              Studio
-            </span>
-          </div>
+          <span className="text-lg font-bold tracking-tight text-white">Dove</span>
         </Link>
 
         <div className="px-4">
@@ -143,7 +194,7 @@ export default function Layout() {
       <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-white/[0.08] bg-[#08080b]/90 px-4 backdrop-blur md:hidden">
         <Link to="/" className="flex items-center gap-2.5">
           <Logo className="h-7 w-7" />
-          <span className="text-sm font-semibold text-white">Dove</span>
+          <span className="text-base font-bold tracking-tight text-white">Dove</span>
         </Link>
         <div className="flex items-center gap-2">
           <Link
