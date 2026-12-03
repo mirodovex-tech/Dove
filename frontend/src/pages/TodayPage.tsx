@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Flame, ListChecks, MessageCircle, Plus, Sparkles } from 'lucide-react';
+import { ArrowRight, Flame, ListChecks, MessageCircle, PenLine, Plus } from 'lucide-react';
 import { DoveHeroBubble } from '../components/DoveBubble3D';
 import { HabitIcon } from '../components/HabitIcon';
 import {
@@ -163,7 +163,7 @@ export default function TodayPage() {
         <EmptyState
           icon={ListChecks}
           title="No habits yet"
-          description="Add your first habit, or describe what you want to do in your own words and let AI set them up."
+          description="Add your first habit, or describe your routine in plain words to build a schedule."
           action={
             <div className="flex flex-wrap justify-center gap-2">
               <Link to="/habits/new" className="btn btn-primary">
@@ -272,11 +272,11 @@ export default function TodayPage() {
           className="card group flex items-center gap-3 p-4 transition hover:border-stone-300"
         >
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-stone-100 text-stone-700">
-            <Sparkles className="h-5 w-5" aria-hidden />
+            <PenLine className="h-5 w-5" aria-hidden />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block text-sm font-semibold text-stone-900">Add habits with AI</span>
-            <span className="block text-xs text-stone-500">Describe them, or get ideas for a goal</span>
+            <span className="block text-sm font-semibold text-stone-900">Quick habit builder</span>
+            <span className="block text-xs text-stone-500">Describe routines naturally or explore goal ideas</span>
           </span>
           <ArrowRight className="h-4 w-4 text-stone-400 transition group-hover:translate-x-0.5" aria-hidden />
         </Link>

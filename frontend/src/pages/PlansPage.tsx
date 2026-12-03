@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, Crown, Feather, FlaskConical, Sparkles } from 'lucide-react';
+import { BarChart3, Check, Crown, Feather, Layers } from 'lucide-react';
 import { Alert, Button, ErrorAlert, PageHeader, Skeleton, cx } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
@@ -11,8 +11,8 @@ import type { SubscriptionTierId } from '../lib/types';
 
 const TIER_ICONS = {
   free: Feather,
-  plus: Sparkles,
-  business: FlaskConical,
+  plus: Layers,
+  business: BarChart3,
 } as const;
 
 export default function PlansPage() {

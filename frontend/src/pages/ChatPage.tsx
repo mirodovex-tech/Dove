@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
+  BarChart3,
   Check,
+  ClipboardCheck,
   Feather,
-  FlaskConical,
   Paperclip,
   RotateCcw,
   Send,
-  Sparkles,
   X,
 } from 'lucide-react';
 import { DoveCardList } from '../components/DoveCards';
@@ -167,11 +167,11 @@ export default function ChatPage() {
                 void send('Give me an honest check-in on my habits over the past 14 days.', 'check_in')
               }
             >
-              <Sparkles className="h-4 w-4" aria-hidden />
+              <ClipboardCheck className="h-4 w-4" aria-hidden />
               Check in
             </Button>
             <Link to="/customer-test" className="btn btn-secondary btn-sm">
-              <FlaskConical className="h-4 w-4" aria-hidden />
+              <BarChart3 className="h-4 w-4" aria-hidden />
               100-Customer Test
             </Link>
             {entries.length > 0 && (

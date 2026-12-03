@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { ExternalLink, LogOut, Sparkles } from 'lucide-react';
+import { ExternalLink, LogOut, SlidersHorizontal } from 'lucide-react';
 import { Button, ErrorAlert, PageHeader } from '../components/ui';
 import { useAuth, useUser } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -242,18 +242,18 @@ export default function SettingsPage() {
 
       <section className="card flex items-center gap-3 p-4 sm:p-5">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-stone-100 text-stone-700">
-          <Sparkles className="h-5 w-5" aria-hidden />
+          <SlidersHorizontal className="h-5 w-5" aria-hidden />
         </span>
         <div className="min-w-0 flex-1">
-          <h2 className="text-sm font-semibold text-stone-900">AI</h2>
+          <h2 className="text-sm font-semibold text-stone-900">Assistant Engine</h2>
           <p className="text-sm text-stone-500">
             {ai.loading
               ? 'Checking…'
               : ai.error
-                ? `Could not check AI status (${ai.error.message})`
+                ? `Could not verify status (${ai.error.message})`
                 : ai.data?.configured
-                  ? `On, using ${ai.data.model}`
-                  : 'Not set up on the server yet'}
+                  ? `Active (${ai.data.model})`
+                  : 'Not configured on the server'}
           </p>
         </div>
       </section>

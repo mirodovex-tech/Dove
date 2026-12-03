@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { CalendarCheck, Crown, Feather, FlaskConical, ListChecks, Plus, Settings } from 'lucide-react';
+import { BarChart3, CalendarCheck, Crown, Feather, ListChecks, Plus, Settings } from 'lucide-react';
 import { Link, NavLink, Outlet } from 'react-router-dom';
 import { useUser } from '../context/AuthContext';
 import { FloatingDoveWidget } from './DoveBubble3D';
@@ -9,7 +9,7 @@ const NAV = [
   { to: '/', label: 'Today', icon: CalendarCheck, end: true },
   { to: '/habits', label: 'Habits', icon: ListChecks, end: false },
   { to: '/chat', label: 'Dove', icon: Feather, end: false },
-  { to: '/customer-test', label: 'Market Test', icon: FlaskConical, end: false },
+  { to: '/customer-test', label: 'Market Test', icon: BarChart3, end: false },
   { to: '/plans', label: 'Plans', icon: Crown, end: false },
   { to: '/settings', label: 'Settings', icon: Settings, end: false },
 ];

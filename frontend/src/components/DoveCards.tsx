@@ -6,15 +6,14 @@ import {
   Copy,
   ExternalLink,
   Feather,
-  FlaskConical,
   ListTodo,
   Mail,
   MessageSquare,
+  MessageSquareText,
   Play,
   Plus,
   Quote,
   Send,
-  Sparkles,
 } from 'lucide-react';
 import { useData } from '../context/DataContext';
 import { useToast } from '../context/ToastContext';
@@ -144,7 +143,7 @@ function ChecklistCard({
 
         {isCustomerTestLabel(card.action_label) && (
           <Button size="sm" onClick={onNavigateTest}>
-            <FlaskConical className="h-4 w-4" aria-hidden />
+            <BarChart3 className="h-4 w-4" aria-hidden />
             {card.action_label}
           </Button>
         )}
@@ -218,7 +217,7 @@ function ActionDraftCard({
       <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-[0_1px_2px_rgba(28,25,23,0.04)]">
         <div className="flex items-start gap-2.5">
           <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-700">
-            <FlaskConical className="h-4 w-4" aria-hidden />
+            <BarChart3 className="h-4 w-4" aria-hidden />
           </span>
           <div className="min-w-0 flex-1">
             <h3 className="text-sm font-semibold text-stone-900">{card.title}</h3>
@@ -227,7 +226,7 @@ function ActionDraftCard({
         </div>
         <div className="mt-3">
           <Button size="sm" onClick={onNavigateTest}>
-            <FlaskConical className="h-4 w-4" aria-hidden />
+            <BarChart3 className="h-4 w-4" aria-hidden />
             {card.action_label}
           </Button>
         </div>
@@ -354,7 +353,7 @@ export function DoveCardList({
               >
                 <div className="flex items-start gap-2.5">
                   <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-stone-100 text-stone-700">
-                    <Sparkles className="h-4 w-4" aria-hidden />
+                    <MessageSquareText className="h-4 w-4" aria-hidden />
                   </span>
                   <div className="min-w-0 flex-1">
                     <h3 className="text-sm font-semibold text-stone-900">{card.title}</h3>
@@ -369,7 +368,7 @@ export function DoveCardList({
                       onClick={() => handleCardAction(card.action_label!)}
                     >
                       {isCustomerTestLabel(card.action_label) && (
-                        <FlaskConical className="h-4 w-4" aria-hidden />
+                        <BarChart3 className="h-4 w-4" aria-hidden />
                       )}
                       {card.action_label}
                     </Button>
@@ -461,7 +460,7 @@ export function DoveCardList({
                     onClick={() => handleCardAction(card.action_label!)}
                   >
                     {isCustomerTestLabel(card.action_label) && (
-                      <FlaskConical className="h-4 w-4" aria-hidden />
+                      <BarChart3 className="h-4 w-4" aria-hidden />
                     )}
                     {card.action_label}
                   </Button>

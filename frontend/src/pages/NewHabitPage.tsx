@@ -1,6 +1,6 @@
 import { useState, type Dispatch, type FormEvent, type SetStateAction } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Check, ChevronLeft, Plus, Target, WandSparkles } from 'lucide-react';
+import { Check, ChevronLeft, PenLine, Plus, Target } from 'lucide-react';
 import { HabitForm, toFormValues, type HabitFormValues } from '../components/HabitForm';
 import { HabitIcon } from '../components/HabitIcon';
 import { Alert, Button, ErrorAlert, PageHeader } from '../components/ui';
@@ -239,22 +239,22 @@ export default function NewHabitPage() {
       )}
 
       {!ai.loading && !aiReady && (
-        <Alert tone="info" title="AI is not set up on the server yet">
-          The AI features need an API key in the backend settings. You can still create habits by
-          hand below.
+        <Alert tone="info" title="Smart builder unavailable">
+          The automated schedule parser needs an active provider key in the backend settings. You
+          can still create habits manually below.
         </Alert>
       )}
 
       <section className="card p-4 sm:p-5">
         <div className="flex items-start gap-3">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-stone-100 text-stone-700">
-            <WandSparkles className="h-5 w-5" aria-hidden />
+            <PenLine className="h-5 w-5" aria-hidden />
           </span>
           <div>
             <h2 className="text-sm font-semibold text-stone-900">Describe it in your own words</h2>
             <p className="mt-0.5 text-sm text-stone-500">
-              Write one or more habits the way you would say them. AI turns them into habits with
-              the right schedule. Nothing is saved until you add it.
+              Write one or more habits the way you would say them and Dove structures the schedule
+              automatically. Nothing is saved until you add it.
             </p>
           </div>
         </div>
@@ -297,7 +297,7 @@ export default function NewHabitPage() {
           <div>
             <h2 className="text-sm font-semibold text-stone-900">Get ideas for a goal</h2>
             <p className="mt-0.5 text-sm text-stone-500">
-              Name a goal and AI suggests a few small habits that would help.
+              Enter a goal to receive a structured set of practical daily habits.
             </p>
           </div>
         </div>

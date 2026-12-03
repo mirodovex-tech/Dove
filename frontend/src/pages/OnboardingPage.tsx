@@ -4,11 +4,11 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
+  CheckCircle2,
   GraduationCap,
   Mic,
   MicOff,
   Plus,
-  Sparkles,
   User as UserIcon,
 } from 'lucide-react';
 import { DoveOrb3D } from '../components/DoveBubble3D';
@@ -256,7 +256,7 @@ export default function OnboardingPage() {
           <div className="flex flex-col items-center text-center">
             <DoveOrb3D size="lg" mood="celebratory" />
             <span className="mt-4 chip bg-emerald-50 text-emerald-800 border border-emerald-200">
-              <Sparkles className="h-3.5 w-3.5" aria-hidden />
+              <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />
               Personal schedule ready
             </span>
             <h1 className="mt-3 text-2xl font-semibold tracking-tight text-stone-900 sm:text-3xl">
@@ -658,8 +658,8 @@ export default function OnboardingPage() {
                     disabled={!canAdvance()}
                     onClick={() => void submit()}
                   >
-                    <Sparkles className="h-4 w-4" aria-hidden />
                     Build My Daily Schedule
+                    <ArrowRight className="h-4 w-4" aria-hidden />
                   </Button>
                 )}
               </div>

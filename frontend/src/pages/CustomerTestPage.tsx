@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Crown, FlaskConical, Search, Upload, Users } from 'lucide-react';
+import { BarChart3, Crown, Search, Upload, Users } from 'lucide-react';
 import { DoveCardList } from '../components/DoveCards';
 import { Alert, Button, ErrorAlert, PageHeader, cx } from '../components/ui';
 import { useAuth, useUser } from '../context/AuthContext';
@@ -199,7 +199,7 @@ export default function CustomerTestPage() {
             loading={busy}
             disabled={!isBusiness || !aiReady || pitch.trim().length < 10}
           >
-            <FlaskConical className="h-4 w-4" aria-hidden />
+            <BarChart3 className="h-4 w-4" aria-hidden />
             Run 100-Customer Test
           </Button>
         </div>

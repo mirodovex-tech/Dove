@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
-import { CheckCircle2, Flame, Sparkles } from 'lucide-react';
+import { CheckCircle2, Compass, Flame } from 'lucide-react';
 import { Logo } from '../components/Layout';
 import { TypingLoader } from '../components/TypingLoader';
 import { Button, cx, ErrorAlert } from '../components/ui';
@@ -10,8 +10,8 @@ import { ApiError } from '../lib/api';
 const DEMO = { email: 'demo@example.com', password: 'Demo1234!' };
 
 const HIGHLIGHTS = [
-  { icon: Flame, text: 'Streaks that understand your schedule' },
-  { icon: Sparkles, text: 'Describe a habit in plain words and AI builds it' },
+  { icon: Flame, text: 'Streaks calibrated to your weekly schedule' },
+  { icon: Compass, text: 'Guided onboarding and daily routines built from your goals' },
   { icon: CheckCircle2, text: 'One tap to check in, on any device' },
 ];
 

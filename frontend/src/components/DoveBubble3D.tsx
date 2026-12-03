@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowRight, ArrowUpRight, Maximize2, Send, Sparkles, X } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Maximize2, Send, X } from 'lucide-react';
 import { useData } from '../context/DataContext';
 import { api, errorMessage } from '../lib/api';
 import { useAiStatus } from '../lib/hooks';
@@ -151,8 +151,8 @@ export function DoveHeroBubble({
 
         <div className="min-w-0 flex-1 space-y-3">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1 rounded-full bg-stone-900 px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-white uppercase">
-              <Sparkles className="h-3 w-3 text-sky-300" aria-hidden />
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-stone-900 px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-white uppercase">
+              <span className="h-1.5 w-1.5 rounded-full bg-sky-400" aria-hidden />
               Dove
             </span>
             <MoodBadge mood={mood} />
@@ -340,8 +340,8 @@ export function FloatingDoveWidget() {
 
           <div ref={scrollRef} className="flex-1 space-y-4 overflow-y-auto bg-stone-50/70 p-4">
             {!ai.loading && !aiReady && (
-              <Alert tone="info" title="AI is not configured yet">
-                Add an active AI key on the server to chat with Dove live.
+              <Alert tone="info" title="Assistant service offline">
+                Configure an active provider key on the server to enable live Dove replies.
               </Alert>
             )}
 
