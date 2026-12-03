@@ -574,37 +574,39 @@ async function synthesizeSingleEdgeChunk({
   }
 }
 
-export const defaultEdgeSynthesizer: EdgeSynthesizeFn = async ({ text, voice, mood, rate }) => {
-  const groups = splitTextByEmotionForTts(text, 165, mood);
-  if (groups.length === 0) {
-    return synthesizeSingleEdgeChunk({ text, voice, mood, rate });
-  }
-  if (groups.length === 1) {
+export const defaultEdgeSynthesizer: EdgeSynthesizeFn = async ({ text, voice, rate }) => {
+  // Synthesize up to 650 characters in a single Edge request with clean, unwarped neural prosody
+  // (+0Hz pitch) so Edge's built-in neural model preserves natural flow across sentences.
+  const clean = formatTextForNaturalSpeech(text) || text.trim();
+  const chunks = splitTextForTts(clean, 650);
+  const pct = Math.round((Math.max(0.75, Math.min(1.5, rate)) - 1) * 100);
+  const naturalProsody = {
+    rate: `${pct >= 0 ? '+' : ''}${pct}%`,
+    pitch: '+0Hz',
+  };
+
+  if (chunks.length <= 1) {
     return synthesizeSingleEdgeChunk({
-      text: groups[0].text,
+      text: chunks[0] ?? clean,
       voice,
-      mood,
+      mood: 'encouraging',
       rate,
-      prosodyOverride: sentenceProsodyForEdge(groups[0].text, mood, rate),
+      prosodyOverride: naturalProsody,
     });
   }
 
-  // Synthesize sentence/emotion groups in parallel batches of 4 for fast turnaround.
+  // Synthesize oversized scripts sequentially so we never flood Edge with concurrent sockets.
   const buffers: Buffer[] = [];
-  for (let i = 0; i < groups.length; i += 4) {
-    const batch = groups.slice(i, i + 4);
-    const results = await Promise.all(
-      batch.map((group) =>
-        synthesizeSingleEdgeChunk({
-          text: group.text,
-          voice,
-          mood,
-          rate,
-          prosodyOverride: sentenceProsodyForEdge(group.text, mood, rate),
-        }),
-      ),
+  for (const chunk of chunks) {
+    buffers.push(
+      await synthesizeSingleEdgeChunk({
+        text: chunk,
+        voice,
+        mood: 'encouraging',
+        rate,
+        prosodyOverride: naturalProsody,
+      }),
     );
-    buffers.push(...results);
   }
   return Buffer.concat(buffers);
 };
@@ -669,6 +671,9 @@ export async function fetchVoiceboxVoices(
   return PROVIDER_VOICES.voicebox;
 }
 
+const maleOverrideCooldownByKey = new Map<string, number>();
+const MALE_OVERRIDE_COOLDOWN_MS = 60_000;
+
 export async function synthesizeSpeech(
   ttsConfig: TtsConfig,
   input: TtsSynthesisInput,
@@ -689,14 +694,31 @@ export async function synthesizeSpeech(
   );
 
   if (usedMaleOverride) {
+    const key = effectiveConfig.apiKey ?? '';
+    const cooldownUntil =
+      process.env.NODE_ENV === 'test' ? 0 : (maleOverrideCooldownByKey.get(key) ?? 0);
+    if (cooldownUntil > Date.now() && ttsConfig.provider && ttsConfig.provider !== effectiveConfig.provider) {
+      return synthesizeWithProvider(ttsConfig, input, fetchFn, edgeSynthesizeFn);
+    }
+
     try {
-      return await synthesizeWithProvider(
+      const result = await synthesizeWithProvider(
         effectiveConfig,
         { ...input, voice: effectiveVoice },
         fetchFn,
         edgeSynthesizeFn,
       );
+      maleOverrideCooldownByKey.delete(key);
+      return result;
     } catch (err) {
+      // Briefly back off if the override key has exhausted credits or is invalid so speech stays fast,
+      // then automatically retry after 60s so newly added credits take effect right away.
+      if (process.env.NODE_ENV !== 'test' && key) {
+        const msg = err instanceof Error ? err.message : '';
+        if (/\b(401|402|429)\b|insufficient_quota|credit_balance/i.test(msg)) {
+          maleOverrideCooldownByKey.set(key, Date.now() + MALE_OVERRIDE_COOLDOWN_MS);
+        }
+      }
       // Seamless fallback to the primary provider (e.g. built-in Edge Andrew) if override lacks quota or errors out.
       if (ttsConfig.provider && ttsConfig.provider !== effectiveConfig.provider) {
         return synthesizeWithProvider(ttsConfig, input, fetchFn, edgeSynthesizeFn);

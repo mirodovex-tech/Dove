@@ -14,7 +14,6 @@ import type { BubbleMood, DoveReply, VoiceGender, VoiceStatus } from '../lib/typ
 import {
   chunkSpeechText,
   detectChunkEmotion,
-  emotionToApiMood,
   getAvailableVoices,
   isSpeechSynthesisSupported,
   pickPreferredVoice,
@@ -622,39 +621,68 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      // 2. Backend Neural Voice (progressive sentence prefetch + client blob cache)
-      if (cloudStatus.configured) {
+      // 2. Backend Neural Voice (cohesive request + retry + client blob cache; never hijack into robotic browser speech)
+      if (cloudStatus.configured || authStatus === 'authenticated') {
         const controller = new AbortController();
         fetchControllerRef.current = controller;
-        const applyClientRate =
-          cloudStatus.provider !== 'edge' &&
-          cloudStatus.provider !== 'openai' &&
-          cloudStatus.provider !== 'speechma' &&
-          cloudStatus.provider !== 'voicebox';
-
-        const chunks = splitProgressiveChunks(cleaned.slice(0, 1500));
-        const fetchChunkBlob = async (chunkText: string): Promise<Blob> => {
-          const chunkMood = emotionToApiMood(detectChunkEmotion(chunkText, mood));
-          const key = `cloud|${cloudStatus.provider}|${voiceGender}|${effectiveCloudVoice}|${chunkMood}|${rate}|${chunkText}`;
-          const cached = getCachedBlob(key);
-          if (cached) return cached;
-          const blob = await api.voiceSpeak(
-            {
-              text: chunkText,
-              mood: chunkMood,
-              gender: voiceGender,
-              ...(effectiveCloudVoice ? { voice: effectiveCloudVoice } : {}),
-              rate,
-            },
-            controller.signal,
-          );
-          putCachedBlob(key, blob);
-          return blob;
-        };
 
         void (async () => {
+          let activeStatus = cloudStatus;
+          if (!activeStatus.configured && authStatus === 'authenticated') {
+            try {
+              activeStatus = await api.voiceStatus();
+              if (runTokenRef.current !== token) return;
+              setCloudStatus(activeStatus);
+            } catch {
+              // ignore; will check activeStatus.configured below
+            }
+          }
+
+          if (!activeStatus.configured) {
+            if (runTokenRef.current === token) {
+              speakWithBrowser(id, cleaned, mood, token);
+            }
+            return;
+          }
+
+          const applyClientRate =
+            activeStatus.provider !== 'edge' &&
+            activeStatus.provider !== 'openai' &&
+            activeStatus.provider !== 'speechma' &&
+            activeStatus.provider !== 'voicebox';
+
+          const chunks = splitProgressiveChunks(cleaned.slice(0, 1500));
+          const fetchChunkBlob = async (chunkText: string): Promise<Blob> => {
+            const key = `cloud|${activeStatus.provider}|${voiceGender}|${effectiveCloudVoice}|${mood}|${rate}|${chunkText}`;
+            const cached = getCachedBlob(key);
+            if (cached) return cached;
+
+            const requestOnce = () =>
+              api.voiceSpeak(
+                {
+                  text: chunkText,
+                  mood,
+                  gender: voiceGender,
+                  ...(effectiveCloudVoice ? { voice: effectiveCloudVoice } : {}),
+                  rate,
+                },
+                controller.signal,
+              );
+
+            let blob: Blob;
+            try {
+              blob = await requestOnce();
+            } catch (err) {
+              if (controller.signal.aborted) throw err;
+              await new Promise((resolve) => setTimeout(resolve, 250));
+              if (controller.signal.aborted) throw err;
+              blob = await requestOnce();
+            }
+            putCachedBlob(key, blob);
+            return blob;
+          };
+
           try {
-            // Prefetch chunk 0 and chunk 1 concurrently so playback starts immediately
             const pending: Array<Promise<Blob> | null> = chunks.map(() => null);
             const ensureChunk = (idx: number): Promise<Blob> => {
               if (!pending[idx]) pending[idx] = fetchChunkBlob(chunks[idx]);
@@ -662,12 +690,11 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
             };
 
             if (chunks.length > 0) void ensureChunk(0);
-            if (chunks.length > 1) void ensureChunk(1);
 
             for (let i = 0; i < chunks.length; i += 1) {
               if (runTokenRef.current !== token) return;
-              if (i + 1 < chunks.length) void ensureChunk(i + 1);
               const blob = await ensureChunk(i);
+              if (i + 1 < chunks.length) void ensureChunk(i + 1);
               if (runTokenRef.current !== token) return;
               const status = await playBlobOnce(blob, token, applyClientRate);
               if (status === 'aborted') return;
@@ -676,23 +703,25 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
               cleanupAudio();
               setSpeakingId((curr) => (curr === id ? null : curr));
             }
-          } catch {
+          } catch (err) {
             if (runTokenRef.current !== token) return;
             cleanupAudio();
-            const remaining = chunks.join(' ') || cleaned;
-            speakWithBrowser(id, remaining, mood, token);
+            setSpeakingId((curr) => (curr === id ? null : curr));
+            if (!(err instanceof DOMException && err.name === 'AbortError')) {
+              console.warn('[dove-voice] Neural synthesis failed after retry:', err);
+            }
           }
         })();
         return;
       }
 
-      // 3. Mood-tuned browser Web Speech Synthesis fallback
+      // 3. Mood-tuned browser Web Speech Synthesis fallback (only when no neural backend is configured)
       speakWithBrowser(id, cleaned, mood, token);
     },
     [
+      authStatus,
       browserSupported,
-      cloudStatus.configured,
-      cloudStatus.provider,
+      cloudStatus,
       cleanupAudio,
       effectiveCloudVoice,
       effectiveVoiceboxEnabled,

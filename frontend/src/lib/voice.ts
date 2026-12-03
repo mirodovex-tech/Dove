@@ -12,31 +12,31 @@ export function replyToSpeechText(reply: Pick<DoveReply, 'cards'>): string {
       if (card.title && !/^dove\b/i.test(card.title.trim())) {
         const punctuatedTitle = /[.!?]$/.test(card.title.trim())
           ? card.title.trim()
-          : `${card.title.trim()}...`;
+          : `${card.title.trim()}.`;
         parts.push(`${punctuatedTitle} ${card.body}`);
       } else {
         parts.push(card.body);
       }
     } else if (card.type === 'quote_banner') {
-      parts.push(`Here is a thought to carry with you... ${card.body}`);
+      parts.push(`Here is a thought to carry with you. ${card.body}`);
     } else if (card.type === 'insight_stat') {
       const items = card.items?.slice(0, 4).join('. ');
       parts.push(
         items
-          ? `${card.title}... ${card.body} ${items}.`
-          : `${card.title}... ${card.body}`,
+          ? `${card.title}. ${card.body} ${items}.`
+          : `${card.title}. ${card.body}`,
       );
     } else if (card.type === 'task_checklist') {
       const items = card.items?.slice(0, 5).join(', ');
       parts.push(
         items
-          ? `${card.title}... ${card.body} Your steps are: ${items}.`
-          : `${card.title}... ${card.body}`,
+          ? `${card.title}. ${card.body} Your steps are: ${items}.`
+          : `${card.title}. ${card.body}`,
       );
     } else if (card.type === 'video_card') {
-      parts.push(`Recommended tutorial... ${card.title}. ${card.body}`);
+      parts.push(`Recommended tutorial: ${card.title}. ${card.body}`);
     } else if (card.type === 'action_draft') {
-      parts.push(`${card.title}... ${card.body}`);
+      parts.push(`${card.title}. ${card.body}`);
     }
   }
 
@@ -54,8 +54,8 @@ export function cleanTextForSpeech(raw: string): string {
     .replace(/\b(\d+)\s*s\b/g, '$1 seconds')
     .replace(/\b(\d+)\s*h\b/g, '$1 hours')
     .replace(/\s*[·•]\s*/g, ', ')
-    .replace(/\s+—\s+/g, ', — ')
-    .replace(/:\s+/g, '... ')
+    .replace(/\s+—\s+/g, ', ')
+    .replace(/:\s+/g, ', ')
     .replace(/;\s+/g, ', ')
     .replace(/\.{3,}/g, '...')
     .replace(/!{2,}/g, '!')
@@ -207,18 +207,11 @@ export function chunkSpeechText(text: string, maxLen = 190): string[] {
 }
 
 /**
- * Splits speech into progressive sentence chunks (fast first sentence <= 135 chars
- * followed by emotion-preserved sentence chunks prefetched concurrently).
+ * Keeps normal replies as a single cohesive neural request (up to 580 chars) for smooth,
+ * natural cross-sentence cadence, only splitting longer passages at sentence boundaries.
  */
 export function splitProgressiveChunks(text: string): string[] {
   const cleaned = cleanTextForSpeech(text);
   if (!cleaned) return [];
-  const sentences = chunkSpeechText(cleaned, 165);
-  if (sentences.length <= 1) return sentences;
-
-  // Keep the very first chunk snappy (<=135 chars) for low time-to-first-audio
-  if (sentences[0].length > 135) {
-    return [...chunkSpeechText(sentences[0], 135), ...sentences.slice(1)];
-  }
-  return sentences;
+  return chunkSpeechText(cleaned, 580);
 }
