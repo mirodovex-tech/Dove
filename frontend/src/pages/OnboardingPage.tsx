@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { DoveOrb3D } from '../components/DoveBubble3D';
 import { HabitIcon } from '../components/HabitIcon';
+import { TypingLoader } from '../components/TypingLoader';
 import { Alert, Button, ErrorAlert, cx } from '../components/ui';
 import { useAuth, useUser } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -329,9 +330,9 @@ export default function OnboardingPage() {
         <section className="card p-6 shadow-[0_14px_40px_-16px_rgba(15,23,42,0.18)] sm:p-7">
           {submitting ? (
             <div className="flex flex-col items-center py-8 text-center">
-              <div className="h-8 w-8 animate-spin rounded-full border-3 border-stone-200 border-t-stone-900" />
-              <h2 className="mt-4 text-lg font-semibold text-stone-900">
-                Dove is designing your personal schedule…
+              <TypingLoader label="Processing your dreams and goals" />
+              <h2 className="mt-5 text-lg font-semibold text-stone-900">
+                Dove is processing your dreams & goals…
               </h2>
               <p className="mt-1.5 max-w-sm text-sm text-stone-500">
                 Connecting your background, skills, and dream into daily activities you can tick off

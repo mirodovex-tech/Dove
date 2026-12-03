@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { CheckCircle2, Flame, Sparkles } from 'lucide-react';
 import { Logo } from '../components/Layout';
+import { TypingLoader } from '../components/TypingLoader';
 import { Button, cx, ErrorAlert } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { ApiError } from '../lib/api';
@@ -165,9 +166,18 @@ export default function AuthPage() {
 
             <ErrorAlert error={error} />
 
-            <Button type="submit" className="w-full" loading={busy}>
+            <Button type="submit" className="w-full" disabled={busy}>
               {mode === 'login' ? 'Sign in' : 'Create account'}
             </Button>
+
+            {busy && (
+              <div className="flex flex-col items-center gap-2 rounded-2xl border border-stone-200 bg-stone-50/90 py-4 text-center">
+                <TypingLoader label={mode === 'login' ? 'Signing in' : 'Creating your account'} />
+                <p className="text-xs font-medium text-stone-600">
+                  {mode === 'login' ? 'Signing you in…' : 'Creating your Dove account…'}
+                </p>
+              </div>
+            )}
           </form>
 
           <div className="mt-6 border-t border-stone-200 pt-5">
