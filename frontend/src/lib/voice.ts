@@ -124,3 +124,20 @@ export function chunkSpeechText(text: string, maxLen = 220): string[] {
   if (buffer) chunks.push(buffer);
   return chunks;
 }
+
+/**
+ * Splits speech into progressive playback chunks: a fast first sentence (<= 135 chars)
+ * for ~650ms time-to-first-audio, followed by 180-char chunks prefetched concurrently.
+ */
+export function splitProgressiveChunks(text: string): string[] {
+  const cleaned = cleanTextForSpeech(text);
+  if (!cleaned) return [];
+  if (cleaned.length <= 150) return [cleaned];
+
+  const firstSentences = chunkSpeechText(cleaned, 135);
+  if (firstSentences.length <= 1) return firstSentences;
+
+  const first = firstSentences[0];
+  const remainder = firstSentences.slice(1).join(' ');
+  return [first, ...chunkSpeechText(remainder, 180)];
+}

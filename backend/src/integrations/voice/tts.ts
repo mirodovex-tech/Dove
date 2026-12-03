@@ -281,7 +281,17 @@ export type EdgeSynthesizeFn = (params: {
   rate: number;
 }) => Promise<Buffer>;
 
-export const defaultEdgeSynthesizer: EdgeSynthesizeFn = async ({ text, voice, mood, rate }) => {
+async function synthesizeSingleEdgeChunk({
+  text,
+  voice,
+  mood,
+  rate,
+}: {
+  text: string;
+  voice: string;
+  mood: TtsMood;
+  rate: number;
+}): Promise<Buffer> {
   const tts = new MsEdgeTTS({ connectionTimeoutMs: 10_000, synthesisTimeoutMs: 25_000 });
   try {
     await tts.setMetadata(voice, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
@@ -307,6 +317,24 @@ export const defaultEdgeSynthesizer: EdgeSynthesizeFn = async ({ text, voice, mo
       // ignore close errors
     }
   }
+}
+
+export const defaultEdgeSynthesizer: EdgeSynthesizeFn = async ({ text, voice, mood, rate }) => {
+  const pieces = splitTextForTts(text, 165);
+  if (pieces.length <= 1) {
+    return synthesizeSingleEdgeChunk({ text, voice, mood, rate });
+  }
+
+  // Synthesize sentence chunks in parallel batches of 4 for fast turnaround.
+  const buffers: Buffer[] = [];
+  for (let i = 0; i < pieces.length; i += 4) {
+    const batch = pieces.slice(i, i + 4);
+    const results = await Promise.all(
+      batch.map((piece) => synthesizeSingleEdgeChunk({ text: piece, voice, mood, rate })),
+    );
+    buffers.push(...results);
+  }
+  return Buffer.concat(buffers);
 };
 
 /**

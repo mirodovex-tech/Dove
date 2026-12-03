@@ -16,6 +16,7 @@ import {
   isSpeechSynthesisSupported,
   pickPreferredVoice,
   replyToSpeechText,
+  splitProgressiveChunks,
 } from '../lib/voice';
 import { useAuth } from './AuthContext';
 
@@ -152,6 +153,7 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioUrlRef = useRef<string | null>(null);
   const fetchControllerRef = useRef<AbortController | null>(null);
+  const blobCacheRef = useRef<Map<string, Blob>>(new Map());
 
   const supported = browserSupported || cloudStatus.configured || localVoiceboxEnabled;
 
@@ -411,33 +413,35 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
     [browserSupported, voices, selectedVoiceUri, rate],
   );
 
-  const playBlob = useCallback(
-    async (
-      id: string,
+  const playBlobOnce = useCallback(
+    (
       blob: Blob,
-      cleaned: string,
-      mood: BubbleMood,
       token: number,
       applyPlaybackRate: boolean,
-    ) => {
-      const objectUrl = URL.createObjectURL(blob);
-      audioUrlRef.current = objectUrl;
-      const audio = new Audio(objectUrl);
-      audioRef.current = audio;
-      if (applyPlaybackRate) audio.playbackRate = rate;
-      audio.onended = () => {
-        if (runTokenRef.current !== token) return;
-        cleanupAudio();
-        setSpeakingId((curr) => (curr === id ? null : curr));
-      };
-      audio.onerror = () => {
-        if (runTokenRef.current !== token) return;
-        cleanupAudio();
-        speakWithBrowser(id, cleaned, mood, token);
-      };
-      await audio.play();
-    },
-    [cleanupAudio, rate, speakWithBrowser],
+    ): Promise<'ended' | 'aborted'> =>
+      new Promise((resolve, reject) => {
+        if (runTokenRef.current !== token) {
+          resolve('aborted');
+          return;
+        }
+        if (audioUrlRef.current) {
+          URL.revokeObjectURL(audioUrlRef.current);
+          audioUrlRef.current = null;
+        }
+        const objectUrl = URL.createObjectURL(blob);
+        audioUrlRef.current = objectUrl;
+        const audio = new Audio(objectUrl);
+        audioRef.current = audio;
+        if (applyPlaybackRate) audio.playbackRate = rate;
+        audio.onended = () => {
+          resolve(runTokenRef.current === token ? 'ended' : 'aborted');
+        };
+        audio.onerror = () => {
+          reject(new Error('Audio element playback error'));
+        };
+        audio.play().catch(reject);
+      }),
+    [rate],
   );
 
   const speakText = useCallback(
@@ -460,6 +464,15 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
 
       setSpeakingId(id);
 
+      const getCachedBlob = (cacheKey: string) => blobCacheRef.current.get(cacheKey);
+      const putCachedBlob = (cacheKey: string, blob: Blob) => {
+        if (blobCacheRef.current.size >= 30) {
+          const oldest = blobCacheRef.current.keys().next().value;
+          if (oldest !== undefined) blobCacheRef.current.delete(oldest);
+        }
+        blobCacheRef.current.set(cacheKey, blob);
+      };
+
       // 1. Direct local Voicebox studio if enabled by the user
       if (localVoiceboxEnabled && localVoiceboxUrl.trim()) {
         const controller = new AbortController();
@@ -469,40 +482,49 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
 
         void (async () => {
           try {
-            let res = await fetch(`${base}/v1/audio/speech`, {
-              method: 'POST',
-              headers: {
-                'Content-Type': 'application/json',
-                'X-Voicebox-Client-Id': 'dove',
-              },
-              body: JSON.stringify({
-                model: 'tts-1',
-                voice: localVoiceboxVoice || undefined,
-                input: cleaned.slice(0, 1500),
-                speed: rate,
-                instructions: instruct,
-                response_format: 'wav',
-              }),
-              signal: controller.signal,
-            });
-            if (res.status === 404) {
-              res = await fetch(`${base}/generate`, {
+            const key = `vb|${base}|${localVoiceboxVoice}|${mood}|${rate}|${cleaned.slice(0, 1500)}`;
+            let blob = getCachedBlob(key);
+            if (!blob) {
+              let res = await fetch(`${base}/v1/audio/speech`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: {
+                  'Content-Type': 'application/json',
+                  'X-Voicebox-Client-Id': 'dove',
+                },
                 body: JSON.stringify({
-                  text: cleaned.slice(0, 1500),
-                  ...(localVoiceboxVoice ? { profile_id: localVoiceboxVoice } : {}),
-                  instruct,
-                  language: 'en',
+                  model: 'tts-1',
+                  voice: localVoiceboxVoice || undefined,
+                  input: cleaned.slice(0, 1500),
+                  speed: rate,
+                  instructions: instruct,
+                  response_format: 'wav',
                 }),
                 signal: controller.signal,
               });
+              if (res.status === 404) {
+                res = await fetch(`${base}/generate`, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    text: cleaned.slice(0, 1500),
+                    ...(localVoiceboxVoice ? { profile_id: localVoiceboxVoice } : {}),
+                    instruct,
+                    language: 'en',
+                  }),
+                  signal: controller.signal,
+                });
+              }
+              if (!res.ok) throw new Error(`Voicebox ${res.status}`);
+              blob = await res.blob();
+              putCachedBlob(key, blob);
             }
-            if (!res.ok) throw new Error(`Voicebox ${res.status}`);
-            const blob = await res.blob();
             if (runTokenRef.current !== token) return;
             setLocalVoiceboxReachable(true);
-            await playBlob(id, blob, cleaned, mood, token, false);
+            await playBlobOnce(blob, token, false);
+            if (runTokenRef.current === token) {
+              cleanupAudio();
+              setSpeakingId((curr) => (curr === id ? null : curr));
+            }
           } catch {
             if (runTokenRef.current !== token) return;
             cleanupAudio();
@@ -512,33 +534,63 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      // 2. Backend Neural Voice (supports Voicebox on server, Groq, Gemini, Cartesia, ElevenLabs, OpenAI, Speechma)
+      // 2. Backend Neural Voice (progressive sentence prefetch + client blob cache)
       if (cloudStatus.configured) {
         const controller = new AbortController();
         fetchControllerRef.current = controller;
+        const applyClientRate =
+          cloudStatus.provider !== 'edge' &&
+          cloudStatus.provider !== 'openai' &&
+          cloudStatus.provider !== 'speechma' &&
+          cloudStatus.provider !== 'voicebox';
+
+        const chunks = splitProgressiveChunks(cleaned.slice(0, 1500));
+        const fetchChunkBlob = async (chunkText: string): Promise<Blob> => {
+          const key = `cloud|${cloudStatus.provider}|${selectedCloudVoice}|${mood}|${rate}|${chunkText}`;
+          const cached = getCachedBlob(key);
+          if (cached) return cached;
+          const blob = await api.voiceSpeak(
+            {
+              text: chunkText,
+              mood,
+              ...(selectedCloudVoice ? { voice: selectedCloudVoice } : {}),
+              rate,
+            },
+            controller.signal,
+          );
+          putCachedBlob(key, blob);
+          return blob;
+        };
 
         void (async () => {
           try {
-            const blob = await api.voiceSpeak(
-              {
-                text: cleaned.slice(0, 1500),
-                mood,
-                ...(selectedCloudVoice ? { voice: selectedCloudVoice } : {}),
-                rate,
-              },
-              controller.signal,
-            );
-            if (runTokenRef.current !== token) return;
-            const applyClientRate =
-              cloudStatus.provider !== 'edge' &&
-              cloudStatus.provider !== 'openai' &&
-              cloudStatus.provider !== 'speechma' &&
-              cloudStatus.provider !== 'voicebox';
-            await playBlob(id, blob, cleaned, mood, token, applyClientRate);
+            // Prefetch chunk 0 and chunk 1 concurrently so playback starts immediately
+            const pending: Array<Promise<Blob> | null> = chunks.map(() => null);
+            const ensureChunk = (idx: number): Promise<Blob> => {
+              if (!pending[idx]) pending[idx] = fetchChunkBlob(chunks[idx]);
+              return pending[idx]!;
+            };
+
+            if (chunks.length > 0) void ensureChunk(0);
+            if (chunks.length > 1) void ensureChunk(1);
+
+            for (let i = 0; i < chunks.length; i += 1) {
+              if (runTokenRef.current !== token) return;
+              if (i + 1 < chunks.length) void ensureChunk(i + 1);
+              const blob = await ensureChunk(i);
+              if (runTokenRef.current !== token) return;
+              const status = await playBlobOnce(blob, token, applyClientRate);
+              if (status === 'aborted') return;
+            }
+            if (runTokenRef.current === token) {
+              cleanupAudio();
+              setSpeakingId((curr) => (curr === id ? null : curr));
+            }
           } catch {
             if (runTokenRef.current !== token) return;
             cleanupAudio();
-            speakWithBrowser(id, cleaned, mood, token);
+            const remaining = chunks.join(' ') || cleaned;
+            speakWithBrowser(id, remaining, mood, token);
           }
         })();
         return;
@@ -555,7 +607,7 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
       localVoiceboxEnabled,
       localVoiceboxUrl,
       localVoiceboxVoice,
-      playBlob,
+      playBlobOnce,
       rate,
       selectedCloudVoice,
       speakWithBrowser,

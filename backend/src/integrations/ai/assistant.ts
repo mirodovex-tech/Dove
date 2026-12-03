@@ -59,17 +59,29 @@ function parseArguments(raw: string): unknown {
 function tryParseDoveReply(content: string | null): ModelDoveReply | null {
   if (!content) return null;
   let text = content.trim();
-  const fenced = text.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+  const fenced = text.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
   if (fenced) text = fenced[1].trim();
 
-  try {
-    const parsed = JSON.parse(text) as unknown;
-    const validated = modelDoveReplySchema.safeParse(parsed);
-    if (validated.success) {
-      return normalizeDoveReply(validated.data);
+  const tryValidate = (candidate: string): ModelDoveReply | null => {
+    try {
+      const parsed = JSON.parse(candidate) as unknown;
+      const validated = modelDoveReplySchema.safeParse(parsed);
+      if (validated.success) {
+        return normalizeDoveReply(validated.data);
+      }
+    } catch {
+      // ignore parse failure
     }
-  } catch {
-    // Fall through to structured generation.
+    return null;
+  };
+
+  const direct = tryValidate(text);
+  if (direct) return direct;
+
+  const firstBrace = text.indexOf('{');
+  const lastBrace = text.lastIndexOf('}');
+  if (firstBrace >= 0 && lastBrace > firstBrace) {
+    return tryValidate(text.slice(firstBrace, lastBrace + 1));
   }
   return null;
 }
