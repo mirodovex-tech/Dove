@@ -1,0 +1,341 @@
+import { useState, type Dispatch, type FormEvent, type SetStateAction } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Check, ChevronLeft, Plus, Target, WandSparkles } from 'lucide-react';
+import { HabitForm, toFormValues, type HabitFormValues } from '../components/HabitForm';
+import { HabitIcon } from '../components/HabitIcon';
+import { Alert, Button, ErrorAlert, PageHeader } from '../components/ui';
+import { useUser } from '../context/AuthContext';
+import { useData } from '../context/DataContext';
+import { useToast } from '../context/ToastContext';
+import { ApiError, api, errorMessage } from '../lib/api';
+import { describeSchedule } from '../lib/dates';
+import { useAiStatus } from '../lib/hooks';
+import type { HabitProposal } from '../lib/types';
+
+type ProposalItem = {
+  key: string;
+  proposal: HabitProposal;
+  /** Set once the habit has been created. */
+  habitId: string | null;
+  adding: boolean;
+};
+
+const COUNTS = [3, 4, 5, 6];
+
+function toItems(proposals: HabitProposal[], prefix: string): ProposalItem[] {
+  return proposals.map((proposal, index) => ({
+    key: `${prefix}-${index}-${proposal.name}`,
+    proposal,
+    habitId: null,
+    adding: false,
+  }));
+}
+
+function ProposalList({
+  items,
+  weekStartsOn,
+  onAdd,
+  onAddAll,
+}: {
+  items: ProposalItem[];
+  weekStartsOn: number;
+  onAdd: (key: string) => void;
+  onAddAll: () => void;
+}) {
+  const remaining = items.filter((item) => !item.habitId).length;
+
+  return (
+    <div className="mt-4 space-y-2.5">
+      <ul className="space-y-2.5">
+        {items.map((item) => (
+          <li
+            key={item.key}
+            className="flex items-start gap-3 rounded-2xl border border-stone-200 bg-stone-50/60 p-3.5"
+          >
+            <HabitIcon
+              icon={item.proposal.icon}
+              color={item.proposal.color}
+              name={item.proposal.name}
+            />
+            <div className="min-w-0 flex-1">
+              <p className="font-medium text-stone-900">{item.proposal.name}</p>
+              <p className="text-xs text-stone-500">
+                {describeSchedule(item.proposal.schedule, weekStartsOn)}
+              </p>
+              {item.proposal.description && (
+                <p className="mt-1 text-sm text-stone-600">{item.proposal.description}</p>
+              )}
+              {item.proposal.reason && (
+                <p className="mt-1 text-sm text-stone-500 italic">“{item.proposal.reason}”</p>
+              )}
+            </div>
+            {item.habitId ? (
+              <Link
+                to={`/habits/${item.habitId}`}
+                className="chip shrink-0 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+              >
+                <Check className="h-3.5 w-3.5" strokeWidth={3} aria-hidden />
+                Added
+              </Link>
+            ) : (
+              <Button
+                size="sm"
+                variant="secondary"
+                loading={item.adding}
+                onClick={() => onAdd(item.key)}
+                className="shrink-0"
+              >
+                <Plus className="h-4 w-4" aria-hidden />
+                Add
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
+      {remaining > 1 && (
+        <Button variant="secondary" size="sm" onClick={onAddAll}>
+          <Plus className="h-4 w-4" aria-hidden />
+          Add all {remaining}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+export default function NewHabitPage() {
+  const user = useUser();
+  const navigate = useNavigate();
+  const toast = useToast();
+  const { invalidate } = useData();
+  const ai = useAiStatus();
+  const aiReady = ai.data?.configured === true;
+
+  const [text, setText] = useState('');
+  const [goal, setGoal] = useState('');
+  const [count, setCount] = useState(4);
+  const [parsed, setParsed] = useState<ProposalItem[]>([]);
+  const [notes, setNotes] = useState<string | null>(null);
+  const [suggested, setSuggested] = useState<ProposalItem[]>([]);
+  const [parsing, setParsing] = useState(false);
+  const [suggesting, setSuggesting] = useState(false);
+  const [aiError, setAiError] = useState<ApiError | null>(null);
+
+  const [creating, setCreating] = useState(false);
+  const [formError, setFormError] = useState<ApiError | null>(null);
+
+  const callAi = async (action: () => Promise<void>) => {
+    setAiError(null);
+    try {
+      await action();
+    } catch (error) {
+      setAiError(error as ApiError);
+    }
+  };
+
+  const parse = (event: FormEvent) => {
+    event.preventDefault();
+    if (!text.trim() || parsing) return;
+    setParsing(true);
+    void callAi(async () => {
+      const result = await api.parseHabits(text.trim());
+      setParsed(toItems(result.habits, 'text'));
+      setNotes(result.notes);
+    }).finally(() => setParsing(false));
+  };
+
+  const suggest = (event: FormEvent) => {
+    event.preventDefault();
+    if (!goal.trim() || suggesting) return;
+    setSuggesting(true);
+    void callAi(async () => {
+      const result = await api.suggestHabits(goal.trim(), count);
+      setSuggested(toItems(result.suggestions, 'goal'));
+    }).finally(() => setSuggesting(false));
+  };
+
+  const add = async (
+    list: ProposalItem[],
+    setList: Dispatch<SetStateAction<ProposalItem[]>>,
+    key: string,
+  ) => {
+    const item = list.find((candidate) => candidate.key === key);
+    if (!item || item.habitId || item.adding) return;
+
+    // `list` is the snapshot this call started from; the updates below go
+    // through the setter so they never undo each other.
+    setList((current) =>
+      current.map((candidate) => (candidate.key === key ? { ...candidate, adding: true } : candidate)),
+    );
+
+    try {
+      const { name, description, icon, color, schedule } = item.proposal;
+      const created = await api.createHabit({ name, description, icon, color, schedule });
+      setList((current) =>
+        current.map((candidate) =>
+          candidate.key === key ? { ...candidate, adding: false, habitId: created.id } : candidate,
+        ),
+      );
+      toast.show(`Added "${created.name}"`, 'success');
+      invalidate();
+    } catch (error) {
+      setList((current) =>
+        current.map((candidate) => (candidate.key === key ? { ...candidate, adding: false } : candidate)),
+      );
+      toast.show(errorMessage(error), 'error');
+    }
+  };
+
+  const addAll = async (
+    list: ProposalItem[],
+    setList: Dispatch<SetStateAction<ProposalItem[]>>,
+  ) => {
+    for (const item of list.filter((candidate) => !candidate.habitId)) {
+      await add(list, setList, item.key);
+    }
+  };
+
+  const createManually = async (values: HabitFormValues) => {
+    setCreating(true);
+    setFormError(null);
+    try {
+      const created = await api.createHabit(values);
+      invalidate();
+      toast.show(`Added "${created.name}"`, 'success');
+      navigate(`/habits/${created.id}`);
+    } catch (error) {
+      setFormError(error as ApiError);
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <Link
+        to="/habits"
+        className="inline-flex items-center gap-1 text-sm text-stone-500 hover:text-stone-900"
+      >
+        <ChevronLeft className="h-4 w-4" aria-hidden />
+        Habits
+      </Link>
+
+      <PageHeader title="New habit" subtitle="Describe what you want to do, or build it yourself." />
+
+      {!ai.loading && !aiReady && (
+        <Alert tone="info" title="AI is not set up on the server yet">
+          The AI features need an API key in the backend settings. You can still create habits by
+          hand below.
+        </Alert>
+      )}
+
+      <section className="card p-4 sm:p-5">
+        <div className="flex items-start gap-3">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-stone-100 text-stone-700">
+            <WandSparkles className="h-5 w-5" aria-hidden />
+          </span>
+          <div>
+            <h2 className="text-sm font-semibold text-stone-900">Describe it in your own words</h2>
+            <p className="mt-0.5 text-sm text-stone-500">
+              Write one or more habits the way you would say them. AI turns them into habits with
+              the right schedule. Nothing is saved until you add it.
+            </p>
+          </div>
+        </div>
+
+        <form onSubmit={parse} className="mt-4 space-y-3">
+          <textarea
+            className="input min-h-24 resize-y"
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+            maxLength={1000}
+            placeholder="Run on Monday, Wednesday and Friday, and read 20 pages every night"
+            aria-label="Describe your habits"
+            disabled={!aiReady}
+          />
+          <Button type="submit" loading={parsing} disabled={!aiReady || !text.trim()}>
+            Turn into habits
+          </Button>
+        </form>
+
+        {parsed.length > 0 && (
+          <ProposalList
+            items={parsed}
+            weekStartsOn={user.weekStartsOn}
+            onAdd={(key) => void add(parsed, setParsed, key)}
+            onAddAll={() => void addAll(parsed, setParsed)}
+          />
+        )}
+        {notes && (
+          <p className="mt-3 text-sm text-stone-600">
+            <span className="font-medium">Note from the assistant:</span> {notes}
+          </p>
+        )}
+      </section>
+
+      <section className="card p-4 sm:p-5">
+        <div className="flex items-start gap-3">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-stone-100 text-stone-700">
+            <Target className="h-5 w-5" aria-hidden />
+          </span>
+          <div>
+            <h2 className="text-sm font-semibold text-stone-900">Get ideas for a goal</h2>
+            <p className="mt-0.5 text-sm text-stone-500">
+              Name a goal and AI suggests a few small habits that would help.
+            </p>
+          </div>
+        </div>
+
+        <form onSubmit={suggest} className="mt-4 flex flex-col gap-3 sm:flex-row">
+          <input
+            className="input flex-1"
+            value={goal}
+            onChange={(event) => setGoal(event.target.value)}
+            maxLength={500}
+            placeholder="Sleep better"
+            aria-label="Your goal"
+            disabled={!aiReady}
+          />
+          <select
+            className="input sm:w-36"
+            value={count}
+            onChange={(event) => setCount(Number(event.target.value))}
+            aria-label="How many suggestions"
+            disabled={!aiReady}
+          >
+            {COUNTS.map((value) => (
+              <option key={value} value={value}>
+                {value} ideas
+              </option>
+            ))}
+          </select>
+          <Button type="submit" loading={suggesting} disabled={!aiReady || !goal.trim()}>
+            Suggest
+          </Button>
+        </form>
+
+        {suggested.length > 0 && (
+          <ProposalList
+            items={suggested}
+            weekStartsOn={user.weekStartsOn}
+            onAdd={(key) => void add(suggested, setSuggested, key)}
+            onAddAll={() => void addAll(suggested, setSuggested)}
+          />
+        )}
+      </section>
+
+      <ErrorAlert error={aiError} />
+
+      <section className="card p-4 sm:p-5">
+        <h2 className="mb-4 text-sm font-semibold text-stone-900">Build it yourself</h2>
+        <HabitForm
+          initial={toFormValues()}
+          submitLabel="Create habit"
+          busy={creating}
+          error={formError}
+          weekStartsOn={user.weekStartsOn}
+          onSubmit={(values) => void createManually(values)}
+        />
+      </section>
+    </div>
+  );
+}

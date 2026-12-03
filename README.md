@@ -1,6 +1,6 @@
 # Habit Tracker
 
-A habit tracker built step by step. So far it has the **backend API**; a frontend will come later.
+A habit tracker built step by step. It has a **backend API** and a **web app** that uses it.
 
 ## What the backend does
 
@@ -11,6 +11,19 @@ A habit tracker built step by step. So far it has the **backend API**; a fronten
 - **Today** – one call that returns the daily screen: every active habit and whether it is done.
 - **AI** – turns a sentence into habits, suggests habits for a goal, coaches you on your progress, and a chat assistant that can manage your habits for you.
 - **API docs** – an interactive page where you can try every endpoint.
+
+## What the web app does
+
+- **Sign in or create an account** – with a one-click demo account (`demo@example.com` / `Demo1234!`).
+- **Today** – the habits due today with one-tap check-ins, streaks and a progress ring.
+- **Habits** – every habit with its streak and 30-day rate; create, edit, archive or delete.
+- **Habit detail** – a 12-week calendar you can tap to mark or unmark any day, plus notes on check-ins.
+- **New habit** – build one by hand, describe it in plain words, or get ideas for a goal.
+- **Coach** – a written review of the last 7, 30 or 90 days.
+- **Assistant** – a chat that can manage habits and check-ins for you.
+- **Settings** – profile, timezone, password and AI status.
+
+It is a responsive single-page app: a sidebar on wide screens, a bottom tab bar on phones.
 
 ## The stack, and why
 
@@ -23,30 +36,39 @@ A habit tracker built step by step. So far it has the **backend API**; a fronten
 | ORM | Drizzle | Type-safe queries, and the schema is plain TypeScript. |
 | Validation | Zod | One schema validates requests *and* generates the OpenAPI document. |
 | Tests | Vitest | Runs against an in-memory database in a few seconds. |
+| Frontend | React 19 with Vite | The most widely known UI stack; Vite starts instantly and builds to static files. |
+| Routing | React Router | Plain URLs for each screen, with deep links that survive a reload. |
+| Styling | Tailwind CSS | Utility classes keep the design consistent without a separate stylesheet to maintain. |
+| Icons | Lucide | One consistent icon set, tree-shaken so only what is used is shipped. |
 
 The plan is for this app to talk to a lot of external APIs. Node and TypeScript were chosen for that: the official client libraries for Google, Stripe, Slack, GitHub and most others are Node-first, and outbound API calls are exactly what Node's async model is good at. Hono keeps the core small, so adding an integration means adding one module rather than fighting the framework.
 
 ## Getting started
 
+Two terminals, one for each half:
+
 ```bash
+# Terminal 1: the API on port 3000
 cd backend
+npm install
+npm run db:seed      # optional: a demo account with 90 days of history
+npm run dev
+```
+
+```bash
+# Terminal 2: the web app on port 5173
+cd frontend
 npm install
 npm run dev
 ```
 
-Then open <http://localhost:3000/docs>.
+Then open <http://localhost:5173> and sign in with `demo@example.com` / `Demo1234!`, or create an account.
 
-To create a demo account with 90 days of history:
-
-```bash
-npm run db:seed
-```
-
-Sign in with `demo@example.com` / `Demo1234!`.
+The API's interactive docs are at <http://localhost:3000/docs>. The web app also forwards `/docs` and `/openapi.json` to the API, so <http://localhost:5173/docs> works too.
 
 ## Commands
 
-All commands run inside `backend/`.
+Backend, inside `backend/`:
 
 | Command | What it does |
 | --- | --- |
@@ -59,6 +81,15 @@ All commands run inside `backend/`.
 | `npm run db:migrate` | Apply pending migrations. The server also does this on start. |
 | `npm run db:seed` | Add the demo account and sample data. |
 | `npm run db:studio` | Browse the database in a web UI. |
+
+Frontend, inside `frontend/`:
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Start the web app with hot reload on port 5173. |
+| `npm run build` | Type-check, then build static files to `dist/`. |
+| `npm run preview` | Serve the built files locally. |
+| `npm run typecheck` | Check types without building. |
 
 ## API
 
@@ -136,6 +167,13 @@ Today never breaks a streak: if a habit is not done yet today, the streak still 
 - **Assistant actions.** In chat, the model does not touch the database itself. It asks for a tool call (`create_habit`, `log_checkin`, …), the server runs it for the signed-in user only, and the result goes back to the model. The reply lists what changed.
 - **Budgets.** Each user has a per-minute and a per-day limit on AI requests (`AI_RATE_LIMIT_PER_MINUTE`, `AI_DAILY_LIMIT`); going over answers `429` with a `Retry-After` header.
 
+### Web app
+
+- **One origin.** The web app never needs the API's address. In development Vite forwards `/api`, `/docs` and `/openapi.json` to `http://127.0.0.1:3000`; for a deployment, set `VITE_API_URL` if the API is on another origin. The API's default `CORS_ORIGINS=*` already allows a browser on another port to call it.
+- **Sessions.** Tokens are kept in `localStorage`. When a request comes back `401`, the app renews the access token once and retries; if that fails too, the user is sent back to sign in.
+- **Fresh data.** Check-ins update the screen immediately and are rolled back if the request fails. After the assistant changes something, every screen reloads its data.
+- **AI errors are shown, not hidden.** If the AI service is not configured, the AI screens say so and stay disabled. If a request fails (for example the provider rejects the key), the server's message appears in a red banner.
+
 ## Project layout
 
 ```
@@ -159,9 +197,23 @@ backend/
     services/         Logic that is not tied to HTTP
   tests/              One test file per area
   drizzle/            Generated SQL migrations
+
+frontend/
+  src/
+    main.tsx          Starts React
+    App.tsx           Routes and providers
+    index.css         Tailwind and the shared button, input and card styles
+    lib/
+      api.ts          Every API call, token renewal and error type
+      types.ts        Response shapes, mirroring backend/src/schemas
+      dates.ts        Calendar-date and schedule helpers
+      hooks.ts        Data loading and the AI status
+    context/          Signed-in user, toasts, data refresh
+    components/       Layout, habit form, shared UI pieces
+    pages/            One file per screen
 ```
 
-To add a feature: describe the data in `db/schema.ts` and run `npm run db:generate`; add or change request and response shapes in `schemas/`; write the handler in `routes/`. The docs update themselves.
+To add a feature: describe the data in `db/schema.ts` and run `npm run db:generate`; add or change request and response shapes in `schemas/`; write the handler in `routes/`; then add the call in `frontend/src/lib/api.ts` and the screen in `pages/`. The docs update themselves.
 
 ## Configuration
 
@@ -189,9 +241,11 @@ The database is ready for it: `oauth_accounts` links a user to an account at an 
 
 ## Ideas for what comes next
 
+- Deploying: the frontend builds to static files, and the API is a single Node process with one SQLite file.
 - Goals that several habits contribute to.
 - Reminders, probably through a scheduled job and a notification service.
 - Integrations with other services.
 - Rate limiting on the sign-in endpoints.
 - Keeping AI chat history on the server, so a conversation survives a device change.
 - A weekly coaching email.
+- Automated browser tests for the web app.

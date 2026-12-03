@@ -1,0 +1,82 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ApiError, api } from './api';
+import type { AiStatus } from './types';
+
+type AsyncState<T> = {
+  data: T | undefined;
+  error: ApiError | undefined;
+  loading: boolean;
+};
+
+/**
+ * Loads data and keeps it in state. The loader gets an AbortSignal so a
+ * request is cancelled when the component unmounts or the inputs change.
+ *
+ * Pass `deps` as a stable list; when one changes, the data is loaded again.
+ */
+export function useAsync<T>(
+  loader: (signal: AbortSignal) => Promise<T>,
+  deps: readonly unknown[],
+): AsyncState<T> & {
+  /** Change the loaded data without a request, for optimistic updates. */
+  update: (change: (current: T | undefined) => T | undefined) => void;
+  refresh: () => void;
+} {
+  const [state, setState] = useState<AsyncState<T>>({ data: undefined, error: undefined, loading: true });
+  const [tick, setTick] = useState(0);
+  const loaderRef = useRef(loader);
+  loaderRef.current = loader;
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+
+    setState((current) => ({ ...current, loading: true }));
+    loaderRef
+      .current(controller.signal)
+      .then((data) => {
+        if (active) setState({ data, error: undefined, loading: false });
+      })
+      .catch((error: unknown) => {
+        if (active && !controller.signal.aborted) {
+          setState({ data: undefined, error: error as ApiError, loading: false });
+        }
+      });
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [...deps, tick]);
+
+  const update = useCallback((change: (current: T | undefined) => T | undefined) => {
+    setState((current) => ({ ...current, data: change(current.data) }));
+  }, []);
+
+  const refresh = useCallback(() => setTick((value) => value + 1), []);
+
+  return { ...state, update, refresh };
+}
+
+// The AI status changes only when the server is reconfigured, so it is loaded
+// once and shared by every page that shows AI features.
+let aiStatusRequest: Promise<AiStatus> | null = null;
+
+export function resetAiStatus(): void {
+  aiStatusRequest = null;
+}
+
+export function useAiStatus(): AsyncState<AiStatus> {
+  return useAsync<AiStatus>(() => {
+    // The request is shared, so it is not given a signal: one page leaving
+    // must not cancel it for the next page.
+    if (!aiStatusRequest) {
+      aiStatusRequest = api.aiStatus().catch((error: unknown) => {
+        aiStatusRequest = null;
+        throw error;
+      });
+    }
+    return aiStatusRequest;
+  }, []);
+}
