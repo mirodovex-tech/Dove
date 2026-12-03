@@ -47,13 +47,12 @@ const upsertCheckinRoute = createRoute({
   method: 'put',
   path: '/{habitId}/checkins/{date}',
   tags: TAGS,
-  summary: 'Mark a habit done on a date',
+  summary: 'Mark a habit done, partial, minimum, or frozen on a date',
   description:
-    'Creates the check-in, or updates its note if it already exists. The date cannot be in the future.',
+    'Creates the check-in, or updates its note/progress/status if it already exists. The date cannot be in the future.',
   security: [{ bearerAuth: [] }],
   request: {
     params: checkinParamsSchema,
-    // Optional so that "done, no note" is a plain PUT with no body.
     body: { required: false, ...jsonContent(upsertCheckinSchema) },
   },
   responses: {
@@ -75,6 +74,20 @@ const deleteCheckinRoute = createRoute({
     ...commonErrors,
   },
 });
+
+function toCheckinResponse(row: CheckinRow) {
+  return {
+    id: row.id,
+    habitId: row.habitId,
+    date: row.date,
+    note: row.note,
+    progressValue: row.progressValue ?? null,
+    isMinimum: Boolean(row.isMinimum),
+    status: (row.status as 'completed' | 'partial' | 'frozen') ?? 'completed',
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  };
+}
 
 export function createCheckinRoutes(db: AppDatabase) {
   const app = new OpenAPIHono<AppBindings>();
@@ -113,18 +126,26 @@ export function createCheckinRoutes(db: AppDatabase) {
       .where(and(...filters))
       .all();
 
-    return c.json({ checkins: rows, total, limit, offset }, 200);
+    return c.json({ checkins: rows.map(toCheckinResponse), total, limit, offset }, 200);
   });
 
   app.openapi(upsertCheckinRoute, (c) => {
     const user = c.get('user');
     const { habitId, date } = c.req.valid('param');
-    const { note } = c.req.valid('json');
+    const body = c.req.valid('json') ?? {};
+    const { note, progressValue, isMinimum, status } = body;
 
     const habit = getOwnedHabit(db, user.id, habitId);
 
     if (date > todayInTimezone(user.timezone)) {
       throw badRequest('Cannot check in for a future date', 'FUTURE_DATE');
+    }
+
+    let resolvedStatus: 'completed' | 'partial' | 'frozen' = status ?? 'completed';
+    if (!status && isMinimum) {
+      resolvedStatus = 'completed';
+    } else if (!status && progressValue !== undefined && progressValue !== null && habit.targetValue) {
+      resolvedStatus = progressValue >= habit.targetValue ? 'completed' : 'partial';
     }
 
     const now = new Date().toISOString();
@@ -137,11 +158,21 @@ export function createCheckinRoutes(db: AppDatabase) {
     if (existing) {
       const updated = db
         .update(checkins)
-        .set({ note: note === undefined ? existing.note : note, updatedAt: now })
+        .set({
+          note: note === undefined ? existing.note : note,
+          progressValue:
+            progressValue === undefined ? existing.progressValue : progressValue,
+          isMinimum: isMinimum === undefined ? existing.isMinimum : isMinimum,
+          status:
+            status === undefined && progressValue === undefined && isMinimum === undefined
+              ? existing.status
+              : resolvedStatus,
+          updatedAt: now,
+        })
         .where(eq(checkins.id, existing.id))
         .returning()
         .get();
-      return c.json(updated, 200);
+      return c.json(toCheckinResponse(updated), 200);
     }
 
     const created: CheckinRow = {
@@ -150,12 +181,20 @@ export function createCheckinRoutes(db: AppDatabase) {
       userId: user.id,
       date,
       note: note ?? null,
+      progressValue:
+        progressValue !== undefined
+          ? progressValue
+          : habit.targetValue && resolvedStatus === 'completed' && !isMinimum
+            ? habit.targetValue
+            : null,
+      isMinimum: Boolean(isMinimum),
+      status: resolvedStatus,
       createdAt: now,
       updatedAt: now,
     };
     db.insert(checkins).values(created).run();
 
-    return c.json(created, 201);
+    return c.json(toCheckinResponse(created), 201);
   });
 
   app.openapi(deleteCheckinRoute, (c) => {

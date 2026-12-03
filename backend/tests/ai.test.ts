@@ -192,22 +192,22 @@ describe('POST /api/v1/ai/habits/from-text', () => {
     expect(result.status).toBe(200);
     expect(result.body.notes).toBeNull();
     expect(result.body.habits).toEqual([
-      {
+      expect.objectContaining({
         name: 'Run',
         description: null,
         icon: '🏃',
         color: null,
         schedule: { type: 'specific_days', daysOfWeek: [1, 3, 5] },
         reason: null,
-      },
-      {
+      }),
+      expect.objectContaining({
         name: 'Read 20 pages',
         description: null,
         icon: null,
         color: '#16A34A',
         schedule: { type: 'daily' },
         reason: null,
-      },
+      }),
     ]);
   });
 

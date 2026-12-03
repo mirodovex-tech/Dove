@@ -8,6 +8,13 @@ import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqli
  * ("YYYY-MM-DD") in the user's timezone.
  */
 
+export type WorkWindow = {
+  days: number[];
+  start: string;
+  end: string;
+  label?: string;
+};
+
 export const users = sqliteTable('users', {
   id: text('id').primaryKey(),
   /** Always stored lowercase so lookups are unambiguous. */
@@ -30,6 +37,13 @@ export const users = sqliteTable('users', {
   dreamsText: text('dreams_text'),
   onboardingPlanNote: text('onboarding_plan_note'),
   onboardingCompleted: integer('onboarding_completed', { mode: 'boolean' }).notNull().default(false),
+  /** Daily availability & vacation mode for deep scheduling. */
+  wakeTime: text('wake_time').default('06:30'),
+  sleepTime: text('sleep_time').default('22:30'),
+  workHoursJson: text('work_hours_json', { mode: 'json' }).$type<WorkWindow[]>(),
+  calendarIcsUrl: text('calendar_ics_url'),
+  vacationStart: text('vacation_start'),
+  vacationEnd: text('vacation_end'),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
 });
@@ -99,12 +113,34 @@ export const habits = sqliteTable(
     color: text('color'),
     /** A short emoji or icon name. */
     icon: text('icon'),
-    /** "daily" | "specific_days" | "times_per_week". */
+    /** "daily" | "specific_days" | "times_per_week" | "every_n_days" | "monthly". */
     scheduleType: text('schedule_type').notNull(),
     /** Days of the week (0 = Sunday ... 6 = Saturday) for "specific_days". */
     daysOfWeek: text('days_of_week', { mode: 'json' }).$type<number[]>().notNull(),
     /** Weekly target for "times_per_week". */
     targetPerWeek: integer('target_per_week'),
+    /** Repeat interval in days for "every_n_days". */
+    intervalDays: integer('interval_days'),
+    /** Day of month (1..31) for "monthly". */
+    dayOfMonth: integer('day_of_month'),
+    /** Optional sprint start/end calendar dates ("YYYY-MM-DD"). */
+    startDate: text('start_date'),
+    endDate: text('end_date'),
+    /** Scheduled start time "HH:MM" for time blocking. */
+    startTime: text('start_time'),
+    /** Planned duration in minutes (used for time blocks, overlap detection & focus timer). */
+    durationMinutes: integer('duration_minutes'),
+    /** "morning" | "afternoon" | "evening" | "anytime". */
+    timeOfDay: text('time_of_day'),
+    /** "low" | "medium" | "deep". */
+    energyLevel: text('energy_level'),
+    /** Habit ID this habit is stacked immediately after ("After X -> Do Y"). */
+    stackedAfterHabitId: text('stacked_after_habit_id'),
+    /** Measurable target e.g. 20 pages. */
+    targetValue: integer('target_value'),
+    targetUnit: text('target_unit'),
+    /** Busy-day minimum fallback e.g. "Walk 10 mins". */
+    minimumLabel: text('minimum_label'),
     /** Local time of day, "HH:MM", for a future reminder feature. */
     reminderTime: text('reminder_time'),
     /** Set when archived; archived habits are hidden from the daily list. */
@@ -129,6 +165,12 @@ export const checkins = sqliteTable(
     /** Calendar day the habit was completed, "YYYY-MM-DD". */
     date: text('date').notNull(),
     note: text('note'),
+    /** Partial check-in count toward targetValue (e.g. 12 of 20 pages). */
+    progressValue: integer('progress_value'),
+    /** True when completed via Busy Day minimum fallback. */
+    isMinimum: integer('is_minimum', { mode: 'boolean' }).notNull().default(false),
+    /** "completed" | "partial" | "frozen". */
+    status: text('status').notNull().default('completed'),
     createdAt: text('created_at').notNull(),
     updatedAt: text('updated_at').notNull(),
   },
@@ -176,9 +218,50 @@ export const aiUsageLogs = sqliteTable(
   ],
 );
 
+export const habitOverrides = sqliteTable(
+  'habit_overrides',
+  {
+    id: text('id').primaryKey(),
+    habitId: text('habit_id')
+      .notNull()
+      .references(() => habits.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    originalDate: text('original_date').notNull(),
+    movedToDate: text('moved_to_date').notNull(),
+    startTime: text('start_time'),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('habit_overrides_habit_orig_idx').on(table.habitId, table.originalDate),
+    index('habit_overrides_user_moved_idx').on(table.userId, table.movedToDate),
+  ],
+);
+
+export const calendarBusyBlocks = sqliteTable(
+  'calendar_busy_blocks',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    title: text('title').notNull(),
+    date: text('date').notNull(),
+    startTime: text('start_time').notNull(),
+    endTime: text('end_time').notNull(),
+    source: text('source').notNull().default('manual'),
+    externalUid: text('external_uid'),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => [index('calendar_busy_user_date_idx').on(table.userId, table.date)],
+);
+
 export type UserRow = typeof users.$inferSelect;
 export type RefreshTokenRow = typeof refreshTokens.$inferSelect;
 export type HabitRow = typeof habits.$inferSelect;
 export type CheckinRow = typeof checkins.$inferSelect;
+export type HabitOverrideRow = typeof habitOverrides.$inferSelect;
+export type CalendarBusyBlockRow = typeof calendarBusyBlocks.$inferSelect;
 export type AiCacheRow = typeof aiCache.$inferSelect;
 export type AiUsageLogRow = typeof aiUsageLogs.$inferSelect;

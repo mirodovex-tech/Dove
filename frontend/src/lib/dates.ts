@@ -87,10 +87,29 @@ export function orderedWeekdays(weekStartsOn: number): number[] {
   return Array.from({ length: 7 }, (_, index) => (index + weekStartsOn) % 7);
 }
 
+function ordinal(n: number): string {
+  const mod100 = n % 100;
+  if (mod100 >= 11 && mod100 <= 13) return `${n}th`;
+  switch (n % 10) {
+    case 1:
+      return `${n}st`;
+    case 2:
+      return `${n}nd`;
+    case 3:
+      return `${n}rd`;
+    default:
+      return `${n}th`;
+  }
+}
+
 /** Is the habit meant to be done on this date? */
 export function isDue(schedule: Schedule, date: string): boolean {
   if (schedule.type === 'specific_days') return schedule.daysOfWeek.includes(dayOfWeek(date));
-  // A weekly target can be met on any day, so every day is an option.
+  if (schedule.type === 'monthly') {
+    const d = toDate(date);
+    const dim = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+    return d.getDate() === Math.min(schedule.dayOfMonth, dim);
+  }
   return true;
 }
 
@@ -98,6 +117,12 @@ export function describeSchedule(schedule: Schedule, weekStartsOn: number): stri
   if (schedule.type === 'daily') return 'Every day';
   if (schedule.type === 'times_per_week') {
     return `${schedule.targetPerWeek} ${schedule.targetPerWeek === 1 ? 'time' : 'times'} a week`;
+  }
+  if (schedule.type === 'every_n_days') {
+    return schedule.intervalDays === 1 ? 'Every day' : `Every ${schedule.intervalDays} days`;
+  }
+  if (schedule.type === 'monthly') {
+    return `Monthly on the ${ordinal(schedule.dayOfMonth)}`;
   }
   return orderedWeekdays(weekStartsOn)
     .filter((day) => schedule.daysOfWeek.includes(day))
@@ -118,6 +143,53 @@ export function countUnit(count: number, unit: 'days' | 'weeks'): string {
 
 export function percent(rate: number): string {
   return `${Math.round(rate * 100)}%`;
+}
+
+export function formatDuration(minutes: number): string {
+  if (minutes < 60) return `${minutes}m`;
+  const hrs = Math.floor(minutes / 60);
+  const mins = minutes % 60;
+  return mins === 0 ? `${hrs}h` : `${hrs}h ${mins}m`;
+}
+
+export function formatTimeBlock(startTime: string | null, durationMinutes: number | null): string | null {
+  if (!startTime) return durationMinutes ? formatDuration(durationMinutes) : null;
+  if (!durationMinutes) return startTime;
+  const [hh, mm] = startTime.split(':').map(Number);
+  const endTotal = Math.min(1439, hh * 60 + mm + durationMinutes);
+  const eh = String(Math.floor(endTotal / 60)).padStart(2, '0');
+  const em = String(endTotal % 60).padStart(2, '0');
+  return `${startTime}–${eh}:${em}`;
+}
+
+export function googleCalendarUrl(params: {
+  title: string;
+  description?: string | null;
+  date: string;
+  startTime: string | null;
+  durationMinutes: number | null;
+}): string {
+  const ymd = params.date.replace(/-/g, '');
+  let datesParam: string;
+  if (params.startTime) {
+    const [hh, mm] = params.startTime.split(':').map(Number);
+    const dur = params.durationMinutes ?? 30;
+    const endTotal = Math.min(1439, hh * 60 + mm + dur);
+    const eh = String(Math.floor(endTotal / 60)).padStart(2, '0');
+    const em = String(endTotal % 60).padStart(2, '0');
+    datesParam = `${ymd}T${params.startTime.replace(':', '')}00/${ymd}T${eh}${em}00`;
+  } else {
+    const nextYmd = addDays(params.date, 1).replace(/-/g, '');
+    datesParam = `${ymd}/${nextYmd}`;
+  }
+
+  const query = new URLSearchParams({
+    action: 'TEMPLATE',
+    text: params.title,
+    dates: datesParam,
+    ...(params.description ? { details: params.description } : {}),
+  });
+  return `https://calendar.google.com/calendar/render?${query.toString()}`;
 }
 
 export function greeting(): string {

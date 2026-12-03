@@ -38,6 +38,13 @@ export type SelectSubscriptionResponse = {
   usage: SubscriptionUsage;
 };
 
+export type WorkWindow = {
+  days: number[];
+  start: string;
+  end: string;
+  label?: string;
+};
+
 export type User = {
   id: string;
   email: string;
@@ -46,6 +53,13 @@ export type User = {
   weekStartsOn: number;
   subscriptionTier: SubscriptionTierId;
   onboardingCompleted: boolean;
+  wakeTime: string;
+  sleepTime: string;
+  workHoursJson: WorkWindow[];
+  calendarIcsUrl: string | null;
+  vacationStart: string | null;
+  vacationEnd: string | null;
+  calendarFeedToken: string;
   createdAt: string;
 };
 
@@ -85,7 +99,13 @@ export type AuthResponse = {
 export type Schedule =
   | { type: 'daily' }
   | { type: 'specific_days'; daysOfWeek: number[] }
-  | { type: 'times_per_week'; targetPerWeek: number };
+  | { type: 'times_per_week'; targetPerWeek: number }
+  | { type: 'every_n_days'; intervalDays: number }
+  | { type: 'monthly'; dayOfMonth: number };
+
+export type TimeOfDay = 'morning' | 'afternoon' | 'evening' | 'anytime';
+export type EnergyLevel = 'low' | 'medium' | 'deep';
+export type CheckinStatus = 'completed' | 'partial' | 'frozen';
 
 export type Habit = {
   id: string;
@@ -94,6 +114,16 @@ export type Habit = {
   color: string | null;
   icon: string | null;
   schedule: Schedule;
+  startDate: string | null;
+  endDate: string | null;
+  startTime: string | null;
+  durationMinutes: number | null;
+  timeOfDay: TimeOfDay | null;
+  energyLevel: EnergyLevel | null;
+  stackedAfterHabitId: string | null;
+  targetValue: number | null;
+  targetUnit: string | null;
+  minimumLabel: string | null;
   reminderTime: string | null;
   archived: boolean;
   createdAt: string;
@@ -118,15 +148,80 @@ export type TodayHabit = {
   color: string | null;
   icon: string | null;
   schedule: Schedule;
+  startDate: string | null;
+  endDate: string | null;
+  startTime: string | null;
+  durationMinutes: number | null;
+  timeOfDay: TimeOfDay | null;
+  effectiveSection: TimeOfDay;
+  energyLevel: EnergyLevel | null;
+  stackedAfterHabitId: string | null;
+  stackedAfterHabitName: string | null;
+  targetValue: number | null;
+  targetUnit: string | null;
+  minimumLabel: string | null;
   reminderTime: string | null;
   completed: boolean;
+  status: 'pending' | CheckinStatus;
+  progressValue: number | null;
+  isMinimum: boolean;
   note: string | null;
+  isRescheduled: boolean;
+  originalDate: string | null;
+  conflicts: string[];
+};
+
+export type ScheduleConflict = {
+  habitId: string;
+  habitName: string;
+  type: 'habit_overlap' | 'busy_conflict' | 'work_conflict' | 'outside_awake';
+  message: string;
+  withTitle?: string;
+  startTime: string;
+  endTime: string;
+};
+
+export type MissedSuggestion = {
+  habitId: string;
+  habitName: string;
+  icon: string | null;
+  color: string | null;
+  originalDate: string;
+  suggestedStartTime: string | null;
+  durationMinutes: number;
+  reason: string;
+};
+
+export type BusyBlock = {
+  id: string;
+  title: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  source: string;
 };
 
 export type TodayResponse = {
   date: string;
   timezone: string;
+  isVacation: boolean;
+  vacationStart: string | null;
+  vacationEnd: string | null;
+  availability: {
+    wakeTime: string;
+    sleepTime: string;
+    workHoursJson: WorkWindow[];
+    totalAvailableMinutes: number;
+    plannedMinutes: number;
+    busyMinutes: number;
+    freeMinutes: number;
+    overbooked: boolean;
+  };
   habits: TodayHabit[];
+  conflicts: ScheduleConflict[];
+  busyBlocks: BusyBlock[];
+  missedSuggestions: MissedSuggestion[];
+  statusCounts: { partial: number; frozen: number };
   summary: { total: number; completed: number; remaining: number };
 };
 
@@ -135,6 +230,9 @@ export type Checkin = {
   habitId: string;
   date: string;
   note: string | null;
+  progressValue: number | null;
+  isMinimum: boolean;
+  status: CheckinStatus;
   createdAt: string;
   updatedAt: string;
 };
@@ -153,6 +251,13 @@ export type HabitProposal = {
   icon: string | null;
   color: string | null;
   schedule: Schedule;
+  startTime?: string | null;
+  durationMinutes?: number | null;
+  timeOfDay?: TimeOfDay | null;
+  energyLevel?: EnergyLevel | null;
+  targetValue?: number | null;
+  targetUnit?: string | null;
+  minimumLabel?: string | null;
   reason: string | null;
 };
 

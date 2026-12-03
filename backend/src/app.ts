@@ -14,6 +14,7 @@ import { errorHandler, notFoundHandler, validationHook } from './middleware/erro
 import { jsonContent } from './openapi.js';
 import { createAiRoutes } from './routes/ai.js';
 import { createAuthRoutes } from './routes/auth.js';
+import { createCalendarRoutes } from './routes/calendar.js';
 import { createCheckinRoutes } from './routes/checkins.js';
 import { createDocsRoutes } from './routes/docs.js';
 import { createHabitRoutes } from './routes/habits.js';
@@ -178,6 +179,7 @@ export function createApp({
   app.route('/api/v1/habits', createHabitRoutes(db));
   app.route('/api/v1/habits', createCheckinRoutes(db));
   app.route('/api/v1/today', createOverviewRoutes(db));
+  app.route('/api/v1/calendar', createCalendarRoutes(db));
   app.route(
     '/api/v1/ai',
     createAiRoutes({

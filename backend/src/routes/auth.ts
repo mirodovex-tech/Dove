@@ -8,6 +8,7 @@ import { badRequest, conflict, unauthorized } from '../lib/errors.js';
 import { DUMMY_PASSWORD_HASH, hashPassword, verifyPassword } from '../lib/password.js';
 import { normalizeTier } from '../lib/subscriptions.js';
 import { ACCESS_TOKEN_COOKIE, createRequireAuth } from '../middleware/auth.js';
+import { signCalendarFeedToken } from '../lib/tokens.js';
 import { commonErrors, errorResponse, jsonContent } from '../openapi.js';
 import {
   authResponseSchema,
@@ -139,6 +140,13 @@ export function toPublicUser(user: UserRow) {
     weekStartsOn: user.weekStartsOn,
     subscriptionTier: normalizeTier(user.subscriptionTier),
     onboardingCompleted: Boolean(user.onboardingCompleted),
+    wakeTime: user.wakeTime ?? '06:30',
+    sleepTime: user.sleepTime ?? '22:30',
+    workHoursJson: user.workHoursJson ?? [],
+    calendarIcsUrl: user.calendarIcsUrl ?? null,
+    vacationStart: user.vacationStart ?? null,
+    vacationEnd: user.vacationEnd ?? null,
+    calendarFeedToken: signCalendarFeedToken(user.id),
     createdAt: user.createdAt,
   };
 }
@@ -176,6 +184,12 @@ export function createAuthRoutes(db: AppDatabase) {
       dreamsText: null,
       onboardingPlanNote: null,
       onboardingCompleted: false,
+      wakeTime: '06:30',
+      sleepTime: '22:30',
+      workHoursJson: null,
+      calendarIcsUrl: null,
+      vacationStart: null,
+      vacationEnd: null,
       createdAt: now,
       updatedAt: now,
     };
@@ -265,6 +279,12 @@ export function createAuthRoutes(db: AppDatabase) {
         ...(body.name !== undefined ? { name: body.name } : {}),
         ...(body.timezone !== undefined ? { timezone: body.timezone } : {}),
         ...(body.weekStartsOn !== undefined ? { weekStartsOn: body.weekStartsOn } : {}),
+        ...(body.wakeTime !== undefined ? { wakeTime: body.wakeTime } : {}),
+        ...(body.sleepTime !== undefined ? { sleepTime: body.sleepTime } : {}),
+        ...(body.workHoursJson !== undefined ? { workHoursJson: body.workHoursJson } : {}),
+        ...(body.calendarIcsUrl !== undefined ? { calendarIcsUrl: body.calendarIcsUrl } : {}),
+        ...(body.vacationStart !== undefined ? { vacationStart: body.vacationStart } : {}),
+        ...(body.vacationEnd !== undefined ? { vacationEnd: body.vacationEnd } : {}),
         updatedAt: new Date().toISOString(),
       })
       .where(eq(users.id, user.id))

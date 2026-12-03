@@ -58,6 +58,7 @@ export default function HabitDetailPage() {
   const gridStart = addDays(gridEnd, -(WEEKS * 7 - 1));
 
   const habit = useAsync((signal) => api.habit(habitId, 30, signal), [habitId, version]);
+  const allHabits = useAsync((signal) => api.habits(false, signal), [version]);
   const checkins = useAsync((signal) => api.checkins(habitId, gridStart, today, signal), [
     habitId,
     gridStart,
@@ -74,7 +75,12 @@ export default function HabitDetailPage() {
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<ApiError | null>(null);
 
-  const doneDates = new Set(checkins.data?.checkins.map((checkin) => checkin.date));
+  const checkinByDate = new Map(checkins.data?.checkins.map((c) => [c.date, c]));
+  const doneDates = new Set(
+    checkins.data?.checkins
+      .filter((c) => c.status === 'completed' || c.status === 'frozen')
+      .map((c) => c.date),
+  );
   const days = Array.from({ length: WEEKS * 7 }, (_, index) => addDays(gridStart, index));
   const weekLabels = Array.from({ length: WEEKS }, (_, week) => {
     const first = addDays(gridStart, week * 7);
@@ -191,10 +197,41 @@ export default function HabitDetailPage() {
             <h1 className="text-2xl font-semibold tracking-tight text-stone-900">{data.name}</h1>
             <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-stone-500">
               <span>{describeSchedule(data.schedule, user.weekStartsOn)}</span>
+              {data.startTime && (
+                <span className="inline-flex items-center gap-1">
+                  <Clock className="h-3.5 w-3.5" aria-hidden />
+                  {data.startTime}
+                  {data.durationMinutes ? ` (${data.durationMinutes}m)` : ''}
+                </span>
+              )}
+              {!data.startTime && data.durationMinutes && (
+                <span>{data.durationMinutes}m</span>
+              )}
+              {data.timeOfDay && <span className="capitalize">{data.timeOfDay}</span>}
+              {data.energyLevel && (
+                <span className="chip bg-stone-100 text-stone-700 capitalize">
+                  {data.energyLevel} focus
+                </span>
+              )}
+              {data.targetValue && (
+                <span className="chip bg-indigo-50 text-indigo-700">
+                  Target: {data.targetValue} {data.targetUnit ?? ''}
+                </span>
+              )}
+              {data.minimumLabel && (
+                <span className="chip bg-amber-50 text-amber-800">
+                  Min: {data.minimumLabel}
+                </span>
+              )}
+              {(data.startDate || data.endDate) && (
+                <span>
+                  Sprint: {data.startDate ?? '…'} → {data.endDate ?? 'ongoing'}
+                </span>
+              )}
               {data.reminderTime && (
                 <span className="inline-flex items-center gap-1">
                   <Clock className="h-3.5 w-3.5" aria-hidden />
-                  {data.reminderTime}
+                  Reminder {data.reminderTime}
                 </span>
               )}
               {data.archived && (
@@ -271,7 +308,10 @@ export default function HabitDetailPage() {
               </div>
               <div className="grid grid-flow-col grid-rows-7 gap-1.5">
                 {days.map((date) => {
-                  const done = doneDates.has(date);
+                  const ci = checkinByDate.get(date);
+                  const done = ci?.status === 'completed';
+                  const isFrozen = ci?.status === 'frozen';
+                  const isPartial = ci?.status === 'partial';
                   const future = date > today;
                   return (
                     <button
@@ -279,13 +319,21 @@ export default function HabitDetailPage() {
                       type="button"
                       disabled={future || pendingDate !== null}
                       onClick={() => void toggleDay(date)}
-                      aria-pressed={done}
-                      aria-label={`${formatLongDate(date)}: ${done ? 'done' : 'not done'}`}
-                      title={formatLongDate(date)}
-                      style={done ? { backgroundColor: data.color ?? DONE_COLOR } : undefined}
+                      aria-pressed={done || isFrozen}
+                      aria-label={`${formatLongDate(date)}: ${ci?.status ?? 'not done'}`}
+                      title={`${formatLongDate(date)}${isFrozen ? ' (Frozen)' : isPartial ? ' (Partial)' : ''}`}
+                      style={
+                        done
+                          ? { backgroundColor: data.color ?? DONE_COLOR }
+                          : isFrozen
+                            ? { backgroundColor: '#38bdf8' }
+                            : isPartial
+                              ? { backgroundColor: '#a5b4fc' }
+                              : undefined
+                      }
                       className={cx(
                         'h-6 rounded-md transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-900',
-                        done ? 'hover:opacity-85' : 'bg-stone-100 hover:bg-stone-200',
+                        done || isFrozen || isPartial ? 'hover:opacity-85' : 'bg-stone-100 hover:bg-stone-200',
                         future && 'cursor-default opacity-40 hover:bg-stone-100',
                         date === today && 'ring-2 ring-stone-900 ring-offset-1',
                         pendingDate === date && 'opacity-50',
@@ -314,6 +362,21 @@ export default function HabitDetailPage() {
                     <p className="text-sm font-medium text-stone-900">
                       {formatRelativeDate(checkin.date, today)}{' '}
                       <span className="font-normal text-stone-400">· {formatShortDate(checkin.date)}</span>
+                      {checkin.status === 'frozen' && (
+                        <span className="ml-2 rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-medium text-sky-700">
+                          Frozen
+                        </span>
+                      )}
+                      {checkin.status === 'partial' && (
+                        <span className="ml-2 rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-medium text-indigo-700">
+                          Partial{checkin.progressValue !== null ? ` (${checkin.progressValue})` : ''}
+                        </span>
+                      )}
+                      {checkin.isMinimum && (
+                        <span className="ml-2 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700">
+                          Minimum
+                        </span>
+                      )}
                     </p>
                     {editingNote === checkin.date ? null : checkin.note ? (
                       <p className="mt-0.5 text-sm text-stone-600">{checkin.note}</p>
@@ -376,6 +439,8 @@ export default function HabitDetailPage() {
           busy={saving}
           error={formError}
           weekStartsOn={user.weekStartsOn}
+          existingHabits={allHabits.data?.habits ?? []}
+          currentHabitId={data.id}
           onSubmit={(values) => void updateHabit(values)}
           onCancel={() => setEditOpen(false)}
         />

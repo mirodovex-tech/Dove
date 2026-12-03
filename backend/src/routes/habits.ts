@@ -4,7 +4,7 @@ import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
 import type { AppDatabase } from '../db/client.js';
 import { habits, type HabitRow } from '../db/schema.js';
 import { todayInTimezone } from '../lib/dates.js';
-import { notFound } from '../lib/errors.js';
+import { badRequest, notFound } from '../lib/errors.js';
 import { assertCanCreateHabits } from '../lib/subscriptions.js';
 import { createRequireAuth } from '../middleware/auth.js';
 import { commonErrors, jsonContent } from '../openapi.js';
@@ -17,8 +17,8 @@ import {
 } from '../schemas/habits.js';
 import {
   buildStats,
-  getCheckinDates,
-  getCheckinDatesByHabit,
+  getCheckinBucket,
+  getCheckinBucketsByHabit,
   getOwnedHabit,
   toHabitResponse,
   toScheduleColumns,
@@ -136,14 +136,18 @@ export function createHabitRoutes(db: AppDatabase) {
       .orderBy(asc(habits.createdAt))
       .all();
 
-    // One query for every habit's check-ins, rather than one per habit.
-    const datesByHabit = getCheckinDatesByHabit(db, user.id);
+    const bucketsByHabit = getCheckinBucketsByHabit(db, user.id);
 
     return c.json(
       {
         habits: rows.map((row) => ({
           ...toHabitResponse(row),
-          stats: buildStats(row, datesByHabit.get(row.id) ?? [], today, user),
+          stats: buildStats(
+            row,
+            bucketsByHabit.get(row.id) ?? { completedDates: [], frozenDates: new Set() },
+            today,
+            user,
+          ),
         })),
       },
       200,
@@ -154,6 +158,14 @@ export function createHabitRoutes(db: AppDatabase) {
     const user = c.get('user');
     const body = c.req.valid('json');
     assertCanCreateHabits(db, user, 1);
+
+    if (body.startDate && body.endDate && body.startDate > body.endDate) {
+      throw badRequest('`startDate` must not be after `endDate`', 'INVALID_DATE_RANGE');
+    }
+    if (body.stackedAfterHabitId) {
+      getOwnedHabit(db, user.id, body.stackedAfterHabitId);
+    }
+
     const now = new Date().toISOString();
 
     const row: HabitRow = {
@@ -164,6 +176,16 @@ export function createHabitRoutes(db: AppDatabase) {
       color: body.color ?? null,
       icon: body.icon ?? null,
       ...toScheduleColumns(body.schedule),
+      startDate: body.startDate ?? null,
+      endDate: body.endDate ?? null,
+      startTime: body.startTime ?? null,
+      durationMinutes: body.durationMinutes ?? null,
+      timeOfDay: body.timeOfDay ?? null,
+      energyLevel: body.energyLevel ?? null,
+      stackedAfterHabitId: body.stackedAfterHabitId ?? null,
+      targetValue: body.targetValue ?? null,
+      targetUnit: body.targetUnit ?? null,
+      minimumLabel: body.minimumLabel ?? null,
       reminderTime: body.reminderTime ?? null,
       archivedAt: null,
       createdAt: now,
@@ -183,12 +205,12 @@ export function createHabitRoutes(db: AppDatabase) {
     const { days } = c.req.valid('query');
 
     const habit = getOwnedHabit(db, user.id, habitId);
-    const dates = getCheckinDates(db, user.id, habitId);
+    const bucket = getCheckinBucket(db, user.id, habitId);
 
     return c.json(
       {
         ...toHabitResponse(habit),
-        stats: buildStats(habit, dates, todayInTimezone(user.timezone), user, days),
+        stats: buildStats(habit, bucket, todayInTimezone(user.timezone), user, days),
       },
       200,
     );
@@ -205,6 +227,18 @@ export function createHabitRoutes(db: AppDatabase) {
       assertCanCreateHabits(db, user, 1);
     }
 
+    const nextStart = body.startDate !== undefined ? body.startDate : habit.startDate;
+    const nextEnd = body.endDate !== undefined ? body.endDate : habit.endDate;
+    if (nextStart && nextEnd && nextStart > nextEnd) {
+      throw badRequest('`startDate` must not be after `endDate`', 'INVALID_DATE_RANGE');
+    }
+    if (body.stackedAfterHabitId) {
+      if (body.stackedAfterHabitId === habit.id) {
+        throw badRequest('A habit cannot stack after itself', 'INVALID_STACK');
+      }
+      getOwnedHabit(db, user.id, body.stackedAfterHabitId);
+    }
+
     const updated = db
       .update(habits)
       .set({
@@ -213,6 +247,18 @@ export function createHabitRoutes(db: AppDatabase) {
         ...(body.color !== undefined ? { color: body.color } : {}),
         ...(body.icon !== undefined ? { icon: body.icon } : {}),
         ...(body.schedule !== undefined ? toScheduleColumns(body.schedule) : {}),
+        ...(body.startDate !== undefined ? { startDate: body.startDate } : {}),
+        ...(body.endDate !== undefined ? { endDate: body.endDate } : {}),
+        ...(body.startTime !== undefined ? { startTime: body.startTime } : {}),
+        ...(body.durationMinutes !== undefined ? { durationMinutes: body.durationMinutes } : {}),
+        ...(body.timeOfDay !== undefined ? { timeOfDay: body.timeOfDay } : {}),
+        ...(body.energyLevel !== undefined ? { energyLevel: body.energyLevel } : {}),
+        ...(body.stackedAfterHabitId !== undefined
+          ? { stackedAfterHabitId: body.stackedAfterHabitId }
+          : {}),
+        ...(body.targetValue !== undefined ? { targetValue: body.targetValue } : {}),
+        ...(body.targetUnit !== undefined ? { targetUnit: body.targetUnit } : {}),
+        ...(body.minimumLabel !== undefined ? { minimumLabel: body.minimumLabel } : {}),
         ...(body.reminderTime !== undefined ? { reminderTime: body.reminderTime } : {}),
         ...(body.archived !== undefined ? { archivedAt: body.archived ? now : null } : {}),
         updatedAt: now,
@@ -221,12 +267,12 @@ export function createHabitRoutes(db: AppDatabase) {
       .returning()
       .get();
 
-    const dates = getCheckinDates(db, user.id, habitId);
+    const bucket = getCheckinBucket(db, user.id, habitId);
 
     return c.json(
       {
         ...toHabitResponse(updated),
-        stats: buildStats(updated, dates, todayInTimezone(user.timezone), user),
+        stats: buildStats(updated, bucket, todayInTimezone(user.timezone), user),
       },
       200,
     );

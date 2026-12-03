@@ -1,16 +1,30 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { ExternalLink, LogOut, SlidersHorizontal } from 'lucide-react';
-import { Button, ErrorAlert, PageHeader } from '../components/ui';
+import {
+  Calendar,
+  Copy,
+  Download,
+  ExternalLink,
+  LogOut,
+  Plane,
+  Plus,
+  RefreshCw,
+  SlidersHorizontal,
+  Trash2,
+} from 'lucide-react';
+import { Button, ErrorAlert, PageHeader, cx } from '../components/ui';
 import { useAuth, useUser } from '../context/AuthContext';
+import { useData } from '../context/DataContext';
 import { useToast } from '../context/ToastContext';
-import { ApiError, api } from '../lib/api';
-import { browserTimezone } from '../lib/dates';
-import { useAiStatus } from '../lib/hooks';
+import { ApiError, api, errorMessage } from '../lib/api';
+import { WEEKDAYS, browserTimezone, orderedWeekdays, todayIn } from '../lib/dates';
+import { useAiStatus, useAsync } from '../lib/hooks';
+import type { WorkWindow } from '../lib/types';
 
 export default function SettingsPage() {
   const user = useUser();
   const { updateUser, logout } = useAuth();
+  const { version, invalidate } = useData();
   const toast = useToast();
   const ai = useAiStatus();
 
@@ -20,11 +34,36 @@ export default function SettingsPage() {
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileError, setProfileError] = useState<ApiError | null>(null);
 
+  // Availability & Vacation Mode
+  const [wakeTime, setWakeTime] = useState(user.wakeTime ?? '06:30');
+  const [sleepTime, setSleepTime] = useState(user.sleepTime ?? '22:30');
+  const [workWindows, setWorkWindows] = useState<WorkWindow[]>(user.workHoursJson ?? []);
+  const [vacationStart, setVacationStart] = useState(user.vacationStart ?? '');
+  const [vacationEnd, setVacationEnd] = useState(user.vacationEnd ?? '');
+  const [savingSchedule, setSavingSchedule] = useState(false);
+  const [scheduleError, setScheduleError] = useState<ApiError | null>(null);
+
+  // Calendar Sync & Busy Blocks
+  const [icsUrl, setIcsUrl] = useState(user.calendarIcsUrl ?? '');
+  const [icsPaste, setIcsPaste] = useState('');
+  const [syncingIcs, setSyncingIcs] = useState(false);
+  const [busyTitle, setBusyTitle] = useState('');
+  const [busyDate, setBusyDate] = useState(todayIn(user.timezone));
+  const [busyStart, setBusyStart] = useState('14:00');
+  const [busyEnd, setBusyEnd] = useState('15:00');
+  const [addingBusy, setAddingBusy] = useState(false);
+
+  const busyBlocksQuery = useAsync((signal) => api.listBusyBlocks(undefined, undefined, signal), [
+    version,
+  ]);
+
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [savingPassword, setSavingPassword] = useState(false);
   const [passwordError, setPasswordError] = useState<ApiError | null>(null);
+
+  const feedUrl = api.calendarFeedUrl(user.calendarFeedToken);
 
   const saveProfile = async (event: FormEvent) => {
     event.preventDefault();
@@ -37,11 +76,109 @@ export default function SettingsPage() {
         weekStartsOn,
       });
       updateUser(result.user);
+      invalidate();
       toast.show('Profile saved', 'success');
     } catch (caught) {
       setProfileError(caught as ApiError);
     } finally {
       setSavingProfile(false);
+    }
+  };
+
+  const saveAvailability = async (event: FormEvent) => {
+    event.preventDefault();
+    setSavingSchedule(true);
+    setScheduleError(null);
+    try {
+      const result = await api.updateProfile({
+        wakeTime,
+        sleepTime,
+        workHoursJson: workWindows,
+        vacationStart: vacationStart || null,
+        vacationEnd: vacationEnd || null,
+      });
+      updateUser(result.user);
+      invalidate();
+      toast.show('Availability & vacation settings saved', 'success');
+    } catch (caught) {
+      setScheduleError(caught as ApiError);
+    } finally {
+      setSavingSchedule(false);
+    }
+  };
+
+  const addWorkWindow = () => {
+    setWorkWindows((prev) => [
+      ...prev,
+      { days: [1, 2, 3, 4, 5], start: '09:00', end: '17:00', label: 'Work' },
+    ]);
+  };
+
+  const toggleWorkDay = (idx: number, day: number) => {
+    setWorkWindows((prev) =>
+      prev.map((w, i) => {
+        if (i !== idx) return w;
+        const has = w.days.includes(day);
+        const nextDays = has ? w.days.filter((d) => d !== day) : [...w.days, day];
+        return { ...w, days: nextDays.length > 0 ? nextDays.sort((a, b) => a - b) : w.days };
+      }),
+    );
+  };
+
+  const copyFeedUrl = async () => {
+    try {
+      await navigator.clipboard.writeText(feedUrl);
+      toast.show('Calendar feed URL copied', 'success');
+    } catch {
+      toast.show('Copy failed — select the URL manually', 'error');
+    }
+  };
+
+  const syncExternalIcs = async (event: FormEvent) => {
+    event.preventDefault();
+    setSyncingIcs(true);
+    try {
+      const res = await api.syncIcs({
+        ...(icsUrl.trim() ? { icsUrl: icsUrl.trim() } : {}),
+        ...(icsPaste.trim() ? { icsContent: icsPaste.trim() } : {}),
+      });
+      invalidate();
+      setIcsPaste('');
+      toast.show(`Imported ${res.importedCount} calendar event(s)`, 'success');
+    } catch (err) {
+      toast.show(errorMessage(err), 'error');
+    } finally {
+      setSyncingIcs(false);
+    }
+  };
+
+  const addBusyBlock = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!busyTitle.trim()) return;
+    setAddingBusy(true);
+    try {
+      await api.createBusyBlock({
+        title: busyTitle.trim(),
+        date: busyDate,
+        startTime: busyStart,
+        endTime: busyEnd,
+      });
+      setBusyTitle('');
+      invalidate();
+      toast.show('Busy block added', 'success');
+    } catch (err) {
+      toast.show(errorMessage(err), 'error');
+    } finally {
+      setAddingBusy(false);
+    }
+  };
+
+  const removeBusyBlock = async (id: string) => {
+    try {
+      await api.deleteBusyBlock(id);
+      invalidate();
+    } catch (err) {
+      toast.show(errorMessage(err), 'error');
     }
   };
 
@@ -57,7 +194,6 @@ export default function SettingsPage() {
     try {
       await api.changePassword({ currentPassword, newPassword });
       toast.show('Password changed. Sign in again with your new password.', 'success');
-      // Changing the password ends every session, including this one.
       await logout();
     } catch (caught) {
       setPasswordError(caught as ApiError);
@@ -67,7 +203,10 @@ export default function SettingsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Settings" subtitle="Your profile, password and what is connected." />
+      <PageHeader
+        title="Settings"
+        subtitle="Profile, daily availability, vacation protection, and calendar sync."
+      />
 
       <section className="card p-4 sm:p-5">
         <h2 className="mb-4 text-sm font-semibold text-stone-900">Profile</h2>
@@ -142,6 +281,321 @@ export default function SettingsPage() {
             </Button>
           </div>
         </form>
+      </section>
+
+      {/* Daily Availability, Working Hours & Vacation Mode */}
+      <section className="card p-4 sm:p-5">
+        <h2 className="mb-1 text-sm font-semibold text-stone-900">
+          Daily availability &amp; vacation mode
+        </h2>
+        <p className="mb-4 text-xs text-stone-500">
+          Used for overbooking checks, overlap warnings, and smart missed-task rescheduling.
+        </p>
+
+        <form onSubmit={saveAvailability} className="space-y-5">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="label" htmlFor="wake-time">
+                Wake time
+              </label>
+              <input
+                id="wake-time"
+                type="time"
+                className="input"
+                value={wakeTime}
+                onChange={(e) => setWakeTime(e.target.value)}
+              />
+            </div>
+            <div>
+              <label className="label" htmlFor="sleep-time">
+                Sleep / wind-down time
+              </label>
+              <input
+                id="sleep-time"
+                type="time"
+                className="input"
+                value={sleepTime}
+                onChange={(e) => setSleepTime(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="label mb-0">Working / class hours</span>
+              <Button type="button" size="sm" variant="secondary" onClick={addWorkWindow}>
+                <Plus className="h-3.5 w-3.5" aria-hidden />
+                Add block
+              </Button>
+            </div>
+
+            {workWindows.length === 0 ? (
+              <p className="text-xs text-stone-500">
+                No work hours set. Add a block if you want Dove to warn when habits overlap work.
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {workWindows.map((win, idx) => (
+                  <div
+                    key={idx}
+                    className="rounded-xl border border-stone-200 bg-stone-50/70 p-3 space-y-2.5"
+                  >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        className="input flex-1 min-w-36"
+                        placeholder="Work hours"
+                        value={win.label ?? ''}
+                        onChange={(e) =>
+                          setWorkWindows((prev) =>
+                            prev.map((w, i) => (i === idx ? { ...w, label: e.target.value } : w)),
+                          )
+                        }
+                      />
+                      <input
+                        type="time"
+                        className="input w-28"
+                        value={win.start}
+                        onChange={(e) =>
+                          setWorkWindows((prev) =>
+                            prev.map((w, i) => (i === idx ? { ...w, start: e.target.value } : w)),
+                          )
+                        }
+                      />
+                      <span className="text-xs text-stone-400">to</span>
+                      <input
+                        type="time"
+                        className="input w-28"
+                        value={win.end}
+                        onChange={(e) =>
+                          setWorkWindows((prev) =>
+                            prev.map((w, i) => (i === idx ? { ...w, end: e.target.value } : w)),
+                          )
+                        }
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setWorkWindows((prev) => prev.filter((_, i) => i !== idx))
+                        }
+                        className="rounded-lg p-1.5 text-stone-400 hover:bg-stone-200 hover:text-red-600"
+                        aria-label="Remove work block"
+                      >
+                        <Trash2 className="h-4 w-4" aria-hidden />
+                      </button>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {orderedWeekdays(weekStartsOn).map((d) => (
+                        <button
+                          key={d}
+                          type="button"
+                          onClick={() => toggleWorkDay(idx, d)}
+                          className={cx(
+                            'rounded-lg border px-2 py-1 text-xs font-medium transition',
+                            win.days.includes(d)
+                              ? 'border-stone-900 bg-stone-900 text-white'
+                              : 'border-stone-200 bg-white text-stone-600',
+                          )}
+                        >
+                          {WEEKDAYS[d]}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="rounded-xl border border-stone-200 bg-stone-50/70 p-3.5 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="inline-flex items-center gap-1.5 text-sm font-medium text-stone-900">
+                <Plane className="h-4 w-4 text-sky-600" aria-hidden />
+                Vacation / away mode
+              </span>
+              {(vacationStart || vacationEnd) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setVacationStart('');
+                    setVacationEnd('');
+                  }}
+                  className="text-xs font-medium text-stone-500 hover:text-stone-900"
+                >
+                  Clear dates
+                </button>
+              )}
+            </div>
+            <p className="text-xs text-stone-500">
+              Scheduled days inside this window are paused without breaking your habit streaks.
+            </p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="label" htmlFor="vacation-start">
+                  Start date
+                </label>
+                <input
+                  id="vacation-start"
+                  type="date"
+                  className="input"
+                  value={vacationStart}
+                  onChange={(e) => setVacationStart(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="label" htmlFor="vacation-end">
+                  End date
+                </label>
+                <input
+                  id="vacation-end"
+                  type="date"
+                  className="input"
+                  value={vacationEnd}
+                  onChange={(e) => setVacationEnd(e.target.value)}
+                />
+              </div>
+            </div>
+          </div>
+
+          <ErrorAlert error={scheduleError} />
+
+          <div className="flex justify-end">
+            <Button type="submit" loading={savingSchedule}>
+              Save availability &amp; vacation
+            </Button>
+          </div>
+        </form>
+      </section>
+
+      {/* Calendar Sync (.ics export & busy import) */}
+      <section className="card p-4 sm:p-5 space-y-5">
+        <div className="flex items-start gap-3">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-stone-100 text-stone-700">
+            <Calendar className="h-5 w-5" aria-hidden />
+          </span>
+          <div>
+            <h2 className="text-sm font-semibold text-stone-900">Calendar sync (.ics)</h2>
+            <p className="text-xs text-stone-500">
+              Subscribe to your Dove habits in Google/Apple/Outlook Calendar, or import external
+              calendar events so Dove flags conflicts.
+            </p>
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-stone-200 bg-stone-50/70 p-3.5 space-y-2.5">
+          <p className="text-xs font-semibold text-stone-700">Your Dove .ics subscription feed</p>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <input className="input flex-1 text-xs font-mono" value={feedUrl} readOnly />
+            <Button type="button" size="sm" variant="secondary" onClick={() => void copyFeedUrl()}>
+              <Copy className="h-3.5 w-3.5" aria-hidden />
+              Copy URL
+            </Button>
+            <a
+              href={feedUrl}
+              download="dove-schedule.ics"
+              className="btn btn-secondary btn-sm"
+            >
+              <Download className="h-3.5 w-3.5" aria-hidden />
+              Download .ics
+            </a>
+          </div>
+        </div>
+
+        <form onSubmit={syncExternalIcs} className="space-y-3">
+          <div>
+            <label className="label" htmlFor="ics-url">
+              External calendar .ics URL (Google secret iCal address, iCloud, Outlook)
+            </label>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <input
+                id="ics-url"
+                type="url"
+                className="input flex-1"
+                placeholder="https://calendar.google.com/calendar/ical/.../basic.ics"
+                value={icsUrl}
+                onChange={(e) => setIcsUrl(e.target.value)}
+              />
+              <Button type="submit" size="sm" loading={syncingIcs}>
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden />
+                Sync calendar
+              </Button>
+            </div>
+          </div>
+
+          <details className="text-xs text-stone-500">
+            <summary className="cursor-pointer font-medium text-stone-600 hover:text-stone-900">
+              Or paste raw .ics file content
+            </summary>
+            <textarea
+              className="input mt-2 min-h-24 font-mono text-xs"
+              placeholder="BEGIN:VCALENDAR..."
+              value={icsPaste}
+              onChange={(e) => setIcsPaste(e.target.value)}
+            />
+          </details>
+        </form>
+
+        <div className="border-t border-stone-100 pt-4 space-y-3">
+          <p className="text-xs font-semibold text-stone-700">
+            Busy blocks (next 14 days: {busyBlocksQuery.data?.busyBlocks.length ?? 0})
+          </p>
+          <form onSubmit={addBusyBlock} className="space-y-2">
+            <div className="grid gap-2 sm:grid-cols-2">
+              <input
+                className="input"
+                placeholder="Meeting or appointment"
+                value={busyTitle}
+                onChange={(e) => setBusyTitle(e.target.value)}
+              />
+              <input
+                type="date"
+                className="input"
+                value={busyDate}
+                onChange={(e) => setBusyDate(e.target.value)}
+              />
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                type="time"
+                className="input w-36"
+                value={busyStart}
+                onChange={(e) => setBusyStart(e.target.value)}
+              />
+              <span className="text-xs text-stone-400">to</span>
+              <input
+                type="time"
+                className="input w-36"
+                value={busyEnd}
+                onChange={(e) => setBusyEnd(e.target.value)}
+              />
+              <Button type="submit" size="sm" loading={addingBusy} disabled={!busyTitle.trim()}>
+                Add busy block
+              </Button>
+            </div>
+          </form>
+
+          {busyBlocksQuery.data && busyBlocksQuery.data.busyBlocks.length > 0 && (
+            <ul className="space-y-1.5 max-h-48 overflow-y-auto">
+              {busyBlocksQuery.data.busyBlocks.map((b) => (
+                <li
+                  key={b.id}
+                  className="flex items-center justify-between rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-xs"
+                >
+                  <span className="truncate font-medium text-stone-800">
+                    {b.date} · {b.startTime}–{b.endTime} · {b.title}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => void removeBusyBlock(b.id)}
+                    className="ml-2 text-stone-400 hover:text-red-600"
+                    aria-label={`Remove ${b.title}`}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       </section>
 
       <section className="card p-4 sm:p-5">
@@ -230,13 +684,13 @@ export default function SettingsPage() {
 
       <section className="card flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
         <div>
-          <h2 className="text-sm font-semibold text-stone-900">Onboarding profile & dreams</h2>
+          <h2 className="text-sm font-semibold text-stone-900">Onboarding profile &amp; dreams</h2>
           <p className="text-sm text-stone-500">
             Update your background, skills, or spoken dream to refresh your Dove schedule.
           </p>
         </div>
         <Link to="/onboarding" className="btn btn-secondary">
-          Update profile & dreams
+          Update profile &amp; dreams
         </Link>
       </section>
 

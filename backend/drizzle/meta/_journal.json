@@ -29,6 +29,13 @@
       "when": 1796292513814,
       "tag": "0003_certain_johnny_blaze",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1796293315751,
+      "tag": "0004_smart_pete_wisdom",
+      "breakpoints": true
     }
   ]
 }

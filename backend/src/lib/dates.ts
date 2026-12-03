@@ -1,12 +1,10 @@
 /**
- * Helpers for calendar dates, represented as "YYYY-MM-DD" strings.
- *
- * Habit data is stored as plain calendar dates rather than timestamps: a habit
- * done "on Monday" means Monday in the user's own timezone, not a UTC instant.
- * All arithmetic is done in UTC so daylight-saving shifts never move a day.
+ * Helpers for calendar dates, represented as "YYYY-MM-DD" strings, plus HH:MM
+ * time-of-day arithmetic for deep time-blocking.
  */
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const TIME_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const MS_PER_DAY = 86_400_000;
 
 function toUtcDate(date: string): Date {
@@ -36,6 +34,18 @@ export function addDays(date: string, days: number): string {
 /** Day of the week for a date: 0 = Sunday ... 6 = Saturday. */
 export function dayOfWeek(date: string): number {
   return toUtcDate(date).getUTCDay();
+}
+
+/** Calendar day of the month (1..31) for a YYYY-MM-DD date. */
+export function dayOfMonth(date: string): number {
+  return Number(date.slice(8, 10));
+}
+
+/** Number of days in the month of a YYYY-MM-DD date. */
+export function daysInMonthForDate(date: string): number {
+  const year = Number(date.slice(0, 4));
+  const month = Number(date.slice(5, 7));
+  return new Date(Date.UTC(year, month, 0)).getUTCDate();
 }
 
 /** Whole days from `from` to `to` (negative when `to` is earlier). */
@@ -72,4 +82,19 @@ export function isValidTimezone(timezone: string): boolean {
   } catch {
     return false;
   }
+}
+
+/** Converts "HH:MM" into minutes since midnight (0..1439). */
+export function timeToMinutes(hhmm: string): number {
+  const match = TIME_PATTERN.exec(hhmm);
+  if (!match) return 0;
+  return Number(match[1]) * 60 + Number(match[2]);
+}
+
+/** Converts minutes since midnight (clamped to 0..1439) to "HH:MM". */
+export function minutesToTime(minutes: number): string {
+  const clamped = Math.max(0, Math.min(1439, Math.round(minutes)));
+  const hh = String(Math.floor(clamped / 60)).padStart(2, '0');
+  const mm = String(clamped % 60).padStart(2, '0');
+  return `${hh}:${mm}`;
 }

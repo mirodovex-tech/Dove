@@ -127,14 +127,14 @@ describe('end to end against a local AI stand-in', () => {
 
     expect(result.status).toBe(200);
     expect(result.body.habits).toEqual([
-      {
+      expect.objectContaining({
         name: 'Morning run',
         description: null,
         icon: '🏃',
         color: '#16A34A',
         schedule: { type: 'specific_days', daysOfWeek: [1, 3, 5] },
         reason: 'You named three days.',
-      },
+      }),
     ]);
 
     expect(received).toHaveLength(1);

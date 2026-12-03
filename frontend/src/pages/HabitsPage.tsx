@@ -20,7 +20,9 @@ function HabitCard({ habit, weekStartsOn }: { habit: HabitWithStats; weekStartsO
           <h2 className="truncate font-medium text-stone-900">{habit.name}</h2>
           <p className="mt-0.5 text-xs text-stone-500">
             {describeSchedule(habit.schedule, weekStartsOn)}
-            {habit.reminderTime ? ` · ${habit.reminderTime}` : ''}
+            {habit.startTime ? ` · ${habit.startTime}` : ''}
+            {habit.durationMinutes ? ` (${habit.durationMinutes}m)` : ''}
+            {habit.timeOfDay ? ` · ${habit.timeOfDay}` : ''}
           </p>
         </div>
         {stats.completedToday && (

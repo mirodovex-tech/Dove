@@ -1,6 +1,24 @@
 import { z } from '@hono/zod-openapi';
-import { isValidTimezone } from '../lib/dates.js';
+import { isValidDateString, isValidTimezone } from '../lib/dates.js';
 import { SUBSCRIPTION_TIER_IDS } from '../lib/subscriptions.js';
+
+const timeSchema = z
+  .string()
+  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use 24-hour time such as 07:30');
+
+const dateSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD')
+  .refine(isValidDateString, 'Not a real calendar date');
+
+export const workWindowSchema = z
+  .object({
+    days: z.array(z.number().int().min(0).max(6)).min(1).max(7),
+    start: timeSchema,
+    end: timeSchema,
+    label: z.string().trim().max(60).optional(),
+  })
+  .openapi('WorkWindow');
 
 /** Trimmed and lowercased before it is checked, so " You@Example.com " works. */
 const emailSchema = z
@@ -61,6 +79,18 @@ export const updateProfileSchema = z
       .max(1)
       .optional()
       .openapi({ description: '0 = weeks start on Sunday, 1 = weeks start on Monday' }),
+    wakeTime: timeSchema.optional(),
+    sleepTime: timeSchema.optional(),
+    workHoursJson: z.array(workWindowSchema).max(14).optional(),
+    calendarIcsUrl: z
+      .string()
+      .trim()
+      .url('Enter a valid https:// or http:// .ics calendar URL')
+      .max(1000)
+      .nullable()
+      .optional(),
+    vacationStart: dateSchema.nullable().optional(),
+    vacationEnd: dateSchema.nullable().optional(),
   })
   .openapi('UpdateProfileRequest');
 
@@ -74,6 +104,13 @@ export const userSchema = z
     weekStartsOn: z.number().int().min(0).max(1),
     subscriptionTier: z.enum(SUBSCRIPTION_TIER_IDS),
     onboardingCompleted: z.boolean(),
+    wakeTime: z.string(),
+    sleepTime: z.string(),
+    workHoursJson: z.array(workWindowSchema),
+    calendarIcsUrl: z.string().nullable(),
+    vacationStart: z.string().nullable(),
+    vacationEnd: z.string().nullable(),
+    calendarFeedToken: z.string(),
     createdAt: z.string(),
   })
   .openapi('User');

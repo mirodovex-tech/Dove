@@ -2,14 +2,17 @@ import type {
   AiStatus,
   ApiErrorBody,
   AuthResponse,
+  BusyBlock,
   ChatIntent,
   ChatResponse,
   ChatTurn,
   Checkin,
   CheckinPage,
+  CheckinStatus,
   ChecklistHabitsResponse,
   CurrentSubscriptionResponse,
   CustomerTestResponse,
+  EnergyLevel,
   HabitProposal,
   HabitWithStats,
   OnboardingProfile,
@@ -20,8 +23,10 @@ import type {
   SubscriptionPlan,
   SubscriptionTierId,
   SuggestionsResponse,
+  TimeOfDay,
   TodayResponse,
   User,
+  WorkWindow,
 } from './types';
 
 /**
@@ -104,8 +109,6 @@ async function toApiError(response: Response): Promise<ApiError> {
   );
 }
 
-// Access tokens are short-lived. Several requests can hit 401 at once, so they
-// all wait on the same refresh.
 let refreshInFlight: Promise<boolean> | null = null;
 
 function refreshSession(): Promise<boolean> {
@@ -192,20 +195,47 @@ export type HabitInput = {
   icon?: string | null;
   color?: string | null;
   schedule: HabitProposal['schedule'];
+  startDate?: string | null;
+  endDate?: string | null;
+  startTime?: string | null;
+  durationMinutes?: number | null;
+  timeOfDay?: TimeOfDay | null;
+  energyLevel?: EnergyLevel | null;
+  stackedAfterHabitId?: string | null;
+  targetValue?: number | null;
+  targetUnit?: string | null;
+  minimumLabel?: string | null;
   reminderTime?: string | null;
 };
 
-/** Creating a habit takes optional fields as plain strings, so empty ones are left out. */
-function toCreateInput(values: HabitInput): HabitInput {
+/** Creating a habit takes optional fields without nulls, so empty ones are omitted. */
+function toCreateInput(values: HabitInput): Record<string, unknown> {
   return {
     name: values.name,
     schedule: values.schedule,
     ...(values.description ? { description: values.description } : {}),
     ...(values.icon ? { icon: values.icon } : {}),
     ...(values.color ? { color: values.color } : {}),
+    ...(values.startDate ? { startDate: values.startDate } : {}),
+    ...(values.endDate ? { endDate: values.endDate } : {}),
+    ...(values.startTime ? { startTime: values.startTime } : {}),
+    ...(values.durationMinutes ? { durationMinutes: values.durationMinutes } : {}),
+    ...(values.timeOfDay ? { timeOfDay: values.timeOfDay } : {}),
+    ...(values.energyLevel ? { energyLevel: values.energyLevel } : {}),
+    ...(values.stackedAfterHabitId ? { stackedAfterHabitId: values.stackedAfterHabitId } : {}),
+    ...(values.targetValue ? { targetValue: values.targetValue } : {}),
+    ...(values.targetUnit ? { targetUnit: values.targetUnit } : {}),
+    ...(values.minimumLabel ? { minimumLabel: values.minimumLabel } : {}),
     ...(values.reminderTime ? { reminderTime: values.reminderTime } : {}),
   };
 }
+
+export type CheckinPayload = {
+  note?: string | null;
+  progressValue?: number | null;
+  isMinimum?: boolean;
+  status?: CheckinStatus;
+};
 
 export const api = {
   // Accounts
@@ -218,8 +248,17 @@ export const api = {
       ? request<void>('/api/v1/auth/logout', { method: 'POST', body: { refreshToken } })
       : Promise.resolve(),
   me: (signal?: AbortSignal) => request<{ user: User }>('/api/v1/auth/me', { signal }),
-  updateProfile: (body: { name?: string; timezone?: string; weekStartsOn?: number }) =>
-    request<{ user: User }>('/api/v1/auth/me', { method: 'PATCH', body }),
+  updateProfile: (body: {
+    name?: string;
+    timezone?: string;
+    weekStartsOn?: number;
+    wakeTime?: string;
+    sleepTime?: string;
+    workHoursJson?: WorkWindow[];
+    calendarIcsUrl?: string | null;
+    vacationStart?: string | null;
+    vacationEnd?: string | null;
+  }) => request<{ user: User }>('/api/v1/auth/me', { method: 'PATCH', body }),
   changePassword: (body: { currentPassword: string; newPassword: string }) =>
     request<void>('/api/v1/auth/change-password', { method: 'POST', body }),
 
@@ -240,8 +279,19 @@ export const api = {
       body: { tier },
     }),
 
-  // Habits and check-ins
+  // Habits, check-ins, and scheduling
   today: (signal?: AbortSignal) => request<TodayResponse>('/api/v1/today', { signal }),
+  rescheduleToday: (body: {
+    mode: 'single' | 'auto_missed';
+    habitId?: string;
+    originalDate?: string;
+    movedToDate?: string;
+    startTime?: string | null;
+  }) =>
+    request<{ movedCount: number; schedule: TodayResponse }>('/api/v1/today/reschedule', {
+      method: 'POST',
+      body,
+    }),
   habits: (includeArchived: boolean, signal?: AbortSignal) =>
     request<{ habits: HabitWithStats[] }>(
       `/api/v1/habits${query({ includeArchived: includeArchived ? 'true' : undefined })}`,
@@ -259,13 +309,37 @@ export const api = {
     request<CheckinPage>(`/api/v1/habits/${habitId}/checkins${query({ from, to, limit: 200 })}`, {
       signal,
     }),
-  checkin: (habitId: string, date: string, note?: string | null) =>
-    request<Checkin>(`/api/v1/habits/${habitId}/checkins/${date}`, {
+  checkin: (habitId: string, date: string, noteOrPayload?: string | null | CheckinPayload) => {
+    const body =
+      noteOrPayload === undefined
+        ? {}
+        : typeof noteOrPayload === 'string' || noteOrPayload === null
+          ? { note: noteOrPayload }
+          : noteOrPayload;
+    return request<Checkin>(`/api/v1/habits/${habitId}/checkins/${date}`, {
       method: 'PUT',
-      body: note === undefined ? {} : { note },
-    }),
+      body,
+    });
+  },
   uncheck: (habitId: string, date: string) =>
     request<void>(`/api/v1/habits/${habitId}/checkins/${date}`, { method: 'DELETE' }),
+
+  // Calendar sync & busy blocks
+  calendarFeedUrl: (token: string) =>
+    `${window.location.origin}/api/v1/calendar/feed.ics?token=${encodeURIComponent(token)}`,
+  listBusyBlocks: (from?: string, to?: string, signal?: AbortSignal) =>
+    request<{ busyBlocks: BusyBlock[] }>(`/api/v1/calendar/busy${query({ from, to })}`, {
+      signal,
+    }),
+  createBusyBlock: (body: { title: string; date: string; startTime: string; endTime: string }) =>
+    request<BusyBlock>('/api/v1/calendar/busy', { method: 'POST', body }),
+  deleteBusyBlock: (blockId: string) =>
+    request<void>(`/api/v1/calendar/busy/${blockId}`, { method: 'DELETE' }),
+  syncIcs: (body: { icsUrl?: string; icsContent?: string }) =>
+    request<{ importedCount: number; busyBlocks: BusyBlock[] }>('/api/v1/calendar/sync-ics', {
+      method: 'POST',
+      body,
+    }),
 
   // AI (Dove)
   aiStatus: (signal?: AbortSignal) => request<AiStatus>('/api/v1/ai/status', { signal }),

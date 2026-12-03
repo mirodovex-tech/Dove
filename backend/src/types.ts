@@ -1,3 +1,4 @@
+import type { WorkWindow } from './db/schema.js';
 import type { SubscriptionTierId } from './lib/subscriptions.js';
 
 /**
@@ -13,6 +14,13 @@ export type AuthUser = {
   weekStartsOn: number;
   subscriptionTier: SubscriptionTierId;
   onboardingCompleted: boolean;
+  wakeTime: string;
+  sleepTime: string;
+  workHoursJson: WorkWindow[];
+  calendarIcsUrl: string | null;
+  vacationStart: string | null;
+  vacationEnd: string | null;
+  calendarFeedToken: string;
   createdAt: string;
 };
 

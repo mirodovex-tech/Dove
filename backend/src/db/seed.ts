@@ -25,6 +25,13 @@ type DemoHabit = {
   icon: string;
   color: string;
   schedule: Schedule;
+  startTime?: string;
+  durationMinutes?: number;
+  timeOfDay?: 'morning' | 'afternoon' | 'evening' | 'anytime';
+  energyLevel?: 'low' | 'medium' | 'deep';
+  targetValue?: number;
+  targetUnit?: string;
+  minimumLabel?: string;
   /** Chance of completing the habit on a day it could be done. */
   consistency: number;
   /** Whether it is already checked in for today. */
@@ -39,6 +46,13 @@ const DEMO_HABITS: DemoHabit[] = [
     icon: '📖',
     color: '#4F46E5',
     schedule: { type: 'daily' },
+    startTime: '20:30',
+    durationMinutes: 25,
+    timeOfDay: 'evening',
+    energyLevel: 'low',
+    targetValue: 20,
+    targetUnit: 'pages',
+    minimumLabel: 'Read 5 pages',
     consistency: 0.85,
     doneToday: true,
   },
@@ -48,6 +62,13 @@ const DEMO_HABITS: DemoHabit[] = [
     icon: '🏃',
     color: '#16A34A',
     schedule: { type: 'specific_days', daysOfWeek: [1, 3, 5] },
+    startTime: '06:45',
+    durationMinutes: 35,
+    timeOfDay: 'morning',
+    energyLevel: 'deep',
+    targetValue: 5,
+    targetUnit: 'km',
+    minimumLabel: 'Walk 10 mins',
     consistency: 0.8,
     doneToday: false,
   },
@@ -57,6 +78,11 @@ const DEMO_HABITS: DemoHabit[] = [
     icon: '🧘',
     color: '#F59E0B',
     schedule: { type: 'daily' },
+    startTime: '06:30',
+    durationMinutes: 10,
+    timeOfDay: 'morning',
+    energyLevel: 'low',
+    minimumLabel: '3 slow breaths',
     consistency: 0.65,
     doneToday: false,
   },
@@ -66,6 +92,9 @@ const DEMO_HABITS: DemoHabit[] = [
     icon: '📞',
     color: '#EC4899',
     schedule: { type: 'times_per_week', targetPerWeek: 2 },
+    timeOfDay: 'afternoon',
+    energyLevel: 'medium',
+    durationMinutes: 20,
     consistency: 0.8,
     doneToday: false,
   },
@@ -125,6 +154,16 @@ async function seed(): Promise<void> {
       color: demo.color,
       icon: demo.icon,
       ...toScheduleColumns(demo.schedule),
+      startDate: null,
+      endDate: null,
+      startTime: demo.startTime ?? null,
+      durationMinutes: demo.durationMinutes ?? null,
+      timeOfDay: demo.timeOfDay ?? null,
+      energyLevel: demo.energyLevel ?? null,
+      stackedAfterHabitId: null,
+      targetValue: demo.targetValue ?? null,
+      targetUnit: demo.targetUnit ?? null,
+      minimumLabel: demo.minimumLabel ?? null,
       reminderTime: null,
       archivedAt: demo.archived ? now : null,
       // Stagger creation times so the list has a stable order.
@@ -153,6 +192,9 @@ async function seed(): Promise<void> {
         userId,
         date,
         note: random() < 0.1 ? 'Felt good today.' : null,
+        progressValue: demo.targetValue ?? null,
+        isMinimum: false,
+        status: 'completed',
         createdAt: now,
         updatedAt: now,
       });
@@ -179,6 +221,12 @@ async function seed(): Promise<void> {
         dreamsText: 'Build steady daily health habits and grow a calm, sustainable local business.',
         onboardingPlanNote: 'Daily movement, deep reading, mindfulness, and weekly outreach.',
         onboardingCompleted: true,
+        wakeTime: '06:30',
+        sleepTime: '22:30',
+        workHoursJson: [{ days: [1, 2, 3, 4, 5], start: '09:00', end: '17:00', label: 'Work hours' }],
+        calendarIcsUrl: null,
+        vacationStart: null,
+        vacationEnd: null,
         createdAt: now,
         updatedAt: now,
       })

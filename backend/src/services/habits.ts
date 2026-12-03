@@ -6,6 +6,11 @@ import { notFound } from '../lib/errors.js';
 import { calculateStreaks, summarizeRange, type Schedule } from '../lib/streaks.js';
 import type { AuthUser } from '../types.js';
 
+export type CheckinBucket = {
+  completedDates: string[];
+  frozenDates: Set<string>;
+};
+
 /** Splits a schedule into the columns it is stored in. */
 export function toScheduleColumns(schedule: Schedule) {
   return {
@@ -13,6 +18,8 @@ export function toScheduleColumns(schedule: Schedule) {
     daysOfWeek:
       schedule.type === 'specific_days' ? [...schedule.daysOfWeek].sort((a, b) => a - b) : [],
     targetPerWeek: schedule.type === 'times_per_week' ? schedule.targetPerWeek : null,
+    intervalDays: schedule.type === 'every_n_days' ? schedule.intervalDays : null,
+    dayOfMonth: schedule.type === 'monthly' ? schedule.dayOfMonth : null,
   };
 }
 
@@ -22,6 +29,12 @@ export function toSchedule(row: HabitRow): Schedule {
   }
   if (row.scheduleType === 'times_per_week') {
     return { type: 'times_per_week', targetPerWeek: row.targetPerWeek ?? 1 };
+  }
+  if (row.scheduleType === 'every_n_days') {
+    return { type: 'every_n_days', intervalDays: row.intervalDays ?? 2 };
+  }
+  if (row.scheduleType === 'monthly') {
+    return { type: 'monthly', dayOfMonth: row.dayOfMonth ?? 1 };
   }
   return { type: 'daily' };
 }
@@ -35,6 +48,16 @@ export function toHabitResponse(row: HabitRow) {
     color: row.color,
     icon: row.icon,
     schedule: toSchedule(row),
+    startDate: row.startDate ?? null,
+    endDate: row.endDate ?? null,
+    startTime: row.startTime ?? null,
+    durationMinutes: row.durationMinutes ?? null,
+    timeOfDay: (row.timeOfDay as 'morning' | 'afternoon' | 'evening' | 'anytime' | null) ?? null,
+    energyLevel: (row.energyLevel as 'low' | 'medium' | 'deep' | null) ?? null,
+    stackedAfterHabitId: row.stackedAfterHabitId ?? null,
+    targetValue: row.targetValue ?? null,
+    targetUnit: row.targetUnit ?? null,
+    minimumLabel: row.minimumLabel ?? null,
     reminderTime: row.reminderTime,
     archived: row.archivedAt !== null,
     createdAt: row.createdAt,
@@ -44,57 +67,126 @@ export function toHabitResponse(row: HabitRow) {
 
 /**
  * Streaks and completion for a habit.
- *
- * @param completedDates every date the habit was checked in on
- * @param today the user's current date
- * @param windowDays length of the completion-rate window, ending today
  */
 export function buildStats(
   row: HabitRow,
-  completedDates: string[],
+  completedOrBucket: string[] | CheckinBucket,
   today: string,
   user: AuthUser,
   windowDays = 30,
 ) {
+  const bucket: CheckinBucket = Array.isArray(completedOrBucket)
+    ? { completedDates: completedOrBucket, frozenDates: new Set() }
+    : completedOrBucket;
+
   const schedule = toSchedule(row);
-  const streaks = calculateStreaks(schedule, completedDates, today, user.weekStartsOn);
-  const range = summarizeRange(schedule, completedDates, addDays(today, -(windowDays - 1)), today);
+  const scheduleOptions = {
+    startDate: row.startDate,
+    endDate: row.endDate,
+    anchorDate: row.startDate ?? row.createdAt.slice(0, 10),
+    vacationStart: user.vacationStart,
+    vacationEnd: user.vacationEnd,
+    frozenDates: bucket.frozenDates,
+  };
+  const streaks = calculateStreaks(
+    schedule,
+    bucket.completedDates,
+    today,
+    user.weekStartsOn,
+    scheduleOptions,
+  );
+  const range = summarizeRange(
+    schedule,
+    bucket.completedDates,
+    addDays(today, -(windowDays - 1)),
+    today,
+    scheduleOptions,
+  );
 
   return {
-    completedToday: completedDates.includes(today),
+    completedToday: bucket.completedDates.includes(today),
     currentStreak: streaks.currentStreak,
     longestStreak: streaks.longestStreak,
     streakUnit: streaks.streakUnit,
-    totalCheckins: completedDates.length,
+    totalCheckins: bucket.completedDates.length,
     range: { days: windowDays, ...range },
   };
 }
 
-/** Every check-in date for one habit. */
+/** Every check-in date for one habit (completed dates only, for backward-compatible callers). */
 export function getCheckinDates(db: AppDatabase, userId: string, habitId: string): string[] {
   return db
-    .select({ date: checkins.date })
+    .select({ date: checkins.date, status: checkins.status })
     .from(checkins)
     .where(and(eq(checkins.userId, userId), eq(checkins.habitId, habitId)))
     .all()
+    .filter((row) => row.status === 'completed')
     .map((row) => row.date);
+}
+
+/** Completed + frozen check-in buckets for one habit. */
+export function getCheckinBucket(db: AppDatabase, userId: string, habitId: string): CheckinBucket {
+  const rows = db
+    .select({ date: checkins.date, status: checkins.status })
+    .from(checkins)
+    .where(and(eq(checkins.userId, userId), eq(checkins.habitId, habitId)))
+    .all();
+
+  const completedDates: string[] = [];
+  const frozenDates = new Set<string>();
+  for (const row of rows) {
+    if (row.status === 'frozen') {
+      frozenDates.add(row.date);
+    } else if (row.status === 'completed') {
+      completedDates.push(row.date);
+    }
+  }
+  return { completedDates, frozenDates };
 }
 
 /** Check-in dates for all of a user's habits, grouped by habit id. */
 export function getCheckinDatesByHabit(db: AppDatabase, userId: string): Map<string, string[]> {
   const rows = db
-    .select({ habitId: checkins.habitId, date: checkins.date })
+    .select({ habitId: checkins.habitId, date: checkins.date, status: checkins.status })
     .from(checkins)
     .where(eq(checkins.userId, userId))
     .all();
 
   const byHabit = new Map<string, string[]>();
   for (const row of rows) {
+    if (row.status !== 'completed') continue;
     const dates = byHabit.get(row.habitId);
     if (dates) {
       dates.push(row.date);
     } else {
       byHabit.set(row.habitId, [row.date]);
+    }
+  }
+  return byHabit;
+}
+
+/** Completed + frozen buckets for all of a user's habits. */
+export function getCheckinBucketsByHabit(
+  db: AppDatabase,
+  userId: string,
+): Map<string, CheckinBucket> {
+  const rows = db
+    .select({ habitId: checkins.habitId, date: checkins.date, status: checkins.status })
+    .from(checkins)
+    .where(eq(checkins.userId, userId))
+    .all();
+
+  const byHabit = new Map<string, CheckinBucket>();
+  for (const row of rows) {
+    let bucket = byHabit.get(row.habitId);
+    if (!bucket) {
+      bucket = { completedDates: [], frozenDates: new Set() };
+      byHabit.set(row.habitId, bucket);
+    }
+    if (row.status === 'frozen') {
+      bucket.frozenDates.add(row.date);
+    } else if (row.status === 'completed') {
+      bucket.completedDates.push(row.date);
     }
   }
   return byHabit;

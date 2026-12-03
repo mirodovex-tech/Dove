@@ -5,7 +5,7 @@ import type { AppDatabase } from '../db/client.js';
 import { users } from '../db/schema.js';
 import { unauthorized } from '../lib/errors.js';
 import { normalizeTier } from '../lib/subscriptions.js';
-import { verifyAccessToken } from '../lib/tokens.js';
+import { signCalendarFeedToken, verifyAccessToken } from '../lib/tokens.js';
 import type { AppBindings } from '../types.js';
 
 export const ACCESS_TOKEN_COOKIE = 'dove_access_token';
@@ -33,8 +33,6 @@ export function createRequireAuth(db: AppDatabase) {
       throw unauthorized('Invalid or expired access token');
     }
 
-    // The token only proves who the client is; the account may have been
-    // deleted or its timezone changed since the token was issued.
     const row = db
       .select({
         id: users.id,
@@ -44,6 +42,12 @@ export function createRequireAuth(db: AppDatabase) {
         weekStartsOn: users.weekStartsOn,
         subscriptionTier: users.subscriptionTier,
         onboardingCompleted: users.onboardingCompleted,
+        wakeTime: users.wakeTime,
+        sleepTime: users.sleepTime,
+        workHoursJson: users.workHoursJson,
+        calendarIcsUrl: users.calendarIcsUrl,
+        vacationStart: users.vacationStart,
+        vacationEnd: users.vacationEnd,
         createdAt: users.createdAt,
       })
       .from(users)
@@ -58,6 +62,13 @@ export function createRequireAuth(db: AppDatabase) {
       ...row,
       subscriptionTier: normalizeTier(row.subscriptionTier),
       onboardingCompleted: Boolean(row.onboardingCompleted),
+      wakeTime: row.wakeTime ?? '06:30',
+      sleepTime: row.sleepTime ?? '22:30',
+      workHoursJson: row.workHoursJson ?? [],
+      calendarIcsUrl: row.calendarIcsUrl ?? null,
+      vacationStart: row.vacationStart ?? null,
+      vacationEnd: row.vacationEnd ?? null,
+      calendarFeedToken: signCalendarFeedToken(row.id),
     });
     await next();
   });

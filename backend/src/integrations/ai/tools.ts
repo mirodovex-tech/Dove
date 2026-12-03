@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { AppDatabase } from '../../db/client.js';
-import { checkins, habits, type HabitRow } from '../../db/schema.js';
+import { checkins, habitOverrides, habits, type HabitRow } from '../../db/schema.js';
 import { isValidDateString, todayInTimezone } from '../../lib/dates.js';
 import { AppError } from '../../lib/errors.js';
 import { describeSchedule } from '../../lib/schedules.js';
@@ -123,6 +123,9 @@ export function createAssistantTools(db: AppDatabase, user: AuthUser) {
                 id: row.id,
                 name: row.name,
                 schedule: describeSchedule(toSchedule(row)),
+                startTime: row.startTime,
+                durationMinutes: row.durationMinutes,
+                timeOfDay: row.timeOfDay,
                 archived: row.archivedAt !== null,
                 completedToday: dates.includes(today),
                 currentStreak: streaks.currentStreak,
@@ -177,6 +180,16 @@ export function createAssistantTools(db: AppDatabase, user: AuthUser) {
           color: parsed.data.color ?? null,
           icon: parsed.data.icon ?? null,
           ...toScheduleColumns(parsed.data.schedule),
+          startDate: parsed.data.startDate ?? null,
+          endDate: parsed.data.endDate ?? null,
+          startTime: parsed.data.startTime ?? proposal.startTime ?? null,
+          durationMinutes: parsed.data.durationMinutes ?? proposal.durationMinutes ?? null,
+          timeOfDay: parsed.data.timeOfDay ?? proposal.timeOfDay ?? null,
+          energyLevel: parsed.data.energyLevel ?? proposal.energyLevel ?? null,
+          stackedAfterHabitId: null,
+          targetValue: parsed.data.targetValue ?? proposal.targetValue ?? null,
+          targetUnit: parsed.data.targetUnit ?? proposal.targetUnit ?? null,
+          minimumLabel: parsed.data.minimumLabel ?? proposal.minimumLabel ?? null,
           reminderTime: parsed.data.reminderTime ?? null,
           archivedAt: null,
           createdAt: now,
@@ -277,6 +290,9 @@ export function createAssistantTools(db: AppDatabase, user: AuthUser) {
             userId: user.id,
             date: day,
             note: null,
+            progressValue: habit.targetValue ?? null,
+            isMinimum: false,
+            status: 'completed',
             createdAt: now,
             updatedAt: now,
           })
@@ -285,6 +301,40 @@ export function createAssistantTools(db: AppDatabase, user: AuthUser) {
         return {
           summary: `Marked "${habit.name}" done on ${day}`,
           data: { habitId: habit.id, date: day, alreadyDone: false },
+        };
+      },
+    }),
+
+    defineTool({
+      name: 'reschedule_habit',
+      description: 'Move one scheduled habit occurrence to another date or time slot.',
+      parameters: z.object({
+        habitId: z.string().describe("The habit's id from list_habits."),
+        originalDate: dateArg.describe('Original date YYYY-MM-DD.'),
+        movedToDate: dateArg.describe('Target date YYYY-MM-DD.'),
+        startTime: z.string().max(5).nullable().describe('Optional new HH:MM start time, or null.'),
+      }),
+      run: ({ habitId, originalDate, movedToDate, startTime }) => {
+        const habit = resolveHabit(habitId);
+        const now = new Date().toISOString();
+        db.insert(habitOverrides)
+          .values({
+            id: randomUUID(),
+            habitId: habit.id,
+            userId: user.id,
+            originalDate,
+            movedToDate,
+            startTime: startTime ?? habit.startTime ?? null,
+            createdAt: now,
+          })
+          .onConflictDoUpdate({
+            target: [habitOverrides.habitId, habitOverrides.originalDate],
+            set: { movedToDate, startTime: startTime ?? habit.startTime ?? null },
+          })
+          .run();
+        return {
+          summary: `Moved "${habit.name}" from ${originalDate} to ${movedToDate}${startTime ? ` at ${startTime}` : ''}`,
+          data: { habitId: habit.id, originalDate, movedToDate, startTime },
         };
       },
     }),

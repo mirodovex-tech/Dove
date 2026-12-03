@@ -83,6 +83,13 @@ export const habitProposalSchema = z
     icon: z.string().nullable(),
     color: z.string().nullable(),
     schedule: scheduleSchema,
+    startTime: z.string().nullable().optional(),
+    durationMinutes: z.number().int().nullable().optional(),
+    timeOfDay: z.enum(['morning', 'afternoon', 'evening', 'anytime']).nullable().optional(),
+    energyLevel: z.enum(['low', 'medium', 'deep']).nullable().optional(),
+    targetValue: z.number().int().nullable().optional(),
+    targetUnit: z.string().nullable().optional(),
+    minimumLabel: z.string().nullable().optional(),
     reason: z.string().nullable(),
   })
   .openapi('HabitProposal');

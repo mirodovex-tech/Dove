@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { SignJWT, jwtVerify } from 'jose';
 import { config } from '../config.js';
 
@@ -41,4 +41,24 @@ export function generateRefreshToken(): { raw: string; hash: string } {
 
 export function hashRefreshToken(raw: string): string {
   return createHash('sha256').update(raw).digest('hex');
+}
+
+/** Read-only token for subscribing to `/api/v1/calendar/feed.ics?token=...`. */
+export function signCalendarFeedToken(userId: string): string {
+  const sig = createHmac('sha256', config.jwtSecret).update(`ics:${userId}`).digest('base64url');
+  return `${userId}.${sig}`;
+}
+
+export function verifyCalendarFeedToken(token: string): string | null {
+  const dot = token.lastIndexOf('.');
+  if (dot <= 0) return null;
+  const userId = token.slice(0, dot);
+  const sig = token.slice(dot + 1);
+  const expected = createHmac('sha256', config.jwtSecret)
+    .update(`ics:${userId}`)
+    .digest('base64url');
+  const a = Buffer.from(sig);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
+  return userId;
 }

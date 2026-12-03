@@ -48,6 +48,9 @@ describe('system routes', () => {
       '/api/v1/auth/me',
       '/api/v1/auth/refresh',
       '/api/v1/auth/register',
+      '/api/v1/calendar/busy',
+      '/api/v1/calendar/busy/{blockId}',
+      '/api/v1/calendar/sync-ics',
       '/api/v1/habits',
       '/api/v1/habits/{habitId}',
       '/api/v1/habits/{habitId}/checkins',
@@ -57,6 +60,7 @@ describe('system routes', () => {
       '/api/v1/subscriptions/plans',
       '/api/v1/subscriptions/select',
       '/api/v1/today',
+      '/api/v1/today/reschedule',
       '/health',
     ]);
     expect(result.body.components.securitySchemes.bearerAuth.scheme).toBe('bearer');

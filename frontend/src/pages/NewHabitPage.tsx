@@ -171,8 +171,34 @@ export default function NewHabitPage() {
     );
 
     try {
-      const { name, description, icon, color, schedule } = item.proposal;
-      const created = await api.createHabit({ name, description, icon, color, schedule });
+      const {
+        name,
+        description,
+        icon,
+        color,
+        schedule,
+        startTime,
+        durationMinutes,
+        timeOfDay,
+        energyLevel,
+        targetValue,
+        targetUnit,
+        minimumLabel,
+      } = item.proposal;
+      const created = await api.createHabit({
+        name,
+        description,
+        icon,
+        color,
+        schedule,
+        startTime,
+        durationMinutes,
+        timeOfDay,
+        energyLevel,
+        targetValue,
+        targetUnit,
+        minimumLabel,
+      });
       setList((current) =>
         current.map((candidate) =>
           candidate.key === key ? { ...candidate, adding: false, habitId: created.id } : candidate,
@@ -350,6 +376,7 @@ export default function NewHabitPage() {
           busy={creating}
           error={formError}
           weekStartsOn={user.weekStartsOn}
+          existingHabits={activeHabits.data?.habits ?? []}
           onSubmit={(values) => void createManually(values)}
         />
       </section>

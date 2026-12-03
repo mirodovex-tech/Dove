@@ -1,4 +1,5 @@
 import { z } from '@hono/zod-openapi';
+import { isValidDateString } from '../lib/dates.js';
 
 const colorSchema = z
   .string()
@@ -10,12 +11,17 @@ const timeSchema = z
   .string()
   .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use 24-hour time such as 07:30');
 
+const dateSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD')
+  .refine(isValidDateString, 'Not a real calendar date');
+
+export const TIME_OF_DAY_VALUES = ['morning', 'afternoon', 'evening', 'anytime'] as const;
+export const ENERGY_LEVEL_VALUES = ['low', 'medium', 'deep'] as const;
+
 /**
- * When a habit is meant to be done. Exactly one of the three shapes:
- * every day, on chosen days of the week, or any N days per week.
- *
- * The shapes are strict, so a payload such as `{ type: "daily", daysOfWeek: [1] }`
- * is rejected rather than silently ignoring the days.
+ * When a habit is meant to be done. Supports daily, specific weekdays,
+ * times per week, every N days, and monthly on day 1..31.
  */
 export const scheduleSchema = z
   .discriminatedUnion('type', [
@@ -33,6 +39,14 @@ export const scheduleSchema = z
       type: z.literal('times_per_week'),
       targetPerWeek: z.number().int().min(1).max(7),
     }),
+    z.strictObject({
+      type: z.literal('every_n_days'),
+      intervalDays: z.number().int().min(2).max(365),
+    }),
+    z.strictObject({
+      type: z.literal('monthly'),
+      dayOfMonth: z.number().int().min(1).max(31),
+    }),
   ])
   .openapi('Schedule');
 
@@ -43,6 +57,16 @@ export const createHabitSchema = z
     color: colorSchema.optional(),
     icon: iconSchema.optional(),
     schedule: scheduleSchema,
+    startDate: dateSchema.optional(),
+    endDate: dateSchema.optional(),
+    startTime: timeSchema.optional(),
+    durationMinutes: z.number().int().min(5).max(480).optional(),
+    timeOfDay: z.enum(TIME_OF_DAY_VALUES).optional(),
+    energyLevel: z.enum(ENERGY_LEVEL_VALUES).optional(),
+    stackedAfterHabitId: z.string().min(1).optional(),
+    targetValue: z.number().int().min(1).max(100_000).optional(),
+    targetUnit: z.string().trim().min(1).max(24).optional(),
+    minimumLabel: z.string().trim().min(1).max(80).optional(),
     reminderTime: timeSchema.optional(),
   })
   .openapi('CreateHabitRequest');
@@ -58,6 +82,16 @@ export const updateHabitSchema = z
     color: colorSchema.nullable().optional(),
     icon: iconSchema.nullable().optional(),
     schedule: scheduleSchema.optional(),
+    startDate: dateSchema.nullable().optional(),
+    endDate: dateSchema.nullable().optional(),
+    startTime: timeSchema.nullable().optional(),
+    durationMinutes: z.number().int().min(5).max(480).nullable().optional(),
+    timeOfDay: z.enum(TIME_OF_DAY_VALUES).nullable().optional(),
+    energyLevel: z.enum(ENERGY_LEVEL_VALUES).nullable().optional(),
+    stackedAfterHabitId: z.string().min(1).nullable().optional(),
+    targetValue: z.number().int().min(1).max(100_000).nullable().optional(),
+    targetUnit: z.string().trim().min(1).max(24).nullable().optional(),
+    minimumLabel: z.string().trim().min(1).max(80).nullable().optional(),
     reminderTime: timeSchema.nullable().optional(),
     archived: z.boolean().optional(),
   })
@@ -71,6 +105,16 @@ export const habitSchema = z
     color: z.string().nullable(),
     icon: z.string().nullable(),
     schedule: scheduleSchema,
+    startDate: z.string().nullable(),
+    endDate: z.string().nullable(),
+    startTime: z.string().nullable(),
+    durationMinutes: z.number().int().nullable(),
+    timeOfDay: z.enum(TIME_OF_DAY_VALUES).nullable(),
+    energyLevel: z.enum(ENERGY_LEVEL_VALUES).nullable(),
+    stackedAfterHabitId: z.string().nullable(),
+    targetValue: z.number().int().nullable(),
+    targetUnit: z.string().nullable(),
+    minimumLabel: z.string().nullable(),
     reminderTime: z.string().nullable(),
     archived: z.boolean(),
     createdAt: z.string(),
