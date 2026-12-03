@@ -37,6 +37,16 @@ const CHANGING_TOOLS = new Set([
   'undo_checkin',
 ]);
 
+const STORAGE_AUTO_SEND_VOICE = 'dove_voice_auto_send';
+
+function readAutoSendVoice(): boolean {
+  try {
+    return localStorage.getItem(STORAGE_AUTO_SEND_VOICE) !== 'false';
+  } catch {
+    return true;
+  }
+}
+
 type BrowserSpeechRecognition = {
   continuous: boolean;
   interimResults: boolean;
@@ -46,6 +56,7 @@ type BrowserSpeechRecognition = {
   onend: (() => void) | null;
   start: () => void;
   stop: () => void;
+  abort?: () => void;
 };
 
 function getSpeechRecognitionCtor(): (new () => BrowserSpeechRecognition) | null {
@@ -105,12 +116,28 @@ export default function ChatPage() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const [listening, setListening] = useState(false);
+  const [autoSendVoice, setAutoSendVoiceState] = useState<boolean>(() => readAutoSendVoice());
+  const [voiceInputError, setVoiceInputError] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
+  const transcriptRef = useRef('');
+  const cancelVoiceRef = useRef(false);
+  const autoSendRef = useRef(autoSendVoice);
+  const sendLatestRef = useRef<(text: string, intent?: ChatIntent) => Promise<void>>(async () => {});
   const autoTriggeredRef = useRef(false);
 
   const speechInputSupported = getSpeechRecognitionCtor() !== null;
+
+  const setAutoSendVoice = (next: boolean) => {
+    setAutoSendVoiceState(next);
+    autoSendRef.current = next;
+    try {
+      localStorage.setItem(STORAGE_AUTO_SEND_VOICE, String(next));
+    } catch {
+      // ignore
+    }
+  };
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
@@ -167,11 +194,93 @@ export default function ChatPage() {
       setSending(false);
     }
   };
+  sendLatestRef.current = send;
+
+  const startVoiceInput = () => {
+    const Ctor = getSpeechRecognitionCtor();
+    if (!Ctor) {
+      setVoiceInputError(
+        'Voice input is not supported in this browser. Try Chrome, Edge, or Safari with microphone access enabled.',
+      );
+      return;
+    }
+    if (!aiReady || sending) return;
+
+    voice.stop();
+    setVoiceInputError(null);
+    cancelVoiceRef.current = false;
+
+    const recognition = new Ctor();
+    recognition.continuous = false;
+    recognition.interimResults = true;
+    recognition.lang = 'en-US';
+
+    const baseInput = input.trim();
+    transcriptRef.current = baseInput;
+
+    recognition.onresult = (event) => {
+      let transcript = '';
+      for (let i = 0; i < event.results.length; i += 1) {
+        transcript += event.results[i]?.[0]?.transcript ?? '';
+      }
+      const next = (baseInput ? `${baseInput} ${transcript.trim()}` : transcript.trim()).slice(0, 2000);
+      transcriptRef.current = next;
+      setInput(next);
+    };
+
+    recognition.onerror = (event) => {
+      setListening(false);
+      if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+        setVoiceInputError('Microphone permission was blocked. Allow microphone access in your browser.');
+      } else if (event.error === 'audio-capture') {
+        setVoiceInputError('No microphone detected on this device.');
+      } else if (event.error === 'network') {
+        setVoiceInputError('Browser speech recognition could not reach the speech service.');
+      } else if (event.error !== 'no-speech' && event.error !== 'aborted') {
+        setVoiceInputError(`Voice input stopped (${event.error}).`);
+      }
+    };
+
+    recognition.onend = () => {
+      setListening(false);
+      recognitionRef.current = null;
+      const spoken = transcriptRef.current.trim();
+      if (!cancelVoiceRef.current && autoSendRef.current && spoken) {
+        transcriptRef.current = '';
+        void sendLatestRef.current(spoken);
+      }
+    };
+
+    recognitionRef.current = recognition;
+    setListening(true);
+    try {
+      recognition.start();
+    } catch {
+      setListening(false);
+      setVoiceInputError('Could not start microphone listening.');
+    }
+  };
+
+  const stopVoiceInput = (cancel = false) => {
+    cancelVoiceRef.current = cancel;
+    if (cancel) {
+      transcriptRef.current = '';
+      setInput('');
+    }
+    try {
+      if (cancel && recognitionRef.current?.abort) recognitionRef.current.abort();
+      else recognitionRef.current?.stop();
+    } catch {
+      // ignore
+    }
+    setListening(false);
+  };
 
   useEffect(() => {
     if (!aiReady || autoTriggeredRef.current) return;
     const intentParam = searchParams.get('intent');
     const promptParam = searchParams.get('prompt');
+    const micParam = searchParams.get('mic');
     if (intentParam === 'check_in' || promptParam) {
       autoTriggeredRef.current = true;
       setSearchParams({}, { replace: true });
@@ -179,6 +288,10 @@ export default function ChatPage() {
         promptParam || 'Give me an honest check-in on my habits over the past 14 days.',
         intentParam === 'check_in' ? 'check_in' : 'chat',
       );
+    } else if (micParam === '1' && speechInputSupported) {
+      autoTriggeredRef.current = true;
+      setSearchParams({}, { replace: true });
+      startVoiceInput();
     }
   });
 
@@ -189,41 +302,9 @@ export default function ChatPage() {
 
   const toggleVoiceInput = () => {
     if (listening) {
-      try {
-        recognitionRef.current?.stop();
-      } catch {
-        // ignore
-      }
-      setListening(false);
-      return;
-    }
-
-    const Ctor = getSpeechRecognitionCtor();
-    if (!Ctor) return;
-
-    const recognition = new Ctor();
-    recognition.continuous = false;
-    recognition.interimResults = true;
-    recognition.lang = 'en-US';
-
-    const baseInput = input.trim();
-    recognition.onresult = (event) => {
-      let transcript = '';
-      for (let i = 0; i < event.results.length; i += 1) {
-        transcript += event.results[i]?.[0]?.transcript ?? '';
-      }
-      const next = baseInput ? `${baseInput} ${transcript.trim()}` : transcript.trim();
-      setInput(next.slice(0, 2000));
-    };
-    recognition.onerror = () => setListening(false);
-    recognition.onend = () => setListening(false);
-
-    recognitionRef.current = recognition;
-    setListening(true);
-    try {
-      recognition.start();
-    } catch {
-      setListening(false);
+      stopVoiceInput(false);
+    } else {
+      startVoiceInput();
     }
   };
 
@@ -446,8 +527,61 @@ export default function ChatPage() {
       </div>
 
       <ErrorAlert error={error} />
+      {voiceInputError && (
+        <div className="mb-2">
+          <Alert tone="warning">{voiceInputError}</Alert>
+        </div>
+      )}
 
       <div className="sticky bottom-16 z-10 -mx-1 space-y-2 bg-[#050507]/95 px-1 pt-2 pb-2 backdrop-blur md:bottom-0 md:pb-4">
+        {listening && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-100 shadow-sm">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="h-2.5 w-2.5 shrink-0 animate-ping rounded-full bg-emerald-400" />
+              <span className="truncate font-medium">
+                {input.trim()
+                  ? `Heard: "${input.trim()}"`
+                  : 'Listening… speak your message to Dove'}
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setAutoSendVoice(!autoSendVoice)}
+                className={cx(
+                  'rounded-lg border px-2 py-1 text-[11px] font-medium transition',
+                  autoSendVoice
+                    ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-200'
+                    : 'border-white/15 bg-white/[0.06] text-zinc-300',
+                )}
+                title="Automatically send as soon as you finish speaking"
+              >
+                {autoSendVoice ? 'Auto-send On' : 'Auto-send Off'}
+              </button>
+              {input.trim() && (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => {
+                    cancelVoiceRef.current = true;
+                    stopVoiceInput(false);
+                    void send(input);
+                  }}
+                >
+                  Send now
+                </Button>
+              )}
+              <button
+                type="button"
+                onClick={() => stopVoiceInput(true)}
+                className="rounded-lg border border-white/15 bg-white/[0.05] px-2 py-1 text-[11px] font-medium text-zinc-300 hover:text-white"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
+
         {attachedFile && (
           <div className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#0c0c10] px-3 py-2 text-xs text-zinc-200 shadow-sm">
             <span className="truncate">
@@ -482,19 +616,17 @@ export default function ChatPage() {
           >
             <Paperclip className="h-4 w-4" aria-hidden />
           </Button>
-          {speechInputSupported && (
-            <Button
-              type="button"
-              variant={listening ? 'primary' : 'secondary'}
-              disabled={!aiReady || sending}
-              onClick={toggleVoiceInput}
-              title={listening ? 'Stop voice input' : 'Speak to Dove'}
-              aria-label={listening ? 'Stop voice input' : 'Speak to Dove'}
-              className={cx(listening && 'animate-pulse')}
-            >
-              {listening ? <MicOff className="h-4 w-4" aria-hidden /> : <Mic className="h-4 w-4" aria-hidden />}
-            </Button>
-          )}
+          <Button
+            type="button"
+            variant={listening ? 'primary' : 'secondary'}
+            disabled={!aiReady || sending}
+            onClick={toggleVoiceInput}
+            title={listening ? 'Stop voice input' : 'Speak to Dove'}
+            aria-label={listening ? 'Stop voice input' : 'Speak to Dove'}
+            className={cx(listening && 'animate-pulse')}
+          >
+            {listening ? <MicOff className="h-4 w-4" aria-hidden /> : <Mic className="h-4 w-4" aria-hidden />}
+          </Button>
           <input
             className="input flex-1 shadow-sm"
             value={input}

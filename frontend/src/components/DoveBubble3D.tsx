@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, BarChart3, Sparkles, Volume2, VolumeX, X } from 'lucide-react';
+import { ArrowRight, BarChart3, Mic, Sparkles, Volume2, VolumeX, X } from 'lucide-react';
 import { useVoice } from '../context/VoiceContext';
 import { DoveMark } from './Layout';
 import { cx } from './ui';
@@ -234,6 +234,17 @@ export function FloatingDoveWidget() {
           </div>
 
           <div className="mt-3 space-y-1.5">
+            <Link
+              to="/chat?mic=1"
+              onClick={() => setOpen(false)}
+              className="flex items-center justify-between rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-3 py-2 text-xs font-medium text-emerald-100 transition hover:border-emerald-400/40 hover:bg-emerald-500/15"
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <Mic className="h-3.5 w-3.5 text-emerald-400" aria-hidden />
+                Talk to Dove (Voice)
+              </span>
+              <ArrowRight className="h-3.5 w-3.5 text-emerald-300" aria-hidden />
+            </Link>
             <Link
               to="/chat"
               onClick={() => setOpen(false)}
