@@ -1,8 +1,10 @@
-import { useId, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useId, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   BarChart3,
   Check,
+  ChevronDown,
+  ChevronUp,
   Copy,
   ExternalLink,
   ListTodo,
@@ -14,14 +16,17 @@ import {
   Quote,
   Send,
   Square,
+  ThumbsDown,
+  ThumbsUp,
+  Users,
   Volume2,
 } from 'lucide-react';
 import { useData } from '../context/DataContext';
 import { useToast } from '../context/ToastContext';
 import { useVoice } from '../context/VoiceContext';
 import { api, errorMessage } from '../lib/api';
-import type { BubbleMood, DoveCard, DoveReply } from '../lib/types';
-import { Button, cx } from './ui';
+import type { BubbleMood, DoveCard, DoveReply, MarketTestReport } from '../lib/types';
+import { Badge, Button, cx } from './ui';
 import { DoveMark } from './Layout';
 
 const MOOD_STYLES: Record<BubbleMood, { label: string; badge: string; border: string }> = {
@@ -47,17 +52,7 @@ export function MoodBadge({ mood }: { mood: BubbleMood }) {
   return <span className={cx('chip border', style.badge)}>{style.label}</span>;
 }
 
-function isCustomerTestLabel(label: string | null): boolean {
-  return Boolean(label && /100[- ]customer\s+test/i.test(label));
-}
-
-function ChecklistCard({
-  card,
-  onNavigateTest,
-}: {
-  card: DoveCard;
-  onNavigateTest: () => void;
-}) {
+function ChecklistCard({ card }: { card: DoveCard }) {
   const items = card.items ?? [];
   const [selected, setSelected] = useState<boolean[]>(() => items.map(() => true));
   const [saving, setSaving] = useState(false);
@@ -121,9 +116,9 @@ function ChecklistCard({
         </ul>
       )}
 
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        {items.length > 0 &&
-          (savedCount !== null ? (
+      {items.length > 0 && (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          {savedCount !== null ? (
             <Link
               to="/habits"
               className="chip border border-emerald-500/25 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25"
@@ -142,15 +137,9 @@ function ChecklistCard({
               <Plus className="h-4 w-4" aria-hidden />
               Add {chosenItems.length} to my habits
             </Button>
-          ))}
-
-        {isCustomerTestLabel(card.action_label) && (
-          <Button size="sm" onClick={onNavigateTest}>
-            <BarChart3 className="h-4 w-4" aria-hidden />
-            {card.action_label}
-          </Button>
-        )}
-      </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -204,38 +193,10 @@ function VideoCard({ card }: { card: DoveCard }) {
   );
 }
 
-function ActionDraftCard({
-  card,
-  onNavigateTest,
-}: {
-  card: DoveCard;
-  onNavigateTest: () => void;
-}) {
+function ActionDraftCard({ card }: { card: DoveCard }) {
   const [draft, setDraft] = useState(card.body);
   const [approved, setApproved] = useState(false);
   const toast = useToast();
-
-  if (isCustomerTestLabel(card.action_label)) {
-    return (
-      <div className="card p-4">
-        <div className="flex items-start gap-2.5">
-          <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-400">
-            <BarChart3 className="h-4 w-4" aria-hidden />
-          </span>
-          <div className="min-w-0 flex-1">
-            <h3 className="text-sm font-semibold text-white">{card.title}</h3>
-            <p className="mt-1 text-sm text-zinc-400">{card.body}</p>
-          </div>
-        </div>
-        <div className="mt-3">
-          <Button size="sm" onClick={onNavigateTest}>
-            <BarChart3 className="h-4 w-4" aria-hidden />
-            {card.action_label}
-          </Button>
-        </div>
-      </div>
-    );
-  }
 
   const copyDraft = async () => {
     try {
@@ -311,6 +272,221 @@ function ActionDraftCard({
   );
 }
 
+function MarketTestInlineCard({ report }: { report: MarketTestReport }) {
+  const [expanded, setExpanded] = useState(false);
+  const [filter, setFilter] = useState<'all' | 'yes' | 'maybe' | 'no'>('all');
+
+  const { stats, topPositiveFeedback, topReasonsNotToBuy, personas } = report;
+  const total = Math.max(1, stats.tested);
+  const buyPct = Math.round((stats.wouldBuy / total) * 100);
+  const maybePct = Math.round((stats.maybe / total) * 100);
+  const noPct = Math.max(0, 100 - buyPct - maybePct);
+
+  const filteredPersonas = useMemo(() => {
+    if (filter === 'all') return personas;
+    return personas.filter((p) => p.wouldBuy === filter);
+  }, [personas, filter]);
+
+  return (
+    <div className="rounded-2xl border border-sky-500/25 bg-[#0b0d12] p-4 space-y-4">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="flex items-start gap-2.5">
+          <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-sky-500/30 bg-sky-500/15 text-sky-300">
+            <Users className="h-4 w-4" aria-hidden />
+          </span>
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="text-sm font-semibold text-white">
+                100-Person Market Simulation
+              </h3>
+              <Badge tone="sky">{stats.tested} artificial buyers</Badge>
+            </div>
+            <p className="mt-0.5 text-xs text-zinc-400">
+              Tested product: <span className="text-zinc-200">{report.productPitch}</span>
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Segmented buy-intent distribution bar */}
+      <div className="space-y-1.5">
+        <div className="flex h-2.5 overflow-hidden rounded-full bg-white/[0.06]" aria-hidden>
+          <div className="bg-emerald-400 transition-all" style={{ width: `${buyPct}%` }} />
+          <div className="bg-amber-400 transition-all" style={{ width: `${maybePct}%` }} />
+          <div className="bg-rose-400/80 transition-all" style={{ width: `${noPct}%` }} />
+        </div>
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+          <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/[0.07] p-2.5">
+            <p className="text-[11px] font-medium text-emerald-300">Likely to buy</p>
+            <p className="mt-0.5 text-lg font-bold text-white tabular-nums">
+              {buyPct}%{' '}
+              <span className="text-xs font-normal text-zinc-400">({stats.wouldBuy})</span>
+            </p>
+          </div>
+          <div className="rounded-xl border border-amber-500/25 bg-amber-500/[0.07] p-2.5">
+            <p className="text-[11px] font-medium text-amber-300">Maybe</p>
+            <p className="mt-0.5 text-lg font-bold text-white tabular-nums">
+              {maybePct}%{' '}
+              <span className="text-xs font-normal text-zinc-400">({stats.maybe})</span>
+            </p>
+          </div>
+          <div className="rounded-xl border border-rose-500/25 bg-rose-500/[0.07] p-2.5">
+            <p className="text-[11px] font-medium text-rose-300">Won&apos;t buy</p>
+            <p className="mt-0.5 text-lg font-bold text-white tabular-nums">
+              {noPct}%{' '}
+              <span className="text-xs font-normal text-zinc-400">({stats.wouldNot})</span>
+            </p>
+          </div>
+          <div className="rounded-xl border border-white/[0.08] bg-white/[0.03] p-2.5">
+            <p className="text-[11px] font-medium text-zinc-400">Interest &amp; price</p>
+            <p className="mt-0.5 text-sm font-bold text-white tabular-nums">
+              {stats.averageInterest}/5
+              {stats.typicalPrice !== null && (
+                <span className="block text-[11px] font-medium text-sky-300">
+                  Median {stats.currency} {stats.typicalPrice}
+                  {stats.priceLow !== null && stats.priceHigh !== null
+                    ? ` (${stats.priceLow}–${stats.priceHigh})`
+                    : ''}
+                </span>
+              )}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Feedback & Reasons Not to Buy */}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="rounded-xl border border-white/[0.08] bg-white/[0.025] p-3">
+          <p className="flex items-center gap-1.5 text-xs font-semibold text-emerald-300">
+            <ThumbsUp className="h-3.5 w-3.5" aria-hidden />
+            Positive feedback
+          </p>
+          <ul className="mt-2 space-y-1.5 text-xs text-zinc-300">
+            {(topPositiveFeedback.length > 0
+              ? topPositiveFeedback
+              : ['No strong positive signals recorded.']
+            ).map((item, idx) => (
+              <li key={idx} className="flex items-start gap-1.5">
+                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" />
+                <span>{item}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div className="rounded-xl border border-white/[0.08] bg-white/[0.025] p-3">
+          <p className="flex items-center gap-1.5 text-xs font-semibold text-rose-300">
+            <ThumbsDown className="h-3.5 w-3.5" aria-hidden />
+            Top reasons not to buy
+          </p>
+          <ul className="mt-2 space-y-1.5 text-xs text-zinc-300">
+            {(topReasonsNotToBuy.length > 0
+              ? topReasonsNotToBuy
+              : ['No major objections recorded.']
+            ).map((item, idx) => (
+              <li key={idx} className="flex items-start gap-1.5">
+                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-rose-400" />
+                <span>{item}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+
+      {/* Expandable 100-persona breakdown */}
+      <div className="border-t border-white/[0.08] pt-3">
+        <button
+          type="button"
+          onClick={() => setExpanded((v) => !v)}
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-sky-300 transition hover:text-sky-200"
+        >
+          {expanded ? (
+            <>
+              <ChevronUp className="h-3.5 w-3.5" aria-hidden />
+              Hide 100 simulated reactions
+            </>
+          ) : (
+            <>
+              <ChevronDown className="h-3.5 w-3.5" aria-hidden />
+              Inspect all {personas.length} simulated buyer reactions
+            </>
+          )}
+        </button>
+
+        {expanded && (
+          <div className="mt-3 space-y-3">
+            <div className="flex flex-wrap gap-1.5">
+              {(
+                [
+                  { id: 'all', label: `All (${personas.length})` },
+                  { id: 'yes', label: `Likely (${stats.wouldBuy})` },
+                  { id: 'maybe', label: `Maybe (${stats.maybe})` },
+                  { id: 'no', label: `Won't buy (${stats.wouldNot})` },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setFilter(tab.id)}
+                  className={cx(
+                    'rounded-lg border px-2.5 py-1 text-[11px] font-medium transition',
+                    filter === tab.id
+                      ? 'border-white bg-white text-zinc-950'
+                      : 'border-white/10 bg-white/[0.04] text-zinc-300 hover:bg-white/[0.08]',
+                  )}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="max-h-72 space-y-2 overflow-y-auto pr-1">
+              {filteredPersonas.map((p) => (
+                <div
+                  key={p.id}
+                  className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-2.5 text-xs"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-semibold text-white">
+                      {p.name}{' '}
+                      <span className="font-normal text-zinc-400">
+                        · {p.age} · {p.role} · {p.location}
+                      </span>
+                    </p>
+                    <Badge
+                      tone={
+                        p.wouldBuy === 'yes'
+                          ? 'emerald'
+                          : p.wouldBuy === 'maybe'
+                            ? 'amber'
+                            : 'neutral'
+                      }
+                    >
+                      {p.wouldBuy === 'yes'
+                        ? 'Likely to buy'
+                        : p.wouldBuy === 'maybe'
+                          ? 'Maybe'
+                          : "Won't buy"}{' '}
+                      · {p.interest}/5
+                    </Badge>
+                  </div>
+                  <p className="mt-1 text-zinc-300">
+                    <span className="text-emerald-300">Liked:</span> {p.liked}
+                  </p>
+                  <p className="mt-0.5 text-zinc-400">
+                    <span className="text-rose-300">Concern:</span> {p.objection}
+                    {p.maxPrice !== null ? ` · Max price: ${stats.currency} ${p.maxPrice}` : ''}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function DoveCardList({
   reply,
   replyId,
@@ -324,20 +500,11 @@ export function DoveCardList({
   disabledQuickReplies?: boolean;
   onQuickReply?: (text: string) => void;
 }) {
-  const navigate = useNavigate();
   const voice = useVoice();
   const fallbackId = useId();
   const speechId = replyId ?? fallbackId;
   const isSpeakingThis = voice.speakingId === speechId;
   const mood = MOOD_STYLES[reply.bubble_mood];
-
-  const handleCardAction = (label: string) => {
-    if (isCustomerTestLabel(label)) {
-      navigate('/customer-test');
-      return;
-    }
-    onQuickReply?.(label);
-  };
 
   const toggleSpeak = () => {
     if (isSpeakingThis) voice.stop();
@@ -402,16 +569,13 @@ export function DoveCardList({
                     <p className="mt-1 text-sm leading-relaxed text-zinc-300">{card.body}</p>
                   </div>
                 </div>
-                {card.action_label && (
+                {card.action_label && onQuickReply && (
                   <div className="mt-3">
                     <Button
                       size="sm"
-                      variant={isCustomerTestLabel(card.action_label) ? 'primary' : 'secondary'}
-                      onClick={() => handleCardAction(card.action_label!)}
+                      variant="secondary"
+                      onClick={() => onQuickReply(card.action_label!)}
                     >
-                      {isCustomerTestLabel(card.action_label) && (
-                        <BarChart3 className="h-4 w-4" aria-hidden />
-                      )}
                       {card.action_label}
                     </Button>
                   </div>
@@ -440,13 +604,7 @@ export function DoveCardList({
           }
 
           if (card.type === 'task_checklist') {
-            return (
-              <ChecklistCard
-                key={index}
-                card={card}
-                onNavigateTest={() => navigate('/customer-test')}
-              />
-            );
+            return <ChecklistCard key={index} card={card} />;
           }
 
           if (card.type === 'video_card') {
@@ -454,13 +612,7 @@ export function DoveCardList({
           }
 
           if (card.type === 'action_draft') {
-            return (
-              <ActionDraftCard
-                key={index}
-                card={card}
-                onNavigateTest={() => navigate('/customer-test')}
-              />
-            );
+            return <ActionDraftCard key={index} card={card} />;
           }
 
           // insight_stat
@@ -491,16 +643,13 @@ export function DoveCardList({
                   ))}
                 </ul>
               )}
-              {card.action_label && (
+              {card.action_label && onQuickReply && (
                 <div className="mt-3">
                   <Button
                     size="sm"
-                    variant={isCustomerTestLabel(card.action_label) ? 'primary' : 'secondary'}
-                    onClick={() => handleCardAction(card.action_label!)}
+                    variant="secondary"
+                    onClick={() => onQuickReply(card.action_label!)}
                   >
-                    {isCustomerTestLabel(card.action_label) && (
-                      <BarChart3 className="h-4 w-4" aria-hidden />
-                    )}
                     {card.action_label}
                   </Button>
                 </div>
@@ -508,6 +657,8 @@ export function DoveCardList({
             </div>
           );
         })}
+
+        {reply.marketTest && <MarketTestInlineCard report={reply.marketTest} />}
       </div>
 
       {showQuickReplies && reply.quick_replies.length > 0 && onQuickReply && (

@@ -320,10 +320,19 @@ export type DoveCard = {
   video?: VideoResult | null;
 };
 
+export type MarketTestReport = {
+  productPitch: string;
+  stats: CustomerTestStats;
+  topPositiveFeedback: string[];
+  topReasonsNotToBuy: string[];
+  personas: PersonaResult[];
+};
+
 export type DoveReply = {
   bubble_mood: BubbleMood;
   cards: DoveCard[];
   quick_replies: string[];
+  marketTest?: MarketTestReport;
 };
 
 export type ChatTurn = { role: 'user' | 'assistant'; content: string };

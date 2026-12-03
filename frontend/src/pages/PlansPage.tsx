@@ -71,7 +71,12 @@ const MATRIX_GROUPS: Array<{
     category: 'Growth & Market Validation',
     rows: [
       { feature: 'Skill video guides & checklist imports', free: 'Starter', plus: true, business: true },
-      { feature: '100-Customer Market Test & CSV outreach', free: false, plus: false, business: '10 runs / day' },
+      {
+        feature: 'In-chat 100-person market simulation',
+        free: 'Via Dove Chat',
+        plus: 'Via Dove Chat',
+        business: 'Via Dove Chat + 10 API runs/day',
+      },
     ],
   },
 ];

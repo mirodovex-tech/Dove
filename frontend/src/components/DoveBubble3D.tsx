@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, BarChart3, Mic, Sparkles, Volume2, VolumeX, X } from 'lucide-react';
+import { ArrowRight, Mic, Sparkles, Volume2, VolumeX, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useVoice } from '../context/VoiceContext';
 import { getTierEntitlements } from '../lib/subscriptions';
@@ -229,7 +229,7 @@ export function FloatingDoveWidget() {
                 {user && <TierBadge tier={user.subscriptionTier} />}
               </div>
               <p className="mt-0.5 text-xs text-zinc-400">
-                Daily coaching, skill planning &amp; market tests
+                Daily coaching, skill planning &amp; business ideas
               </p>
             </div>
             <button
@@ -271,17 +271,6 @@ export function FloatingDoveWidget() {
               className="flex items-center justify-between rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-xs font-medium text-zinc-200 transition hover:border-white/15 hover:bg-white/[0.07]"
             >
               <span>Review habit progress</span>
-              <ArrowRight className="h-3.5 w-3.5 text-zinc-400" aria-hidden />
-            </Link>
-            <Link
-              to="/customer-test"
-              onClick={() => setOpen(false)}
-              className="flex items-center justify-between rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-xs font-medium text-zinc-200 transition hover:border-white/15 hover:bg-white/[0.07]"
-            >
-              <span className="inline-flex items-center gap-2">
-                <BarChart3 className="h-3.5 w-3.5 text-zinc-300" aria-hidden />
-                <span>100-Customer Market Test</span>
-              </span>
               <ArrowRight className="h-3.5 w-3.5 text-zinc-400" aria-hidden />
             </Link>
             {voice.supported && (

@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
-  BarChart3,
   Check,
   ClipboardCheck,
   Mic,
@@ -96,8 +95,8 @@ const STARTERS: Array<{ label: string; message: string; intent: ChatIntent }> = 
     intent: 'chat',
   },
   {
-    label: 'Validate a business idea',
-    message: 'I want to launch a small business and test my product idea.',
+    label: 'Start a business',
+    message: 'I want to start a business and decide what to sell.',
     intent: 'chat',
   },
 ];
@@ -409,10 +408,6 @@ export default function ChatPage() {
               <ClipboardCheck className="h-4 w-4" aria-hidden />
               Check in
             </Button>
-            <Link to="/customer-test" className="btn btn-secondary btn-sm">
-              <BarChart3 className="h-4 w-4" aria-hidden />
-              100-Customer Test
-            </Link>
             {entries.length > 0 && (
               <Button variant="secondary" size="sm" onClick={reset}>
                 <RotateCcw className="h-4 w-4" aria-hidden />

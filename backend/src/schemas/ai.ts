@@ -67,12 +67,50 @@ export const chatRequestSchema = z
   })
   .openapi('ChatRequest');
 
+export const customerTestStatsSchema = z.object({
+  tested: z.number().int(),
+  wouldBuy: z.number().int(),
+  maybe: z.number().int(),
+  wouldNot: z.number().int(),
+  averageInterest: z.number(),
+  currency: z.string(),
+  typicalPrice: z.number().nullable(),
+  priceLow: z.number().nullable(),
+  priceHigh: z.number().nullable(),
+});
+
+export const personaResultSchema = z.object({
+  id: z.number().int(),
+  name: z.string(),
+  age: z.number().int(),
+  role: z.string(),
+  income: z.string(),
+  location: z.string(),
+  context: z.string(),
+  interest: z.number().int().min(1).max(5),
+  wouldBuy: z.enum(['yes', 'maybe', 'no']),
+  maxPrice: z.number().nullable(),
+  liked: z.string(),
+  objection: z.string(),
+});
+
+export const marketTestReportSchema = z
+  .object({
+    productPitch: z.string(),
+    stats: customerTestStatsSchema,
+    topPositiveFeedback: z.array(z.string()),
+    topReasonsNotToBuy: z.array(z.string()),
+    personas: z.array(personaResultSchema),
+  })
+  .openapi('MarketTestReport');
+
 export const chatResponseSchema = doveReplySchema
   .extend({
     actions: z
       .array(z.object({ tool: z.string(), summary: z.string() }))
       .openapi({ description: "What Dove changed in the user's habits, in the order it happened." }),
     history: z.array(chatTurnSchema),
+    marketTest: marketTestReportSchema.optional(),
   })
   .openapi('ChatResponse');
 
@@ -156,36 +194,11 @@ export const customerTestRequestSchema = z
   })
   .openapi('CustomerTestRequest');
 
-export const customerTestStatsSchema = z.object({
-  tested: z.number().int(),
-  wouldBuy: z.number().int(),
-  maybe: z.number().int(),
-  wouldNot: z.number().int(),
-  averageInterest: z.number(),
-  currency: z.string(),
-  typicalPrice: z.number().nullable(),
-  priceLow: z.number().nullable(),
-  priceHigh: z.number().nullable(),
-});
-
-export const personaResultSchema = z.object({
-  id: z.number().int(),
-  name: z.string(),
-  age: z.number().int(),
-  role: z.string(),
-  income: z.string(),
-  location: z.string(),
-  context: z.string(),
-  interest: z.number().int().min(1).max(5),
-  wouldBuy: z.enum(['yes', 'maybe', 'no']),
-  maxPrice: z.number().nullable(),
-  liked: z.string(),
-  objection: z.string(),
-});
-
 export const customerTestResponseSchema = doveReplySchema
   .extend({
     stats: customerTestStatsSchema,
+    topPositiveFeedback: z.array(z.string()),
+    topReasonsNotToBuy: z.array(z.string()),
     personas: z.array(personaResultSchema),
   })
   .openapi('CustomerTestResponse');

@@ -845,3 +845,99 @@ describe('AI rate limits', () => {
     }
   });
 });
+
+describe('Conversational in-chat 100-person market test', () => {
+  it('asks what product to sell first, then automatically simulates 100 artificial people in chat', async () => {
+    const ai = createStubAi({
+      chat: [
+        // Turn 1: user asks about starting a business and deciding what to sell -> Dove asks for the product
+        saysDove({
+          bubble_mood: 'focused',
+          cards: [
+            {
+              type: 'dove_message',
+              title: 'What would you like to sell?',
+              body: 'Tell me the exact product and target price you are considering so I can test demand with 100 simulated buyers.',
+              items: null,
+              video_query: null,
+              action_label: null,
+            },
+          ],
+          quick_replies: ['Handmade soy candles', 'Roasted coffee bags'],
+        }),
+        // Turn 2: user specifies a product -> Dove triggers run_market_test automatically
+        calls(
+          toolCall('mkt-1', 'run_market_test', {
+            productPitch: 'Handmade lavender soy candles for $18 each',
+            catalog: null,
+          }),
+        ),
+        // Turn 2 follow-up: Dove summarizes the 100-person simulation stats
+        saysDove({
+          bubble_mood: 'focused',
+          cards: [
+            {
+              type: 'dove_message',
+              title: '100-Person Market Results',
+              body: 'Out of 100 simulated people, 52 are likely to buy, 28 are maybe, and 20 would not buy.',
+              items: null,
+              video_query: null,
+              action_label: null,
+            },
+          ],
+          quick_replies: ['Lower the price', 'Test another product'],
+        }),
+      ],
+      generateObject: (options) => {
+        if (options.name.startsWith('customer_batch_')) {
+          const payload = JSON.parse(String(options.messages[1].content)) as {
+            personas: Array<{ id: number }>;
+          };
+          return {
+            currency: 'USD',
+            results: payload.personas.map((p, idx) => ({
+              id: p.id,
+              interest: idx % 5 === 0 ? 2 : idx % 3 === 0 ? 3 : 5,
+              wouldBuy: idx % 5 === 0 ? 'no' : idx % 3 === 0 ? 'maybe' : 'yes',
+              maxPrice: idx % 5 === 0 ? 10 : 18,
+              liked: 'Natural lavender scent and gift appeal.',
+              objection: idx % 5 === 0 ? '$18 feels steep for an everyday candle.' : 'Would want free local delivery.',
+            })),
+          };
+        }
+        throw new Error(`Unexpected generateObject call: ${options.name}`);
+      },
+    });
+
+    const { app } = createTestApp({ ai, aiLimits: { perMinute: 50, perDay: 100 } });
+    const { token } = await registerTestUser(app);
+
+    const turn1 = await request(app, '/api/v1/ai/chat', {
+      method: 'POST',
+      token,
+      body: { message: 'I want to start a business and decide what to sell.' },
+    });
+    expect(turn1.status).toBe(200);
+    expect(turn1.body.marketTest).toBeUndefined();
+    expect(turn1.body.cards[0].title).toBe('What would you like to sell?');
+
+    const turn2 = await request(app, '/api/v1/ai/chat', {
+      method: 'POST',
+      token,
+      body: {
+        message: 'I want to sell handmade lavender soy candles for $18 each.',
+        history: turn1.body.history,
+      },
+    });
+    expect(turn2.status).toBe(200);
+    expect(turn2.body.actions[0].tool).toBe('run_market_test');
+    expect(turn2.body.marketTest).toBeDefined();
+    expect(turn2.body.marketTest.stats.tested).toBe(100);
+    expect(turn2.body.marketTest.stats.wouldBuy).toBe(52);
+    expect(turn2.body.marketTest.stats.maybe).toBe(28);
+    expect(turn2.body.marketTest.stats.wouldNot).toBe(20);
+    expect(turn2.body.marketTest.topPositiveFeedback.length).toBeGreaterThan(0);
+    expect(turn2.body.marketTest.topReasonsNotToBuy.length).toBeGreaterThan(0);
+    expect(turn2.body.marketTest.personas).toHaveLength(100);
+  });
+});

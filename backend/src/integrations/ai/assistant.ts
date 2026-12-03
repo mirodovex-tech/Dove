@@ -1,4 +1,5 @@
 import { and, eq, isNull } from 'drizzle-orm';
+import { z } from 'zod';
 import type { AppDatabase } from '../../db/client.js';
 import { habits } from '../../db/schema.js';
 import { dayOfWeek, todayInTimezone } from '../../lib/dates.js';
@@ -15,9 +16,15 @@ import {
   normalizeDoveReply,
   type ModelDoveReply,
 } from './dove.js';
+import { toStrictJsonSchema } from './json-schema.js';
 import { classifyChatComplexity } from './router.js';
+import {
+  simulateMarketPersonas,
+  type CustomerTestStats,
+  type PersonaResult,
+} from './simulation.js';
 import { ToolError, createAssistantTools } from './tools.js';
-import type { AiCallMeta, AiClient, ChatMessage } from './types.js';
+import type { AiCallMeta, AiClient, ChatMessage, ToolDefinition } from './types.js';
 import {
   createVideoLookup,
   enrichDoveCards,
@@ -39,6 +46,41 @@ export type AssistantAction = {
   summary: string;
 };
 
+export type MarketTestReport = {
+  productPitch: string;
+  stats: CustomerTestStats;
+  topPositiveFeedback: string[];
+  topReasonsNotToBuy: string[];
+  personas: PersonaResult[];
+};
+
+const runMarketTestArgsSchema = z.object({
+  productPitch: z
+    .string()
+    .trim()
+    .min(5, 'Describe the specific product or service to sell.')
+    .max(1500)
+    .describe(
+      'Specific product or service the user wants to sell, including price or target market if provided.',
+    ),
+  catalog: z
+    .string()
+    .trim()
+    .max(2000)
+    .nullable()
+    .describe('Optional product list or variants from the user, or null.'),
+});
+
+const RUN_MARKET_TEST_TOOL: ToolDefinition = {
+  type: 'function',
+  function: {
+    name: 'run_market_test',
+    description:
+      'Simulate how 100 diverse artificially generated people react to a specific product or service the user wants to sell, returning buy-intent statistics, willingness-to-pay, positive feedback, and top reasons not to buy. ONLY call this after the user has explicitly stated what product or service they want to sell.',
+    parameters: toStrictJsonSchema(runMarketTestArgsSchema),
+  },
+};
+
 export type AssistantReply = {
   bubble_mood: ModelDoveReply['bubble_mood'];
   cards: EnrichedDoveCard[];
@@ -46,6 +88,7 @@ export type AssistantReply = {
   actions: AssistantAction[];
   /** The conversation so far, for the client to send back next time. */
   history: ChatTurn[];
+  marketTest?: MarketTestReport;
 };
 
 function parseArguments(raw: string): unknown {
@@ -195,7 +238,9 @@ export async function runAssistant(options: {
   const hasHabits = intent === 'check_in' ? checkInInput !== null : activeHabits.length > 0;
 
   const tools = createAssistantTools(db, user);
+  const allToolDefinitions = [...tools.definitions, RUN_MARKET_TEST_TOOL];
   const actions: AssistantAction[] = [];
+  let marketTestReport: MarketTestReport | undefined;
   const meta: AiCallMeta = {
     task: intent === 'check_in' ? 'dove_check_in' : 'dove_chat',
     complexity: classifyChatComplexity({ message, historyCount: history.length, intent }),
@@ -246,6 +291,7 @@ export async function runAssistant(options: {
         { role: 'user', content: message },
         { role: 'assistant', content: serializeReplyForHistory(normalized) },
       ],
+      ...(marketTestReport ? { marketTest: marketTestReport } : {}),
     };
   };
 
@@ -254,7 +300,7 @@ export async function runAssistant(options: {
     const includeTools = intent !== 'check_in';
     const result = await ai.chat({
       messages,
-      ...(includeTools ? { tools: tools.definitions } : {}),
+      ...(includeTools ? { tools: allToolDefinitions } : {}),
       maxTokens: 650,
       meta,
     });
@@ -287,9 +333,56 @@ export async function runAssistant(options: {
     for (const call of result.message.toolCalls) {
       let content: string;
       try {
-        const outcome = tools.execute(call.function.name, parseArguments(call.function.arguments));
-        actions.push({ tool: call.function.name, summary: outcome.summary });
-        content = JSON.stringify(outcome.data);
+        if (call.function.name === 'run_market_test') {
+          const parsedArgs = runMarketTestArgsSchema.safeParse(
+            parseArguments(call.function.arguments),
+          );
+          if (!parsedArgs.success) {
+            throw new ToolError(
+              parsedArgs.error.issues.map((i) => i.message).join('; ') ||
+                'Invalid product pitch for market test.',
+            );
+          }
+
+          const sim = await simulateMarketPersonas({
+            ai,
+            pitch: parsedArgs.data.productPitch,
+            catalog: parsedArgs.data.catalog ?? undefined,
+            tier: user.subscriptionTier,
+            userId: user.id,
+            cache,
+            costTracker,
+          });
+
+          marketTestReport = {
+            productPitch: parsedArgs.data.productPitch,
+            stats: sim.stats,
+            topPositiveFeedback: sim.topPositiveFeedback,
+            topReasonsNotToBuy: sim.topReasonsNotToBuy,
+            personas: sim.personas,
+          };
+
+          const likelyPct = Math.round((sim.stats.wouldBuy / Math.max(1, sim.stats.tested)) * 100);
+          const maybePct = Math.round((sim.stats.maybe / Math.max(1, sim.stats.tested)) * 100);
+          const noPct = Math.round((sim.stats.wouldNot / Math.max(1, sim.stats.tested)) * 100);
+
+          actions.push({
+            tool: 'run_market_test',
+            summary: `Simulated ${sim.stats.tested} customers: ${likelyPct}% likely to buy, ${maybePct}% maybe, ${noPct}% unlikely`,
+          });
+
+          content = JSON.stringify({
+            productPitch: parsedArgs.data.productPitch,
+            stats: sim.stats,
+            percentages: { likelyToBuy: likelyPct, maybe: maybePct, unlikelyToBuy: noPct },
+            topPositiveFeedback: sim.topPositiveFeedback,
+            topReasonsNotToBuy: sim.topReasonsNotToBuy,
+          });
+        } else {
+          const outcome = tools.execute(call.function.name, parseArguments(call.function.arguments));
+          actions.push({ tool: call.function.name, summary: outcome.summary });
+          content = JSON.stringify(outcome.data);
+        }
       } catch (error) {
         content = JSON.stringify({
           error: error instanceof Error ? error.message : 'The tool failed.',

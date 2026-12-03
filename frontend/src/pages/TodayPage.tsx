@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowRight,
-  BarChart3,
   CalendarClock,
   CalendarPlus,
   Flame,
@@ -530,15 +529,9 @@ export default function TodayPage() {
         mood={dueCount > 0 && doneCount === dueCount ? 'celebratory' : 'encouraging'}
         primaryAction={{ label: 'Ask Dove', to: '/chat' }}
         secondaryActions={
-          <>
-            <Link to="/customer-test" className="btn btn-secondary btn-sm">
-              <BarChart3 className="h-3.5 w-3.5 text-sky-400" aria-hidden />
-              100-Customer Test
-            </Link>
-            <Link to="/plans" aria-label="Manage subscription plan">
-              <TierBadge tier={user.subscriptionTier} />
-            </Link>
-          </>
+          <Link to="/plans" aria-label="Manage subscription plan">
+            <TierBadge tier={user.subscriptionTier} />
+          </Link>
         }
       />
 

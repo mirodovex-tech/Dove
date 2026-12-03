@@ -44,6 +44,15 @@ export type CustomerTestStats = {
 export type CustomerTestOutput = Omit<ModelDoveReply, 'cards'> & {
   cards: EnrichedDoveCard[];
   stats: CustomerTestStats;
+  topPositiveFeedback: string[];
+  topReasonsNotToBuy: string[];
+  personas: PersonaResult[];
+};
+
+export type MarketSimulationResult = {
+  stats: CustomerTestStats;
+  topPositiveFeedback: string[];
+  topReasonsNotToBuy: string[];
   personas: PersonaResult[];
 };
 
@@ -202,6 +211,40 @@ function computeStats(personas: PersonaResult[], currency: string): CustomerTest
   };
 }
 
+function summarizeHighlights(personas: PersonaResult[]): {
+  topPositiveFeedback: string[];
+  topReasonsNotToBuy: string[];
+} {
+  const positiveMap = new Map<string, { text: string; count: number }>();
+  const objectionMap = new Map<string, { text: string; count: number }>();
+
+  for (const p of personas) {
+    if (p.wouldBuy !== 'no' && p.liked.trim()) {
+      const key = p.liked.trim().toLowerCase().replace(/[.!]+$/, '');
+      const existing = positiveMap.get(key);
+      if (existing) existing.count += 1;
+      else positiveMap.set(key, { text: p.liked.trim(), count: 1 });
+    }
+    if (p.wouldBuy !== 'yes' && p.objection.trim() && !/^none\.?$/i.test(p.objection.trim())) {
+      const key = p.objection.trim().toLowerCase().replace(/[.!]+$/, '');
+      const existing = objectionMap.get(key);
+      if (existing) existing.count += 1;
+      else objectionMap.set(key, { text: p.objection.trim(), count: 1 });
+    }
+  }
+
+  const formatRanked = (map: Map<string, { text: string; count: number }>, limit: number) =>
+    [...map.values()]
+      .sort((a, b) => b.count - a.count)
+      .slice(0, limit)
+      .map((entry) => (entry.count > 1 ? `${entry.text} (${entry.count} buyers)` : entry.text));
+
+  return {
+    topPositiveFeedback: formatRanked(positiveMap, 5),
+    topReasonsNotToBuy: formatRanked(objectionMap, 5),
+  };
+}
+
 async function runWithConcurrency<T, R>(
   items: T[],
   limit: number,
@@ -223,26 +266,16 @@ async function runWithConcurrency<T, R>(
   return results;
 }
 
-export async function runCustomerTest(options: {
+export async function simulateMarketPersonas(options: {
   ai: AiClient;
   pitch: string;
   catalog?: string;
-  videoLookup: VideoLookup;
   tier?: SubscriptionTierId;
   userId?: string;
   cache?: AiCache;
   costTracker?: CostTracker;
-}): Promise<CustomerTestOutput> {
-  const {
-    ai,
-    pitch,
-    catalog,
-    videoLookup,
-    tier = 'business',
-    userId,
-    cache,
-    costTracker,
-  } = options;
+}): Promise<MarketSimulationResult> {
+  const { ai, pitch, catalog, tier = 'business', userId, cache, costTracker } = options;
 
   const trimmedPitch = pitch.trim();
   const trimmedCatalog = catalog?.trim().slice(0, MAX_CATALOG_CHARS) || undefined;
@@ -252,7 +285,7 @@ export async function runCustomerTest(options: {
   });
 
   if (cache) {
-    const cached = cache.get<CustomerTestOutput>('customer_test', cacheKey);
+    const cached = cache.get<MarketSimulationResult>('market_simulation', cacheKey);
     if (cached) {
       costTracker?.recordUsage({
         userId,
@@ -325,6 +358,75 @@ export async function runCustomerTest(options: {
   }
 
   const stats = computeStats(personas, primaryCurrency);
+  const { topPositiveFeedback, topReasonsNotToBuy } = summarizeHighlights(personas);
+  const result: MarketSimulationResult = {
+    stats,
+    topPositiveFeedback,
+    topReasonsNotToBuy,
+    personas,
+  };
+
+  if (cache) {
+    cache.set('market_simulation', cacheKey, result, CUSTOMER_TEST_CACHE_TTL_MS);
+  }
+
+  return result;
+}
+
+export async function runCustomerTest(options: {
+  ai: AiClient;
+  pitch: string;
+  catalog?: string;
+  videoLookup: VideoLookup;
+  tier?: SubscriptionTierId;
+  userId?: string;
+  cache?: AiCache;
+  costTracker?: CostTracker;
+}): Promise<CustomerTestOutput> {
+  const {
+    ai,
+    pitch,
+    catalog,
+    videoLookup,
+    tier = 'business',
+    userId,
+    cache,
+    costTracker,
+  } = options;
+
+  const trimmedPitch = pitch.trim();
+  const trimmedCatalog = catalog?.trim().slice(0, MAX_CATALOG_CHARS) || undefined;
+  const cacheKey = JSON.stringify({
+    pitch: trimmedPitch.toLowerCase(),
+    catalog: trimmedCatalog?.toLowerCase() ?? '',
+  });
+
+  if (cache) {
+    const cached = cache.get<CustomerTestOutput>('customer_test', cacheKey);
+    if (cached) {
+      costTracker?.recordUsage({
+        userId,
+        task: 'customer_test',
+        model: 'cache',
+        slotName: 'cache',
+        promptTokens: 0,
+        completionTokens: 0,
+        cached: true,
+      });
+      return cached;
+    }
+  }
+
+  const simulation = await simulateMarketPersonas({
+    ai,
+    pitch: trimmedPitch,
+    catalog: trimmedCatalog,
+    tier,
+    userId,
+    cache,
+    costTracker,
+  });
+  const { stats, topPositiveFeedback, topReasonsNotToBuy, personas } = simulation;
 
   const sampleLikes = personas
     .filter((p) => p.wouldBuy === 'yes')
@@ -363,6 +465,8 @@ export async function runCustomerTest(options: {
     cards,
     quick_replies: summary.quick_replies,
     stats,
+    topPositiveFeedback,
+    topReasonsNotToBuy,
     personas,
   };
 

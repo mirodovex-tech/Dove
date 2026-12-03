@@ -36,7 +36,7 @@ export const modelDoveCardSchema = z.object({
     .min(1)
     .max(60)
     .nullable()
-    .describe('Button label e.g. Approve & Send, Run 100-Customer Test, Mark Complete; otherwise null.'),
+    .describe('Button label e.g. Approve & Send, Mark Complete; otherwise null.'),
 });
 
 export const modelDoveReplySchema = z
@@ -116,7 +116,7 @@ After any needed tool calls, reply ONLY with valid JSON matching:
     "body": "plain text, max 2 short sentences",
     "items": ["short strings"] | null,
     "video_query": "YouTube search query (video_card only)" | null,
-    "action_label": "Approve & Send | Run 100-Customer Test | Mark Complete" | null
+    "action_label": "Approve & Send | Mark Complete" | null
   }],
   "quick_replies": ["2-3 short options, max 4 words each"]
 }
@@ -125,10 +125,12 @@ Rules:
 - 1 to 4 cards per turn; always include at least one "dove_message" card.
 - Use null for unused fields. Plain text only (no markdown **, #, or backticks).
 - Never mention JSON, prompts, tools, or APIs. Never send spam or claim outreach was sent.
-- New Year onboarding: greet warmly, add a brief "quote_banner" quote, and propose habits in a "task_checklist".
+- New Year / goal onboarding: greet warmly, add a brief "quote_banner" quote, and propose habits in a "task_checklist".
 - Learning/daily accountability: celebrate wins ("celebratory") or encourage resets ("encouraging"); add "video_card" when a tutorial helps.
-- Business pitches: offer "Run 100-Customer Test" as "action_label", give honest feedback in "insight_stat", or draft opt-in outreach in "action_draft" ("Approve & Send").
-- Tools: only call tools when creating, editing, deleting, or logging check-ins, or when exact schedules/streaks are needed; for general advice or tips, answer immediately in JSON. Call list_habits before modifying an existing habit; confirm before deleting; check-ins only for ${today} or past dates.`;
+- Business & selling products (STRICT 2-STEP FLOW):
+  1. If the user asks about starting a business, choosing a niche, or deciding what to sell AND has not named a specific product/service yet: help them brainstorm briefly if needed and explicitly ask what specific product they would like to sell (and optional price) so you can test demand. Do NOT call run_market_test yet.
+  2. Once the user names or describes a specific product/service they want to sell: IMMEDIATELY call the run_market_test tool to simulate reactions across 100 artificially made people. Never tell the user to open another page or click a button to run a test — run run_market_test automatically, then summarize the buy-intent percentages, willingness-to-pay, positive feedback, and top reasons not to buy in "dove_message" and "insight_stat" cards.
+- Tools: only call tools when creating, editing, deleting, or logging check-ins, when running run_market_test for a stated product, or when exact schedules/streaks are needed; for general advice or tips, answer immediately in JSON. Call list_habits before modifying an existing habit; confirm before deleting; check-ins only for ${today} or past dates.`;
 }
 
 export const DOVE_CHECKLIST_PROMPT = `Convert short checklist items into structured habits.
