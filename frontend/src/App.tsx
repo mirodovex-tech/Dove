@@ -11,6 +11,7 @@ import CustomerTestPage from './pages/CustomerTestPage';
 import HabitDetailPage from './pages/HabitDetailPage';
 import HabitsPage from './pages/HabitsPage';
 import NewHabitPage from './pages/NewHabitPage';
+import OnboardingPage from './pages/OnboardingPage';
 import PlansPage from './pages/PlansPage';
 import SettingsPage from './pages/SettingsPage';
 import TodayPage from './pages/TodayPage';
@@ -33,8 +34,12 @@ function RequireAuth() {
   return <Outlet />;
 }
 
-/** The signed-in area. Data is reloaded from scratch for each session. */
+/** The signed-in area. New accounts complete onboarding cards first. */
 function AuthenticatedLayout() {
+  const { user } = useAuth();
+  if (user && !user.onboardingCompleted) {
+    return <Navigate to="/onboarding" replace />;
+  }
   return (
     <DataProvider>
       <Layout />
@@ -50,6 +55,7 @@ export default function App() {
           <Routes>
             <Route path="/login" element={<AuthPage />} />
             <Route element={<RequireAuth />}>
+              <Route path="onboarding" element={<OnboardingPage />} />
               <Route element={<AuthenticatedLayout />}>
                 <Route index element={<TodayPage />} />
                 <Route path="habits" element={<HabitsPage />} />

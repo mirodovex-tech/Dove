@@ -12,6 +12,7 @@ export type AuthUser = {
   /** 0 = weeks start on Sunday, 1 = weeks start on Monday. */
   weekStartsOn: number;
   subscriptionTier: SubscriptionTierId;
+  onboardingCompleted: boolean;
   createdAt: string;
 };
 

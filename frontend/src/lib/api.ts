@@ -12,6 +12,9 @@ import type {
   CustomerTestResponse,
   HabitProposal,
   HabitWithStats,
+  OnboardingProfile,
+  OnboardingRequest,
+  OnboardingResponse,
   ParseHabitsResponse,
   SelectSubscriptionResponse,
   SubscriptionPlan,
@@ -213,6 +216,12 @@ export const api = {
     request<{ user: User }>('/api/v1/auth/me', { method: 'PATCH', body }),
   changePassword: (body: { currentPassword: string; newPassword: string }) =>
     request<void>('/api/v1/auth/change-password', { method: 'POST', body }),
+
+  // Onboarding
+  getOnboarding: (signal?: AbortSignal) =>
+    request<OnboardingProfile>('/api/v1/onboarding', { signal }),
+  completeOnboarding: (body: OnboardingRequest) =>
+    request<OnboardingResponse>('/api/v1/onboarding', { method: 'POST', body }),
 
   // Subscriptions
   subscriptionPlans: (signal?: AbortSignal) =>

@@ -22,6 +22,14 @@ export const users = sqliteTable('users', {
   /** "free" | "plus" | "business". */
   subscriptionTier: text('subscription_tier').notNull().default('free'),
   subscriptionUpdatedAt: text('subscription_updated_at'),
+  /** Onboarding profile captured after sign-up. */
+  gender: text('gender'),
+  age: integer('age'),
+  educationLevel: text('education_level'),
+  interestedSkills: text('interested_skills', { mode: 'json' }).$type<string[]>(),
+  dreamsText: text('dreams_text'),
+  onboardingPlanNote: text('onboarding_plan_note'),
+  onboardingCompleted: integer('onboarding_completed', { mode: 'boolean' }).notNull().default(false),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
 });

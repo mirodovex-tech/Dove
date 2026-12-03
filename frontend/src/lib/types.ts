@@ -45,7 +45,35 @@ export type User = {
   timezone: string;
   weekStartsOn: number;
   subscriptionTier: SubscriptionTierId;
+  onboardingCompleted: boolean;
   createdAt: string;
+};
+
+export type OnboardingRequest = {
+  gender: string;
+  age: number;
+  educationLevel: string;
+  interestedSkills: string[];
+  dreamsText: string;
+};
+
+export type OnboardingProfile = {
+  gender: string | null;
+  age: number | null;
+  educationLevel: string | null;
+  interestedSkills: string[];
+  dreamsText: string | null;
+  onboardingPlanNote: string | null;
+  onboardingCompleted: boolean;
+};
+
+export type OnboardingResponse = {
+  user: User;
+  profile: OnboardingProfile;
+  strategyNote: string;
+  generatedBy: 'ai' | 'fallback';
+  warning: string | null;
+  habits: HabitWithStats[];
 };
 
 export type AuthResponse = {

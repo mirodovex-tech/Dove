@@ -137,6 +137,7 @@ export function toPublicUser(user: UserRow) {
     timezone: user.timezone,
     weekStartsOn: user.weekStartsOn,
     subscriptionTier: normalizeTier(user.subscriptionTier),
+    onboardingCompleted: Boolean(user.onboardingCompleted),
     createdAt: user.createdAt,
   };
 }
@@ -167,6 +168,13 @@ export function createAuthRoutes(db: AppDatabase) {
       weekStartsOn: 1,
       subscriptionTier: 'free',
       subscriptionUpdatedAt: now,
+      gender: null,
+      age: null,
+      educationLevel: null,
+      interestedSkills: null,
+      dreamsText: null,
+      onboardingPlanNote: null,
+      onboardingCompleted: false,
       createdAt: now,
       updatedAt: now,
     };

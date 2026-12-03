@@ -16,6 +16,7 @@ A personal New Year goal companion, habit tracker, and business assistant built 
 ## What the web app does
 
 - **Sign in or create an account** – with a one-click demo account (`demo@example.com` / `Demo1234!`).
+- **Onboarding** – 5 sequential question cards after sign-up (gender, age, education, interested skills, and voice-to-text dreams) that build a personal daily schedule to tick off.
 - **Today** – a prominent **3D Dove Hero Bubble** at the top of the screen, plus a floating **3D Dove Orb** quick-chat bubble, daily check-ins, streaks, and a progress ring.
 - **Habits** – every habit with its streak and 30-day rate; create, edit, archive or delete.
 - **Habit detail** – a 12-week calendar you can tap to mark or unmark any day, plus notes on check-ins.
@@ -106,6 +107,8 @@ Everything lives under `/api/v1`. Endpoints marked 🔒 need an `Authorization: 
 | `GET` | `/auth/me` | Current user 🔒 |
 | `PATCH` | `/auth/me` | Change name, timezone or week start 🔒 |
 | `POST` | `/auth/change-password` | Change password; signs out everywhere 🔒 |
+| `GET` | `/onboarding` | Get saved onboarding profile and dreams 🔒 |
+| `POST` | `/onboarding` | Save onboarding answers and generate daily schedule 🔒 |
 | `GET` | `/subscriptions/plans` | List Free, Plus, and Business plans |
 | `GET` | `/subscriptions` | Current tier and usage limits 🔒 |
 | `POST` | `/subscriptions/select` | Switch between Free, Plus, and Business 🔒 |

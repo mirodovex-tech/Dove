@@ -16,6 +16,7 @@ import { createAuthRoutes } from './routes/auth.js';
 import { createCheckinRoutes } from './routes/checkins.js';
 import { createDocsRoutes } from './routes/docs.js';
 import { createHabitRoutes } from './routes/habits.js';
+import { createOnboardingRoutes } from './routes/onboarding.js';
 import { createOverviewRoutes } from './routes/overview.js';
 import { createSubscriptionRoutes } from './routes/subscriptions.js';
 import type { AppBindings } from './types.js';
@@ -148,6 +149,7 @@ export function createApp({
   );
 
   app.route('/api/v1/auth', createAuthRoutes(db));
+  app.route('/api/v1/onboarding', createOnboardingRoutes({ db, ai: aiClient }));
   app.route('/api/v1/subscriptions', createSubscriptionRoutes(db));
   app.route('/api/v1/habits', createHabitRoutes(db));
   app.route('/api/v1/habits', createCheckinRoutes(db));
@@ -178,6 +180,7 @@ export function createApp({
     tags: [
       { name: 'System', description: 'Service information' },
       { name: 'Auth', description: 'Accounts and sessions' },
+      { name: 'Onboarding', description: 'Sign-up discovery cards and dream schedule' },
       { name: 'Subscriptions', description: 'Free, Plus, and Business tiers' },
       { name: 'Habits', description: 'Habits and their stats' },
       { name: 'Check-ins', description: 'Daily completions' },

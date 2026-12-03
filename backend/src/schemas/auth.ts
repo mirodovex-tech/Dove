@@ -73,6 +73,7 @@ export const userSchema = z
     timezone: z.string(),
     weekStartsOn: z.number().int().min(0).max(1),
     subscriptionTier: z.enum(SUBSCRIPTION_TIER_IDS),
+    onboardingCompleted: z.boolean(),
     createdAt: z.string(),
   })
   .openapi('User');

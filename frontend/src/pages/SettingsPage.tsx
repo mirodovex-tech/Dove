@@ -228,6 +228,18 @@ export default function SettingsPage() {
         </Link>
       </section>
 
+      <section className="card flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
+        <div>
+          <h2 className="text-sm font-semibold text-stone-900">Onboarding profile & dreams</h2>
+          <p className="text-sm text-stone-500">
+            Update your background, skills, or spoken dream to refresh your Dove schedule.
+          </p>
+        </div>
+        <Link to="/onboarding" className="btn btn-secondary">
+          Update profile & dreams
+        </Link>
+      </section>
+
       <section className="card flex items-center gap-3 p-4 sm:p-5">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-stone-100 text-stone-700">
           <Sparkles className="h-5 w-5" aria-hidden />

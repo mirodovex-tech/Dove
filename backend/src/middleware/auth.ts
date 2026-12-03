@@ -36,6 +36,7 @@ export function createRequireAuth(db: AppDatabase) {
         timezone: users.timezone,
         weekStartsOn: users.weekStartsOn,
         subscriptionTier: users.subscriptionTier,
+        onboardingCompleted: users.onboardingCompleted,
         createdAt: users.createdAt,
       })
       .from(users)
@@ -49,6 +50,7 @@ export function createRequireAuth(db: AppDatabase) {
     c.set('user', {
       ...row,
       subscriptionTier: normalizeTier(row.subscriptionTier),
+      onboardingCompleted: Boolean(row.onboardingCompleted),
     });
     await next();
   });

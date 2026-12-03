@@ -172,6 +172,13 @@ async function seed(): Promise<void> {
         weekStartsOn: 1,
         subscriptionTier: 'business',
         subscriptionUpdatedAt: now,
+        gender: 'Prefer not to say',
+        age: 28,
+        educationLevel: "Bachelor's Degree",
+        interestedSkills: ['Business & Sales', 'Productivity & Habits'],
+        dreamsText: 'Build steady daily health habits and grow a calm, sustainable local business.',
+        onboardingPlanNote: 'Daily movement, deep reading, mindfulness, and weekly outreach.',
+        onboardingCompleted: true,
         createdAt: now,
         updatedAt: now,
       })
