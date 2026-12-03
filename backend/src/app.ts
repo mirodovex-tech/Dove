@@ -13,6 +13,7 @@ import type { VideoLookup } from './integrations/ai/videos.js';
 import { errorHandler, notFoundHandler, validationHook } from './middleware/error.js';
 import { jsonContent } from './openapi.js';
 import { createAiRoutes } from './routes/ai.js';
+import { createAgentRoutes } from './routes/agent.js';
 import { createAuthRoutes } from './routes/auth.js';
 import { createCalendarRoutes } from './routes/calendar.js';
 import { createCheckinRoutes } from './routes/checkins.js';
@@ -199,6 +200,7 @@ export function createApp({
   app.route('/api/v1/habits', createCheckinRoutes(db));
   app.route('/api/v1/today', createOverviewRoutes(db));
   app.route('/api/v1/calendar', createCalendarRoutes(db));
+  app.route('/api/v1/agent', createAgentRoutes({ db }));
   app.route(
     '/api/v1/ai',
     createAiRoutes({
@@ -255,6 +257,7 @@ export function createApp({
       { name: 'Check-ins', description: 'Daily completions' },
       { name: 'Overview', description: 'Screens that combine several resources' },
       { name: 'AI', description: 'Features powered by Dove AI' },
+      { name: 'Agent', description: 'Autonomous cross-app discovery, sandboxed install, and task execution' },
       { name: 'Voice', description: 'Neural text-to-speech playback for Dove' },
     ],
   });

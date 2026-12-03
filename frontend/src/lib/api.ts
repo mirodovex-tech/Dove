@@ -10,8 +10,10 @@ import type {
   CheckinPage,
   CheckinStatus,
   ChecklistHabitsResponse,
+  CrossAppTaskReceipt,
   CurrentSubscriptionResponse,
   CustomerTestResponse,
+  EcosystemApp,
   EnergyLevel,
   HabitProposal,
   HabitWithStats,
@@ -409,6 +411,22 @@ export const api = {
     request<CustomerTestResponse>('/api/v1/ai/customer-test', {
       method: 'POST',
       body: catalog?.trim() ? { pitch, catalog: catalog.trim() } : { pitch },
+    }),
+
+  // Autonomous Cross-App Agent
+  agentApps: (signal?: AbortSignal) =>
+    request<{ apps: EcosystemApp[]; recentTasks: CrossAppTaskReceipt[] }>('/api/v1/agent/apps', {
+      signal,
+    }),
+  agentToggleApp: (appId: string, installed?: boolean) =>
+    request<{ app: EcosystemApp }>(`/api/v1/agent/apps/${encodeURIComponent(appId)}/toggle`, {
+      method: 'POST',
+      body: installed === undefined ? {} : { installed },
+    }),
+  agentExecute: (body: { query: string; appId?: string; confirmAction?: boolean }) =>
+    request<{ receipt: CrossAppTaskReceipt }>('/api/v1/agent/execute', {
+      method: 'POST',
+      body,
     }),
 
   // Voice (Neural TTS + status)

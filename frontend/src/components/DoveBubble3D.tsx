@@ -9,6 +9,7 @@ import {
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
+  Cpu,
   GripHorizontal,
   Mic,
   RotateCcw,
@@ -480,6 +481,17 @@ export function FloatingDoveWidget() {
             >
               <span>Review habit progress</span>
               <ArrowRight className="h-3.5 w-3.5 text-zinc-400" aria-hidden />
+            </Link>
+            <Link
+              to="/ecosystem"
+              onClick={() => setOpen(false)}
+              className="flex items-center justify-between rounded-xl border border-emerald-500/25 bg-emerald-500/[0.06] px-3 py-2 text-xs font-medium text-emerald-200 transition hover:border-emerald-400/40 hover:bg-emerald-500/[0.12]"
+            >
+              <span className="inline-flex items-center gap-2">
+                <Cpu className="h-3.5 w-3.5 text-emerald-400" aria-hidden />
+                <span>Cross-App Agent &amp; Deck</span>
+              </span>
+              <ArrowRight className="h-3.5 w-3.5 text-emerald-400" aria-hidden />
             </Link>
             {voice.supported && (
               <div className="space-y-1.5 border-t border-white/[0.08] pt-2.5">

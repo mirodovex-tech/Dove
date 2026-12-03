@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Check,
   ClipboardCheck,
@@ -23,6 +23,7 @@ import { useVoice } from '../context/VoiceContext';
 import { ApiError, api } from '../lib/api';
 import { toDate } from '../lib/dates';
 import { useAiStatus } from '../lib/hooks';
+import { routeOfflineIntent } from '../lib/offlineAgent';
 import { getTierEntitlements } from '../lib/subscriptions';
 import type { ChatIntent, ChatResponse, ChatTurn } from '../lib/types';
 
@@ -131,6 +132,7 @@ function isMarketPitchTurn(
 
 export default function ChatPage() {
   const user = useUser();
+  const navigate = useNavigate();
   const { invalidate } = useData();
   const voice = useVoice();
   const ai = useAiStatus();
@@ -207,6 +209,51 @@ export default function ChatPage() {
     }
 
     const shouldSimulateVisual = isMarketPitchTurn(message, entries, Boolean(attachedFile));
+    const offlineIntent = !attachedFile && intent === 'chat' ? routeOfflineIntent(message) : null;
+
+    if (offlineIntent?.kind === 'voice_control') {
+      if (offlineIntent.action === 'stop') voice.stop();
+      else if (offlineIntent.action === 'male') voice.setVoiceGender('male');
+      else if (offlineIntent.action === 'female') voice.setVoiceGender('female');
+      else if (offlineIntent.action === 'instant') voice.setVoiceMode('instant');
+      else if (offlineIntent.action === 'neural') voice.setVoiceMode('neural');
+
+      const localResponse: ChatResponse = {
+        bubble_mood: 'focused',
+        cards: [
+          {
+            type: 'dove_message',
+            title: 'Zero-Latency Offline Control',
+            body: `${offlineIntent.message} (Handled locally in ${offlineIntent.latencyMs}ms with zero cloud round-trip.)`,
+            items: null,
+            video_query: null,
+            action_label: null,
+          },
+        ],
+        quick_replies: ['Open Ecosystem Studio', 'Book a Bolt ride'],
+        actions: [],
+        history: [...history, { role: 'user', content: message }],
+      };
+      const nextEntries: ConversationEntry[] = [
+        ...entries,
+        { role: 'user', content: message },
+        { role: 'assistant', response: localResponse },
+      ];
+      setEntries(nextEntries);
+      setInput('');
+      setError(null);
+      if (voice.autoSpeak && offlineIntent.action !== 'stop') {
+        voice.speakReply(`chat-${nextEntries.length - 1}`, localResponse);
+      }
+      return;
+    }
+
+    if (offlineIntent?.kind === 'navigate') {
+      setInput('');
+      navigate(offlineIntent.to);
+      return;
+    }
+
     const pendingEntries: ConversationEntry[] = [...entries, { role: 'user', content: message }];
     setEntries(pendingEntries);
     setInput('');
@@ -215,6 +262,52 @@ export default function ChatPage() {
     setSimulatingPitch(shouldSimulateVisual ? trimmed || message : null);
     setPendingMarketResult(null);
     setError(null);
+
+    if (offlineIntent?.kind === 'cross_app') {
+      try {
+        const { receipt } = await api.agentExecute({ query: message });
+        const stepLines = receipt.steps
+          .map((s) => `${s.label} (${s.durationMs}ms): ${s.detail}`);
+        const localAgentResponse: ChatResponse = {
+          bubble_mood: receipt.requiresConfirmation ? 'focused' : 'celebratory',
+          cards: [
+            {
+              type: 'action_draft',
+              title: `${receipt.app.name} · ${receipt.wasAutoInstalled ? 'Discovered & Sandboxed' : 'Executed'}`,
+              body: `${receipt.summary}${
+                receipt.requiresConfirmation && receipt.confirmationPrompt
+                  ? ` ${receipt.confirmationPrompt}`
+                  : ''
+              }`,
+              items: stepLines,
+              video_query: null,
+              action_label: receipt.requiresConfirmation ? 'Biometric Gate Required' : 'Verified Receipt',
+            },
+          ],
+          quick_replies: receipt.requiresConfirmation
+            ? ['Open Ecosystem']
+            : ['Show another app', 'Open Ecosystem'],
+          actions: [
+            {
+              tool: 'run_cross_app_task',
+              summary: `${receipt.app.name} (${receipt.totalLatencyMs}ms · ${receipt.offlineIntentMs}ms offline NPU)`,
+            },
+          ],
+          history: [...history, { role: 'user', content: message }],
+        };
+        const replyIndex = pendingEntries.length;
+        setEntries([...pendingEntries, { role: 'assistant', response: localAgentResponse }]);
+        setHistory(localAgentResponse.history);
+        if (voice.autoSpeak) {
+          voice.speakReply(`chat-${replyIndex}`, localAgentResponse);
+        }
+        setSimulatingPitch(null);
+        setSending(false);
+        return;
+      } catch {
+        // Fall through to standard chat if direct execution fails
+      }
+    }
 
     try {
       const result = await api.chat(message, history.slice(-MAX_HISTORY), intent);

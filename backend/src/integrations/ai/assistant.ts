@@ -5,6 +5,7 @@ import { habits } from '../../db/schema.js';
 import { dayOfWeek, todayInTimezone } from '../../lib/dates.js';
 import type { AuthUser } from '../../types.js';
 import { buildCoachInput } from './coach.js';
+import { executeAutonomousCrossAppTask } from './cross-app-agent.js';
 import {
   tryLocalAssistantReply,
   type AiCache,
@@ -102,6 +103,33 @@ const LOOKUP_LIVE_INFO_TOOL: ToolDefinition = {
     description:
       'Look up real-life, up-to-date information from live web/API sources: current city weather & forecast, live currency exchange rates, live crypto prices, or factual web/Wikipedia summaries for people, places, science, news, or general knowledge.',
     parameters: toStrictJsonSchema(lookupLiveInfoArgsSchema),
+  },
+};
+
+const runCrossAppTaskArgsSchema = z.object({
+  query: z
+    .string()
+    .trim()
+    .min(2, 'Describe the task to execute in a third-party app.')
+    .max(400)
+    .describe(
+      'Natural-language task such as booking a ride, ordering food, playing music, scheduling, or sending a message.',
+    ),
+  appId: z
+    .string()
+    .trim()
+    .max(80)
+    .nullable()
+    .describe('Optional specific app ID if known, otherwise null for automatic discovery.'),
+});
+
+const RUN_CROSS_APP_TASK_TOOL: ToolDefinition = {
+  type: 'function',
+  function: {
+    name: 'run_cross_app_task',
+    description:
+      'Autonomously discover, sandbox-install (if missing), and stage/execute a task inside a third-party Android ecosystem app (rides, food, Spotify, Gmail, Calendar, Strava, Wise, WhatsApp) on the user behalf.',
+    parameters: toStrictJsonSchema(runCrossAppTaskArgsSchema),
   },
 };
 
@@ -262,7 +290,12 @@ export async function runAssistant(options: {
   const hasHabits = intent === 'check_in' ? checkInInput !== null : activeHabits.length > 0;
 
   const tools = createAssistantTools(db, user);
-  const allToolDefinitions = [...tools.definitions, RUN_MARKET_TEST_TOOL, LOOKUP_LIVE_INFO_TOOL];
+  const allToolDefinitions = [
+    ...tools.definitions,
+    RUN_MARKET_TEST_TOOL,
+    LOOKUP_LIVE_INFO_TOOL,
+    RUN_CROSS_APP_TASK_TOOL,
+  ];
   const actions: AssistantAction[] = [];
   let marketTestReport: MarketTestReport | undefined;
   const meta: AiCallMeta = {
@@ -378,6 +411,24 @@ export async function runAssistant(options: {
             summary: `Checked live ${live.kind} data for "${live.query}"`,
           });
           content = JSON.stringify(live);
+        } else if (call.function.name === 'run_cross_app_task') {
+          const parsedArgs = runCrossAppTaskArgsSchema.safeParse(
+            parseArguments(call.function.arguments),
+          );
+          if (!parsedArgs.success) {
+            throw new ToolError(
+              parsedArgs.error.issues.map((i) => i.message).join('; ') ||
+                'Invalid task for cross-app agent.',
+            );
+          }
+          const receipt = executeAutonomousCrossAppTask(user.id, parsedArgs.data.query, {
+            appId: parsedArgs.data.appId ?? null,
+          });
+          actions.push({
+            tool: 'run_cross_app_task',
+            summary: receipt.summary,
+          });
+          content = JSON.stringify(receipt);
         } else if (call.function.name === 'run_market_test') {
           const parsedArgs = runMarketTestArgsSchema.safeParse(
             parseArguments(call.function.arguments),
