@@ -165,6 +165,8 @@ const envSchema = z.object({
   GROQ_TTS_API_KEY: z.string().min(1).optional(),
   GEMINI_TTS_API_KEY: z.string().min(1).optional(),
   OPENAI_TTS_API_KEY: z.string().min(1).optional(),
+  OPENAI_MALE_TTS_API_KEY: z.string().min(1).optional(),
+  OPENAI_MALE_TTS_VOICE: z.string().min(1).default('onyx'),
   ELEVENLABS_API_KEY: z.string().min(1).optional(),
   CARTESIA_API_KEY: z.string().min(1).optional(),
   SPEECHMA_API_KEY: z.string().min(1).optional(),
@@ -215,6 +217,12 @@ export type Config = {
     baseUrl?: string;
     voice?: string;
     model?: string;
+    maleOverride?: {
+      provider: 'openai';
+      apiKey: string;
+      voice?: string;
+      model?: string;
+    };
   };
 };
 
@@ -378,6 +386,17 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     return { provider: 'edge', voice: data.TTS_VOICE, model: data.TTS_MODEL };
   };
 
+  const baseTts = resolveTts();
+  const maleOverride = data.OPENAI_MALE_TTS_API_KEY
+    ? {
+        provider: 'openai' as const,
+        apiKey: data.OPENAI_MALE_TTS_API_KEY,
+        voice: data.OPENAI_MALE_TTS_VOICE,
+        model: data.TTS_MODEL || 'gpt-4o-mini-tts',
+      }
+    : undefined;
+  const tts: Config['tts'] = maleOverride ? { ...baseTts, maleOverride } : baseTts;
+
   // Keep legacy single-key configuration working cleanly alongside slots.
   if (data.AI_API_KEY) {
     slots.push({
@@ -424,7 +443,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     videos: {
       youtubeApiKey: data.YOUTUBE_API_KEY,
     },
-    tts: resolveTts(),
+    tts,
   };
 }
 

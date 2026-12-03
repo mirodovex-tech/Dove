@@ -9,6 +9,7 @@ import {
   defaultVoiceForProvider,
   fetchVoiceboxVoices,
   isTtsConfigured,
+  resolveEffectiveTtsConfig,
   splitTextForTts,
   synthesizeSpeech,
   type EdgeSynthesizeFn,
@@ -131,13 +132,12 @@ export function createVoiceService({
     voice: string;
     cached: boolean;
   }> {
-    const provider = ttsConfig.provider;
-    const voice = provider
-      ? defaultVoiceForProvider(provider, body.voice ?? ttsConfig.voice, body.gender)
-      : '';
+    const { effectiveConfig, effectiveVoice } = resolveEffectiveTtsConfig(ttsConfig, body);
+    const provider = effectiveConfig.provider;
+    const voice = effectiveVoice;
     const cacheKey = `${provider ?? 'none'}|${voice}|${body.mood}|${body.rate.toFixed(2)}|${body.text}`;
 
-    if (cache && provider && isTtsConfigured(ttsConfig)) {
+    if (cache && provider && isTtsConfigured(effectiveConfig)) {
       const hit = cache.get<CachedAudio>('tts', cacheKey);
       if (hit) {
         return {
@@ -158,7 +158,12 @@ export function createVoiceService({
 
     const promise = (async () => {
       const result = await synthesizeSpeech(ttsConfig, body, fetchFn, edgeSynthesizer);
-      if (cache && result.audio.length > 0 && result.audio.length <= MAX_CACHED_AUDIO_BYTES) {
+      if (
+        cache &&
+        result.provider === provider &&
+        result.audio.length > 0 &&
+        result.audio.length <= MAX_CACHED_AUDIO_BYTES
+      ) {
         const ttlMs = config.ai.cacheTtlHours * 3_600_000;
         cache.set<CachedAudio>(
           'tts',

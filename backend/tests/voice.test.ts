@@ -338,4 +338,75 @@ describe('Voice TTS routes & synthesis', () => {
     );
     expect(groups.map((g) => g.emotion)).toEqual(['celebratory', 'inquisitive', 'empathetic']);
   });
+
+  it('routes male voice to OpenAI when maleOverride is set and falls back to Edge when OpenAI quota fails', async () => {
+    const edgeCalls: string[] = [];
+    let openaiStatus = 200;
+    const mockFetch: TtsFetch = async (url, init) => {
+      if (String(url).includes('api.openai.com/v1/audio/speech')) {
+        if (openaiStatus !== 200) {
+          return new Response(
+            JSON.stringify({ error: { message: 'insufficient_quota' } }),
+            { status: openaiStatus },
+          );
+        }
+        const payload = JSON.parse(String(init?.body)) as { voice: string; model: string };
+        expect(payload.voice).toBe('onyx');
+        expect(payload.model).toBe('gpt-4o-mini-tts');
+        return new Response(new Uint8Array([0x49, 0x44, 0x33]), {
+          status: 200,
+          headers: { 'Content-Type': 'audio/mpeg' },
+        });
+      }
+      return new Response('Unexpected', { status: 500 });
+    };
+
+    const { app } = createTestApp({
+      ttsConfig: {
+        provider: 'edge',
+        maleOverride: {
+          provider: 'openai',
+          apiKey: 'sk-test-male',
+          voice: 'onyx',
+          model: 'gpt-4o-mini-tts',
+        },
+      },
+      ttsFetch: mockFetch,
+      edgeSynthesizer: async ({ voice }) => {
+        edgeCalls.push(voice);
+        return Buffer.from([0x49, 0x44, 0x33]);
+      },
+    });
+    const session = await registerTestUser(app);
+
+    // 1. Female keeps using Edge Ava
+    const femaleRes = await app.request('/api/v1/voice/speak', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${session.token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: 'Female check', gender: 'female' }),
+    });
+    expect(femaleRes.status).toBe(200);
+    expect(femaleRes.headers.get('x-voice-provider')).toBe('edge');
+    expect(edgeCalls).toEqual(['en-US-AvaMultilingualNeural']);
+
+    // 2. Male uses OpenAI onyx when available
+    const maleOpenAi = await app.request('/api/v1/voice/speak', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${session.token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: 'Male check', gender: 'male' }),
+    });
+    expect(maleOpenAi.status).toBe(200);
+    expect(maleOpenAi.headers.get('x-voice-provider')).toBe('openai');
+
+    // 3. When OpenAI returns 429 insufficient_quota, male falls back cleanly to Edge Andrew
+    openaiStatus = 429;
+    const maleFallback = await app.request('/api/v1/voice/speak', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${session.token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: 'Male fallback check', gender: 'male' }),
+    });
+    expect(maleFallback.status).toBe(200);
+    expect(maleFallback.headers.get('x-voice-provider')).toBe('edge');
+    expect(edgeCalls[edgeCalls.length - 1]).toBe('en-US-AndrewMultilingualNeural');
+  });
 });

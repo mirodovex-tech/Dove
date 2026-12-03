@@ -27,6 +27,14 @@ export type TtsConfig = {
   baseUrl?: string;
   voice?: string;
   model?: string;
+  /** Optional provider override used specifically when gender === 'male'. */
+  maleOverride?: {
+    provider: TtsProvider;
+    apiKey: string;
+    baseUrl?: string;
+    voice?: string;
+    model?: string;
+  };
 };
 
 export type TtsSynthesisInput = {
@@ -124,6 +132,40 @@ export function defaultVoiceForProvider(
     if (match) return match.id;
   }
   return PROVIDER_VOICES[provider][0].id;
+}
+
+export function resolveEffectiveTtsConfig(
+  ttsConfig: TtsConfig,
+  input: Pick<TtsSynthesisInput, 'gender' | 'voice'>,
+): { effectiveConfig: TtsConfig; effectiveVoice: string; usedMaleOverride: boolean } {
+  const override = ttsConfig.maleOverride;
+  if (input.gender === 'male' && override && override.apiKey) {
+    const allowedIds = new Set(PROVIDER_VOICES[override.provider].map((v) => v.id));
+    const requestedForOverride =
+      input.voice && allowedIds.has(input.voice) ? input.voice : undefined;
+    const effectiveVoice = defaultVoiceForProvider(
+      override.provider,
+      requestedForOverride ?? override.voice,
+      'male',
+    );
+    return {
+      effectiveConfig: {
+        provider: override.provider,
+        apiKey: override.apiKey,
+        baseUrl: override.baseUrl,
+        voice: override.voice,
+        model: override.model,
+      },
+      effectiveVoice,
+      usedMaleOverride: true,
+    };
+  }
+
+  const provider = ttsConfig.provider;
+  const effectiveVoice = provider
+    ? defaultVoiceForProvider(provider, input.voice ?? ttsConfig.voice, input.gender)
+    : '';
+  return { effectiveConfig: ttsConfig, effectiveVoice, usedMaleOverride: false };
 }
 
 export type SentenceEmotion = 'celebratory' | 'inquisitive' | 'empathetic' | 'encouraging' | 'focused';
@@ -483,33 +525,51 @@ async function synthesizeSingleEdgeChunk({
   rate: number;
   prosodyOverride?: { rate: string; pitch: string };
 }): Promise<Buffer> {
-  const warm = takeWarmEdgeClient(voice);
-  const tts = warm ?? new MsEdgeTTS({ connectionTimeoutMs: 10_000, synthesisTimeoutMs: 25_000 });
+  const attempt = async (useWarm: boolean): Promise<Buffer> => {
+    const warm = useWarm ? takeWarmEdgeClient(voice) : null;
+    const tts = warm ?? new MsEdgeTTS({ connectionTimeoutMs: 10_000, synthesisTimeoutMs: 25_000 });
+    try {
+      if (!warm) {
+        await tts.setMetadata(voice, OUTPUT_FORMAT.AUDIO_24KHZ_96KBITRATE_MONO_MP3);
+      }
+      const prosody = prosodyOverride ?? sentenceProsodyForEdge(text, mood, rate);
+      const { audioStream } = tts.toStream(escapeSsmlText(text), prosody);
+      const chunks: Buffer[] = [];
+      for await (const chunk of audioStream) {
+        chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+      }
+      const audio = Buffer.concat(chunks);
+      if (audio.length === 0) {
+        throw new AppError(502, 'VOICE_UPSTREAM_ERROR', 'Built-in neural TTS returned empty audio.');
+      }
+      return audio;
+    } finally {
+      try {
+        tts.close();
+      } catch {
+        // ignore close errors
+      }
+    }
+  };
+
   try {
-    if (!warm) {
-      await tts.setMetadata(voice, OUTPUT_FORMAT.AUDIO_24KHZ_96KBITRATE_MONO_MP3);
+    let lastErr: unknown;
+    for (let i = 0; i < 3; i += 1) {
+      try {
+        return await attempt(i === 0);
+      } catch (err) {
+        lastErr = err;
+        if (i < 2) {
+          await new Promise((resolve) => setTimeout(resolve, 150 * (i + 1)));
+        }
+      }
     }
-    const prosody = prosodyOverride ?? sentenceProsodyForEdge(text, mood, rate);
-    const { audioStream } = tts.toStream(escapeSsmlText(text), prosody);
-    const chunks: Buffer[] = [];
-    for await (const chunk of audioStream) {
-      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
-    }
-    const audio = Buffer.concat(chunks);
-    if (audio.length === 0) {
-      throw new AppError(502, 'VOICE_UPSTREAM_ERROR', 'Built-in neural TTS returned empty audio.');
-    }
-    return audio;
+    throw lastErr;
   } catch (err) {
     if (err instanceof AppError) throw err;
     const msg = err instanceof Error ? err.message : 'Unknown neural TTS error';
     throw new AppError(502, 'VOICE_UPSTREAM_ERROR', `Built-in neural TTS failed: ${msg}`);
   } finally {
-    try {
-      tts.close();
-    } catch {
-      // ignore close errors
-    }
     prewarmEdgeConnection(voice);
   }
 }
@@ -623,7 +683,43 @@ export async function synthesizeSpeech(
     );
   }
 
-  const provider = ttsConfig.provider;
+  const { effectiveConfig, effectiveVoice, usedMaleOverride } = resolveEffectiveTtsConfig(
+    ttsConfig,
+    input,
+  );
+
+  if (usedMaleOverride) {
+    try {
+      return await synthesizeWithProvider(
+        effectiveConfig,
+        { ...input, voice: effectiveVoice },
+        fetchFn,
+        edgeSynthesizeFn,
+      );
+    } catch (err) {
+      // Seamless fallback to the primary provider (e.g. built-in Edge Andrew) if override lacks quota or errors out.
+      if (ttsConfig.provider && ttsConfig.provider !== effectiveConfig.provider) {
+        return synthesizeWithProvider(ttsConfig, input, fetchFn, edgeSynthesizeFn);
+      }
+      throw err;
+    }
+  }
+
+  return synthesizeWithProvider(
+    effectiveConfig,
+    { ...input, voice: effectiveVoice },
+    fetchFn,
+    edgeSynthesizeFn,
+  );
+}
+
+async function synthesizeWithProvider(
+  ttsConfig: TtsConfig,
+  input: TtsSynthesisInput,
+  fetchFn: TtsFetch = fetch,
+  edgeSynthesizeFn: EdgeSynthesizeFn = defaultEdgeSynthesizer,
+): Promise<TtsSynthesisResult> {
+  const provider = ttsConfig.provider!;
   const apiKey = ttsConfig.apiKey ?? '';
   const mood: TtsMood = input.mood ?? 'encouraging';
   const rate = Math.max(0.75, Math.min(1.5, input.rate ?? 1));
