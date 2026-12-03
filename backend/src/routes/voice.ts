@@ -12,6 +12,7 @@ import {
   resolveEffectiveTtsConfig,
   splitTextForTts,
   synthesizeSpeech,
+  synthesizeSpeechStream,
   type EdgeSynthesizeFn,
   type TtsConfig,
   type TtsFetch,
@@ -74,6 +75,31 @@ const speakRoute = createRoute({
   responses: {
     200: {
       description: 'Synthesized audio stream (audio/mpeg or audio/wav)',
+      content: {
+        'audio/mpeg': { schema: { type: 'string', format: 'binary' } },
+        'audio/wav': { schema: { type: 'string', format: 'binary' } },
+      },
+    },
+    400: errorResponse('The request was invalid'),
+    401: errorResponse('Missing, invalid or expired credentials'),
+    429: errorResponse('Too many voice synthesis requests'),
+    502: errorResponse('The neural TTS provider returned an error'),
+    503: errorResponse('No neural voice API key is configured'),
+  },
+});
+
+const streamRoute = createRoute({
+  method: 'post',
+  path: '/stream',
+  tags: TAGS,
+  summary: 'Stream Dove speech audio in real time',
+  description:
+    'Streams neural TTS audio chunks immediately as they are generated so playback begins with minimal latency.',
+  security: [{ bearerAuth: [] }],
+  request: { body: { required: true, ...jsonContent(speakRequestSchema) } },
+  responses: {
+    200: {
+      description: 'Chunked audio stream (audio/mpeg or audio/wav)',
       content: {
         'audio/mpeg': { schema: { type: 'string', format: 'binary' } },
         'audio/wav': { schema: { type: 'string', format: 'binary' } },
@@ -194,10 +220,118 @@ export function createVoiceService({
     }
   }
 
+  async function synthesizeStreamWithCache(body: {
+    text: string;
+    mood: TtsMood;
+    voice?: string;
+    gender?: 'female' | 'male';
+    rate: number;
+  }): Promise<{
+    stream: ReadableStream<Uint8Array>;
+    contentType: 'audio/mpeg' | 'audio/wav';
+    provider: string;
+    voice: string;
+    cached: boolean;
+  }> {
+    const { effectiveConfig, effectiveVoice } = resolveEffectiveTtsConfig(ttsConfig, body);
+    const provider = effectiveConfig.provider;
+    const voice = effectiveVoice;
+    const cacheKey = `${provider ?? 'none'}|${voice}|${body.mood}|${body.rate.toFixed(2)}|${body.text}`;
+
+    if (cache && provider && isTtsConfigured(effectiveConfig)) {
+      const hit = cache.get<CachedAudio>('tts', cacheKey);
+      if (hit) {
+        const audio = Buffer.from(hit.base64, 'base64');
+        return {
+          stream: new ReadableStream<Uint8Array>({
+            start(controller) {
+              controller.enqueue(new Uint8Array(audio));
+              controller.close();
+            },
+          }),
+          contentType: hit.contentType,
+          provider: hit.provider,
+          voice: hit.voice,
+          cached: true,
+        };
+      }
+    }
+
+    const result = await synthesizeSpeechStream(ttsConfig, body, fetchFn, edgeSynthesizer);
+    if (!cache || result.provider !== provider) {
+      return {
+        stream: result.stream,
+        contentType: result.contentType,
+        provider: result.provider,
+        voice: result.voice,
+        cached: false,
+      };
+    }
+
+    const collected: Uint8Array[] = [];
+    let totalBytes = 0;
+    let oversized = false;
+    const reader = result.stream.getReader();
+
+    const teeStream = new ReadableStream<Uint8Array>({
+      async pull(controller) {
+        try {
+          const { done, value } = await reader.read();
+          if (done) {
+            if (!oversized && totalBytes > 0) {
+              const full = Buffer.concat(collected.map((c) => Buffer.from(c)));
+              const ttlMs = config.ai.cacheTtlHours * 3_600_000;
+              cache.set<CachedAudio>(
+                'tts',
+                cacheKey,
+                {
+                  base64: full.toString('base64'),
+                  contentType: result.contentType,
+                  provider: result.provider,
+                  voice: result.voice,
+                },
+                ttlMs,
+              );
+            }
+            controller.close();
+            return;
+          }
+          if (value && value.length > 0) {
+            totalBytes += value.length;
+            if (totalBytes <= MAX_CACHED_AUDIO_BYTES) {
+              collected.push(value);
+            } else {
+              oversized = true;
+              collected.length = 0;
+            }
+            controller.enqueue(value);
+          }
+        } catch (err) {
+          collected.length = 0;
+          controller.error(err);
+        }
+      },
+      async cancel() {
+        collected.length = 0;
+        await reader.cancel().catch(() => {});
+      },
+    });
+
+    return {
+      stream: teeStream,
+      contentType: result.contentType,
+      provider: result.provider,
+      voice: result.voice,
+      cached: false,
+    };
+  }
+
   function prewarmFirstSentence(text: string, mood: TtsMood = 'encouraging'): void {
     if (process.env.NODE_ENV === 'test') return;
     if (!isTtsConfigured(ttsConfig)) return;
-    const chunks = splitTextForTts(text, 135);
+    const trimmed = text.replace(/\s+/g, ' ').trim();
+    if (!trimmed) return;
+    const chunks = splitTextForTts(trimmed, 580);
     if (chunks.length === 0) return;
     void synthesizeWithCache({
       text: chunks[0],
@@ -208,7 +342,7 @@ export function createVoiceService({
     });
   }
 
-  return { synthesizeWithCache, prewarmFirstSentence };
+  return { synthesizeWithCache, synthesizeStreamWithCache, prewarmFirstSentence };
 }
 
 export function createVoiceRoutes({
@@ -299,6 +433,40 @@ export function createVoiceRoutes({
       'Content-Type': result.contentType,
       'X-Voice-Provider': result.provider,
       'X-Voice-Cached': result.cached ? 'true' : 'false',
+    });
+  });
+
+  router.openapi(streamRoute, async (c) => {
+    const user = c.get('user');
+    const plan = getPlan(user.subscriptionTier);
+    try {
+      rateLimit.consume(user.id, {
+        perDay: limits?.perDay ?? plan.limits.voiceDailyLimit,
+      });
+    } catch (err) {
+      if (err instanceof AppError && err.code === 'AI_DAILY_LIMIT') {
+        throw new AppError(
+          429,
+          'VOICE_DAILY_LIMIT',
+          `Daily limit of ${plan.limits.voiceDailyLimit} neural voice clips reached on ${plan.name}. Switch to Instant (0ms) browser voice in Settings or upgrade to Plus ($9/month) for 150 clips/day.`,
+          undefined,
+          err.headers,
+        );
+      }
+      throw err;
+    }
+
+    const body = c.req.valid('json');
+    const result = await service.synthesizeStreamWithCache(body);
+
+    return new Response(result.stream, {
+      status: 200,
+      headers: {
+        'Content-Type': result.contentType,
+        'Cache-Control': 'no-store',
+        'X-Voice-Provider': result.provider,
+        'X-Voice-Cached': result.cached ? 'true' : 'false',
+      },
     });
   });
 

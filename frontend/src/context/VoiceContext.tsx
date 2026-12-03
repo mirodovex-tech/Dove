@@ -525,6 +525,156 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
     [rate],
   );
 
+  const playStreamedMpeg = useCallback(
+    async (
+      response: Response,
+      token: number,
+      applyPlaybackRate: boolean,
+      onCompleteBlob?: (blob: Blob) => void,
+    ): Promise<'ended' | 'aborted'> => {
+      if (runTokenRef.current !== token) {
+        await response.body?.cancel().catch(() => {});
+        return 'aborted';
+      }
+
+      const ct = (response.headers.get('content-type') ?? '').toLowerCase();
+      const canUseMse =
+        typeof MediaSource !== 'undefined' &&
+        MediaSource.isTypeSupported('audio/mpeg') &&
+        ct.includes('mpeg') &&
+        Boolean(response.body);
+
+      if (!canUseMse || !response.body) {
+        const blob = await response.blob();
+        if (runTokenRef.current !== token) return 'aborted';
+        onCompleteBlob?.(blob);
+        return playBlobOnce(blob, token, applyPlaybackRate);
+      }
+
+      return new Promise<'ended' | 'aborted'>((resolve, reject) => {
+        if (audioUrlRef.current) {
+          URL.revokeObjectURL(audioUrlRef.current);
+          audioUrlRef.current = null;
+        }
+
+        const mediaSource = new MediaSource();
+        const objectUrl = URL.createObjectURL(mediaSource);
+        audioUrlRef.current = objectUrl;
+        const audio = new Audio(objectUrl);
+        audioRef.current = audio;
+        if (applyPlaybackRate) audio.playbackRate = rate;
+
+        let settled = false;
+        const finish = (outcome: 'ended' | 'aborted' | Error) => {
+          if (settled) return;
+          settled = true;
+          if (outcome instanceof Error) reject(outcome);
+          else resolve(outcome);
+        };
+
+        audio.onended = () => {
+          finish(runTokenRef.current === token ? 'ended' : 'aborted');
+        };
+        audio.onerror = () => {
+          finish(new Error('Streamed audio playback error'));
+        };
+
+        const reader = response.body!.getReader();
+        const collected: BlobPart[] = [];
+
+        mediaSource.addEventListener(
+          'sourceopen',
+          () => {
+            if (runTokenRef.current !== token) {
+              void reader.cancel().catch(() => {});
+              finish('aborted');
+              return;
+            }
+
+            let sourceBuffer: SourceBuffer;
+            try {
+              sourceBuffer = mediaSource.addSourceBuffer('audio/mpeg');
+            } catch (err) {
+              void reader.cancel().catch(() => {});
+              finish(err instanceof Error ? err : new Error('Failed to create SourceBuffer'));
+              return;
+            }
+
+            let playStarted = false;
+            let streamDone = false;
+
+            const appendNext = async () => {
+              if (runTokenRef.current !== token) {
+                await reader.cancel().catch(() => {});
+                finish('aborted');
+                return;
+              }
+              if (sourceBuffer.updating || streamDone) return;
+
+              try {
+                const { done, value } = await reader.read();
+                if (runTokenRef.current !== token) {
+                  await reader.cancel().catch(() => {});
+                  finish('aborted');
+                  return;
+                }
+                if (done) {
+                  streamDone = true;
+                  if (collected.length > 0) {
+                    onCompleteBlob?.(new Blob(collected, { type: 'audio/mpeg' }));
+                  }
+                  if (mediaSource.readyState === 'open' && !sourceBuffer.updating) {
+                    try {
+                      mediaSource.endOfStream();
+                    } catch {
+                      // ignore
+                    }
+                  }
+                  return;
+                }
+
+                if (value && value.byteLength > 0) {
+                  const copy = new Uint8Array(value.byteLength);
+                  copy.set(value);
+                  collected.push(copy);
+                  sourceBuffer.appendBuffer(copy);
+                  if (!playStarted) {
+                    playStarted = true;
+                    audio.play().catch((playErr) => {
+                      finish(playErr instanceof Error ? playErr : new Error('Playback blocked'));
+                    });
+                  }
+                } else {
+                  void appendNext();
+                }
+              } catch (err) {
+                finish(err instanceof Error ? err : new Error('Stream read error'));
+              }
+            };
+
+            sourceBuffer.addEventListener('updateend', () => {
+              if (streamDone) {
+                if (mediaSource.readyState === 'open') {
+                  try {
+                    mediaSource.endOfStream();
+                  } catch {
+                    // ignore
+                  }
+                }
+              } else {
+                void appendNext();
+              }
+            });
+
+            void appendNext();
+          },
+          { once: true },
+        );
+      });
+    },
+    [playBlobOnce, rate],
+  );
+
   const speakText = useCallback(
     (id: string, text: string, mood: BubbleMood = 'encouraging') => {
       const cleaned = text.replace(/\s+/g, ' ').trim();
@@ -651,6 +801,60 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
             activeStatus.provider !== 'speechma' &&
             activeStatus.provider !== 'voicebox';
 
+          const supportsStreaming =
+            typeof MediaSource !== 'undefined' &&
+            MediaSource.isTypeSupported('audio/mpeg') &&
+            (activeStatus.provider === 'edge' || activeStatus.provider === 'openai');
+
+          const streamText = cleaned.slice(0, 1450);
+          const streamKey = `cloud|${activeStatus.provider}|${voiceGender}|${effectiveCloudVoice}|${mood}|${rate}|${streamText}`;
+
+          if (supportsStreaming) {
+            try {
+              const cachedFull = getCachedBlob(streamKey);
+              if (cachedFull) {
+                const status = await playBlobOnce(cachedFull, token, applyClientRate);
+                if (status === 'aborted') return;
+                if (runTokenRef.current === token) {
+                  cleanupAudio();
+                  setSpeakingId((curr) => (curr === id ? null : curr));
+                }
+                return;
+              }
+
+              const payload = {
+                text: streamText,
+                mood,
+                gender: voiceGender,
+                ...(effectiveCloudVoice ? { voice: effectiveCloudVoice } : {}),
+                rate,
+              };
+
+              let res: Response;
+              try {
+                res = await api.voiceSpeakStream(payload, controller.signal);
+              } catch (err) {
+                if (controller.signal.aborted) throw err;
+                await new Promise((resolve) => setTimeout(resolve, 200));
+                if (controller.signal.aborted) throw err;
+                res = await api.voiceSpeakStream(payload, controller.signal);
+              }
+
+              const status = await playStreamedMpeg(res, token, applyClientRate, (fullBlob) => {
+                putCachedBlob(streamKey, fullBlob);
+              });
+              if (status === 'aborted') return;
+              if (runTokenRef.current === token) {
+                cleanupAudio();
+                setSpeakingId((curr) => (curr === id ? null : curr));
+              }
+              return;
+            } catch (err) {
+              if (runTokenRef.current !== token || controller.signal.aborted) return;
+              console.warn('[dove-voice] Stream fallback to buffered /speak:', err);
+            }
+          }
+
           const chunks = splitProgressiveChunks(cleaned.slice(0, 1500));
           const fetchChunkBlob = async (chunkText: string): Promise<Blob> => {
             const key = `cloud|${activeStatus.provider}|${voiceGender}|${effectiveCloudVoice}|${mood}|${rate}|${chunkText}`;
@@ -728,6 +932,7 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
       localVoiceboxUrl,
       localVoiceboxVoice,
       playBlobOnce,
+      playStreamedMpeg,
       rate,
       speakWithBrowser,
       voiceGender,

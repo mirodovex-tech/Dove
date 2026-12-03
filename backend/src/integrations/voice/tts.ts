@@ -574,16 +574,33 @@ async function synthesizeSingleEdgeChunk({
   }
 }
 
-export const defaultEdgeSynthesizer: EdgeSynthesizeFn = async ({ text, voice, rate }) => {
-  // Synthesize up to 650 characters in a single Edge request with clean, unwarped neural prosody
-  // (+0Hz pitch) so Edge's built-in neural model preserves natural flow across sentences.
-  const clean = formatTextForNaturalSpeech(text) || text.trim();
-  const chunks = splitTextForTts(clean, 650);
-  const pct = Math.round((Math.max(0.75, Math.min(1.5, rate)) - 1) * 100);
-  const naturalProsody = {
+export function prepareTextForEdge(raw: string): string {
+  const formatted = formatTextForNaturalSpeech(raw) || raw.trim();
+  return formatted
+    .replace(/…/g, ', ')
+    .replace(/\.{2,}\s+/g, ', ')
+    .replace(/\s+,/g, ',')
+    .replace(/,\s*,+/g, ',')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function naturalEdgeProsody(rate: number): { rate: string; pitch: string } {
+  // Slight +6% conversational baseline keeps Edge full-stop pauses brisk (~300ms) instead of sluggish
+  const effective = Math.max(0.75, Math.min(1.5, rate * 1.06));
+  const pct = Math.round((effective - 1) * 100);
+  return {
     rate: `${pct >= 0 ? '+' : ''}${pct}%`,
     pitch: '+0Hz',
   };
+}
+
+export const defaultEdgeSynthesizer: EdgeSynthesizeFn = async ({ text, voice, rate }) => {
+  // Synthesize up to 650 characters in a single Edge request with clean, unwarped neural prosody
+  // (+0Hz pitch) so Edge's built-in neural model preserves natural flow across sentences.
+  const clean = prepareTextForEdge(text);
+  const chunks = splitTextForTts(clean, 650);
+  const naturalProsody = naturalEdgeProsody(rate);
 
   if (chunks.length <= 1) {
     return synthesizeSingleEdgeChunk({
@@ -610,6 +627,179 @@ export const defaultEdgeSynthesizer: EdgeSynthesizeFn = async ({ text, voice, ra
   }
   return Buffer.concat(buffers);
 };
+
+export type TtsStreamResult = {
+  stream: ReadableStream<Uint8Array>;
+  contentType: 'audio/mpeg' | 'audio/wav';
+  provider: TtsProvider;
+  voice: string;
+};
+
+async function openEdgeStreamOnce({
+  text,
+  voice,
+  rate,
+  useWarm,
+}: {
+  text: string;
+  voice: string;
+  rate: number;
+  useWarm: boolean;
+}): Promise<ReadableStream<Uint8Array>> {
+  const warm = useWarm ? takeWarmEdgeClient(voice) : null;
+  const tts = warm ?? new MsEdgeTTS({ connectionTimeoutMs: 10_000, synthesisTimeoutMs: 25_000 });
+  let closed = false;
+  const cleanup = () => {
+    if (closed) return;
+    closed = true;
+    try {
+      tts.close();
+    } catch {
+      // ignore
+    }
+    prewarmEdgeConnection(voice);
+  };
+
+  try {
+    if (!warm) {
+      await tts.setMetadata(voice, OUTPUT_FORMAT.AUDIO_24KHZ_96KBITRATE_MONO_MP3);
+    }
+    const { audioStream } = tts.toStream(escapeSsmlText(text), naturalEdgeProsody(rate));
+    const iterator = audioStream[Symbol.asyncIterator]();
+
+    // Wait for the very first non-empty MP3 chunk BEFORE sending HTTP 200 so transient
+    // connection drops retry cleanly without ever breaking the browser stream.
+    let firstChunk: Uint8Array | null = null;
+    while (true) {
+      const next = await iterator.next();
+      if (next.done) break;
+      const buf = Buffer.isBuffer(next.value) ? next.value : Buffer.from(next.value);
+      if (buf.length > 0) {
+        firstChunk = new Uint8Array(buf);
+        break;
+      }
+    }
+
+    if (!firstChunk) {
+      throw new AppError(502, 'VOICE_UPSTREAM_ERROR', 'Built-in neural TTS returned empty audio.');
+    }
+
+    let sentFirst = false;
+    return new ReadableStream<Uint8Array>({
+      async pull(controller) {
+        if (!sentFirst) {
+          sentFirst = true;
+          controller.enqueue(firstChunk!);
+          return;
+        }
+        try {
+          while (true) {
+            const next = await iterator.next();
+            if (next.done) {
+              cleanup();
+              controller.close();
+              return;
+            }
+            const buf = Buffer.isBuffer(next.value) ? next.value : Buffer.from(next.value);
+            if (buf.length > 0) {
+              controller.enqueue(new Uint8Array(buf));
+              return;
+            }
+          }
+        } catch (err) {
+          cleanup();
+          controller.error(err);
+        }
+      },
+      cancel() {
+        cleanup();
+      },
+    });
+  } catch (err) {
+    cleanup();
+    throw err;
+  }
+}
+
+async function synthesizeEdgeStream({
+  text,
+  voice,
+  rate,
+}: {
+  text: string;
+  voice: string;
+  rate: number;
+}): Promise<ReadableStream<Uint8Array>> {
+  const clean = prepareTextForEdge(text);
+  const chunks = splitTextForTts(clean, 900);
+  if (chunks.length <= 1) {
+    const target = chunks[0] ?? clean;
+    let lastErr: unknown;
+    for (let i = 0; i < 3; i += 1) {
+      try {
+        return await openEdgeStreamOnce({ text: target, voice, rate, useWarm: i === 0 });
+      } catch (err) {
+        lastErr = err;
+        if (i < 2) {
+          await new Promise((resolve) => setTimeout(resolve, 150 * (i + 1)));
+        }
+      }
+    }
+    if (lastErr instanceof AppError) throw lastErr;
+    const msg = lastErr instanceof Error ? lastErr.message : 'Unknown neural TTS error';
+    throw new AppError(502, 'VOICE_UPSTREAM_ERROR', `Built-in neural TTS failed: ${msg}`);
+  }
+
+  // Multi-segment stream (>900 chars): stream each segment sequentially into one continuous MP3 stream
+  let idx = 0;
+  let currentReader: ReadableStreamDefaultReader<Uint8Array> | null = null;
+  const openSegment = async (segmentText: string): Promise<ReadableStreamDefaultReader<Uint8Array>> => {
+    for (let i = 0; i < 3; i += 1) {
+      try {
+        const s = await openEdgeStreamOnce({ text: segmentText, voice, rate, useWarm: i === 0 });
+        return s.getReader();
+      } catch (err) {
+        if (i === 2) throw err;
+        await new Promise((resolve) => setTimeout(resolve, 150 * (i + 1)));
+      }
+    }
+    throw new AppError(502, 'VOICE_UPSTREAM_ERROR', 'Built-in neural TTS stream failed.');
+  };
+
+  currentReader = await openSegment(chunks[0]);
+
+  return new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      try {
+        while (currentReader) {
+          const { done, value } = await currentReader.read();
+          if (!done && value && value.length > 0) {
+            controller.enqueue(value);
+            return;
+          }
+          if (done) {
+            idx += 1;
+            if (idx >= chunks.length) {
+              currentReader = null;
+              controller.close();
+              return;
+            }
+            currentReader = await openSegment(chunks[idx]);
+          }
+        }
+        controller.close();
+      } catch (err) {
+        await currentReader?.cancel().catch(() => {});
+        currentReader = null;
+        controller.error(err);
+      }
+    },
+    async cancel() {
+      await currentReader?.cancel().catch(() => {});
+      currentReader = null;
+    },
+  });
+}
 
 /**
  * Fetches live voice profiles and preset voices from a running Voicebox server,
@@ -728,6 +918,127 @@ export async function synthesizeSpeech(
   }
 
   return synthesizeWithProvider(
+    effectiveConfig,
+    { ...input, voice: effectiveVoice },
+    fetchFn,
+    edgeSynthesizeFn,
+  );
+}
+
+function bufferToSingleChunkStream(audio: Buffer): ReadableStream<Uint8Array> {
+  return new ReadableStream<Uint8Array>({
+    start(controller) {
+      if (audio.length > 0) controller.enqueue(new Uint8Array(audio));
+      controller.close();
+    },
+  });
+}
+
+async function synthesizeStreamWithProvider(
+  ttsConfig: TtsConfig,
+  input: TtsSynthesisInput,
+  fetchFn: TtsFetch = fetch,
+  edgeSynthesizeFn: EdgeSynthesizeFn = defaultEdgeSynthesizer,
+): Promise<TtsStreamResult> {
+  const provider = ttsConfig.provider!;
+  const rate = Math.max(0.75, Math.min(1.5, input.rate ?? 1));
+  const mood: TtsMood = input.mood ?? 'encouraging';
+  const voice = defaultVoiceForProvider(provider, input.voice ?? ttsConfig.voice, input.gender);
+
+  if (provider === 'edge' && edgeSynthesizeFn === defaultEdgeSynthesizer) {
+    const stream = await synthesizeEdgeStream({ text: input.text, voice, rate });
+    return { stream, contentType: 'audio/mpeg', provider, voice };
+  }
+
+  if (provider === 'openai') {
+    const model = ttsConfig.model || 'gpt-4o-mini-tts';
+    const naturalText = formatTextForNaturalSpeech(input.text) || input.text.trim();
+    const res = await fetchFn('https://api.openai.com/v1/audio/speech', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${ttsConfig.apiKey ?? ''}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        model,
+        input: naturalText,
+        voice,
+        speed: rate,
+        instructions: openaiInstructionsForMood(mood),
+        response_format: 'mp3',
+      }),
+      signal: AbortSignal.timeout(25_000),
+    });
+    if (!res.ok) {
+      throw new AppError(502, 'VOICE_UPSTREAM_ERROR', await readUpstreamError(res, provider));
+    }
+    if (res.body) {
+      return { stream: res.body, contentType: 'audio/mpeg', provider, voice };
+    }
+    const buf = Buffer.from(await res.arrayBuffer());
+    return { stream: bufferToSingleChunkStream(buf), contentType: 'audio/mpeg', provider, voice };
+  }
+
+  const buffered = await synthesizeWithProvider(ttsConfig, input, fetchFn, edgeSynthesizeFn);
+  return {
+    stream: bufferToSingleChunkStream(buffered.audio),
+    contentType: buffered.contentType,
+    provider: buffered.provider,
+    voice: buffered.voice,
+  };
+}
+
+export async function synthesizeSpeechStream(
+  ttsConfig: TtsConfig,
+  input: TtsSynthesisInput,
+  fetchFn: TtsFetch = fetch,
+  edgeSynthesizeFn: EdgeSynthesizeFn = defaultEdgeSynthesizer,
+): Promise<TtsStreamResult> {
+  if (!isTtsConfigured(ttsConfig) || !ttsConfig.provider) {
+    throw new AppError(
+      503,
+      'VOICE_NOT_CONFIGURED',
+      'No neural voice provider is configured on the server.',
+    );
+  }
+
+  const { effectiveConfig, effectiveVoice, usedMaleOverride } = resolveEffectiveTtsConfig(
+    ttsConfig,
+    input,
+  );
+
+  if (usedMaleOverride) {
+    const key = effectiveConfig.apiKey ?? '';
+    const cooldownUntil =
+      process.env.NODE_ENV === 'test' ? 0 : (maleOverrideCooldownByKey.get(key) ?? 0);
+    if (cooldownUntil > Date.now() && ttsConfig.provider && ttsConfig.provider !== effectiveConfig.provider) {
+      return synthesizeStreamWithProvider(ttsConfig, input, fetchFn, edgeSynthesizeFn);
+    }
+
+    try {
+      const result = await synthesizeStreamWithProvider(
+        effectiveConfig,
+        { ...input, voice: effectiveVoice },
+        fetchFn,
+        edgeSynthesizeFn,
+      );
+      maleOverrideCooldownByKey.delete(key);
+      return result;
+    } catch (err) {
+      if (process.env.NODE_ENV !== 'test' && key) {
+        const msg = err instanceof Error ? err.message : '';
+        if (/\b(401|402|429)\b|insufficient_quota|credit_balance/i.test(msg)) {
+          maleOverrideCooldownByKey.set(key, Date.now() + MALE_OVERRIDE_COOLDOWN_MS);
+        }
+      }
+      if (ttsConfig.provider && ttsConfig.provider !== effectiveConfig.provider) {
+        return synthesizeStreamWithProvider(ttsConfig, input, fetchFn, edgeSynthesizeFn);
+      }
+      throw err;
+    }
+  }
+
+  return synthesizeStreamWithProvider(
     effectiveConfig,
     { ...input, voice: effectiveVoice },
     fetchFn,

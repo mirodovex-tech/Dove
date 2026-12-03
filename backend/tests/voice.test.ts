@@ -409,4 +409,45 @@ describe('Voice TTS routes & synthesis', () => {
     expect(maleFallback.headers.get('x-voice-provider')).toBe('edge');
     expect(edgeCalls[edgeCalls.length - 1]).toBe('en-US-AndrewMultilingualNeural');
   });
+
+  it('streams neural audio on POST /api/v1/voice/stream and caches subsequent stream requests', async () => {
+    let edgeCalls = 0;
+    const { app } = createTestApp({
+      ttsConfig: { provider: 'edge' },
+      edgeSynthesizer: async () => {
+        edgeCalls += 1;
+        return Buffer.from([0x49, 0x44, 0x33, 0x04]);
+      },
+    });
+    const session = await registerTestUser(app);
+
+    const first = await app.request('/api/v1/voice/stream', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${session.token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ text: 'Streaming hello from Dove.', gender: 'female' }),
+    });
+    expect(first.status).toBe(200);
+    expect(first.headers.get('content-type')).toBe('audio/mpeg');
+    expect(first.headers.get('x-voice-cached')).toBe('false');
+    const bytes1 = Buffer.from(await first.arrayBuffer());
+    expect(bytes1.length).toBe(4);
+    expect(edgeCalls).toBe(1);
+
+    const second = await app.request('/api/v1/voice/stream', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${session.token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ text: 'Streaming hello from Dove.', gender: 'female' }),
+    });
+    expect(second.status).toBe(200);
+    expect(second.headers.get('x-voice-cached')).toBe('true');
+    const bytes2 = Buffer.from(await second.arrayBuffer());
+    expect(bytes2.length).toBe(4);
+    expect(edgeCalls).toBe(1);
+  });
 });

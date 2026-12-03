@@ -181,10 +181,10 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   return (await response.json()) as T;
 }
 
-async function requestBlob(
+async function requestResponse(
   path: string,
   options: { method?: string; body?: unknown; signal?: AbortSignal } = {},
-): Promise<Blob> {
+): Promise<Response> {
   const { method = 'POST', body, signal } = options;
 
   const send = () =>
@@ -216,6 +216,14 @@ async function requestBlob(
   }
 
   if (!response.ok) throw await toApiError(response);
+  return response;
+}
+
+async function requestBlob(
+  path: string,
+  options: { method?: string; body?: unknown; signal?: AbortSignal } = {},
+): Promise<Blob> {
+  const response = await requestResponse(path, options);
   return response.blob();
 }
 
@@ -414,6 +422,16 @@ export const api = {
     },
     signal?: AbortSignal,
   ) => requestBlob('/api/v1/voice/speak', { method: 'POST', body, signal }),
+  voiceSpeakStream: (
+    body: {
+      text: string;
+      mood?: 'encouraging' | 'focused' | 'celebratory';
+      voice?: string;
+      gender?: 'female' | 'male';
+      rate?: number;
+    },
+    signal?: AbortSignal,
+  ) => requestResponse('/api/v1/voice/stream', { method: 'POST', body, signal }),
 };
 
 /** Turns any thrown value into a message that is safe to show. */
