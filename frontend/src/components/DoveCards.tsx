@@ -28,6 +28,7 @@ import { api, errorMessage } from '../lib/api';
 import type { BubbleMood, DoveCard, DoveReply, MarketTestReport } from '../lib/types';
 import { Badge, Button, cx } from './ui';
 import { DoveMark } from './Layout';
+import { getClassBadgeClass } from './MarketSimulationStage';
 
 const MOOD_STYLES: Record<BubbleMood, { label: string; badge: string; border: string }> = {
   encouraging: {
@@ -287,6 +288,23 @@ function MarketTestInlineCard({ report }: { report: MarketTestReport }) {
     return personas.filter((p) => p.wouldBuy === filter);
   }, [personas, filter]);
 
+  const classBreakdown = useMemo(() => {
+    const order = ['Low', 'Modest', 'Middle', 'Upper-middle', 'High'];
+    const buckets = new Map<string, { total: number; yes: number }>();
+    for (const p of personas) {
+      const cls = p.income || 'Middle';
+      const entry = buckets.get(cls) ?? { total: 0, yes: 0 };
+      entry.total += 1;
+      if (p.wouldBuy === 'yes') entry.yes += 1;
+      buckets.set(cls, entry);
+    }
+    return [...buckets.entries()].sort((a, b) => {
+      const ia = order.indexOf(a[0]);
+      const ib = order.indexOf(b[0]);
+      return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+    });
+  }, [personas]);
+
   return (
     <div className="rounded-2xl border border-sky-500/25 bg-[#0b0d12] p-4 space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -353,6 +371,34 @@ function MarketTestInlineCard({ report }: { report: MarketTestReport }) {
           </div>
         </div>
       </div>
+
+      {/* Class Breakdown */}
+      {classBreakdown.length > 0 && (
+        <div className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-3">
+          <p className="text-[11px] font-semibold tracking-wide text-zinc-400 uppercase">
+            Buy rate by customer class
+          </p>
+          <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-5">
+            {classBreakdown.map(([cls, data]) => {
+              const rate = Math.round((data.yes / Math.max(1, data.total)) * 100);
+              return (
+                <div
+                  key={cls}
+                  className="rounded-lg border border-white/[0.07] bg-white/[0.025] px-2.5 py-1.5"
+                >
+                  <p className="truncate text-[11px] font-medium text-zinc-300">{cls}</p>
+                  <p className="mt-0.5 text-sm font-bold text-white tabular-nums">
+                    {rate}%{' '}
+                    <span className="text-[10px] font-normal text-zinc-400">
+                      ({data.yes}/{data.total})
+                    </span>
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Feedback & Reasons Not to Buy */}
       <div className="grid gap-3 sm:grid-cols-2">
@@ -447,12 +493,24 @@ function MarketTestInlineCard({ report }: { report: MarketTestReport }) {
                   className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-2.5 text-xs"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="font-semibold text-white">
-                      {p.name}{' '}
-                      <span className="font-normal text-zinc-400">
-                        · {p.age} · {p.role} · {p.location}
-                      </span>
-                    </p>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <p className="font-semibold text-white">
+                        {p.name}{' '}
+                        <span className="font-normal text-zinc-400">
+                          · {p.age} · {p.role} · {p.location}
+                        </span>
+                      </p>
+                      {p.income && (
+                        <span
+                          className={cx(
+                            'inline-flex items-center rounded-md border px-1.5 py-0.5 text-[10px] font-medium',
+                            getClassBadgeClass(p.income),
+                          )}
+                        >
+                          {p.income} class
+                        </span>
+                      )}
+                    </div>
                     <Badge
                       tone={
                         p.wouldBuy === 'yes'

@@ -2,6 +2,7 @@ import { useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'rea
 import { Link, useNavigate } from 'react-router-dom';
 import { BarChart3, Crown, Search, Upload, Users } from 'lucide-react';
 import { DoveCardList } from '../components/DoveCards';
+import { getClassBadgeClass, MarketSimulationStage } from '../components/MarketSimulationStage';
 import { Alert, Button, ErrorAlert, PageHeader, cx } from '../components/ui';
 import { useAuth, useUser } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
@@ -45,6 +46,7 @@ export default function CustomerTestPage() {
   const [pitch, setPitch] = useState('');
   const [catalog, setCatalog] = useState('');
   const [busy, setBusy] = useState(false);
+  const [pendingResult, setPendingResult] = useState<CustomerTestResponse | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [result, setResult] = useState<CustomerTestResponse | null>(null);
 
@@ -68,19 +70,26 @@ export default function CustomerTestPage() {
     event.preventDefault();
     if (pitch.trim().length < 10 || busy) return;
     setBusy(true);
+    setPendingResult(null);
     setError(null);
     try {
       const data = await api.customerTest(pitch.trim(), catalog);
-      setResult(data);
-      setFilter('all');
-      setQuery('');
-      setShowAll(false);
-      if (voice.autoSpeak) voice.speakReply('customer-test-result', data);
+      setPendingResult(data);
     } catch (caught) {
       setError(caught as ApiError);
-    } finally {
       setBusy(false);
     }
+  };
+
+  const commitPendingResult = () => {
+    if (!pendingResult) return;
+    setResult(pendingResult);
+    setFilter('all');
+    setQuery('');
+    setShowAll(false);
+    if (voice.autoSpeak) voice.speakReply('customer-test-result', pendingResult);
+    setPendingResult(null);
+    setBusy(false);
   };
 
   const filteredPersonas = useMemo(() => {
@@ -211,9 +220,11 @@ export default function CustomerTestPage() {
       <ErrorAlert error={error} />
 
       {busy && (
-        <div className="card p-6 text-center text-sm text-zinc-400" role="status">
-          Testing your pitch across 100 diverse customer personas… this takes a few seconds.
-        </div>
+        <MarketSimulationStage
+          pitch={pitch}
+          backendReady={Boolean(pendingResult)}
+          onAnimationComplete={commitPendingResult}
+        />
       )}
 
       {result && !busy && (
@@ -320,11 +331,21 @@ export default function CustomerTestPage() {
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <p className="text-sm font-semibold text-white">
-                        {persona.name}, {persona.age} · {persona.role}
-                      </p>
-                      <p className="text-xs text-zinc-400">
-                        {persona.location} · {persona.income} income
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="text-sm font-semibold text-white">
+                          {persona.name}, {persona.age} · {persona.role}
+                        </p>
+                        <span
+                          className={cx(
+                            'inline-flex items-center rounded-md border px-1.5 py-0.5 text-[10px] font-medium',
+                            getClassBadgeClass(persona.income),
+                          )}
+                        >
+                          {persona.income} class
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-xs text-zinc-400">
+                        {persona.location}
                       </p>
                     </div>
                     <div className="flex items-center gap-2">

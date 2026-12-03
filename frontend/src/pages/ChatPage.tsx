@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { DoveCardList } from '../components/DoveCards';
 import { DoveMark } from '../components/Layout';
+import { MarketSimulationStage } from '../components/MarketSimulationStage';
 import { Alert, Badge, Button, ErrorAlert, PageHeader, cx } from '../components/ui';
 import { useUser } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
@@ -101,6 +102,33 @@ const STARTERS: Array<{ label: string; message: string; intent: ChatIntent }> = 
   },
 ];
 
+function isMarketPitchTurn(
+  message: string,
+  entries: ConversationEntry[],
+  hasAttachment: boolean,
+): boolean {
+  if (hasAttachment) return true;
+  const lastEntry = entries[entries.length - 1];
+  if (lastEntry?.role === 'assistant') {
+    const prevText = lastEntry.response.cards
+      .map((c) => `${c.title} ${c.body}`)
+      .join(' ')
+      .toLowerCase();
+    if (
+      /what product|want to sell|would you like to sell|100 artificial|100 ai customer|simulate 100|pitch your/.test(
+        prevText,
+      )
+    ) {
+      return true;
+    }
+  }
+  const lower = message.toLowerCase();
+  if (/\b(100\s*(ai\s*)?customers?|market\s*(test|simulation)|would people buy|test my product|sell(ing)?\s+(a|an|my)|pitch)\b/.test(lower)) {
+    return true;
+  }
+  return false;
+}
+
 export default function ChatPage() {
   const user = useUser();
   const { invalidate } = useData();
@@ -116,6 +144,11 @@ export default function ChatPage() {
   const [input, setInput] = useState('');
   const [attachedFile, setAttachedFile] = useState<{ name: string; preview: string } | null>(null);
   const [sending, setSending] = useState(false);
+  const [simulatingPitch, setSimulatingPitch] = useState<string | null>(null);
+  const [pendingMarketResult, setPendingMarketResult] = useState<{
+    pendingEntries: ConversationEntry[];
+    result: ChatResponse;
+  } | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [listening, setListening] = useState(false);
   const [autoSendVoice, setAutoSendVoiceState] = useState<boolean>(() => readAutoSendVoice());
@@ -173,31 +206,56 @@ export default function ChatPage() {
       setListening(false);
     }
 
+    const shouldSimulateVisual = isMarketPitchTurn(message, entries, Boolean(attachedFile));
     const pendingEntries: ConversationEntry[] = [...entries, { role: 'user', content: message }];
     setEntries(pendingEntries);
     setInput('');
     setAttachedFile(null);
     setSending(true);
+    setSimulatingPitch(shouldSimulateVisual ? trimmed || message : null);
+    setPendingMarketResult(null);
     setError(null);
 
     try {
       const result = await api.chat(message, history.slice(-MAX_HISTORY), intent);
-      const replyIndex = pendingEntries.length;
-      setEntries([...pendingEntries, { role: 'assistant', response: result }]);
-      setHistory(result.history);
-      if (result.actions.length > 0) invalidate();
-      if (voice.autoSpeak) {
-        voice.speakReply(`chat-${replyIndex}`, result);
+      if (result.marketTest && shouldSimulateVisual) {
+        setPendingMarketResult({ pendingEntries, result });
+      } else {
+        const replyIndex = pendingEntries.length;
+        setEntries([...pendingEntries, { role: 'assistant', response: result }]);
+        setHistory(result.history);
+        if (result.actions.length > 0) invalidate();
+        if (voice.autoSpeak) {
+          voice.speakReply(`chat-${replyIndex}`, result);
+        }
+        setSimulatingPitch(null);
+        setSending(false);
       }
     } catch (caught) {
       setEntries(entries);
       setInput(trimmed);
       setError(caught as ApiError);
-    } finally {
+      setSimulatingPitch(null);
+      setPendingMarketResult(null);
       setSending(false);
     }
   };
   sendLatestRef.current = send;
+
+  const commitPendingMarketResult = () => {
+    if (!pendingMarketResult) return;
+    const { pendingEntries, result } = pendingMarketResult;
+    const replyIndex = pendingEntries.length;
+    setEntries([...pendingEntries, { role: 'assistant', response: result }]);
+    setHistory(result.history);
+    if (result.actions.length > 0) invalidate();
+    if (voice.autoSpeak) {
+      voice.speakReply(`chat-${replyIndex}`, result);
+    }
+    setPendingMarketResult(null);
+    setSimulatingPitch(null);
+    setSending(false);
+  };
 
   const startVoiceInput = () => {
     const Ctor = getSpeechRecognitionCtor();
@@ -328,6 +386,9 @@ export default function ChatPage() {
     setEntries([]);
     setHistory([]);
     setAttachedFile(null);
+    setSimulatingPitch(null);
+    setPendingMarketResult(null);
+    setSending(false);
     setError(null);
   };
 
@@ -513,14 +574,21 @@ export default function ChatPage() {
           );
         })}
 
-        {sending && (
-          <div className="flex items-center gap-2 text-sm text-zinc-400" role="status">
-            <span className="flex h-7 w-7 items-center justify-center rounded-full border border-white/15 bg-black text-white">
-              <DoveMark className="h-4 w-4" />
-            </span>
-            Dove is thinking…
-          </div>
-        )}
+        {sending &&
+          (simulatingPitch ? (
+            <MarketSimulationStage
+              pitch={simulatingPitch}
+              backendReady={Boolean(pendingMarketResult)}
+              onAnimationComplete={commitPendingMarketResult}
+            />
+          ) : (
+            <div className="flex items-center gap-2 text-sm text-zinc-400" role="status">
+              <span className="flex h-7 w-7 items-center justify-center rounded-full border border-white/15 bg-black text-white">
+                <DoveMark className="h-4 w-4" />
+              </span>
+              Dove is thinking…
+            </div>
+          ))}
 
         <div ref={endRef} />
       </div>
