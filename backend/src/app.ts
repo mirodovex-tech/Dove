@@ -111,7 +111,7 @@ export function createApp({
     '*',
     cors({
       origin: config.corsOrigins,
-      allowHeaders: ['Authorization', 'Content-Type'],
+      allowHeaders: ['Authorization', 'Content-Type', 'X-Access-Token'],
       allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
       exposeHeaders: ['X-Request-Id'],
       maxAge: 86_400,

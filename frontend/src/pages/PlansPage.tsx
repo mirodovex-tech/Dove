@@ -16,13 +16,18 @@ const TIER_ICONS = {
 } as const;
 
 export default function PlansPage() {
-  const { updateUser } = useAuth();
+  const { user, updateUser } = useAuth();
   const { version, invalidate } = useData();
   const toast = useToast();
   const sub = useAsync((signal) => api.subscription(signal), [version]);
+  const publicPlans = useAsync((signal) => api.subscriptionPlans(signal), []);
 
   const [switching, setSwitching] = useState<SubscriptionTierId | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
+
+  const plans = sub.data?.plans ?? publicPlans.data?.plans ?? [];
+  const currentTier = sub.data?.currentTier ?? user?.subscriptionTier ?? 'free';
+  const currentPlan = sub.data?.plan ?? plans.find((p) => p.id === currentTier) ?? null;
 
   const selectPlan = async (tier: SubscriptionTierId) => {
     if (switching) return;
@@ -49,7 +54,7 @@ export default function PlansPage() {
 
       <ErrorAlert error={error} />
 
-      {sub.error && (
+      {sub.error && !plans.length && (
         <Alert tone="error" title="Could not load subscription details">
           <p>{sub.error.message}</p>
           <Button size="sm" variant="secondary" className="mt-2" onClick={sub.refresh}>
@@ -58,7 +63,7 @@ export default function PlansPage() {
         </Alert>
       )}
 
-      {sub.loading && !sub.data ? (
+      {sub.loading && !plans.length ? (
         <div className="space-y-4">
           <Skeleton className="h-24" />
           <div className="grid gap-4 md:grid-cols-3">
@@ -67,39 +72,57 @@ export default function PlansPage() {
             <Skeleton className="h-72" />
           </div>
         </div>
-      ) : sub.data ? (
+      ) : plans.length > 0 ? (
         <>
           <section className="card grid gap-4 p-4 sm:grid-cols-3 sm:p-5">
             <div>
               <p className="text-xs font-medium text-stone-500 uppercase">Current tier</p>
               <p className="mt-1 flex items-center gap-2 text-lg font-semibold text-stone-900">
                 <Crown className="h-4 w-4 text-amber-500" aria-hidden />
-                {sub.data.plan.name} · {sub.data.plan.priceLabel}
+                {currentPlan ? `${currentPlan.name} · ${currentPlan.priceLabel}` : currentTier}
               </p>
             </div>
             <div>
               <p className="text-xs font-medium text-stone-500 uppercase">Active habits</p>
               <p className="mt-1 text-lg font-semibold text-stone-900">
-                {sub.data.usage.activeHabits}
-                {sub.data.usage.maxActiveHabits !== null
-                  ? ` / ${sub.data.usage.maxActiveHabits}`
-                  : ' (Unlimited)'}
+                {sub.data ? (
+                  <>
+                    {sub.data.usage.activeHabits}
+                    {sub.data.usage.maxActiveHabits !== null
+                      ? ` / ${sub.data.usage.maxActiveHabits}`
+                      : ' (Unlimited)'}
+                  </>
+                ) : currentPlan?.limits.maxActiveHabits !== null &&
+                  currentPlan?.limits.maxActiveHabits !== undefined ? (
+                  `Up to ${currentPlan.limits.maxActiveHabits}`
+                ) : (
+                  'Unlimited'
+                )}
               </p>
             </div>
             <div>
               <p className="text-xs font-medium text-stone-500 uppercase">Daily Dove AI allowance</p>
               <p className="mt-1 text-lg font-semibold text-stone-900">
-                {sub.data.usage.aiDailyLimit} chats / day
-                {sub.data.usage.customerTestDailyLimit > 0
-                  ? ` · ${sub.data.usage.customerTestDailyLimit} tests / day`
-                  : ''}
+                {sub.data
+                  ? `${sub.data.usage.aiDailyLimit} chats / day${
+                      sub.data.usage.customerTestDailyLimit > 0
+                        ? ` · ${sub.data.usage.customerTestDailyLimit} tests / day`
+                        : ''
+                    }`
+                  : currentPlan
+                    ? `${currentPlan.limits.aiDailyLimit} chats / day${
+                        currentPlan.limits.customerTestDailyLimit > 0
+                          ? ` · ${currentPlan.limits.customerTestDailyLimit} tests / day`
+                          : ''
+                      }`
+                    : '—'}
               </p>
             </div>
           </section>
 
           <section className="grid gap-4 md:grid-cols-3">
-            {sub.data.plans.map((plan) => {
-              const isCurrent = plan.id === sub.data!.currentTier;
+            {plans.map((plan) => {
+              const isCurrent = plan.id === currentTier;
               const isPopular = plan.id === 'plus';
               const Icon = TIER_ICONS[plan.id];
 

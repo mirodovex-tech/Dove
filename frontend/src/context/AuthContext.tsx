@@ -64,6 +64,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(async (email: string, password: string) => {
     const result = await api.login({ email, password });
+    resetAiStatus();
     setSession(result);
     setUser(result.user);
     setStatus('authenticated');
@@ -72,6 +73,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const register = useCallback(
     async (input: { email: string; password: string; name: string }) => {
       const result = await api.register({ ...input, timezone: browserTimezone() });
+      resetAiStatus();
       setSession(result);
       setUser(result.user);
       setStatus('authenticated');

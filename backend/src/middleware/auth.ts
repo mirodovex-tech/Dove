@@ -1,4 +1,5 @@
 import { eq } from 'drizzle-orm';
+import { getCookie } from 'hono/cookie';
 import { createMiddleware } from 'hono/factory';
 import type { AppDatabase } from '../db/client.js';
 import { users } from '../db/schema.js';
@@ -7,14 +8,20 @@ import { normalizeTier } from '../lib/subscriptions.js';
 import { verifyAccessToken } from '../lib/tokens.js';
 import type { AppBindings } from '../types.js';
 
+export const ACCESS_TOKEN_COOKIE = 'dove_access_token';
+
 /**
- * Requires a valid `Authorization: Bearer <access token>` header and puts the
- * current user on the context as `c.get('user')`.
+ * Requires a valid access token (`Authorization: Bearer <token>`,
+ * `X-Access-Token`, or `dove_access_token` cookie) and puts the current user
+ * on the context as `c.get('user')`.
  */
 export function createRequireAuth(db: AppDatabase) {
   return createMiddleware<AppBindings>(async (c, next) => {
     const header = c.req.header('Authorization');
-    const token = header?.toLowerCase().startsWith('bearer ') ? header.slice(7).trim() : '';
+    const bearer = header?.toLowerCase().startsWith('bearer ') ? header.slice(7).trim() : '';
+    const customHeader = c.req.header('X-Access-Token')?.trim() ?? '';
+    const cookieToken = getCookie(c, ACCESS_TOKEN_COOKIE)?.trim() ?? '';
+    const token = bearer || customHeader || cookieToken;
     if (!token) {
       throw unauthorized('Missing bearer token');
     }

@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
+import { deleteCookie, setCookie } from 'hono/cookie';
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
 import type { AppDatabase } from '../db/client.js';
 import { users, type UserRow } from '../db/schema.js';
 import { badRequest, conflict, unauthorized } from '../lib/errors.js';
 import { DUMMY_PASSWORD_HASH, hashPassword, verifyPassword } from '../lib/password.js';
 import { normalizeTier } from '../lib/subscriptions.js';
-import { createRequireAuth } from '../middleware/auth.js';
+import { ACCESS_TOKEN_COOKIE, createRequireAuth } from '../middleware/auth.js';
 import { commonErrors, errorResponse, jsonContent } from '../openapi.js';
 import {
   authResponseSchema,
@@ -181,6 +182,12 @@ export function createAuthRoutes(db: AppDatabase) {
     db.insert(users).values(user).run();
 
     const tokens = await createSession(db, user.id, c.req.header('user-agent'));
+    setCookie(c, ACCESS_TOKEN_COOKIE, tokens.accessToken, {
+      path: '/',
+      httpOnly: true,
+      sameSite: 'Lax',
+      maxAge: 60 * 60 * 24,
+    });
     return c.json({ user: toPublicUser(user), ...tokens }, 201);
   });
 
@@ -196,6 +203,12 @@ export function createAuthRoutes(db: AppDatabase) {
     }
 
     const tokens = await createSession(db, user.id, c.req.header('user-agent'));
+    setCookie(c, ACCESS_TOKEN_COOKIE, tokens.accessToken, {
+      path: '/',
+      httpOnly: true,
+      sameSite: 'Lax',
+      maxAge: 60 * 60 * 24,
+    });
     return c.json({ user: toPublicUser(user), ...tokens }, 200);
   });
 
@@ -217,7 +230,14 @@ export function createAuthRoutes(db: AppDatabase) {
       throw unauthorized('Refresh token has expired', 'INVALID_REFRESH_TOKEN');
     }
 
-    return c.json(await rotateSession(db, session, c.req.header('user-agent')), 200);
+    const tokens = await rotateSession(db, session, c.req.header('user-agent'));
+    setCookie(c, ACCESS_TOKEN_COOKIE, tokens.accessToken, {
+      path: '/',
+      httpOnly: true,
+      sameSite: 'Lax',
+      maxAge: 60 * 60 * 24,
+    });
+    return c.json(tokens, 200);
   });
 
   app.openapi(logoutRoute, (c) => {
@@ -226,6 +246,7 @@ export function createAuthRoutes(db: AppDatabase) {
     if (session && !session.revokedAt) {
       revokeSession(db, session.id);
     }
+    deleteCookie(c, ACCESS_TOKEN_COOKIE, { path: '/' });
     return c.body(null, 204);
   });
 

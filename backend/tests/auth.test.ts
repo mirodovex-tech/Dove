@@ -269,4 +269,22 @@ describe('auth', () => {
       expect(result.body.error.code).toBe('INVALID_CREDENTIALS');
     });
   });
+
+  describe('proxy-safe token fallbacks', () => {
+    it('authenticates via X-Access-Token or dove_access_token cookie when Authorization is stripped', async () => {
+      const session = await registerTestUser(app, { email: 'proxy@example.com' });
+
+      const viaHeader = await request(app, '/api/v1/auth/me', {
+        headers: { 'X-Access-Token': session.token },
+      });
+      expect(viaHeader.status).toBe(200);
+      expect(viaHeader.body.user.email).toBe('proxy@example.com');
+
+      const viaCookie = await request(app, '/api/v1/auth/me', {
+        headers: { Cookie: `dove_access_token=${session.token}` },
+      });
+      expect(viaCookie.status).toBe(200);
+      expect(viaCookie.body.user.email).toBe('proxy@example.com');
+    });
+  });
 });

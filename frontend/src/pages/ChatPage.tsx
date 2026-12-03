@@ -184,10 +184,20 @@ export default function ChatPage() {
         }
       />
 
-      {!ai.loading && !aiReady && (
-        <Alert tone="info" title="AI is not set up on the server yet">
-          Dove needs an API key in the backend settings.
+      {ai.error ? (
+        <Alert tone="error" title="Could not check AI status">
+          <p>{ai.error.message}</p>
+          <Button size="sm" variant="secondary" className="mt-2" onClick={ai.refresh}>
+            Try again
+          </Button>
         </Alert>
+      ) : (
+        !ai.loading &&
+        !aiReady && (
+          <Alert tone="info" title="AI is not set up on the server yet">
+            Dove needs an API key in the backend settings.
+          </Alert>
+        )
       )}
 
       <div className="mb-4 space-y-5">

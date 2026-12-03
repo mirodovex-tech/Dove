@@ -249,9 +249,11 @@ export default function SettingsPage() {
           <p className="text-sm text-stone-500">
             {ai.loading
               ? 'Checking…'
-              : ai.data?.configured
-                ? `On, using ${ai.data.model}`
-                : 'Not set up on the server yet'}
+              : ai.error
+                ? `Could not check AI status (${ai.error.message})`
+                : ai.data?.configured
+                  ? `On, using ${ai.data.model}`
+                  : 'Not set up on the server yet'}
           </p>
         </div>
       </section>

@@ -67,8 +67,8 @@ export function resetAiStatus(): void {
   aiStatusRequest = null;
 }
 
-export function useAiStatus(): AsyncState<AiStatus> {
-  return useAsync<AiStatus>(() => {
+export function useAiStatus(): AsyncState<AiStatus> & { refresh: () => void } {
+  const result = useAsync<AiStatus>(() => {
     // The request is shared, so it is not given a signal: one page leaving
     // must not cancel it for the next page.
     if (!aiStatusRequest) {
@@ -79,4 +79,11 @@ export function useAiStatus(): AsyncState<AiStatus> {
     }
     return aiStatusRequest;
   }, []);
+
+  const refresh = useCallback(() => {
+    resetAiStatus();
+    result.refresh();
+  }, [result.refresh]);
+
+  return { data: result.data, error: result.error, loading: result.loading, refresh };
 }

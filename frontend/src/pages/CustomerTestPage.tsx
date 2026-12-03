@@ -121,10 +121,20 @@ export default function CustomerTestPage() {
         </Alert>
       )}
 
-      {!ai.loading && !aiReady && (
-        <Alert tone="info" title="AI is not set up on the server yet">
-          The customer simulation needs an API key in the backend settings.
+      {ai.error ? (
+        <Alert tone="error" title="Could not check AI status">
+          <p>{ai.error.message}</p>
+          <Button size="sm" variant="secondary" className="mt-2" onClick={ai.refresh}>
+            Try again
+          </Button>
         </Alert>
+      ) : (
+        !ai.loading &&
+        !aiReady && (
+          <Alert tone="info" title="AI is not set up on the server yet">
+            The customer simulation needs an API key in the backend settings.
+          </Alert>
+        )
       )}
 
       <form onSubmit={(e) => void runTest(e)} className="card space-y-4 p-4 sm:p-5">

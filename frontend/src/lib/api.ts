@@ -147,9 +147,15 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   const send = () =>
     fetch(`${BASE}${path}`, {
       method,
+      credentials: 'same-origin',
       headers: {
         ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-        ...(auth && accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+        ...(auth && accessToken
+          ? {
+              Authorization: `Bearer ${accessToken}`,
+              'X-Access-Token': accessToken,
+            }
+          : {}),
       },
       body: body !== undefined ? JSON.stringify(body) : undefined,
       signal,
