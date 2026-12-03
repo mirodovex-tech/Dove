@@ -1,0 +1,266 @@
+import { randomUUID } from 'node:crypto';
+import { eq } from 'drizzle-orm';
+import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
+import type { AppDatabase } from '../db/client.js';
+import { users, type UserRow } from '../db/schema.js';
+import { badRequest, conflict, unauthorized } from '../lib/errors.js';
+import { DUMMY_PASSWORD_HASH, hashPassword, verifyPassword } from '../lib/password.js';
+import { createRequireAuth } from '../middleware/auth.js';
+import { commonErrors, errorResponse, jsonContent } from '../openapi.js';
+import {
+  authResponseSchema,
+  changePasswordSchema,
+  loginSchema,
+  refreshSchema,
+  registerSchema,
+  tokenResponseSchema,
+  updateProfileSchema,
+  userSchema,
+} from '../schemas/auth.js';
+import {
+  createSession,
+  findSession,
+  revokeAllSessions,
+  revokeSession,
+  rotateSession,
+} from '../services/sessions.js';
+import type { AppBindings } from '../types.js';
+
+const TAGS = ['Auth'];
+
+const userResponse = (description: string) => ({
+  description,
+  ...jsonContent(z.object({ user: userSchema })),
+});
+
+const registerRoute = createRoute({
+  method: 'post',
+  path: '/register',
+  tags: TAGS,
+  summary: 'Create an account',
+  description: 'Creates an account and returns a signed-in session.',
+  request: { body: { required: true, ...jsonContent(registerSchema) } },
+  responses: {
+    201: { description: 'Account created', ...jsonContent(authResponseSchema) },
+    400: commonErrors[400],
+    409: errorResponse('The email is already registered'),
+  },
+});
+
+const loginRoute = createRoute({
+  method: 'post',
+  path: '/login',
+  tags: TAGS,
+  summary: 'Sign in',
+  request: { body: { required: true, ...jsonContent(loginSchema) } },
+  responses: {
+    200: { description: 'Signed in', ...jsonContent(authResponseSchema) },
+    400: commonErrors[400],
+    401: errorResponse('Wrong email or password'),
+  },
+});
+
+const refreshRoute = createRoute({
+  method: 'post',
+  path: '/refresh',
+  tags: TAGS,
+  summary: 'Get a new access token',
+  description:
+    'Exchanges a refresh token for a new token pair. The old refresh token is revoked, so each token can be used only once.',
+  request: { body: { required: true, ...jsonContent(refreshSchema) } },
+  responses: {
+    200: { description: 'New token pair', ...jsonContent(tokenResponseSchema) },
+    400: commonErrors[400],
+    401: errorResponse('The refresh token is unknown, revoked or expired'),
+  },
+});
+
+const logoutRoute = createRoute({
+  method: 'post',
+  path: '/logout',
+  tags: TAGS,
+  summary: 'Sign out',
+  description: 'Revokes the session behind a refresh token. Succeeds even if the token is already gone.',
+  request: { body: { required: true, ...jsonContent(refreshSchema) } },
+  responses: {
+    204: { description: 'Signed out' },
+    400: commonErrors[400],
+  },
+});
+
+const meRoute = createRoute({
+  method: 'get',
+  path: '/me',
+  tags: TAGS,
+  summary: 'Get the current user',
+  security: [{ bearerAuth: [] }],
+  responses: {
+    200: userResponse('The signed-in user'),
+    401: commonErrors[401],
+  },
+});
+
+const updateMeRoute = createRoute({
+  method: 'patch',
+  path: '/me',
+  tags: TAGS,
+  summary: 'Update the current user',
+  security: [{ bearerAuth: [] }],
+  request: { body: { required: true, ...jsonContent(updateProfileSchema) } },
+  responses: {
+    200: userResponse('The updated user'),
+    ...commonErrors,
+  },
+});
+
+const changePasswordRoute = createRoute({
+  method: 'post',
+  path: '/change-password',
+  tags: TAGS,
+  summary: 'Change the password',
+  description:
+    'Changes the password and signs the account out on every device, including this one. Sign in again with the new password.',
+  security: [{ bearerAuth: [] }],
+  request: { body: { required: true, ...jsonContent(changePasswordSchema) } },
+  responses: {
+    204: { description: 'Password changed' },
+    ...commonErrors,
+  },
+});
+
+function toPublicUser(user: UserRow) {
+  return {
+    id: user.id,
+    email: user.email,
+    name: user.name,
+    timezone: user.timezone,
+    weekStartsOn: user.weekStartsOn,
+    createdAt: user.createdAt,
+  };
+}
+
+export function createAuthRoutes(db: AppDatabase) {
+  const app = new OpenAPIHono<AppBindings>();
+  const requireAuth = createRequireAuth(db);
+
+  app.openapi(registerRoute, async (c) => {
+    const body = c.req.valid('json');
+
+    const existing = db
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.email, body.email))
+      .get();
+    if (existing) {
+      throw conflict('An account with this email already exists', 'EMAIL_TAKEN');
+    }
+
+    const now = new Date().toISOString();
+    const user: UserRow = {
+      id: randomUUID(),
+      email: body.email,
+      passwordHash: await hashPassword(body.password),
+      name: body.name,
+      timezone: body.timezone ?? 'UTC',
+      weekStartsOn: 1,
+      createdAt: now,
+      updatedAt: now,
+    };
+    db.insert(users).values(user).run();
+
+    const tokens = await createSession(db, user.id, c.req.header('user-agent'));
+    return c.json({ user: toPublicUser(user), ...tokens }, 201);
+  });
+
+  app.openapi(loginRoute, async (c) => {
+    const { email, password } = c.req.valid('json');
+    const user = db.select().from(users).where(eq(users.email, email)).get();
+
+    // Hash even when there is no account, so an unknown email and a wrong
+    // password take the same amount of time.
+    const matches = await verifyPassword(password, user?.passwordHash ?? DUMMY_PASSWORD_HASH);
+    if (!user || !user.passwordHash || !matches) {
+      throw unauthorized('Invalid email or password', 'INVALID_CREDENTIALS');
+    }
+
+    const tokens = await createSession(db, user.id, c.req.header('user-agent'));
+    return c.json({ user: toPublicUser(user), ...tokens }, 200);
+  });
+
+  app.openapi(refreshRoute, async (c) => {
+    const { refreshToken } = c.req.valid('json');
+    const session = findSession(db, refreshToken);
+    if (!session) {
+      throw unauthorized('Invalid refresh token', 'INVALID_REFRESH_TOKEN');
+    }
+
+    if (session.revokedAt) {
+      // A rotated token being used again suggests it was stolen, so every
+      // session for this user is ended.
+      revokeAllSessions(db, session.userId);
+      throw unauthorized('Refresh token has been revoked', 'INVALID_REFRESH_TOKEN');
+    }
+
+    if (session.expiresAt <= new Date().toISOString()) {
+      throw unauthorized('Refresh token has expired', 'INVALID_REFRESH_TOKEN');
+    }
+
+    return c.json(await rotateSession(db, session, c.req.header('user-agent')), 200);
+  });
+
+  app.openapi(logoutRoute, (c) => {
+    const { refreshToken } = c.req.valid('json');
+    const session = findSession(db, refreshToken);
+    if (session && !session.revokedAt) {
+      revokeSession(db, session.id);
+    }
+    return c.body(null, 204);
+  });
+
+  app.use('/me', requireAuth);
+  app.use('/change-password', requireAuth);
+
+  app.openapi(meRoute, (c) => c.json({ user: c.get('user') }, 200));
+
+  app.openapi(updateMeRoute, (c) => {
+    const user = c.get('user');
+    const body = c.req.valid('json');
+
+    const updated = db
+      .update(users)
+      .set({
+        ...(body.name !== undefined ? { name: body.name } : {}),
+        ...(body.timezone !== undefined ? { timezone: body.timezone } : {}),
+        ...(body.weekStartsOn !== undefined ? { weekStartsOn: body.weekStartsOn } : {}),
+        updatedAt: new Date().toISOString(),
+      })
+      .where(eq(users.id, user.id))
+      .returning()
+      .get();
+
+    return c.json({ user: toPublicUser(updated) }, 200);
+  });
+
+  app.openapi(changePasswordRoute, async (c) => {
+    const user = c.get('user');
+    const { currentPassword, newPassword } = c.req.valid('json');
+
+    const row = db.select().from(users).where(eq(users.id, user.id)).get();
+    if (!row?.passwordHash) {
+      throw badRequest('This account has no password set', 'NO_PASSWORD_SET');
+    }
+    if (!(await verifyPassword(currentPassword, row.passwordHash))) {
+      throw unauthorized('Current password is incorrect', 'INVALID_CREDENTIALS');
+    }
+
+    db.update(users)
+      .set({ passwordHash: await hashPassword(newPassword), updatedAt: new Date().toISOString() })
+      .where(eq(users.id, user.id))
+      .run();
+
+    revokeAllSessions(db, user.id);
+    return c.body(null, 204);
+  });
+
+  return app;
+}

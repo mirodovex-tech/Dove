@@ -1,0 +1,82 @@
+import { createApp } from '../src/app.js';
+import { createDatabase, type AppDatabase } from '../src/db/client.js';
+import { runMigrations } from '../src/db/migrate.js';
+
+export type TestApp = ReturnType<typeof createApp>;
+
+/** A fresh API backed by an isolated in-memory database. */
+export function createTestApp(): { app: TestApp; db: AppDatabase } {
+  const db = createDatabase(':memory:');
+  runMigrations(db);
+  return { app: createApp({ db }), db };
+}
+
+type RequestOptions = {
+  method?: string;
+  body?: unknown;
+  token?: string;
+  headers?: Record<string, string>;
+};
+
+/** Calls the API the way a client would and parses the JSON response. */
+export async function request(app: TestApp, path: string, options: RequestOptions = {}) {
+  const headers: Record<string, string> = { ...options.headers };
+  if (options.body !== undefined) headers['Content-Type'] = 'application/json';
+  if (options.token) headers.Authorization = `Bearer ${options.token}`;
+
+  const response = await app.request(path, {
+    method: options.method ?? 'GET',
+    headers,
+    body: options.body === undefined ? undefined : JSON.stringify(options.body),
+  });
+
+  const text = await response.text();
+  return {
+    status: response.status,
+    body: text ? JSON.parse(text) : null,
+    headers: response.headers,
+  };
+}
+
+export type TestSession = {
+  token: string;
+  refreshToken: string;
+  user: { id: string; email: string; name: string };
+};
+
+/** Registers a user and returns their tokens. Each call needs a distinct email. */
+export async function registerTestUser(
+  app: TestApp,
+  overrides: Record<string, unknown> = {},
+): Promise<TestSession> {
+  const result = await request(app, '/api/v1/auth/register', {
+    method: 'POST',
+    body: {
+      email: 'alice@example.com',
+      password: 'Password123!',
+      name: 'Alice',
+      ...overrides,
+    },
+  });
+  if (result.status !== 201) {
+    throw new Error(`Test registration failed: ${JSON.stringify(result.body)}`);
+  }
+  return { token: result.body.accessToken, refreshToken: result.body.refreshToken, user: result.body.user };
+}
+
+/** Creates a habit and returns it. */
+export async function createTestHabit(
+  app: TestApp,
+  token: string,
+  body: Record<string, unknown> = {},
+) {
+  const result = await request(app, '/api/v1/habits', {
+    method: 'POST',
+    token,
+    body: { name: 'Read', schedule: { type: 'daily' }, ...body },
+  });
+  if (result.status !== 201) {
+    throw new Error(`Test habit creation failed: ${JSON.stringify(result.body)}`);
+  }
+  return result.body;
+}

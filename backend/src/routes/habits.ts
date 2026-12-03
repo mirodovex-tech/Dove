@@ -1,0 +1,246 @@
+import { randomUUID } from 'node:crypto';
+import { and, asc, eq, isNull } from 'drizzle-orm';
+import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
+import type { AppDatabase } from '../db/client.js';
+import { habits, type HabitRow } from '../db/schema.js';
+import { todayInTimezone } from '../lib/dates.js';
+import { notFound } from '../lib/errors.js';
+import { createRequireAuth } from '../middleware/auth.js';
+import { commonErrors, jsonContent } from '../openapi.js';
+import { booleanQuerySchema } from '../schemas/common.js';
+import {
+  createHabitSchema,
+  habitIdParamSchema,
+  habitWithStatsSchema,
+  updateHabitSchema,
+} from '../schemas/habits.js';
+import {
+  buildStats,
+  getCheckinDates,
+  getCheckinDatesByHabit,
+  getOwnedHabit,
+  toHabitResponse,
+  toScheduleColumns,
+} from '../services/habits.js';
+import type { AppBindings } from '../types.js';
+
+const TAGS = ['Habits'];
+
+const listHabitsRoute = createRoute({
+  method: 'get',
+  path: '/',
+  tags: TAGS,
+  summary: 'List habits',
+  description: 'Returns the signed-in user\'s habits, oldest first, each with streak stats.',
+  security: [{ bearerAuth: [] }],
+  request: {
+    query: z.object({
+      includeArchived: booleanQuerySchema
+        .optional()
+        .openapi({ description: 'Set to true to include archived habits.' }),
+    }),
+  },
+  responses: {
+    200: {
+      description: 'The habits',
+      ...jsonContent(z.object({ habits: z.array(habitWithStatsSchema) })),
+    },
+    ...commonErrors,
+  },
+});
+
+const createHabitRoute = createRoute({
+  method: 'post',
+  path: '/',
+  tags: TAGS,
+  summary: 'Create a habit',
+  security: [{ bearerAuth: [] }],
+  request: { body: { required: true, ...jsonContent(createHabitSchema) } },
+  responses: {
+    201: { description: 'Habit created', ...jsonContent(habitWithStatsSchema) },
+    ...commonErrors,
+  },
+});
+
+const getHabitRoute = createRoute({
+  method: 'get',
+  path: '/{habitId}',
+  tags: TAGS,
+  summary: 'Get a habit',
+  security: [{ bearerAuth: [] }],
+  request: {
+    params: habitIdParamSchema,
+    query: z.object({
+      days: z.coerce
+        .number()
+        .int()
+        .min(1)
+        .max(365)
+        .default(30)
+        .openapi({ description: 'Length of the completion-rate window, ending today.' }),
+    }),
+  },
+  responses: {
+    200: { description: 'The habit', ...jsonContent(habitWithStatsSchema) },
+    ...commonErrors,
+  },
+});
+
+const updateHabitRoute = createRoute({
+  method: 'patch',
+  path: '/{habitId}',
+  tags: TAGS,
+  summary: 'Update a habit',
+  description: 'Only the fields sent are changed. Set `archived` to true to archive or false to restore.',
+  security: [{ bearerAuth: [] }],
+  request: {
+    params: habitIdParamSchema,
+    body: { required: true, ...jsonContent(updateHabitSchema) },
+  },
+  responses: {
+    200: { description: 'The updated habit', ...jsonContent(habitWithStatsSchema) },
+    ...commonErrors,
+  },
+});
+
+const deleteHabitRoute = createRoute({
+  method: 'delete',
+  path: '/{habitId}',
+  tags: TAGS,
+  summary: 'Delete a habit',
+  description: 'Permanently deletes the habit and all of its check-ins. Archive instead to keep the history.',
+  security: [{ bearerAuth: [] }],
+  request: { params: habitIdParamSchema },
+  responses: {
+    204: { description: 'Habit deleted' },
+    ...commonErrors,
+  },
+});
+
+export function createHabitRoutes(db: AppDatabase) {
+  const app = new OpenAPIHono<AppBindings>();
+  app.use('*', createRequireAuth(db));
+
+  app.openapi(listHabitsRoute, (c) => {
+    const user = c.get('user');
+    const { includeArchived = false } = c.req.valid('query');
+    const today = todayInTimezone(user.timezone);
+
+    const rows = db
+      .select()
+      .from(habits)
+      .where(
+        and(eq(habits.userId, user.id), includeArchived ? undefined : isNull(habits.archivedAt)),
+      )
+      .orderBy(asc(habits.createdAt))
+      .all();
+
+    // One query for every habit's check-ins, rather than one per habit.
+    const datesByHabit = getCheckinDatesByHabit(db, user.id);
+
+    return c.json(
+      {
+        habits: rows.map((row) => ({
+          ...toHabitResponse(row),
+          stats: buildStats(row, datesByHabit.get(row.id) ?? [], today, user),
+        })),
+      },
+      200,
+    );
+  });
+
+  app.openapi(createHabitRoute, (c) => {
+    const user = c.get('user');
+    const body = c.req.valid('json');
+    const now = new Date().toISOString();
+
+    const row: HabitRow = {
+      id: randomUUID(),
+      userId: user.id,
+      name: body.name,
+      description: body.description ?? null,
+      color: body.color ?? null,
+      icon: body.icon ?? null,
+      ...toScheduleColumns(body.schedule),
+      reminderTime: body.reminderTime ?? null,
+      archivedAt: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    db.insert(habits).values(row).run();
+
+    return c.json(
+      { ...toHabitResponse(row), stats: buildStats(row, [], todayInTimezone(user.timezone), user) },
+      201,
+    );
+  });
+
+  app.openapi(getHabitRoute, (c) => {
+    const user = c.get('user');
+    const { habitId } = c.req.valid('param');
+    const { days } = c.req.valid('query');
+
+    const habit = getOwnedHabit(db, user.id, habitId);
+    const dates = getCheckinDates(db, user.id, habitId);
+
+    return c.json(
+      {
+        ...toHabitResponse(habit),
+        stats: buildStats(habit, dates, todayInTimezone(user.timezone), user, days),
+      },
+      200,
+    );
+  });
+
+  app.openapi(updateHabitRoute, (c) => {
+    const user = c.get('user');
+    const { habitId } = c.req.valid('param');
+    const body = c.req.valid('json');
+    const now = new Date().toISOString();
+
+    const habit = getOwnedHabit(db, user.id, habitId);
+
+    const updated = db
+      .update(habits)
+      .set({
+        ...(body.name !== undefined ? { name: body.name } : {}),
+        ...(body.description !== undefined ? { description: body.description } : {}),
+        ...(body.color !== undefined ? { color: body.color } : {}),
+        ...(body.icon !== undefined ? { icon: body.icon } : {}),
+        ...(body.schedule !== undefined ? toScheduleColumns(body.schedule) : {}),
+        ...(body.reminderTime !== undefined ? { reminderTime: body.reminderTime } : {}),
+        ...(body.archived !== undefined ? { archivedAt: body.archived ? now : null } : {}),
+        updatedAt: now,
+      })
+      .where(eq(habits.id, habit.id))
+      .returning()
+      .get();
+
+    const dates = getCheckinDates(db, user.id, habitId);
+
+    return c.json(
+      {
+        ...toHabitResponse(updated),
+        stats: buildStats(updated, dates, todayInTimezone(user.timezone), user),
+      },
+      200,
+    );
+  });
+
+  app.openapi(deleteHabitRoute, (c) => {
+    const user = c.get('user');
+    const { habitId } = c.req.valid('param');
+
+    const result = db
+      .delete(habits)
+      .where(and(eq(habits.id, habitId), eq(habits.userId, user.id)))
+      .run();
+    if (result.changes === 0) {
+      throw notFound('Habit not found', 'HABIT_NOT_FOUND');
+    }
+
+    return c.body(null, 204);
+  });
+
+  return app;
+}

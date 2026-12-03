@@ -1,0 +1,86 @@
+import 'dotenv/config';
+import { randomBytes } from 'node:crypto';
+import { z } from 'zod';
+
+const envSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+  HOST: z.string().min(1).default('0.0.0.0'),
+  DATABASE_PATH: z.string().min(1).default('./data/app.db'),
+  JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters').optional(),
+  ACCESS_TOKEN_TTL: z
+    .string()
+    .regex(/^\d+[smhd]$/, 'ACCESS_TOKEN_TTL must look like 30s, 15m, 2h or 7d')
+    .default('15m'),
+  REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(365).default(30),
+  CORS_ORIGINS: z.string().default('*'),
+});
+
+export type Config = {
+  nodeEnv: 'development' | 'test' | 'production';
+  isProduction: boolean;
+  port: number;
+  host: string;
+  databasePath: string;
+  jwtSecret: string;
+  accessTokenTtl: string;
+  refreshTokenTtlDays: number;
+  /** `'*'` or a list of allowed browser origins. */
+  corsOrigins: string | string[];
+};
+
+/**
+ * Reads and validates configuration from environment variables.
+ * Throws with a readable list of problems if anything is invalid, so a bad
+ * deployment fails immediately instead of at the first request.
+ */
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+  const result = envSchema.safeParse(env);
+  if (!result.success) {
+    const problems = result.error.issues.map(
+      (issue) => `  - ${issue.path.join('.') || 'environment'}: ${issue.message}`,
+    );
+    throw new Error(`Invalid environment configuration:\n${problems.join('\n')}`);
+  }
+
+  const data = result.data;
+
+  let jwtSecret = data.JWT_SECRET;
+  if (!jwtSecret) {
+    if (data.NODE_ENV === 'production') {
+      throw new Error(
+        'JWT_SECRET must be set in production (generate one with: openssl rand -hex 32)',
+      );
+    }
+    // Local development should work with zero setup. The downside is that
+    // restarting the server invalidates every access token already issued.
+    jwtSecret = randomBytes(48).toString('hex');
+    if (data.NODE_ENV !== 'test') {
+      console.warn(
+        '[config] JWT_SECRET is not set; using a temporary secret. Access tokens will stop working when the server restarts.',
+      );
+    }
+  }
+
+  const origins = data.CORS_ORIGINS.trim();
+
+  return {
+    nodeEnv: data.NODE_ENV,
+    isProduction: data.NODE_ENV === 'production',
+    port: data.PORT,
+    host: data.HOST,
+    databasePath: data.DATABASE_PATH,
+    jwtSecret,
+    accessTokenTtl: data.ACCESS_TOKEN_TTL,
+    refreshTokenTtlDays: data.REFRESH_TOKEN_TTL_DAYS,
+    corsOrigins:
+      origins === '' || origins === '*'
+        ? '*'
+        : origins
+            .split(',')
+            .map((origin) => origin.trim())
+            .filter(Boolean),
+  };
+}
+
+export const config = loadConfig();

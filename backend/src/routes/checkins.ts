@@ -1,0 +1,181 @@
+import { randomUUID } from 'node:crypto';
+import { and, count, desc, eq, gte, lte } from 'drizzle-orm';
+import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
+import type { AppDatabase } from '../db/client.js';
+import { checkins, type CheckinRow } from '../db/schema.js';
+import { todayInTimezone } from '../lib/dates.js';
+import { badRequest, notFound } from '../lib/errors.js';
+import { createRequireAuth } from '../middleware/auth.js';
+import { commonErrors, jsonContent } from '../openapi.js';
+import {
+  checkinParamsSchema,
+  checkinSchema,
+  listCheckinsQuerySchema,
+  upsertCheckinSchema,
+} from '../schemas/checkins.js';
+import { habitIdParamSchema } from '../schemas/habits.js';
+import { getOwnedHabit } from '../services/habits.js';
+import type { AppBindings } from '../types.js';
+
+const TAGS = ['Check-ins'];
+
+const listCheckinsRoute = createRoute({
+  method: 'get',
+  path: '/{habitId}/checkins',
+  tags: TAGS,
+  summary: 'List check-ins for a habit',
+  description: 'Returns check-ins newest first, optionally limited to a date range.',
+  security: [{ bearerAuth: [] }],
+  request: { params: habitIdParamSchema, query: listCheckinsQuerySchema },
+  responses: {
+    200: {
+      description: 'A page of check-ins',
+      ...jsonContent(
+        z.object({
+          checkins: z.array(checkinSchema),
+          total: z.number().int().openapi({ description: 'Matches before paging is applied.' }),
+          limit: z.number().int(),
+          offset: z.number().int(),
+        }),
+      ),
+    },
+    ...commonErrors,
+  },
+});
+
+const upsertCheckinRoute = createRoute({
+  method: 'put',
+  path: '/{habitId}/checkins/{date}',
+  tags: TAGS,
+  summary: 'Mark a habit done on a date',
+  description:
+    'Creates the check-in, or updates its note if it already exists. The date cannot be in the future.',
+  security: [{ bearerAuth: [] }],
+  request: {
+    params: checkinParamsSchema,
+    // Optional so that "done, no note" is a plain PUT with no body.
+    body: { required: false, ...jsonContent(upsertCheckinSchema) },
+  },
+  responses: {
+    200: { description: 'Existing check-in updated', ...jsonContent(checkinSchema) },
+    201: { description: 'Check-in created', ...jsonContent(checkinSchema) },
+    ...commonErrors,
+  },
+});
+
+const deleteCheckinRoute = createRoute({
+  method: 'delete',
+  path: '/{habitId}/checkins/{date}',
+  tags: TAGS,
+  summary: 'Remove a check-in',
+  security: [{ bearerAuth: [] }],
+  request: { params: checkinParamsSchema },
+  responses: {
+    204: { description: 'Check-in removed' },
+    ...commonErrors,
+  },
+});
+
+export function createCheckinRoutes(db: AppDatabase) {
+  const app = new OpenAPIHono<AppBindings>();
+  app.use('*', createRequireAuth(db));
+
+  app.openapi(listCheckinsRoute, (c) => {
+    const user = c.get('user');
+    const { habitId } = c.req.valid('param');
+    const { from, to, limit, offset } = c.req.valid('query');
+
+    getOwnedHabit(db, user.id, habitId);
+
+    if (from && to && from > to) {
+      throw badRequest('`from` must not be after `to`', 'INVALID_DATE_RANGE');
+    }
+
+    const filters = [
+      eq(checkins.userId, user.id),
+      eq(checkins.habitId, habitId),
+      from ? gte(checkins.date, from) : undefined,
+      to ? lte(checkins.date, to) : undefined,
+    ];
+
+    const rows = db
+      .select()
+      .from(checkins)
+      .where(and(...filters))
+      .orderBy(desc(checkins.date))
+      .limit(limit)
+      .offset(offset)
+      .all();
+
+    const [{ total }] = db
+      .select({ total: count() })
+      .from(checkins)
+      .where(and(...filters))
+      .all();
+
+    return c.json({ checkins: rows, total, limit, offset }, 200);
+  });
+
+  app.openapi(upsertCheckinRoute, (c) => {
+    const user = c.get('user');
+    const { habitId, date } = c.req.valid('param');
+    const { note } = c.req.valid('json');
+
+    const habit = getOwnedHabit(db, user.id, habitId);
+
+    if (date > todayInTimezone(user.timezone)) {
+      throw badRequest('Cannot check in for a future date', 'FUTURE_DATE');
+    }
+
+    const now = new Date().toISOString();
+    const existing = db
+      .select()
+      .from(checkins)
+      .where(and(eq(checkins.habitId, habit.id), eq(checkins.date, date)))
+      .get();
+
+    if (existing) {
+      const updated = db
+        .update(checkins)
+        .set({ note: note === undefined ? existing.note : note, updatedAt: now })
+        .where(eq(checkins.id, existing.id))
+        .returning()
+        .get();
+      return c.json(updated, 200);
+    }
+
+    const created: CheckinRow = {
+      id: randomUUID(),
+      habitId: habit.id,
+      userId: user.id,
+      date,
+      note: note ?? null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    db.insert(checkins).values(created).run();
+
+    return c.json(created, 201);
+  });
+
+  app.openapi(deleteCheckinRoute, (c) => {
+    const user = c.get('user');
+    const { habitId, date } = c.req.valid('param');
+
+    getOwnedHabit(db, user.id, habitId);
+
+    const result = db
+      .delete(checkins)
+      .where(
+        and(eq(checkins.habitId, habitId), eq(checkins.userId, user.id), eq(checkins.date, date)),
+      )
+      .run();
+    if (result.changes === 0) {
+      throw notFound('No check-in for that date', 'CHECKIN_NOT_FOUND');
+    }
+
+    return c.body(null, 204);
+  });
+
+  return app;
+}

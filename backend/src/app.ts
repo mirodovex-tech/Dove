@@ -1,0 +1,158 @@
+import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
+import { bodyLimit } from 'hono/body-limit';
+import { cors } from 'hono/cors';
+import { logger } from 'hono/logger';
+import { requestId } from 'hono/request-id';
+import { secureHeaders } from 'hono/secure-headers';
+import { config } from './config.js';
+import type { AppDatabase } from './db/client.js';
+import { errorHandler, notFoundHandler, validationHook } from './middleware/error.js';
+import { jsonContent } from './openapi.js';
+import { createAuthRoutes } from './routes/auth.js';
+import { createCheckinRoutes } from './routes/checkins.js';
+import { createDocsRoutes } from './routes/docs.js';
+import { createHabitRoutes } from './routes/habits.js';
+import { createOverviewRoutes } from './routes/overview.js';
+import type { AppBindings } from './types.js';
+
+export const API_VERSION = '0.1.0';
+
+const healthRoute = createRoute({
+  method: 'get',
+  path: '/health',
+  tags: ['System'],
+  summary: 'Health check',
+  responses: {
+    200: {
+      description: 'The server is up',
+      ...jsonContent(
+        z.object({
+          status: z.literal('ok'),
+          uptimeSeconds: z.number(),
+          timestamp: z.string(),
+        }),
+      ),
+    },
+  },
+});
+
+const rootRoute = createRoute({
+  method: 'get',
+  path: '/',
+  tags: ['System'],
+  summary: 'API entry point',
+  description: 'Returns links to the docs and health check. Browsers are redirected to /docs.',
+  responses: {
+    200: {
+      description: 'Where to find things',
+      ...jsonContent(
+        z.object({
+          name: z.string(),
+          version: z.string(),
+          docs: z.string(),
+          openapi: z.string(),
+          health: z.string(),
+        }),
+      ),
+    },
+  },
+});
+
+/**
+ * Builds the API. The database is passed in so tests can supply an isolated
+ * in-memory one.
+ */
+export function createApp({ db }: { db: AppDatabase }) {
+  const app = new OpenAPIHono<AppBindings>({ defaultHook: validationHook });
+
+  app.openAPIRegistry.registerComponent('securitySchemes', 'bearerAuth', {
+    type: 'http',
+    scheme: 'bearer',
+    bearerFormat: 'JWT',
+  });
+
+  app.use('*', requestId());
+  // Every payload this API accepts is a small JSON document.
+  app.use('*', bodyLimit({ maxSize: 100 * 1024 }));
+  if (config.nodeEnv !== 'test') {
+    app.use('*', logger());
+  }
+  app.use(
+    '*',
+    secureHeaders({
+      // The API is token-based and returns JSON, so it is safe to allow
+      // embedding (the docs page is shown in an iframe in the workspace).
+      xFrameOptions: false,
+      // Let a frontend on another origin read the responses it is allowed to.
+      crossOriginResourcePolicy: 'cross-origin',
+    }),
+  );
+  app.use(
+    '*',
+    cors({
+      origin: config.corsOrigins,
+      allowHeaders: ['Authorization', 'Content-Type'],
+      allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+      exposeHeaders: ['X-Request-Id'],
+      maxAge: 86_400,
+    }),
+  );
+
+  app.onError(errorHandler);
+  app.notFound(notFoundHandler);
+
+  // Someone opening the root address in a browser probably wants the docs.
+  app.use('/', async (c, next) => {
+    if (c.req.method === 'GET' && c.req.header('accept')?.includes('text/html')) {
+      return c.redirect('/docs');
+    }
+    await next();
+  });
+
+  app.openapi(healthRoute, (c) =>
+    c.json(
+      { status: 'ok' as const, uptimeSeconds: Math.round(process.uptime()), timestamp: new Date().toISOString() },
+      200,
+    ),
+  );
+  app.openapi(rootRoute, (c) =>
+    c.json(
+      {
+        name: 'Habit Tracker API',
+        version: API_VERSION,
+        docs: '/docs',
+        openapi: '/openapi.json',
+        health: '/health',
+      },
+      200,
+    ),
+  );
+
+  app.route('/api/v1/auth', createAuthRoutes(db));
+  app.route('/api/v1/habits', createHabitRoutes(db));
+  app.route('/api/v1/habits', createCheckinRoutes(db));
+  app.route('/api/v1/today', createOverviewRoutes(db));
+  app.route('/', createDocsRoutes());
+
+  app.doc('/openapi.json', {
+    openapi: '3.0.0',
+    info: {
+      title: 'Habit Tracker API',
+      version: API_VERSION,
+      description:
+        'Track habits, log daily check-ins and see streaks.\n\n' +
+        'Sign up or sign in through `/api/v1/auth`, then send the access token as ' +
+        '`Authorization: Bearer <token>`. Access tokens are short-lived; use ' +
+        '`/api/v1/auth/refresh` to get a new one.',
+    },
+    tags: [
+      { name: 'System', description: 'Service information' },
+      { name: 'Auth', description: 'Accounts and sessions' },
+      { name: 'Habits', description: 'Habits and their stats' },
+      { name: 'Check-ins', description: 'Daily completions' },
+      { name: 'Overview', description: 'Screens that combine several resources' },
+    ],
+  });
+
+  return app;
+}

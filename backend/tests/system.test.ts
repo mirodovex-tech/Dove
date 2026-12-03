@@ -1,0 +1,82 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { createTestApp, request, type TestApp } from './helpers.js';
+
+describe('system routes', () => {
+  let app: TestApp;
+
+  beforeEach(() => {
+    ({ app } = createTestApp());
+  });
+
+  it('reports its health', async () => {
+    const result = await request(app, '/health');
+
+    expect(result.status).toBe(200);
+    expect(result.body.status).toBe('ok');
+  });
+
+  it('points to the docs from the root', async () => {
+    const result = await request(app, '/');
+
+    expect(result.status).toBe(200);
+    expect(result.body).toMatchObject({ docs: '/docs', openapi: '/openapi.json' });
+  });
+
+  it('sends browsers from the root to the docs', async () => {
+    const response = await app.request('/', { headers: { Accept: 'text/html' } });
+
+    expect(response.status).toBe(302);
+    expect(response.headers.get('location')).toBe('/docs');
+  });
+
+  it('serves an OpenAPI document that covers every route', async () => {
+    const result = await request(app, '/openapi.json');
+
+    expect(result.status).toBe(200);
+    expect(result.body.openapi).toBe('3.0.0');
+    expect(Object.keys(result.body.paths).sort()).toEqual([
+      '/',
+      '/api/v1/auth/change-password',
+      '/api/v1/auth/login',
+      '/api/v1/auth/logout',
+      '/api/v1/auth/me',
+      '/api/v1/auth/refresh',
+      '/api/v1/auth/register',
+      '/api/v1/habits',
+      '/api/v1/habits/{habitId}',
+      '/api/v1/habits/{habitId}/checkins',
+      '/api/v1/habits/{habitId}/checkins/{date}',
+      '/api/v1/today',
+      '/health',
+    ]);
+    expect(result.body.components.securitySchemes.bearerAuth.scheme).toBe('bearer');
+  });
+
+  it('serves the docs page and its assets from the app itself', async () => {
+    const page = await app.request('/docs');
+    expect(page.status).toBe(200);
+    expect(page.headers.get('content-type')).toContain('text/html');
+    expect(await page.text()).toContain('/openapi.json');
+
+    const stylesheet = await app.request('/docs/assets/swagger-ui.css');
+    expect(stylesheet.status).toBe(200);
+    expect(stylesheet.headers.get('content-type')).toContain('text/css');
+
+    // Only the listed files are served.
+    const notAllowed = await app.request('/docs/assets/package.json');
+    expect(notAllowed.status).toBe(404);
+  });
+
+  it('answers unknown routes with a JSON 404', async () => {
+    const result = await request(app, '/api/v1/does-not-exist');
+
+    expect(result.status).toBe(404);
+    expect(result.body.error.code).toBe('NOT_FOUND');
+  });
+
+  it('sends a request id back on every response', async () => {
+    const result = await request(app, '/health');
+
+    expect(result.headers.get('x-request-id')).toBeTruthy();
+  });
+});
