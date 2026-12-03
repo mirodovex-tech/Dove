@@ -1,0 +1,523 @@
+import { createHash, randomUUID } from 'node:crypto';
+import { and, eq, gt, sql } from 'drizzle-orm';
+import type { AppDatabase } from '../../db/client.js';
+import { aiCache, aiUsageLogs } from '../../db/schema.js';
+import { AppError } from '../../lib/errors.js';
+import type { SubscriptionTierId } from '../../lib/subscriptions.js';
+import type { AuthUser } from '../../types.js';
+import type { AssistantAction, AssistantReply, ChatTurn } from './assistant.js';
+import type { ModelDoveReply } from './dove.js';
+import type { HabitProposal } from './proposals.js';
+import { createAssistantTools } from './tools.js';
+
+export type CostTracker = {
+  getMonthlyMicroUsd(month?: string): number;
+  isMonthlyBudgetDowngraded(month?: string): boolean;
+  getUserDailyTokens(userId: string, day?: string): number;
+  dailyTokenLimitFor(tier: SubscriptionTierId): number;
+  assertUserWithinTokenBudget(userId: string, tier: SubscriptionTierId): void;
+  recordUsage(entry: {
+    userId?: string | null;
+    task: string;
+    model: string;
+    slotName: string;
+    promptTokens: number;
+    completionTokens: number;
+    cached?: boolean;
+  }): number;
+};
+
+export type AiCache = {
+  get<T>(namespace: string, rawKey: string): T | null;
+  set<T>(namespace: string, rawKey: string, value: T, ttlMs: number): void;
+};
+
+/**
+ * Per-1M token USD pricing table used to estimate live spend in micro-USD.
+ * 1 USD = 1,000,000 micro-USD, so `tokens * pricePer1M` equals micro-USD directly!
+ */
+const MODEL_PRICING_PER_1M: Array<{ match: RegExp; inputUsd: number; outputUsd: number }> = [
+  { match: /8b-instant|flash-lite/i, inputUsd: 0.05, outputUsd: 0.1 },
+  { match: /gpt-4o-mini|gpt-5-mini|deepseek.*flash|gemini.*flash/i, inputUsd: 0.15, outputUsd: 0.6 },
+  { match: /deepseek-chat|llama-3\.3-70b/i, inputUsd: 0.27, outputUsd: 1.1 },
+  { match: /haiku/i, inputUsd: 0.8, outputUsd: 4.0 },
+  { match: /gpt-4\.1|gpt-6/i, inputUsd: 2.0, outputUsd: 8.0 },
+  { match: /sonnet|claude/i, inputUsd: 3.0, outputUsd: 15.0 },
+  { match: /opus/i, inputUsd: 15.0, outputUsd: 75.0 },
+];
+
+export function estimateCallMicroUsd(
+  model: string,
+  promptTokens: number,
+  completionTokens: number,
+): number {
+  const pricing = MODEL_PRICING_PER_1M.find((p) => p.match.test(model)) ?? {
+    inputUsd: 0.5,
+    outputUsd: 1.5,
+  };
+  return Math.max(
+    0,
+    Math.round(promptTokens * pricing.inputUsd + completionTokens * pricing.outputUsd),
+  );
+}
+
+function utcMonth(now = new Date()): string {
+  return now.toISOString().slice(0, 7);
+}
+
+function utcDay(now = new Date()): string {
+  return now.toISOString().slice(0, 10);
+}
+
+export function hashCacheKey(namespace: string, rawKey: string): string {
+  return createHash('sha256').update(`${namespace}:${rawKey}`).digest('hex');
+}
+
+export function createAiCache(db: AppDatabase): AiCache {
+  return {
+    get<T>(namespace: string, rawKey: string): T | null {
+      const key = hashCacheKey(namespace, rawKey);
+      const nowIso = new Date().toISOString();
+      const row = db
+        .select({ value: aiCache.value })
+        .from(aiCache)
+        .where(and(eq(aiCache.key, key), gt(aiCache.expiresAt, nowIso)))
+        .get();
+      if (!row) return null;
+      try {
+        return JSON.parse(row.value) as T;
+      } catch {
+        return null;
+      }
+    },
+    set<T>(namespace: string, rawKey: string, value: T, ttlMs: number): void {
+      const key = hashCacheKey(namespace, rawKey);
+      const now = Date.now();
+      const createdAt = new Date(now).toISOString();
+      const expiresAt = new Date(now + ttlMs).toISOString();
+      const serialized = JSON.stringify(value);
+      db.insert(aiCache)
+        .values({ key, namespace, value: serialized, expiresAt, createdAt })
+        .onConflictDoUpdate({
+          target: aiCache.key,
+          set: { value: serialized, expiresAt, createdAt },
+        })
+        .run();
+    },
+  };
+}
+
+export function createCostTracker(
+  db: AppDatabase,
+  options: { monthlyBudgetUsd: number; userDailyTokenLimit: number },
+): CostTracker {
+  const { monthlyBudgetUsd, userDailyTokenLimit } = options;
+
+  const getMonthlyMicroUsd = (month = utcMonth()): number => {
+    const row = db
+      .select({
+        total: sql<number>`coalesce(sum(${aiUsageLogs.microUsd}), 0)`,
+      })
+      .from(aiUsageLogs)
+      .where(eq(aiUsageLogs.month, month))
+      .get();
+    return Number(row?.total ?? 0);
+  };
+
+  const getUserDailyTokens = (userId: string, day = utcDay()): number => {
+    const row = db
+      .select({
+        total: sql<number>`coalesce(sum(${aiUsageLogs.promptTokens} + ${aiUsageLogs.completionTokens}), 0)`,
+      })
+      .from(aiUsageLogs)
+      .where(and(eq(aiUsageLogs.userId, userId), eq(aiUsageLogs.day, day)))
+      .get();
+    return Number(row?.total ?? 0);
+  };
+
+  const dailyTokenLimitFor = (tier: SubscriptionTierId): number => {
+    if (tier === 'business') return userDailyTokenLimit * 10;
+    if (tier === 'plus') return userDailyTokenLimit * 4;
+    return userDailyTokenLimit;
+  };
+
+  return {
+    getMonthlyMicroUsd,
+    isMonthlyBudgetDowngraded(month = utcMonth()): boolean {
+      if (monthlyBudgetUsd <= 0) return false;
+      return getMonthlyMicroUsd(month) >= Math.round(monthlyBudgetUsd * 1_000_000);
+    },
+    getUserDailyTokens,
+    dailyTokenLimitFor,
+    assertUserWithinTokenBudget(userId: string, tier: SubscriptionTierId): void {
+      const limit = dailyTokenLimitFor(tier);
+      const used = getUserDailyTokens(userId);
+      if (used >= limit) {
+        throw new AppError(
+          429,
+          'AI_DAILY_LIMIT',
+          `Daily token allowance (${limit.toLocaleString()} tokens) reached for today. Try again tomorrow.`,
+        );
+      }
+    },
+    recordUsage(entry): number {
+      const now = new Date();
+      const microUsd = entry.cached
+        ? 0
+        : estimateCallMicroUsd(entry.model, entry.promptTokens, entry.completionTokens);
+      db.insert(aiUsageLogs)
+        .values({
+          id: randomUUID(),
+          userId: entry.userId ?? null,
+          month: utcMonth(now),
+          day: utcDay(now),
+          task: entry.task,
+          model: entry.model,
+          slotName: entry.slotName,
+          promptTokens: entry.promptTokens,
+          completionTokens: entry.completionTokens,
+          microUsd,
+          cached: Boolean(entry.cached),
+          createdAt: now.toISOString(),
+        })
+        .run();
+      return microUsd;
+    },
+  };
+}
+
+const SIMPLE_GREETING_RE =
+  /^(?:hi|hello|hey|good morning|good afternoon|good evening|yo|sup|thanks|thank you)(?:[\s!.,]+dove)?[!.\s]*$/i;
+
+const LIST_HABITS_RE =
+  /^(?:list|show|view|what are|see)\s+(?:all\s+)?(?:my\s+)?habits[?!.\s]*$/i;
+
+const CHECKIN_VERB_RE =
+  /^(?:mark|check off|check|log|complete|finish|did)\s+(.+?)(?:\s+(?:as\s+)?(?:done|completed?|today|for today))?[!.\s]*$/i;
+
+const UNDO_CHECKIN_RE =
+  /^(?:undo|uncheck|unmark|remove)\s+(?:check-?in\s+(?:for\s+)?)?(.+?)(?:\s+(?:for\s+)?today)?[!.\s]*$/i;
+
+function buildLocalReply(
+  rawReply: ModelDoveReply,
+  actions: AssistantAction[],
+  history: ChatTurn[],
+  message: string,
+): AssistantReply {
+  return {
+    bubble_mood: rawReply.bubble_mood,
+    cards: rawReply.cards.map((card) => ({ ...card, video: null })),
+    quick_replies: rawReply.quick_replies,
+    actions,
+    history: [
+      ...history,
+      { role: 'user', content: message },
+      { role: 'assistant', content: JSON.stringify(rawReply) },
+    ],
+  };
+}
+
+/**
+ * Resolves clear, unambiguous greetings, habit lists, and single-habit check-ins
+ * directly in TypeScript against SQLite tools for $0 AI cost.
+ */
+export function tryLocalAssistantReply(options: {
+  db: AppDatabase;
+  user: AuthUser;
+  message: string;
+  history: ChatTurn[];
+  today: string;
+  intent: 'chat' | 'check_in';
+}): AssistantReply | null {
+  const { db, user, message, history, today, intent } = options;
+  if (intent !== 'chat') return null;
+
+  const trimmed = message.trim();
+  if (!trimmed || trimmed.length > 90) return null;
+  // Let the AI handle requests mentioning specific dates/days (tomorrow, yesterday, weekdays, ISO dates).
+  if (
+    /\b(tomorrow|yesterday|monday|tuesday|wednesday|thursday|friday|saturday|sunday|last\s+week)\b|\d{4}-\d{2}-\d{2}/i.test(
+      trimmed,
+    )
+  ) {
+    return null;
+  }
+
+  const firstName = user.name.trim().split(/\s+/)[0] || 'there';
+  const tools = createAssistantTools(db, user);
+
+  if (SIMPLE_GREETING_RE.test(trimmed)) {
+    const listed = tools.execute('list_habits', { includeArchived: false });
+    const listData = listed.data as { habits: Array<{ name: string; completedToday: boolean }> };
+    const active = listData.habits;
+    const doneCount = active.filter((h) => h.completedToday).length;
+
+    const body =
+      active.length === 0
+        ? `Hello ${firstName}. You do not have any habits yet, so tell me a goal and we can set up a simple daily routine.`
+        : `Hello ${firstName}. You have completed ${doneCount} of ${active.length} active habits today.`;
+
+    return buildLocalReply(
+      {
+        bubble_mood: active.length > 0 && doneCount === active.length ? 'celebratory' : 'encouraging',
+        cards: [
+          {
+            type: 'dove_message',
+            title: `Good to see you, ${firstName}`,
+            body,
+            items: null,
+            video_query: null,
+            action_label: null,
+          },
+        ],
+        quick_replies:
+          active.length === 0
+            ? ['Build a morning routine', 'Learn a new skill', 'Test a business idea']
+            : ['Check my progress', 'List my habits', 'Suggest a new habit'],
+      },
+      [{ tool: 'list_habits', summary: listed.summary }],
+      history,
+      message,
+    );
+  }
+
+  if (LIST_HABITS_RE.test(trimmed)) {
+    const listed = tools.execute('list_habits', { includeArchived: false });
+    const listData = listed.data as {
+      habits: Array<{ name: string; completedToday: boolean; currentStreak: number }>;
+    };
+    const active = listData.habits;
+    if (active.length === 0) {
+      return buildLocalReply(
+        {
+          bubble_mood: 'encouraging',
+          cards: [
+            {
+              type: 'dove_message',
+              title: 'No active habits yet',
+              body: 'Your tracker is ready for a fresh start. Share one small daily habit you want to build.',
+              items: null,
+              video_query: null,
+              action_label: null,
+            },
+          ],
+          quick_replies: ['Build a morning routine', 'Learn a new skill'],
+        },
+        [{ tool: 'list_habits', summary: listed.summary }],
+        history,
+        message,
+      );
+    }
+
+    return buildLocalReply(
+      {
+        bubble_mood: 'focused',
+        cards: [
+          {
+            type: 'dove_message',
+            title: `Your ${active.length} active habits`,
+            body: 'Here is where your routine stands today. Tell me which one to check off.',
+            items: null,
+            video_query: null,
+            action_label: null,
+          },
+          {
+            type: 'task_checklist',
+            title: 'Active habits today',
+            body: 'Ticked items are already completed today.',
+            items: active.slice(0, 10).map(
+              (h) => `${h.name} (${h.completedToday ? 'Done today' : 'Pending'})`,
+            ),
+            video_query: null,
+            action_label: null,
+          },
+        ],
+        quick_replies: ['Check my progress', 'Add a new habit'],
+      },
+      [{ tool: 'list_habits', summary: listed.summary }],
+      history,
+      message,
+    );
+  }
+
+  const undoMatch = trimmed.match(UNDO_CHECKIN_RE);
+  const doneMatch = undoMatch ? null : trimmed.match(CHECKIN_VERB_RE);
+  const targetPhrase = (undoMatch?.[1] ?? doneMatch?.[1] ?? '').trim().toLowerCase();
+
+  if (!targetPhrase || targetPhrase.length < 2) return null;
+  // Ignore multi-habit conjunctions so Dove AI handles complex requests cleanly.
+  if (/\b(?:and|then|also)\b|,/.test(targetPhrase)) return null;
+
+  const cleanTarget = targetPhrase.replace(/^my\s+/, '').trim();
+  if (!cleanTarget) return null;
+
+  const listed = tools.execute('list_habits', { includeArchived: false });
+  const listData = listed.data as {
+    habits: Array<{ id: string; name: string; completedToday: boolean }>;
+  };
+
+  const exact = listData.habits.filter((h) => h.name.toLowerCase() === cleanTarget);
+  const partial =
+    exact.length > 0
+      ? exact
+      : listData.habits.filter(
+          (h) =>
+            h.name.toLowerCase().includes(cleanTarget) ||
+            cleanTarget.includes(h.name.toLowerCase()),
+        );
+
+  if (partial.length !== 1) return null;
+
+  const habit = partial[0];
+  if (undoMatch) {
+    const undone = tools.execute('undo_checkin', { habitId: habit.id, date: today });
+    return buildLocalReply(
+      {
+        bubble_mood: 'focused',
+        cards: [
+          {
+            type: 'dove_message',
+            title: 'Check-in removed',
+            body: `${undone.summary}. Let me know whenever you are ready to log it again.`,
+            items: null,
+            video_query: null,
+            action_label: null,
+          },
+        ],
+        quick_replies: ['List my habits', 'Check my progress'],
+      },
+      [
+        { tool: 'list_habits', summary: listed.summary },
+        { tool: 'undo_checkin', summary: undone.summary },
+      ],
+      history,
+      message,
+    );
+  }
+
+  const logged = tools.execute('log_checkin', { habitId: habit.id, date: today });
+  return buildLocalReply(
+    {
+      bubble_mood: 'celebratory',
+      cards: [
+        {
+          type: 'dove_message',
+          title: 'Nice work today',
+          body: `${logged.summary}. Every check-in builds your momentum.`,
+          items: null,
+          video_query: null,
+          action_label: null,
+        },
+      ],
+      quick_replies: ['List my habits', 'Check my progress'],
+    },
+    [
+      { tool: 'list_habits', summary: listed.summary },
+      { tool: 'log_checkin', summary: logged.summary },
+    ],
+    history,
+    message,
+  );
+}
+
+/**
+ * Curated starter schedules used when monthly budget cap is active (or AI is offline).
+ */
+export function matchOnboardingTemplate(
+  profile: {
+    firstName: string | null;
+    educationLevel: string;
+    interestedSkills: string[];
+    dreamsText: string;
+  },
+  targetCount: number,
+): { strategyNote: string; activities: HabitProposal[] } {
+  const combined = `${profile.interestedSkills.join(' ')} ${profile.dreamsText}`.toLowerCase();
+  const isBusiness = /\b(business|startup|sell|shop|market|sales|brand|product|coffee|store|client)\b/.test(
+    combined,
+  );
+  const isTech = /\b(code|coding|software|web|app|data|ai|design|ui|programming|developer)\b/.test(
+    combined,
+  );
+  const isHealth = /\b(fit|fitness|run|gym|health|sleep|meditat|workout|walk|nutrition)\b/.test(
+    combined,
+  );
+
+  const pool: HabitProposal[] = [];
+
+  if (isTech) {
+    pool.push({
+      name: 'Build or study software for 25 mins',
+      description: 'Write real code or complete one focused technical lesson.',
+      icon: '💻',
+      color: '#4F46E5',
+      schedule: { type: 'daily' },
+      reason: 'Compounds practical technical skill every single day.',
+    });
+  }
+
+  if (isBusiness) {
+    pool.push({
+      name: 'Reach out to 2 potential customers',
+      description: 'Have two real conversations or follow-ups to validate demand.',
+      icon: '📈',
+      color: '#0EA5E9',
+      schedule: { type: 'specific_days', daysOfWeek: [1, 2, 3, 4, 5] },
+      reason: 'Keeps business momentum grounded in real customer feedback.',
+    });
+  }
+
+  if (isHealth) {
+    pool.push({
+      name: '25-minute movement or workout',
+      description: 'Walk, stretch, or train to keep daily energy steady.',
+      icon: '🏃',
+      color: '#16A34A',
+      schedule: { type: 'daily' },
+      reason: 'Supports focus and sustainable daily energy.',
+    });
+  }
+
+  const firstSkill = profile.interestedSkills[0] ?? 'your primary skill';
+  pool.push(
+    {
+      name: `Practice ${firstSkill} for 20 mins`,
+      description: `Steady daily practice tailored to your ${profile.educationLevel} background.`,
+      icon: '🎯',
+      color: '#4F46E5',
+      schedule: { type: 'daily' },
+      reason: `Builds mastery in ${firstSkill}.`,
+    },
+    {
+      name: 'Complete 1 milestone toward my goal',
+      description: 'Break your dream into one visible daily deliverable.',
+      icon: '🚀',
+      color: '#0EA5E9',
+      schedule: { type: 'daily' },
+      reason: 'Turns long-term vision into daily execution.',
+    },
+    {
+      name: '5-minute evening review & tomorrow plan',
+      description: 'Note what worked today and set tomorrow’s top priority.',
+      icon: '📝',
+      color: '#F59E0B',
+      schedule: { type: 'daily' },
+      reason: 'Keeps consistency high without burnout.',
+    },
+  );
+
+  const deduped: HabitProposal[] = [];
+  const seen = new Set<string>();
+  for (const item of pool) {
+    if (seen.has(item.name)) continue;
+    seen.add(item.name);
+    deduped.push(item);
+    if (deduped.length >= Math.max(1, targetCount)) break;
+  }
+
+  const greeting = profile.firstName ? `${profile.firstName}, here` : 'Here';
+  return {
+    strategyNote: `${greeting} is a tailored daily rhythm built around ${firstSkill} and your stated goal. Check off each activity as you complete it.`,
+    activities: deduped,
+  };
+}

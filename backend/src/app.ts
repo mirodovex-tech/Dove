@@ -6,6 +6,7 @@ import { requestId } from 'hono/request-id';
 import { secureHeaders } from 'hono/secure-headers';
 import { config } from './config.js';
 import type { AppDatabase } from './db/client.js';
+import { createAiCache, createCostTracker } from './integrations/ai/cost-control.js';
 import { createConfiguredAiClient } from './integrations/ai/index.js';
 import type { AiClient } from './integrations/ai/types.js';
 import type { VideoLookup } from './integrations/ai/videos.js';
@@ -82,7 +83,27 @@ export function createApp({
   aiLimits?: { perMinute?: number; perDay?: number; simulationPerDay?: number };
   videoLookup?: VideoLookup;
 }) {
-  const aiClient = ai === undefined ? createConfiguredAiClient() : ai;
+  const aiCache = createAiCache(db);
+  const costTracker = createCostTracker(db, {
+    monthlyBudgetUsd: config.ai.monthlyBudgetUsd,
+    userDailyTokenLimit: config.ai.userDailyTokenLimit,
+  });
+  const aiClient =
+    ai === undefined
+      ? createConfiguredAiClient(config.ai.slots, {
+          isBudgetDowngraded: () => costTracker.isMonthlyBudgetDowngraded(),
+          onUsage: (report) => {
+            costTracker.recordUsage({
+              userId: report.meta?.userId,
+              task: report.meta?.task ?? 'ai_call',
+              model: report.model,
+              slotName: report.slotName,
+              promptTokens: report.promptTokens,
+              completionTokens: report.completionTokens,
+            });
+          },
+        })
+      : ai;
   const app = new OpenAPIHono<AppBindings>({ defaultHook: validationHook });
 
   app.openAPIRegistry.registerComponent('securitySchemes', 'bearerAuth', {
@@ -149,7 +170,10 @@ export function createApp({
   );
 
   app.route('/api/v1/auth', createAuthRoutes(db));
-  app.route('/api/v1/onboarding', createOnboardingRoutes({ db, ai: aiClient }));
+  app.route(
+    '/api/v1/onboarding',
+    createOnboardingRoutes({ db, ai: aiClient, costTracker }),
+  );
   app.route('/api/v1/subscriptions', createSubscriptionRoutes(db));
   app.route('/api/v1/habits', createHabitRoutes(db));
   app.route('/api/v1/habits', createCheckinRoutes(db));
@@ -162,6 +186,8 @@ export function createApp({
       limits: aiLimits,
       youtubeApiKey: config.videos.youtubeApiKey,
       videoLookup,
+      cache: aiCache,
+      costTracker,
     }),
   );
   app.route('/', createDocsRoutes());

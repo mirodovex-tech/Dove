@@ -649,7 +649,7 @@ describe('POST /api/v1/ai/chat (Dove)', () => {
     const result = await request(app, '/api/v1/ai/chat', {
       method: 'POST',
       token,
-      body: { message: 'What are my habits?' },
+      body: { message: 'Analyze my habits and suggest improvements' },
     });
 
     expect(result.status).toBe(200);
@@ -669,14 +669,18 @@ describe('POST /api/v1/ai/customer-test', () => {
           };
           return {
             currency: 'ZMW',
-            results: payload.personas.map((p, idx) => ({
-              id: p.id,
-              interest: idx < 4 ? 5 : idx < 7 ? 3 : 1,
-              wouldBuy: idx < 4 ? 'yes' : idx < 7 ? 'maybe' : 'no',
-              maxPrice: idx < 7 ? 120 + idx * 10 : null,
-              liked: 'Fresh local beans roasted to order.',
-              objection: idx < 4 ? 'Delivery schedule clarity.' : 'Price feels high for monthly budget.',
-            })),
+            results: payload.personas.map((p) => {
+              const bucket = (p.id - 1) % 10;
+              return {
+                id: p.id,
+                interest: bucket < 4 ? 5 : bucket < 7 ? 3 : 1,
+                wouldBuy: bucket < 4 ? 'yes' : bucket < 7 ? 'maybe' : 'no',
+                maxPrice: bucket < 7 ? 120 + bucket * 10 : null,
+                liked: 'Fresh local beans roasted to order.',
+                objection:
+                  bucket < 4 ? 'Delivery schedule clarity.' : 'Price feels high for monthly budget.',
+              };
+            }),
           };
         }
         return doveJson({
@@ -736,7 +740,7 @@ describe('POST /api/v1/ai/customer-test', () => {
       priceHigh: 170,
     });
     expect(result.body.cards).toHaveLength(2);
-    expect(ai.objectCalls).toHaveLength(11);
+    expect(ai.objectCalls).toHaveLength(5);
   });
 
   it('enforces its own daily simulation limit separate from chat', async () => {

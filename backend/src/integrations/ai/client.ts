@@ -2,6 +2,7 @@ import { AppError } from '../../lib/errors.js';
 import { toStrictJsonSchema } from './json-schema.js';
 import type {
   AiClient,
+  AiUsageReport,
   ChatMessage,
   ChatOptions,
   ChatResult,
@@ -16,6 +17,7 @@ export type AiClientConfig = {
   model: string;
   /** How long to wait for the provider before giving up. */
   timeoutMs: number;
+  onUsage?: (report: AiUsageReport) => void;
 };
 
 const DEFAULT_MAX_TOKENS = 800;
@@ -170,6 +172,9 @@ export function createAiClient(config: AiClientConfig): AiClient {
     if (options.responseFormat) {
       body.response_format = options.responseFormat;
     }
+    if (options.meta?.task && config.baseUrl.includes('api.openai.com')) {
+      body.prompt_cache_key = options.meta.task;
+    }
 
     const data = await post(body);
     const message = data.choices?.[0]?.message;
@@ -183,6 +188,12 @@ export function createAiClient(config: AiClientConfig): AiClient {
       console.log(
         `[ai] ${config.model}: ${usage.prompt_tokens ?? 0} prompt + ${usage.completion_tokens ?? 0} completion tokens`,
       );
+      config.onUsage?.({
+        model: config.model,
+        promptTokens: usage.prompt_tokens ?? 0,
+        completionTokens: usage.completion_tokens ?? 0,
+        meta: options.meta,
+      });
     }
 
     return {
@@ -211,6 +222,7 @@ export function createAiClient(config: AiClientConfig): AiClient {
           const result = await chat({
             messages,
             maxTokens,
+            meta: options.meta,
             responseFormat: {
               type: 'json_schema',
               json_schema: { name: options.name, strict: true, schema: jsonSchema },
@@ -234,6 +246,7 @@ export function createAiClient(config: AiClientConfig): AiClient {
           },
         ],
         maxTokens,
+        meta: options.meta,
         responseFormat: { type: 'json_object' },
       });
       return result.message.content;

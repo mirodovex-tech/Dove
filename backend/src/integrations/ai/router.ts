@@ -68,11 +68,13 @@ export function classifyChatComplexity(options: {
 export function laneOrderFor(
   complexity: AiComplexity,
   tier: SubscriptionTierId = 'free',
+  options: { cheapOnly?: boolean; allowHighFallback?: boolean } = {},
 ): AiComplexity[] {
-  if (tier === 'free') {
-    if (complexity === 'low') return ['low', 'medium', 'high'];
-    if (complexity === 'medium') return ['medium', 'low', 'high'];
-    return ['medium', 'high', 'low'];
+  const cheapOnly = options.cheapOnly ?? tier === 'free';
+  if (cheapOnly) {
+    const base: AiComplexity[] =
+      complexity === 'low' ? ['low', 'medium'] : ['medium', 'low'];
+    return options.allowHighFallback ? [...base, 'high'] : base;
   }
 
   if (complexity === 'low') return ['low', 'medium', 'high'];
@@ -94,7 +96,10 @@ function isRetryableFailure(error: unknown): boolean {
  */
 export function createRoutedAiClient(
   slots: RoutedSlot[],
-  options: { now?: () => number } = {},
+  options: {
+    now?: () => number;
+    isBudgetDowngraded?: () => boolean;
+  } = {},
 ): AiClient & {
   readonly slots: ReadonlyArray<Omit<RoutedSlot, 'client'>>;
   getCandidateOrder(meta?: AiCallMeta): string[];
@@ -104,12 +109,18 @@ export function createRoutedAiClient(
   }
 
   const now = options.now ?? (() => Date.now());
+  const isBudgetDowngraded = options.isBudgetDowngraded ?? (() => false);
   const cooldownUntil = new Map<number, number>();
+  const hasLowOrMedium = slots.some((s) => s.complexity === 'low' || s.complexity === 'medium');
 
   const orderedSlots = (meta?: AiCallMeta): RoutedSlot[] => {
     const complexity = meta?.complexity ?? 'medium';
     const tier = meta?.tier ?? 'free';
-    const lanes = laneOrderFor(complexity, tier);
+    const cheapOnly = tier === 'free' || isBudgetDowngraded();
+    const lanes = laneOrderFor(complexity, tier, {
+      cheapOnly,
+      allowHighFallback: !hasLowOrMedium,
+    });
     const currentNow = now();
 
     const healthy: RoutedSlot[] = [];

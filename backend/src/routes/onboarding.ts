@@ -57,9 +57,11 @@ const completeOnboardingRoute = createRoute({
 export function createOnboardingRoutes({
   db,
   ai,
+  costTracker,
 }: {
   db: AppDatabase;
   ai: AiClient | null;
+  costTracker?: { isMonthlyBudgetDowngraded(): boolean };
 }) {
   const app = new OpenAPIHono<AppBindings>();
   app.use('*', createRequireAuth(db));
@@ -107,6 +109,8 @@ export function createOnboardingRoutes({
       },
       maxActivities: targetActivities,
       tier: authUser.subscriptionTier,
+      userId: authUser.id,
+      isBudgetDowngraded: costTracker?.isMonthlyBudgetDowngraded() ?? false,
     });
 
     const now = new Date().toISOString();

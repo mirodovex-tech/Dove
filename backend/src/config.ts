@@ -129,6 +129,12 @@ const envSchema = z.object({
   AI_DAILY_LIMIT: z.coerce.number().int().min(1).max(100_000).default(200),
   // A customer test makes a dozen AI calls, so it has its own, smaller budget.
   AI_SIMULATION_DAILY_LIMIT: z.coerce.number().int().min(1).max(1000).default(5),
+  // Global monthly USD spend cap; when reached, router auto-downgrades to cheap/template mode.
+  AI_MONTHLY_BUDGET_USD: z.coerce.number().min(0).max(100_000).default(25),
+  // Per-user daily token budget (scaled up on Plus/Business).
+  AI_USER_DAILY_TOKEN_LIMIT: z.coerce.number().int().min(1000).max(10_000_000).default(50_000),
+  // Response cache TTL in hours for parsing, goal suggestions, and simulations.
+  AI_CACHE_TTL_HOURS: z.coerce.number().int().min(1).max(720).default(168),
 
   // Optional. With a key, video cards show a real YouTube video; without one
   // they link to a YouTube search for the same query.
@@ -155,6 +161,9 @@ export type Config = {
     rateLimitPerMinute: number;
     dailyLimit: number;
     simulationDailyLimit: number;
+    monthlyBudgetUsd: number;
+    userDailyTokenLimit: number;
+    cacheTtlHours: number;
     /** Up to 10 configured AI API slots (+ optional legacy fallback slot). */
     slots: AiSlotConfig[];
   };
@@ -270,6 +279,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       rateLimitPerMinute: data.AI_RATE_LIMIT_PER_MINUTE,
       dailyLimit: data.AI_DAILY_LIMIT,
       simulationDailyLimit: data.AI_SIMULATION_DAILY_LIMIT,
+      monthlyBudgetUsd: data.AI_MONTHLY_BUDGET_USD,
+      userDailyTokenLimit: data.AI_USER_DAILY_TOKEN_LIMIT,
+      cacheTtlHours: data.AI_CACHE_TTL_HOURS,
       slots,
     },
     videos: {

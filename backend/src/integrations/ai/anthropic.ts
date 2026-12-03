@@ -2,6 +2,7 @@ import { AppError } from '../../lib/errors.js';
 import { toStrictJsonSchema } from './json-schema.js';
 import type {
   AiClient,
+  AiUsageReport,
   ChatMessage,
   ChatOptions,
   ChatResult,
@@ -14,6 +15,7 @@ export type AnthropicClientConfig = {
   baseUrl: string;
   model: string;
   timeoutMs: number;
+  onUsage?: (report: AiUsageReport) => void;
 };
 
 type AnthropicContentBlock =
@@ -155,7 +157,11 @@ export function createAnthropicClient(config: AnthropicClientConfig): AiClient {
       model: config.model,
       max_tokens: options.maxTokens ?? 900,
       messages,
-      ...(system ? { system } : {}),
+      ...(system
+        ? {
+            system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
+          }
+        : {}),
     };
     if (options.tools && options.tools.length > 0) {
       body.tools = options.tools.map((tool) => ({
@@ -190,6 +196,12 @@ export function createAnthropicClient(config: AnthropicClientConfig): AiClient {
       console.log(
         `[ai:anthropic] ${config.model}: ${usage.input_tokens ?? 0} prompt + ${usage.output_tokens ?? 0} completion tokens`,
       );
+      config.onUsage?.({
+        model: config.model,
+        promptTokens: usage.input_tokens ?? 0,
+        completionTokens: usage.output_tokens ?? 0,
+        meta: options.meta,
+      });
     }
 
     return {
@@ -222,6 +234,7 @@ export function createAnthropicClient(config: AnthropicClientConfig): AiClient {
           },
         ],
         maxTokens,
+        meta: options.meta,
       });
       return result.message.content;
     };

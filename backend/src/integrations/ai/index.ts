@@ -2,15 +2,23 @@ import { config, type AiSlotConfig } from '../../config.js';
 import { createAnthropicClient } from './anthropic.js';
 import { createAiClient } from './client.js';
 import { createRoutedAiClient, type RoutedSlot } from './router.js';
-import type { AiClient } from './types.js';
+import type { AiClient, AiUsageReport } from './types.js';
 
-function buildSlotClient(slot: AiSlotConfig): AiClient {
+function buildSlotClient(
+  slot: AiSlotConfig,
+  onUsage?: (report: AiUsageReport & { slotName: string }) => void,
+): AiClient {
+  const reportUsage = onUsage
+    ? (report: AiUsageReport) => onUsage({ ...report, slotName: slot.name })
+    : undefined;
+
   if (slot.provider === 'anthropic') {
     return createAnthropicClient({
       apiKey: slot.apiKey,
       baseUrl: slot.baseUrl,
       model: slot.model,
       timeoutMs: slot.timeoutMs,
+      onUsage: reportUsage,
     });
   }
   return createAiClient({
@@ -18,6 +26,7 @@ function buildSlotClient(slot: AiSlotConfig): AiClient {
     baseUrl: slot.baseUrl,
     model: slot.model,
     timeoutMs: slot.timeoutMs,
+    onUsage: reportUsage,
   });
 }
 
@@ -25,7 +34,13 @@ function buildSlotClient(slot: AiSlotConfig): AiClient {
  * Builds the routed AI client from all configured `AI_SLOT_1_*`..`AI_SLOT_10_*`
  * entries (and/or legacy `AI_API_KEY`), or null when no keys are configured.
  */
-export function createConfiguredAiClient(slots: AiSlotConfig[] = config.ai.slots): AiClient | null {
+export function createConfiguredAiClient(
+  slots: AiSlotConfig[] = config.ai.slots,
+  options: {
+    onUsage?: (report: AiUsageReport & { slotName: string }) => void;
+    isBudgetDowngraded?: () => boolean;
+  } = {},
+): AiClient | null {
   if (slots.length === 0) return null;
 
   const routed: RoutedSlot[] = slots.map((slot) => ({
@@ -33,11 +48,13 @@ export function createConfiguredAiClient(slots: AiSlotConfig[] = config.ai.slots
     name: slot.name,
     complexity: slot.complexity,
     model: slot.model,
-    client: buildSlotClient(slot),
+    client: buildSlotClient(slot, options.onUsage),
   }));
 
   if (routed.length === 1) {
     return routed[0].client;
   }
-  return createRoutedAiClient(routed);
+  return createRoutedAiClient(routed, {
+    isBudgetDowngraded: options.isBudgetDowngraded,
+  });
 }

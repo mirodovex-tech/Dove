@@ -139,7 +139,46 @@ export const checkins = sqliteTable(
   ],
 );
 
+export const aiCache = sqliteTable(
+  'ai_cache',
+  {
+    key: text('key').primaryKey(),
+    namespace: text('namespace').notNull(),
+    value: text('value').notNull(),
+    expiresAt: text('expires_at').notNull(),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => [index('ai_cache_expires_idx').on(table.expiresAt)],
+);
+
+export const aiUsageLogs = sqliteTable(
+  'ai_usage_logs',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id').references(() => users.id, { onDelete: 'set null' }),
+    /** "YYYY-MM" in UTC for monthly budget tracking. */
+    month: text('month').notNull(),
+    /** "YYYY-MM-DD" in UTC for per-user daily token caps. */
+    day: text('day').notNull(),
+    task: text('task').notNull(),
+    model: text('model').notNull(),
+    slotName: text('slot_name').notNull(),
+    promptTokens: integer('prompt_tokens').notNull().default(0),
+    completionTokens: integer('completion_tokens').notNull().default(0),
+    /** Estimated spend in micro-USD (1 USD = 1,000,000). */
+    microUsd: integer('micro_usd').notNull().default(0),
+    cached: integer('cached', { mode: 'boolean' }).notNull().default(false),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => [
+    index('ai_usage_month_idx').on(table.month),
+    index('ai_usage_user_day_idx').on(table.userId, table.day),
+  ],
+);
+
 export type UserRow = typeof users.$inferSelect;
 export type RefreshTokenRow = typeof refreshTokens.$inferSelect;
 export type HabitRow = typeof habits.$inferSelect;
 export type CheckinRow = typeof checkins.$inferSelect;
+export type AiCacheRow = typeof aiCache.$inferSelect;
+export type AiUsageLogRow = typeof aiUsageLogs.$inferSelect;

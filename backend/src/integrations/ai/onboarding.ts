@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { SubscriptionTierId } from '../../lib/subscriptions.js';
+import { matchOnboardingTemplate } from './cost-control.js';
 import { modelHabitSchema, toHabitProposal, type HabitProposal } from './proposals.js';
 import type { AiClient } from './types.js';
 
@@ -113,13 +114,16 @@ export async function generateDreamSchedule(options: {
   profile: OnboardingProfileInput;
   maxActivities: number;
   tier?: SubscriptionTierId;
+  userId?: string;
+  isBudgetDowngraded?: boolean;
 }): Promise<{
   strategyNote: string;
   activities: HabitProposal[];
   generatedBy: 'ai' | 'fallback';
   warning: string | null;
 }> {
-  const { ai, profile, maxActivities, tier = 'free' } = options;
+  const { ai, profile, maxActivities, tier = 'free', userId, isBudgetDowngraded = false } =
+    options;
   const targetCount = Math.max(0, Math.min(5, maxActivities));
 
   if (targetCount === 0) {
@@ -132,10 +136,10 @@ export async function generateDreamSchedule(options: {
     };
   }
 
-  if (!ai) {
-    const fallback = buildFallbackDreamSchedule(profile, targetCount);
+  if (!ai || isBudgetDowngraded) {
+    const template = matchOnboardingTemplate(profile, targetCount);
     return {
-      ...fallback,
+      ...template,
       generatedBy: 'fallback',
       warning: null,
     };
@@ -145,8 +149,8 @@ export async function generateDreamSchedule(options: {
     const result = await ai.generateObject({
       name: 'dream_schedule',
       schema: dreamScheduleSchema,
-      maxTokens: 1200,
-      meta: { task: 'dream_schedule', complexity: 'high', tier },
+      maxTokens: 900,
+      meta: { task: 'dream_schedule', complexity: 'high', tier, userId },
       messages: [
         { role: 'system', content: buildPrompt(profile, targetCount) },
         {

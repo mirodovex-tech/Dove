@@ -283,7 +283,9 @@ describe('Multi-API AI router (10 slots)', () => {
     });
 
     expect(requests[0].url).toBe('https://api.anthropic.com/v1/messages');
-    expect(requests[0].body.system).toBe('Be helpful.');
+    expect(requests[0].body.system).toEqual([
+      { type: 'text', text: 'Be helpful.', cache_control: { type: 'ephemeral' } },
+    ]);
     expect(reply.message.content).toBe('Checking your habits.');
     expect(reply.message.toolCalls).toEqual([
       {

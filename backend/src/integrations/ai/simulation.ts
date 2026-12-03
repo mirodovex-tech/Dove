@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { SubscriptionTierId } from '../../lib/subscriptions.js';
+import type { AiCache, CostTracker } from './cost-control.js';
 import {
   DOVE_CUSTOMER_BATCH_PROMPT,
   DOVE_CUSTOMER_SUMMARY_PROMPT,
@@ -152,9 +153,13 @@ const personaReactionSchema = z.object({
   objection: z.string().trim().min(1).max(240),
 });
 
+const CUSTOMER_TEST_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+const BATCH_SIZE = 25;
+const MAX_CATALOG_CHARS = 2000;
+
 export const customerBatchSchema = z.object({
   currency: z.string().trim().min(1).max(10),
-  results: z.array(personaReactionSchema).min(1).max(10),
+  results: z.array(personaReactionSchema).min(1).max(BATCH_SIZE),
 });
 
 function percentile(sorted: number[], p: number): number | null {
@@ -224,28 +229,63 @@ export async function runCustomerTest(options: {
   catalog?: string;
   videoLookup: VideoLookup;
   tier?: SubscriptionTierId;
+  userId?: string;
+  cache?: AiCache;
+  costTracker?: CostTracker;
 }): Promise<CustomerTestOutput> {
-  const { ai, pitch, catalog, videoLookup, tier = 'business' } = options;
+  const {
+    ai,
+    pitch,
+    catalog,
+    videoLookup,
+    tier = 'business',
+    userId,
+    cache,
+    costTracker,
+  } = options;
 
-  const batches: PersonaProfile[][] = [];
-  for (let start = 0; start < PERSONAS.length; start += 10) {
-    batches.push(PERSONAS.slice(start, start + 10));
+  const trimmedPitch = pitch.trim();
+  const trimmedCatalog = catalog?.trim().slice(0, MAX_CATALOG_CHARS) || undefined;
+  const cacheKey = JSON.stringify({
+    pitch: trimmedPitch.toLowerCase(),
+    catalog: trimmedCatalog?.toLowerCase() ?? '',
+  });
+
+  if (cache) {
+    const cached = cache.get<CustomerTestOutput>('customer_test', cacheKey);
+    if (cached) {
+      costTracker?.recordUsage({
+        userId,
+        task: 'customer_test',
+        model: 'cache',
+        slotName: 'cache',
+        promptTokens: 0,
+        completionTokens: 0,
+        cached: true,
+      });
+      return cached;
+    }
   }
 
-  const batchOutputs = await runWithConcurrency(batches, 5, async (batch) => {
-    const batchNumber = Math.floor((batch[0].id - 1) / 10) + 1;
+  const batches: PersonaProfile[][] = [];
+  for (let start = 0; start < PERSONAS.length; start += BATCH_SIZE) {
+    batches.push(PERSONAS.slice(start, start + BATCH_SIZE));
+  }
+
+  const batchOutputs = await runWithConcurrency(batches, 4, async (batch) => {
+    const batchNumber = Math.floor((batch[0].id - 1) / BATCH_SIZE) + 1;
     return ai.generateObject({
       name: `customer_batch_${batchNumber}`,
       schema: customerBatchSchema,
-      maxTokens: 1600,
-      meta: { task: 'customer_test_batch', complexity: 'low', tier },
+      maxTokens: 2200,
+      meta: { task: 'customer_test_batch', complexity: 'low', tier, userId },
       messages: [
         { role: 'system', content: DOVE_CUSTOMER_BATCH_PROMPT },
         {
           role: 'user',
           content: JSON.stringify({
-            pitch,
-            ...(catalog ? { catalog } : {}),
+            pitch: trimmedPitch,
+            ...(trimmedCatalog ? { catalog: trimmedCatalog } : {}),
             personas: batch,
           }),
         },
@@ -298,15 +338,15 @@ export async function runCustomerTest(options: {
   const rawSummary = await ai.generateObject({
     name: 'customer_test_summary',
     schema: modelDoveReplySchema,
-    maxTokens: 900,
-    meta: { task: 'customer_test_summary', complexity: 'high', tier },
+    maxTokens: 650,
+    meta: { task: 'customer_test_summary', complexity: 'high', tier, userId },
     messages: [
       { role: 'system', content: DOVE_CUSTOMER_SUMMARY_PROMPT },
       {
         role: 'user',
         content: JSON.stringify({
-          pitch,
-          ...(catalog ? { catalog } : {}),
+          pitch: trimmedPitch,
+          ...(trimmedCatalog ? { catalog: trimmedCatalog } : {}),
           stats,
           sampleLikes,
           sampleObjections,
@@ -318,11 +358,17 @@ export async function runCustomerTest(options: {
   const summary = normalizeDoveReply(rawSummary);
   const cards = await enrichDoveCards(summary.cards, videoLookup);
 
-  return {
+  const output: CustomerTestOutput = {
     bubble_mood: summary.bubble_mood,
     cards,
     quick_replies: summary.quick_replies,
     stats,
     personas,
   };
+
+  if (cache) {
+    cache.set('customer_test', cacheKey, output, CUSTOMER_TEST_CACHE_TTL_MS);
+  }
+
+  return output;
 }

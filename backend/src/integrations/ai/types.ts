@@ -10,6 +10,15 @@ export type AiCallMeta = {
   complexity?: AiComplexity;
   /** User's subscription tier ("free" | "plus" | "business"). */
   tier?: SubscriptionTierId;
+  /** Requesting user's ID for token & spend telemetry. */
+  userId?: string;
+};
+
+export type AiUsageReport = {
+  model: string;
+  promptTokens: number;
+  completionTokens: number;
+  meta?: AiCallMeta;
 };
 
 /** A tool call requested by the model. Matches the provider's wire format. */

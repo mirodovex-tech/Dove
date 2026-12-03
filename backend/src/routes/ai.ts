@@ -4,6 +4,7 @@ import { config } from '../config.js';
 import type { AppDatabase } from '../db/client.js';
 import { habits, type HabitRow } from '../db/schema.js';
 import { runAssistant } from '../integrations/ai/assistant.js';
+import type { AiCache, CostTracker } from '../integrations/ai/cost-control.js';
 import { DOVE_CHECKLIST_PROMPT } from '../integrations/ai/dove.js';
 import { HABIT_PARSER_PROMPT, HABIT_SUGGESTER_PROMPT } from '../integrations/ai/prompts.js';
 import {
@@ -148,21 +149,27 @@ export function createAiRoutes({
   limits = {},
   youtubeApiKey = config.videos.youtubeApiKey,
   videoLookup,
+  cache,
+  costTracker,
 }: {
   db: AppDatabase;
   ai: AiClient | null;
   limits?: { perMinute?: number; perDay?: number; simulationPerDay?: number };
   youtubeApiKey?: string;
   videoLookup?: VideoLookup;
+  cache?: AiCache;
+  costTracker?: CostTracker;
 }) {
   const perMinute = limits.perMinute ?? config.ai.rateLimitPerMinute;
   const perDay = limits.perDay ?? config.ai.dailyLimit;
   const simulationPerDay = limits.simulationPerDay ?? config.ai.simulationDailyLimit;
+  const cacheTtlMs = config.ai.cacheTtlHours * 60 * 60 * 1000;
 
   const app = new OpenAPIHono<AppBindings>();
   const limiter = createAiRateLimiter({ perMinute, perDay });
   const simulationLimiter = createAiRateLimiter({ perMinute, perDay: simulationPerDay });
   const lookup = videoLookup ?? createVideoLookup(youtubeApiKey);
+  const inFlightUsers = new Set<string>();
 
   app.use('*', createRequireAuth(db));
 
@@ -189,8 +196,7 @@ export function createAiRoutes({
   );
 
   // Every route below spends money when it calls the AI, so each user gets a
-  // tier-aware budget. The status route above is free, and customer-test requires
-  // Business and uses its own daily simulation budget.
+  // tier-aware budget, token cap, and in-flight double-click lock.
   app.use('*', async (c, next) => {
     if (!ai) {
       await next();
@@ -198,6 +204,16 @@ export function createAiRoutes({
     }
 
     const user = c.get('user');
+    if (inFlightUsers.has(user.id)) {
+      throw new AppError(
+        429,
+        'AI_RATE_LIMITED',
+        'Please wait for your current request to finish before sending another.',
+        undefined,
+        { 'Retry-After': '2' },
+      );
+    }
+
     const plan = getPlan(user.subscriptionTier);
     if (c.req.path.endsWith('/customer-test')) {
       assertCanRunCustomerTest(user);
@@ -209,45 +225,97 @@ export function createAiRoutes({
         perDay: limits.perDay ?? plan.limits.aiDailyLimit,
       });
     }
-    await next();
+    costTracker?.assertUserWithinTokenBudget(user.id, user.subscriptionTier);
+
+    inFlightUsers.add(user.id);
+    try {
+      await next();
+    } finally {
+      inFlightUsers.delete(user.id);
+    }
   });
 
   app.openapi(parseHabitsRoute, async (c) => {
     const client = requireAi();
     const user = c.get('user');
     const { text } = c.req.valid('json');
+    const cacheKey = text.trim().toLowerCase();
+
+    const cached = cache?.get<{ habits: ReturnType<typeof toHabitProposal>[]; notes: string | null }>(
+      'parse_habits',
+      cacheKey,
+    );
+    if (cached) {
+      costTracker?.recordUsage({
+        userId: user.id,
+        task: 'parse_habits',
+        model: 'cache',
+        slotName: 'cache',
+        promptTokens: 0,
+        completionTokens: 0,
+        cached: true,
+      });
+      return c.json(cached, 200);
+    }
 
     const result = await client.generateObject({
       name: 'parsed_habits',
       schema: parsedHabitsSchema,
-      maxTokens: 900,
-      meta: { task: 'parse_habits', complexity: 'low', tier: user.subscriptionTier },
+      maxTokens: 350,
+      meta: { task: 'parse_habits', complexity: 'low', tier: user.subscriptionTier, userId: user.id },
       messages: [
         { role: 'system', content: HABIT_PARSER_PROMPT },
         { role: 'user', content: text },
       ],
     });
 
-    return c.json({ habits: result.habits.map(toHabitProposal), notes: result.notes }, 200);
+    const payload = { habits: result.habits.map(toHabitProposal), notes: result.notes };
+    cache?.set('parse_habits', cacheKey, payload, cacheTtlMs);
+    return c.json(payload, 200);
   });
 
   app.openapi(suggestionsRoute, async (c) => {
     const client = requireAi();
     const user = c.get('user');
     const { goal, count } = c.req.valid('json');
+    const cacheKey = `${goal.trim().toLowerCase()}::${count}`;
+
+    const cached = cache?.get<{ suggestions: ReturnType<typeof toHabitProposal>[] }>(
+      'habit_suggestions',
+      cacheKey,
+    );
+    if (cached) {
+      costTracker?.recordUsage({
+        userId: user.id,
+        task: 'habit_suggestions',
+        model: 'cache',
+        slotName: 'cache',
+        promptTokens: 0,
+        completionTokens: 0,
+        cached: true,
+      });
+      return c.json(cached, 200);
+    }
 
     const result = await client.generateObject({
       name: 'habit_suggestions',
       schema: habitSuggestionsSchema,
-      maxTokens: 1000,
-      meta: { task: 'habit_suggestions', complexity: 'medium', tier: user.subscriptionTier },
+      maxTokens: 550,
+      meta: {
+        task: 'habit_suggestions',
+        complexity: 'medium',
+        tier: user.subscriptionTier,
+        userId: user.id,
+      },
       messages: [
         { role: 'system', content: HABIT_SUGGESTER_PROMPT },
         { role: 'user', content: `Goal: ${goal}\nNumber of suggestions: ${count}` },
       ],
     });
 
-    return c.json({ suggestions: result.suggestions.slice(0, count).map(toHabitProposal) }, 200);
+    const payload = { suggestions: result.suggestions.slice(0, count).map(toHabitProposal) };
+    cache?.set('habit_suggestions', cacheKey, payload, cacheTtlMs);
+    return c.json(payload, 200);
   });
 
   app.openapi(checklistHabitsRoute, async (c) => {
@@ -259,8 +327,13 @@ export function createAiRoutes({
     const result = await client.generateObject({
       name: 'checklist_habits',
       schema: parsedHabitsSchema,
-      maxTokens: 1000,
-      meta: { task: 'checklist_habits', complexity: 'low', tier: user.subscriptionTier },
+      maxTokens: 450,
+      meta: {
+        task: 'checklist_habits',
+        complexity: 'low',
+        tier: user.subscriptionTier,
+        userId: user.id,
+      },
       messages: [
         { role: 'system', content: DOVE_CHECKLIST_PROMPT },
         { role: 'user', content: JSON.stringify({ items }) },
@@ -341,6 +414,8 @@ export function createAiRoutes({
       history,
       intent,
       videoLookup: lookup,
+      cache,
+      costTracker,
     });
     return c.json(result, 200);
   });
@@ -357,6 +432,9 @@ export function createAiRoutes({
       catalog,
       videoLookup: lookup,
       tier: user.subscriptionTier,
+      userId: user.id,
+      cache,
+      costTracker,
     });
     return c.json(result, 200);
   });

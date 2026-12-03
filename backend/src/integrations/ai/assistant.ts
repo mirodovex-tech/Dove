@@ -5,6 +5,11 @@ import { dayOfWeek, todayInTimezone } from '../../lib/dates.js';
 import type { AuthUser } from '../../types.js';
 import { buildCoachInput } from './coach.js';
 import {
+  tryLocalAssistantReply,
+  type AiCache,
+  type CostTracker,
+} from './cost-control.js';
+import {
   buildDovePrompt,
   modelDoveReplySchema,
   normalizeDoveReply,
@@ -13,10 +18,18 @@ import {
 import { classifyChatComplexity } from './router.js';
 import { ToolError, createAssistantTools } from './tools.js';
 import type { AiCallMeta, AiClient, ChatMessage } from './types.js';
-import { createVideoLookup, enrichDoveCards, type EnrichedDoveCard, type VideoLookup } from './videos.js';
+import {
+  createVideoLookup,
+  enrichDoveCards,
+  type EnrichedDoveCard,
+  type VideoLookup,
+} from './videos.js';
 
 /** How many times the model may call tools before it has to answer. */
 const MAX_TOOL_ROUNDS = 6;
+/** Only the most recent turns are sent upstream to cut prompt token bloat. */
+const MAX_PROMPT_HISTORY_TURNS = 8;
+const CHECKIN_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 
 export type ChatTurn = { role: 'user' | 'assistant'; content: string };
 
@@ -62,27 +75,24 @@ function tryParseDoveReply(content: string | null): ModelDoveReply | null {
 }
 
 function serializeReplyForHistory(reply: ModelDoveReply): string {
-  const serialized = JSON.stringify(reply);
-  if (serialized.length <= 7800) return serialized;
-  const compact: ModelDoveReply = {
+  const compact = {
     bubble_mood: reply.bubble_mood,
     cards: reply.cards.map((card) => ({
-      ...card,
-      body: card.body.slice(0, 240),
-      items: card.items ? card.items.slice(0, 5) : null,
+      type: card.type,
+      title: card.title,
+      body: card.body.slice(0, 180),
     })),
     quick_replies: reply.quick_replies,
   };
-  return JSON.stringify(compact).slice(0, 7800);
+  return JSON.stringify(compact).slice(0, 1400);
 }
 
 /**
  * Runs one turn of Dove.
  *
- * The model may call tools several times before it answers; each call is run
- * against the user's own data and its result is handed back to the model.
- * The conversation itself is not stored: the client sends the history back
- * with every message.
+ * Applies local $0 resolution for simple greetings/check-offs, 6h check-in
+ * digest caching when habit data hasn't changed, windowed history, and
+ * single-pass JSON output whenever possible.
  */
 export async function runAssistant(options: {
   ai: AiClient;
@@ -92,13 +102,74 @@ export async function runAssistant(options: {
   history: ChatTurn[];
   intent?: 'chat' | 'check_in';
   videoLookup?: VideoLookup;
+  cache?: AiCache;
+  costTracker?: CostTracker;
 }): Promise<AssistantReply> {
-  const { ai, db, user, message, history, intent = 'chat', videoLookup = createVideoLookup() } =
-    options;
+  const {
+    ai,
+    db,
+    user,
+    message,
+    history,
+    intent = 'chat',
+    videoLookup = createVideoLookup(),
+    cache,
+    costTracker,
+  } = options;
 
   const today = todayInTimezone(user.timezone);
+
+  // 1. $0 local handler for greetings, habit lists, and unambiguous check-offs.
+  const localReply = tryLocalAssistantReply({ db, user, message, history, today, intent });
+  if (localReply) {
+    costTracker?.recordUsage({
+      userId: user.id,
+      task: 'local_rule',
+      model: 'local',
+      slotName: 'local',
+      promptTokens: 0,
+      completionTokens: 0,
+      cached: true,
+    });
+    return localReply;
+  }
+
   const firstName = user.name.trim().split(/\s+/)[0] || null;
   const checkInInput = intent === 'check_in' ? buildCoachInput(db, user, 14) : null;
+
+  // 2. Check-in digest cache: reuse cached review if user's 14-day stats haven't changed.
+  const checkInCacheKey =
+    intent === 'check_in' && cache
+      ? JSON.stringify({ userId: user.id, today, checkInInput })
+      : null;
+
+  if (checkInCacheKey && cache) {
+    const cachedReply = cache.get<ModelDoveReply>('checkin_digest', checkInCacheKey);
+    if (cachedReply) {
+      costTracker?.recordUsage({
+        userId: user.id,
+        task: 'dove_check_in',
+        model: 'cache',
+        slotName: 'cache',
+        promptTokens: 0,
+        completionTokens: 0,
+        cached: true,
+      });
+      const cards = await enrichDoveCards(cachedReply.cards, videoLookup);
+      return {
+        bubble_mood: cachedReply.bubble_mood,
+        cards,
+        quick_replies: cachedReply.quick_replies,
+        actions: [],
+        history: [
+          ...history,
+          { role: 'user', content: message },
+          { role: 'assistant', content: serializeReplyForHistory(cachedReply) },
+        ],
+      };
+    }
+  }
+
   const hasHabits =
     intent === 'check_in'
       ? checkInInput !== null
@@ -114,8 +185,10 @@ export async function runAssistant(options: {
     task: intent === 'check_in' ? 'dove_check_in' : 'dove_chat',
     complexity: classifyChatComplexity({ message, historyCount: history.length, intent }),
     tier: user.subscriptionTier,
+    userId: user.id,
   };
 
+  const recentHistory = history.slice(-MAX_PROMPT_HISTORY_TURNS);
   const messages: ChatMessage[] = [
     {
       role: 'system',
@@ -132,17 +205,20 @@ export async function runAssistant(options: {
           {
             role: 'system' as const,
             content: checkInInput
-              ? `The user asked for a progress check-in. Base your review strictly on these 14-day habit stats: ${JSON.stringify(checkInInput)}`
-              : 'The user asked for a progress check-in, but they have no active habits yet. Welcome them warmly and offer a simple New Year starter roadmap.',
+              ? `14-day stats: ${JSON.stringify(checkInInput)}`
+              : 'User has no active habits yet. Welcome them and offer a starter roadmap.',
           },
         ]
       : []),
-    ...history.map((turn): ChatMessage => ({ role: turn.role, content: turn.content })),
+    ...recentHistory.map((turn): ChatMessage => ({ role: turn.role, content: turn.content })),
     { role: 'user', content: message },
   ];
 
   const finish = async (rawReply: ModelDoveReply): Promise<AssistantReply> => {
     const normalized = normalizeDoveReply(rawReply);
+    if (checkInCacheKey && cache) {
+      cache.set('checkin_digest', checkInCacheKey, normalized, CHECKIN_CACHE_TTL_MS);
+    }
     const cards = await enrichDoveCards(normalized.cards, videoLookup);
     return {
       bubble_mood: normalized.bubble_mood,
@@ -158,11 +234,17 @@ export async function runAssistant(options: {
   };
 
   for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
-    const result = await ai.chat({ messages, tools: tools.definitions, maxTokens: 900, meta });
+    // Check-ins already have full 14-day stats in context, so skip tools and force single-pass JSON.
+    const includeTools = intent !== 'check_in';
+    const result = await ai.chat({
+      messages,
+      ...(includeTools ? { tools: tools.definitions } : {}),
+      maxTokens: 650,
+      meta,
+    });
     messages.push({
       role: 'assistant',
       content: result.message.content,
-      // Some providers reject an empty list, so it is only sent when present.
       ...(result.message.toolCalls.length > 0 && { tool_calls: result.message.toolCalls }),
     });
 
@@ -173,7 +255,7 @@ export async function runAssistant(options: {
       const formatted = await ai.generateObject({
         name: 'dove_reply',
         schema: modelDoveReplySchema,
-        maxTokens: 900,
+        maxTokens: 650,
         meta,
         messages: [
           ...messages,
@@ -193,7 +275,6 @@ export async function runAssistant(options: {
         actions.push({ tool: call.function.name, summary: outcome.summary });
         content = JSON.stringify(outcome.data);
       } catch (error) {
-        // A failed tool is reported to the model, which can then correct itself.
         content = JSON.stringify({
           error: error instanceof Error ? error.message : 'The tool failed.',
         });
@@ -202,18 +283,16 @@ export async function runAssistant(options: {
     }
   }
 
-  // The model kept calling tools. Ask it to wrap up as a Dove JSON object.
   const closing = await ai.generateObject({
     name: 'dove_reply',
     schema: modelDoveReplySchema,
-    maxTokens: 900,
+    maxTokens: 650,
     meta,
     messages: [
       ...messages,
       {
         role: 'user',
-        content:
-          'Stop calling tools. Reply now with the Dove JSON object summarizing what you just did.',
+        content: 'Reply now with the Dove JSON object summarizing what you just did.',
       },
     ],
   });
