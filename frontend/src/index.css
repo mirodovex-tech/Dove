@@ -194,7 +194,7 @@
 
   .dove-orb-celebratory {
     background:
-      radial-gradient(circle at 28% 22%, rgba(236, 253, 245, 0.4) 0%, rgba(52, 211, 153, 0.24) 25%, rgba(6, 78, 59, 0.55) 58%, #060d0b 88%, #020403 100%);
+      radial-gradient(circle at 28% 22%, rgba(255, 255, 255, 0.44) 0%, rgba(161, 161, 170, 0.26) 24%, rgba(24, 24, 27, 0.88) 58%, #050507 88%, #000000 100%);
   }
 
   .dove-orb-specular {

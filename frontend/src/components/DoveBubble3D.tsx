@@ -25,7 +25,7 @@ const MARK_SIZE_CLASSES: Record<OrbSize, string> = {
 const MOOD_GLOW: Record<OrbMood, string> = {
   encouraging: 'bg-white/15',
   focused: 'bg-zinc-200/18',
-  celebratory: 'bg-emerald-400/20',
+  celebratory: 'bg-white/20',
 };
 
 /**
@@ -246,16 +246,16 @@ export function FloatingDoveWidget() {
             <Link
               to="/chat?mic=1"
               onClick={() => setOpen(false)}
-              className="flex items-center justify-between rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-3 py-2 text-xs font-medium text-emerald-100 transition hover:border-emerald-400/40 hover:bg-emerald-500/15"
+              className="flex items-center justify-between rounded-xl border border-white/15 bg-white/[0.06] px-3 py-2 text-xs font-medium text-white transition hover:border-white/25 hover:bg-white/[0.1]"
             >
               <span className="inline-flex items-center gap-2">
-                <Mic className="h-3.5 w-3.5 text-emerald-400" aria-hidden />
+                <Mic className="h-3.5 w-3.5 text-zinc-200" aria-hidden />
                 <span>Talk to Dove</span>
-                <Badge tone="emerald">
+                <Badge tone="neutral">
                   {entitlements.capabilities.handsFreeAutoSend ? 'Hands-free' : 'Voice'}
                 </Badge>
               </span>
-              <ArrowRight className="h-3.5 w-3.5 text-emerald-300" aria-hidden />
+              <ArrowRight className="h-3.5 w-3.5 text-zinc-300" aria-hidden />
             </Link>
             <Link
               to="/chat"
