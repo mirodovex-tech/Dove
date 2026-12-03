@@ -10,12 +10,15 @@ import {
   Plus,
   RefreshCw,
   SlidersHorizontal,
+  Square,
   Trash2,
+  Volume2,
 } from 'lucide-react';
 import { Button, ErrorAlert, PageHeader, cx } from '../components/ui';
 import { useAuth, useUser } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { useToast } from '../context/ToastContext';
+import { useVoice } from '../context/VoiceContext';
 import { ApiError, api, errorMessage } from '../lib/api';
 import { WEEKDAYS, browserTimezone, orderedWeekdays, todayIn } from '../lib/dates';
 import { useAiStatus, useAsync } from '../lib/hooks';
@@ -26,6 +29,7 @@ export default function SettingsPage() {
   const { updateUser, logout } = useAuth();
   const { version, invalidate } = useData();
   const toast = useToast();
+  const voice = useVoice();
   const ai = useAiStatus();
 
   const [name, setName] = useState(user.name);
@@ -692,6 +696,114 @@ export default function SettingsPage() {
         <Link to="/onboarding" className="btn btn-secondary">
           Update profile &amp; dreams
         </Link>
+      </section>
+
+      <section className="card p-4 sm:p-5 space-y-4">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.05] text-zinc-200">
+              <Volume2 className="h-5 w-5" aria-hidden />
+            </span>
+            <div>
+              <h2 className="text-sm font-semibold text-white">Dove Voice</h2>
+              <p className="text-xs text-zinc-400">
+                Let Dove read its replies aloud automatically in chat, check-ins, and briefings.
+              </p>
+            </div>
+          </div>
+
+          {voice.supported && (
+            <button
+              type="button"
+              onClick={() => voice.setAutoSpeak(!voice.autoSpeak)}
+              aria-pressed={voice.autoSpeak}
+              className={cx(
+                'rounded-full border px-3 py-1 text-xs font-semibold transition',
+                voice.autoSpeak
+                  ? 'border-white bg-white text-zinc-950'
+                  : 'border-white/12 bg-white/[0.04] text-zinc-300 hover:bg-white/[0.08]',
+              )}
+            >
+              {voice.autoSpeak ? 'Auto-speak On' : 'Auto-speak Off'}
+            </button>
+          )}
+        </div>
+
+        {!voice.supported ? (
+          <p className="text-xs text-zinc-400">
+            Browser speech synthesis is not available on this device.
+          </p>
+        ) : (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="label" htmlFor="dove-voice-select">
+                Voice
+              </label>
+              <select
+                id="dove-voice-select"
+                className="input"
+                value={voice.selectedVoiceUri}
+                onChange={(e) => voice.setSelectedVoiceUri(e.target.value)}
+              >
+                <option value="">Automatic (best English voice)</option>
+                {voice.voices.map((v) => (
+                  <option key={v.voiceURI} value={v.voiceURI}>
+                    {v.name} ({v.lang})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="label" htmlFor="dove-voice-rate">
+                Speaking speed ({voice.rate.toFixed(2)}x)
+              </label>
+              <div className="flex flex-wrap items-center gap-2">
+                {[0.9, 1.0, 1.15, 1.3].map((speed) => (
+                  <button
+                    key={speed}
+                    type="button"
+                    onClick={() => voice.setRate(speed)}
+                    className={cx(
+                      'rounded-xl border px-3 py-2 text-xs font-medium transition',
+                      Math.abs(voice.rate - speed) < 0.02
+                        ? 'border-white bg-white text-zinc-950'
+                        : 'border-white/12 bg-white/[0.04] text-zinc-300 hover:bg-white/[0.08]',
+                    )}
+                  >
+                    {speed}x
+                  </button>
+                ))}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  className="ml-auto shrink-0 whitespace-nowrap"
+                  onClick={() =>
+                    voice.speakingId === 'settings-test'
+                      ? voice.stop()
+                      : voice.speakText(
+                          'settings-test',
+                          `Hi ${user.name.trim().split(/\s+/)[0] || 'there'}, I am Dove. Small consistent steps build big momentum.`,
+                        )
+                  }
+                >
+                  {voice.speakingId === 'settings-test' ? (
+                    <>
+                      <Square className="h-3.5 w-3.5 fill-current" aria-hidden />
+                      Stop
+                    </>
+                  ) : (
+                    <>
+                      <Volume2 className="h-3.5 w-3.5" aria-hidden />
+                      Test voice
+                    </>
+                  )}
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
       </section>
 
       <section className="card flex items-center gap-3 p-4 sm:p-5">

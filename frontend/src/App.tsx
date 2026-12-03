@@ -4,6 +4,7 @@ import { Spinner } from './components/ui';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { DataProvider } from './context/DataContext';
 import { ToastProvider } from './context/ToastContext';
+import { VoiceProvider } from './context/VoiceContext';
 import AuthPage from './pages/AuthPage';
 import ChatPage from './pages/ChatPage';
 import CoachPage from './pages/CoachPage';
@@ -51,26 +52,28 @@ export default function App() {
   return (
     <AuthProvider>
       <ToastProvider>
-        <BrowserRouter>
-          <Routes>
-            <Route path="/login" element={<AuthPage />} />
-            <Route element={<RequireAuth />}>
-              <Route path="onboarding" element={<OnboardingPage />} />
-              <Route element={<AuthenticatedLayout />}>
-                <Route index element={<TodayPage />} />
-                <Route path="habits" element={<HabitsPage />} />
-                <Route path="habits/new" element={<NewHabitPage />} />
-                <Route path="habits/:habitId" element={<HabitDetailPage />} />
-                <Route path="coach" element={<CoachPage />} />
-                <Route path="chat" element={<ChatPage />} />
-                <Route path="customer-test" element={<CustomerTestPage />} />
-                <Route path="plans" element={<PlansPage />} />
-                <Route path="settings" element={<SettingsPage />} />
+        <VoiceProvider>
+          <BrowserRouter>
+            <Routes>
+              <Route path="/login" element={<AuthPage />} />
+              <Route element={<RequireAuth />}>
+                <Route path="onboarding" element={<OnboardingPage />} />
+                <Route element={<AuthenticatedLayout />}>
+                  <Route index element={<TodayPage />} />
+                  <Route path="habits" element={<HabitsPage />} />
+                  <Route path="habits/new" element={<NewHabitPage />} />
+                  <Route path="habits/:habitId" element={<HabitDetailPage />} />
+                  <Route path="coach" element={<CoachPage />} />
+                  <Route path="chat" element={<ChatPage />} />
+                  <Route path="customer-test" element={<CustomerTestPage />} />
+                  <Route path="plans" element={<PlansPage />} />
+                  <Route path="settings" element={<SettingsPage />} />
+                </Route>
               </Route>
-            </Route>
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </BrowserRouter>
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </BrowserRouter>
+        </VoiceProvider>
       </ToastProvider>
     </AuthProvider>
   );

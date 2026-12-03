@@ -6,6 +6,7 @@ import { Alert, Button, ErrorAlert, PageHeader, cx } from '../components/ui';
 import { useAuth, useUser } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { useToast } from '../context/ToastContext';
+import { useVoice } from '../context/VoiceContext';
 import { ApiError, api } from '../lib/api';
 import { useAiStatus } from '../lib/hooks';
 import type { CustomerTestResponse } from '../lib/types';
@@ -18,6 +19,7 @@ export default function CustomerTestPage() {
   const { updateUser } = useAuth();
   const { invalidate } = useData();
   const toast = useToast();
+  const voice = useVoice();
   const ai = useAiStatus();
   const aiReady = ai.data?.configured === true;
   const isBusiness = user.subscriptionTier === 'business';
@@ -73,6 +75,7 @@ export default function CustomerTestPage() {
       setFilter('all');
       setQuery('');
       setShowAll(false);
+      if (voice.autoSpeak) voice.speakReply('customer-test-result', data);
     } catch (caught) {
       setError(caught as ApiError);
     } finally {
@@ -254,6 +257,7 @@ export default function CustomerTestPage() {
           <section>
             <DoveCardList
               reply={result}
+              replyId="customer-test-result"
               showQuickReplies
               onQuickReply={(text) =>
                 navigate(`/chat?prompt=${encodeURIComponent(text)}`)

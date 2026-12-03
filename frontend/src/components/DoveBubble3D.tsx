@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, BarChart3, Sparkles, X } from 'lucide-react';
+import { ArrowRight, BarChart3, Sparkles, Volume2, VolumeX, X } from 'lucide-react';
+import { useVoice } from '../context/VoiceContext';
 import { DoveMark } from './Layout';
 import { cx } from './ui';
 
@@ -31,12 +32,14 @@ const MOOD_GLOW: Record<OrbMood, string> = {
 export function DoveOrb3D({
   size = 'md',
   mood = 'encouraging',
+  speaking = false,
   onClick,
   label,
   className,
 }: {
   size?: OrbSize;
   mood?: OrbMood;
+  speaking?: boolean;
   onClick?: () => void;
   label?: string;
   className?: string;
@@ -54,12 +57,20 @@ export function DoveOrb3D({
         className={cx(
           'dove-orb-aura pointer-events-none absolute -inset-3 rounded-full blur-2xl',
           MOOD_GLOW[mood],
+          speaking && 'opacity-100 scale-110',
         )}
         aria-hidden
       />
+      {speaking && (
+        <>
+          <span className="dove-orb-speak-ring" aria-hidden />
+          <span className="dove-orb-speak-ring dove-orb-speak-ring-delayed" aria-hidden />
+        </>
+      )}
       <span
         className={cx(
-          'dove-orb-3d dove-orb-float relative flex items-center justify-center overflow-hidden border border-white/25',
+          'dove-orb-3d dove-orb-float relative flex items-center justify-center overflow-hidden border',
+          speaking ? 'border-white/55' : 'border-white/25',
           SIZE_CLASSES[size],
           moodClass,
         )}
@@ -108,6 +119,17 @@ export function DoveHeroBubble({
   primaryAction?: { label: string; to: string };
   secondaryActions?: ReactNode;
 }) {
+  const voice = useVoice();
+  const isHeroSpeaking = voice.speakingId === 'hero-briefing';
+
+  const toggleSpeak = () => {
+    if (isHeroSpeaking) {
+      voice.stop();
+    } else {
+      voice.speakText('hero-briefing', `${greeting}. ${message}`);
+    }
+  };
+
   return (
     <section className="relative overflow-hidden rounded-3xl border border-white/[0.09] bg-gradient-to-br from-[#101014] via-[#09090c] to-[#050507] p-5 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.95)] sm:p-6">
       <div
@@ -121,13 +143,45 @@ export function DoveHeroBubble({
 
       <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center">
         <div className="flex shrink-0 items-center justify-center">
-          <DoveOrb3D size="lg" mood={mood} />
+          <DoveOrb3D
+            size="lg"
+            mood={mood}
+            speaking={isHeroSpeaking}
+            onClick={voice.supported ? toggleSpeak : undefined}
+            label={isHeroSpeaking ? 'Stop Dove voice briefing' : 'Hear Dove voice briefing'}
+          />
         </div>
 
         <div className="min-w-0 flex-1 space-y-2">
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-zinc-200 uppercase">
-            <Sparkles className="h-3 w-3 text-white" aria-hidden />
-            Dove Intelligence
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-zinc-200 uppercase">
+              <Sparkles className="h-3 w-3 text-white" aria-hidden />
+              Dove Intelligence
+            </div>
+            {voice.supported && (
+              <button
+                type="button"
+                onClick={toggleSpeak}
+                className={cx(
+                  'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition',
+                  isHeroSpeaking
+                    ? 'border-white bg-white text-zinc-950'
+                    : 'border-white/15 bg-white/[0.04] text-zinc-300 hover:border-white/30 hover:text-white',
+                )}
+              >
+                {isHeroSpeaking ? (
+                  <>
+                    <VolumeX className="h-3 w-3" aria-hidden />
+                    Stop speaking
+                  </>
+                ) : (
+                  <>
+                    <Volume2 className="h-3 w-3" aria-hidden />
+                    Speak briefing
+                  </>
+                )}
+              </button>
+            )}
           </div>
           <h2 className="text-lg font-semibold tracking-tight text-white sm:text-xl">
             {greeting}
@@ -154,6 +208,7 @@ export function DoveHeroBubble({
  */
 export function FloatingDoveWidget() {
   const [open, setOpen] = useState(false);
+  const voice = useVoice();
 
   return (
     <div className="fixed right-4 bottom-20 z-30 flex flex-col items-end gap-3 md:right-6 md:bottom-6">
@@ -206,6 +261,32 @@ export function FloatingDoveWidget() {
               </span>
               <ArrowRight className="h-3.5 w-3.5 text-zinc-400" aria-hidden />
             </Link>
+            {voice.supported && (
+              <button
+                type="button"
+                onClick={() => voice.setAutoSpeak(!voice.autoSpeak)}
+                className="flex w-full items-center justify-between rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-xs font-medium text-zinc-200 transition hover:border-white/15 hover:bg-white/[0.07]"
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  {voice.autoSpeak ? (
+                    <Volume2 className="h-3.5 w-3.5 text-emerald-400" aria-hidden />
+                  ) : (
+                    <VolumeX className="h-3.5 w-3.5 text-zinc-400" aria-hidden />
+                  )}
+                  Dove Auto-Voice
+                </span>
+                <span
+                  className={cx(
+                    'rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase',
+                    voice.autoSpeak
+                      ? 'bg-emerald-500/20 text-emerald-300'
+                      : 'bg-white/[0.08] text-zinc-400',
+                  )}
+                >
+                  {voice.autoSpeak ? 'On' : 'Off'}
+                </span>
+              </button>
+            )}
           </div>
         </div>
       )}
@@ -213,6 +294,7 @@ export function FloatingDoveWidget() {
       <DoveOrb3D
         size="sm"
         mood={open ? 'focused' : 'encouraging'}
+        speaking={voice.isSpeaking}
         onClick={() => setOpen((current) => !current)}
         label={open ? 'Close Dove quick menu' : 'Open Dove quick menu'}
       />

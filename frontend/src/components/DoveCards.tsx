@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   BarChart3,
@@ -13,9 +13,12 @@ import {
   Plus,
   Quote,
   Send,
+  Square,
+  Volume2,
 } from 'lucide-react';
 import { useData } from '../context/DataContext';
 import { useToast } from '../context/ToastContext';
+import { useVoice } from '../context/VoiceContext';
 import { api, errorMessage } from '../lib/api';
 import type { BubbleMood, DoveCard, DoveReply } from '../lib/types';
 import { Button, cx } from './ui';
@@ -310,16 +313,22 @@ function ActionDraftCard({
 
 export function DoveCardList({
   reply,
+  replyId,
   showQuickReplies,
   disabledQuickReplies,
   onQuickReply,
 }: {
   reply: DoveReply;
+  replyId?: string;
   showQuickReplies: boolean;
   disabledQuickReplies?: boolean;
   onQuickReply?: (text: string) => void;
 }) {
   const navigate = useNavigate();
+  const voice = useVoice();
+  const fallbackId = useId();
+  const speechId = replyId ?? fallbackId;
+  const isSpeakingThis = voice.speakingId === speechId;
   const mood = MOOD_STYLES[reply.bubble_mood];
 
   const handleCardAction = (label: string) => {
@@ -330,14 +339,47 @@ export function DoveCardList({
     onQuickReply?.(label);
   };
 
+  const toggleSpeak = () => {
+    if (isSpeakingThis) voice.stop();
+    else voice.speakReply(speechId, reply);
+  };
+
   return (
     <div className="space-y-3">
-      <div className="flex items-center gap-2">
-        <span className="flex h-7 w-7 items-center justify-center rounded-full border border-white/15 bg-black text-white">
-          <DoveMark className="h-4 w-4" />
-        </span>
-        <span className="text-xs font-semibold tracking-wide text-zinc-300 uppercase">Dove</span>
-        <span className={cx('chip border', mood.badge)}>{mood.label}</span>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <span className="flex h-7 w-7 items-center justify-center rounded-full border border-white/15 bg-black text-white">
+            <DoveMark className="h-4 w-4" />
+          </span>
+          <span className="text-xs font-semibold tracking-wide text-zinc-300 uppercase">Dove</span>
+          <span className={cx('chip border', mood.badge)}>{mood.label}</span>
+        </div>
+
+        {voice.supported && (
+          <button
+            type="button"
+            onClick={toggleSpeak}
+            aria-label={isSpeakingThis ? 'Stop speaking reply' : 'Listen to Dove reply'}
+            className={cx(
+              'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition',
+              isSpeakingThis
+                ? 'border-white bg-white text-zinc-950'
+                : 'border-white/12 bg-white/[0.04] text-zinc-300 hover:border-white/25 hover:text-white',
+            )}
+          >
+            {isSpeakingThis ? (
+              <>
+                <Square className="h-3 w-3 fill-current" aria-hidden />
+                Stop
+              </>
+            ) : (
+              <>
+                <Volume2 className="h-3.5 w-3.5" aria-hidden />
+                Listen
+              </>
+            )}
+          </button>
+        )}
       </div>
 
       <div className="space-y-2.5">

@@ -3,12 +3,14 @@ import { useNavigate } from 'react-router-dom';
 import { Feather } from 'lucide-react';
 import { DoveCardList } from '../components/DoveCards';
 import { Alert, Button, ErrorAlert, PageHeader } from '../components/ui';
+import { useVoice } from '../context/VoiceContext';
 import { ApiError, api } from '../lib/api';
 import { useAiStatus } from '../lib/hooks';
 import type { ChatResponse } from '../lib/types';
 
 export default function CoachPage() {
   const navigate = useNavigate();
+  const voice = useVoice();
   const ai = useAiStatus();
   const aiReady = ai.data?.configured === true;
   const [review, setReview] = useState<ChatResponse | null>(null);
@@ -19,13 +21,13 @@ export default function CoachPage() {
     setBusy(true);
     setError(null);
     try {
-      setReview(
-        await api.chat(
-          'Give me an honest check-in on my habits over the past 14 days.',
-          [],
-          'check_in',
-        ),
+      const res = await api.chat(
+        'Give me an honest check-in on my habits over the past 14 days.',
+        [],
+        'check_in',
       );
+      setReview(res);
+      if (voice.autoSpeak) voice.speakReply('coach-checkin', res);
     } catch (caught) {
       setError(caught as ApiError);
     } finally {
@@ -68,6 +70,7 @@ export default function CoachPage() {
       {review && (
         <DoveCardList
           reply={review}
+          replyId="coach-checkin"
           showQuickReplies
           onQuickReply={(text) => navigate(`/chat?prompt=${encodeURIComponent(text)}`)}
         />

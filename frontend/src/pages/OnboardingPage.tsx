@@ -9,7 +9,9 @@ import {
   Mic,
   MicOff,
   Plus,
+  Square,
   User as UserIcon,
+  Volume2,
 } from 'lucide-react';
 import { DoveOrb3D } from '../components/DoveBubble3D';
 import { HabitIcon } from '../components/HabitIcon';
@@ -17,6 +19,7 @@ import { TypingLoader } from '../components/TypingLoader';
 import { Alert, Button, ErrorAlert, cx } from '../components/ui';
 import { useAuth, useUser } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { useVoice } from '../context/VoiceContext';
 import { ApiError, api } from '../lib/api';
 import { describeSchedule } from '../lib/dates';
 import type { OnboardingResponse } from '../lib/types';
@@ -84,6 +87,7 @@ export default function OnboardingPage() {
   const user = useUser();
   const { updateUser } = useAuth();
   const toast = useToast();
+  const voice = useVoice();
   const navigate = useNavigate();
 
   const [step, setStep] = useState(1);
@@ -242,6 +246,9 @@ export default function OnboardingPage() {
       updateUser(data.user);
       setResult(data);
       toast.show('Your personal Dove schedule is ready!', 'success');
+      if (voice.autoSpeak && data.strategyNote) {
+        voice.speakText('onboarding-plan', `Your daily plan is ready, ${firstName}. ${data.strategyNote}`);
+      }
     } catch (caught) {
       setError(caught as ApiError);
     } finally {
@@ -250,11 +257,12 @@ export default function OnboardingPage() {
   };
 
   if (result) {
+    const isSpeakingPlan = voice.speakingId === 'onboarding-plan';
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#050507] px-4 py-10 text-zinc-100">
         <div className="w-full max-w-xl space-y-6">
           <div className="flex flex-col items-center text-center">
-            <DoveOrb3D size="lg" mood="celebratory" />
+            <DoveOrb3D size="lg" mood="celebratory" speaking={isSpeakingPlan} />
             <span className="mt-4 chip border border-emerald-500/25 bg-emerald-500/15 text-emerald-300">
               <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />
               Personal schedule ready
@@ -265,6 +273,34 @@ export default function OnboardingPage() {
             <p className="mt-2 max-w-md text-sm leading-relaxed text-zinc-400">
               {result.strategyNote}
             </p>
+            {voice.supported && result.strategyNote && (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                className="mt-3"
+                onClick={() =>
+                  isSpeakingPlan
+                    ? voice.stop()
+                    : voice.speakText(
+                        'onboarding-plan',
+                        `Your daily plan is ready, ${firstName}. ${result.strategyNote}`,
+                      )
+                }
+              >
+                {isSpeakingPlan ? (
+                  <>
+                    <Square className="h-3.5 w-3.5 fill-current" aria-hidden />
+                    Stop speaking
+                  </>
+                ) : (
+                  <>
+                    <Volume2 className="h-4 w-4" aria-hidden />
+                    Listen to Dove
+                  </>
+                )}
+              </Button>
+            )}
           </div>
 
           {result.warning && (

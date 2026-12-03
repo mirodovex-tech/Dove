@@ -4,16 +4,22 @@ import {
   BarChart3,
   Check,
   ClipboardCheck,
+  Mic,
+  MicOff,
   Paperclip,
   RotateCcw,
   Send,
+  Square,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react';
 import { DoveCardList } from '../components/DoveCards';
 import { DoveMark } from '../components/Layout';
-import { Alert, Button, ErrorAlert, PageHeader } from '../components/ui';
+import { Alert, Button, ErrorAlert, PageHeader, cx } from '../components/ui';
 import { useUser } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
+import { useVoice } from '../context/VoiceContext';
 import { ApiError, api } from '../lib/api';
 import { toDate } from '../lib/dates';
 import { useAiStatus } from '../lib/hooks';
@@ -30,6 +36,26 @@ const CHANGING_TOOLS = new Set([
   'log_checkin',
   'undo_checkin',
 ]);
+
+type BrowserSpeechRecognition = {
+  continuous: boolean;
+  interimResults: boolean;
+  lang: string;
+  onresult: ((event: { resultIndex: number; results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null;
+  onerror: ((event: { error: string }) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+};
+
+function getSpeechRecognitionCtor(): (new () => BrowserSpeechRecognition) | null {
+  if (typeof window === 'undefined') return null;
+  const w = window as unknown as {
+    SpeechRecognition?: new () => BrowserSpeechRecognition;
+    webkitSpeechRecognition?: new () => BrowserSpeechRecognition;
+  };
+  return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
+}
 
 function friendlySummary(summary: string): string {
   return summary.replace(/\d{4}-\d{2}-\d{2}/g, (date) =>
@@ -67,6 +93,7 @@ const STARTERS: Array<{ label: string; message: string; intent: ChatIntent }> = 
 export default function ChatPage() {
   const user = useUser();
   const { invalidate } = useData();
+  const voice = useVoice();
   const ai = useAiStatus();
   const aiReady = ai.data?.configured === true;
   const [searchParams, setSearchParams] = useSearchParams();
@@ -77,13 +104,27 @@ export default function ChatPage() {
   const [attachedFile, setAttachedFile] = useState<{ name: string; preview: string } | null>(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
+  const [listening, setListening] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
   const autoTriggeredRef = useRef(false);
+
+  const speechInputSupported = getSpeechRecognitionCtor() !== null;
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }, [entries, sending]);
+
+  useEffect(() => {
+    return () => {
+      try {
+        recognitionRef.current?.stop();
+      } catch {
+        // ignore
+      }
+    };
+  }, []);
 
   const send = async (text: string, intent: ChatIntent = 'chat') => {
     const trimmed = text.trim();
@@ -92,6 +133,15 @@ export default function ChatPage() {
       : '';
     const message = `${trimmed}${attachmentText}`.slice(0, 2000).trim();
     if (!message || sending) return;
+
+    if (listening) {
+      try {
+        recognitionRef.current?.stop();
+      } catch {
+        // ignore
+      }
+      setListening(false);
+    }
 
     const pendingEntries: ConversationEntry[] = [...entries, { role: 'user', content: message }];
     setEntries(pendingEntries);
@@ -102,9 +152,13 @@ export default function ChatPage() {
 
     try {
       const result = await api.chat(message, history.slice(-MAX_HISTORY), intent);
+      const replyIndex = pendingEntries.length;
       setEntries([...pendingEntries, { role: 'assistant', response: result }]);
       setHistory(result.history);
       if (result.actions.length > 0) invalidate();
+      if (voice.autoSpeak) {
+        voice.speakReply(`chat-${replyIndex}`, result);
+      }
     } catch (caught) {
       setEntries(entries);
       setInput(trimmed);
@@ -133,6 +187,46 @@ export default function ChatPage() {
     void send(input);
   };
 
+  const toggleVoiceInput = () => {
+    if (listening) {
+      try {
+        recognitionRef.current?.stop();
+      } catch {
+        // ignore
+      }
+      setListening(false);
+      return;
+    }
+
+    const Ctor = getSpeechRecognitionCtor();
+    if (!Ctor) return;
+
+    const recognition = new Ctor();
+    recognition.continuous = false;
+    recognition.interimResults = true;
+    recognition.lang = 'en-US';
+
+    const baseInput = input.trim();
+    recognition.onresult = (event) => {
+      let transcript = '';
+      for (let i = 0; i < event.results.length; i += 1) {
+        transcript += event.results[i]?.[0]?.transcript ?? '';
+      }
+      const next = baseInput ? `${baseInput} ${transcript.trim()}` : transcript.trim();
+      setInput(next.slice(0, 2000));
+    };
+    recognition.onerror = () => setListening(false);
+    recognition.onend = () => setListening(false);
+
+    recognitionRef.current = recognition;
+    setListening(true);
+    try {
+      recognition.start();
+    } catch {
+      setListening(false);
+    }
+  };
+
   const handleFile = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = '';
@@ -146,6 +240,7 @@ export default function ChatPage() {
   };
 
   const reset = () => {
+    voice.stop();
     setEntries([]);
     setHistory([]);
     setAttachedFile(null);
@@ -159,6 +254,33 @@ export default function ChatPage() {
         subtitle="Your New Year goal companion and business assistant."
         actions={
           <div className="flex flex-wrap gap-2">
+            {voice.supported && (
+              <Button
+                variant={voice.autoSpeak ? 'primary' : 'secondary'}
+                size="sm"
+                onClick={() => voice.setAutoSpeak(!voice.autoSpeak)}
+                aria-pressed={voice.autoSpeak}
+                title={voice.autoSpeak ? 'Dove speaks replies automatically' : 'Auto-voice muted'}
+              >
+                {voice.autoSpeak ? (
+                  <>
+                    <Volume2 className="h-4 w-4" aria-hidden />
+                    Voice On
+                  </>
+                ) : (
+                  <>
+                    <VolumeX className="h-4 w-4" aria-hidden />
+                    Voice Off
+                  </>
+                )}
+              </Button>
+            )}
+            {voice.isSpeaking && (
+              <Button variant="secondary" size="sm" onClick={voice.stop}>
+                <Square className="h-3.5 w-3.5 fill-current" aria-hidden />
+                Stop audio
+              </Button>
+            )}
             <Button
               variant="secondary"
               size="sm"
@@ -237,7 +359,7 @@ export default function ChatPage() {
           if (entry.role === 'user') {
             return (
               <div key={index} className="flex justify-end">
-                <div className="max-w-[85%] rounded-2xl border border-white/15 bg-white px-4 py-2.5 text-sm whitespace-pre-wrap text-zinc-950 font-medium">
+                <div className="max-w-[85%] rounded-2xl border border-white/15 bg-white px-4 py-2.5 text-sm font-medium whitespace-pre-wrap text-zinc-950">
                   {entry.content}
                 </div>
               </div>
@@ -253,6 +375,7 @@ export default function ChatPage() {
             <div key={index} className="space-y-2.5">
               <DoveCardList
                 reply={entry.response}
+                replyId={`chat-${index}`}
                 showQuickReplies={isLatest && !sending}
                 disabledQuickReplies={!aiReady || sending}
                 onQuickReply={(text) => void send(text)}
@@ -327,11 +450,30 @@ export default function ChatPage() {
           >
             <Paperclip className="h-4 w-4" aria-hidden />
           </Button>
+          {speechInputSupported && (
+            <Button
+              type="button"
+              variant={listening ? 'primary' : 'secondary'}
+              disabled={!aiReady || sending}
+              onClick={toggleVoiceInput}
+              title={listening ? 'Stop voice input' : 'Speak to Dove'}
+              aria-label={listening ? 'Stop voice input' : 'Speak to Dove'}
+              className={cx(listening && 'animate-pulse')}
+            >
+              {listening ? <MicOff className="h-4 w-4" aria-hidden /> : <Mic className="h-4 w-4" aria-hidden />}
+            </Button>
+          )}
           <input
             className="input flex-1 shadow-sm"
             value={input}
             onChange={(event) => setInput(event.target.value)}
-            placeholder={aiReady ? 'Message Dove…' : 'AI is not available'}
+            placeholder={
+              listening
+                ? 'Listening… speak to Dove'
+                : aiReady
+                  ? 'Message Dove…'
+                  : 'AI is not available'
+            }
             aria-label="Message"
             maxLength={2000}
             disabled={!aiReady || sending}
