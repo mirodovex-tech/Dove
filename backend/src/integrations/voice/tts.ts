@@ -126,6 +126,122 @@ export function defaultVoiceForProvider(
   return PROVIDER_VOICES[provider][0].id;
 }
 
+export type SentenceEmotion = 'celebratory' | 'inquisitive' | 'empathetic' | 'encouraging' | 'focused';
+
+const EXCITED_CUE_RE =
+  /\b(great job|awesome|amazing|congratulations|proud|nailed|crush|celebrat|momentum|unstoppable|win|wins|hooray|streak)\b/i;
+const EMPATHY_CUE_RE =
+  /\b(sorry|tough|missed|struggl|careful|objection|reason|breath|slow down|rest|burnout|overbooked|secret|calm|gently|pause)\b/i;
+
+/**
+ * Normalizes written shorthand and punctuation into natural spoken phrasing so
+ * neural and browser voices pause, breathe, and pronounce sets/durations naturally.
+ */
+export function formatTextForNaturalSpeech(raw: string): string {
+  return raw
+    .replace(/https?:\/\/\S+/g, '')
+    .replace(/[*_`#>~]/g, '')
+    .replace(/\b(\d+)\s*[x×]\s*(\d+)\s*[-–]\s*(\d+)\b/gi, '$1 sets of $2 to $3')
+    .replace(/\b(\d+)\s*[x×]\s*(\d+)\b/gi, '$1 sets of $2')
+    .replace(/\b(\d+)\s*\/\s*(side|leg|arm|rep|day|week|month|mo)\b/gi, '$1 per $2')
+    .replace(/\b(\d+)\s*m\b/g, '$1 minutes')
+    .replace(/\b(\d+)\s*s\b/g, '$1 seconds')
+    .replace(/\b(\d+)\s*h\b/g, '$1 hours')
+    .replace(/\s*[·•]\s*/g, ', ')
+    .replace(/\s+—\s+/g, ', — ')
+    .replace(/:\s+/g, '... ')
+    .replace(/;\s+/g, ', ')
+    .replace(/\.{3,}/g, '...')
+    .replace(/!{2,}/g, '!')
+    .replace(/\?{2,}/g, '?')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Detects sentence-level emotion from punctuation and phrasing for more human prosody.
+ */
+export function detectSentenceEmotion(sentence: string, fallbackMood: TtsMood = 'encouraging'): SentenceEmotion {
+  const trimmed = sentence.trim();
+  if (!trimmed) return fallbackMood;
+
+  if (trimmed.endsWith('?')) return 'inquisitive';
+  if (trimmed.endsWith('!') || EXCITED_CUE_RE.test(trimmed)) return 'celebratory';
+  if (trimmed.includes('...') || trimmed.includes('—') || EMPATHY_CUE_RE.test(trimmed)) {
+    return 'empathetic';
+  }
+  return fallbackMood;
+}
+
+export function sentenceProsodyForEdge(
+  sentence: string,
+  baseMood: TtsMood,
+  baseRate: number,
+): { rate: string; pitch: string } {
+  const emotion = detectSentenceEmotion(sentence, baseMood);
+  // 0.97x baseline feels warmer and less rushed than raw 1.0x TTS cadence
+  let effectiveRate = baseRate * 0.97;
+  let pitchHz = 1;
+
+  if (emotion === 'celebratory') {
+    effectiveRate = Math.min(1.5, baseRate * 1.03);
+    pitchHz = 6;
+  } else if (emotion === 'inquisitive') {
+    effectiveRate = baseRate * 0.96;
+    pitchHz = 4;
+  } else if (emotion === 'empathetic') {
+    effectiveRate = Math.max(0.75, baseRate * 0.91);
+    pitchHz = -3;
+  } else if (emotion === 'focused') {
+    effectiveRate = baseRate * 0.95;
+    pitchHz = -1;
+  } else {
+    // encouraging
+    effectiveRate = baseRate * 0.97;
+    pitchHz = 2;
+  }
+
+  const pct = Math.round((effectiveRate - 1) * 100);
+  const rateStr = `${pct >= 0 ? '+' : ''}${pct}%`;
+  const pitchStr = `${pitchHz >= 0 ? '+' : ''}${pitchHz}Hz`;
+  return { rate: rateStr, pitch: pitchStr };
+}
+
+/**
+ * Splits text into sentence-aware chunks <= maxChars, grouping consecutive sentences
+ * only when they share the same detected emotion so inflection shifts naturally per sentence.
+ */
+export function splitTextByEmotionForTts(
+  text: string,
+  maxChars: number,
+  baseMood: TtsMood = 'encouraging',
+): Array<{ text: string; emotion: SentenceEmotion }> {
+  const clean = formatTextForNaturalSpeech(text);
+  if (!clean) return [];
+
+  const sentences = clean.split(/(?<=[.!?])\s+/).filter((s) => s.trim().length > 0);
+  const groups: Array<{ text: string; emotion: SentenceEmotion }> = [];
+
+  for (const sentence of sentences) {
+    const emotion = detectSentenceEmotion(sentence, baseMood);
+    if (sentence.length > maxChars) {
+      for (const piece of splitTextForTts(sentence, maxChars)) {
+        groups.push({ text: piece, emotion });
+      }
+      continue;
+    }
+
+    const prev = groups[groups.length - 1];
+    if (prev && prev.emotion === emotion && prev.text.length + 1 + sentence.length <= maxChars) {
+      prev.text = `${prev.text} ${sentence}`;
+    } else {
+      groups.push({ text: sentence, emotion });
+    }
+  }
+
+  return groups;
+}
+
 /**
  * Splits text into chunks <= maxChars at natural sentence/punctuation boundaries.
  */
@@ -240,20 +356,24 @@ export function concatWavBuffers(wavs: Buffer[]): Buffer {
   return full;
 }
 
-function groqMoodPrefix(mood: TtsMood): string {
-  if (mood === 'celebratory') return '[cheerful] ';
-  if (mood === 'focused') return '[calm] ';
+function groqMoodPrefix(emotion: SentenceEmotion): string {
+  if (emotion === 'celebratory') return '[cheerful] ';
+  if (emotion === 'empathetic') return '[gentle] ';
+  if (emotion === 'inquisitive') return '[curious] ';
+  if (emotion === 'focused') return '[calm] ';
   return '[warm] ';
 }
 
 function openaiInstructionsForMood(mood: TtsMood): string {
+  const pacing =
+    'Respect punctuation closely: pause briefly at commas and ellipses, lift tone gently on questions, and emphasize key wins naturally.';
   if (mood === 'celebratory') {
-    return 'Speak with upbeat excitement, warmth, and playful encouragement like a friend celebrating a win.';
+    return `Speak with upbeat excitement, warmth, and playful encouragement like a friend celebrating a win. ${pacing}`;
   }
   if (mood === 'focused') {
-    return 'Speak clearly, calmly, and encouragingly with natural conversational pacing.';
+    return `Speak clearly, calmly, and encouragingly with natural conversational pacing. ${pacing}`;
   }
-  return 'Speak like a warm, friendly, lightly playful habit companion who feels genuinely human.';
+  return `Speak like a warm, friendly, lightly playful habit companion who feels genuinely human. ${pacing}`;
 }
 
 async function readUpstreamError(res: Response, provider: TtsProvider): Promise<string> {
@@ -329,7 +449,7 @@ export function prewarmEdgeConnection(voice = PROVIDER_VOICES.edge[0].id): void 
 
   const tts = new MsEdgeTTS({ connectionTimeoutMs: 8_000, synthesisTimeoutMs: 25_000 });
   void tts
-    .setMetadata(voice, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3)
+    .setMetadata(voice, OUTPUT_FORMAT.AUDIO_24KHZ_96KBITRATE_MONO_MP3)
     .then(() => {
       if (warmEdgePool.length >= 2) {
         try {
@@ -355,19 +475,21 @@ async function synthesizeSingleEdgeChunk({
   voice,
   mood,
   rate,
+  prosodyOverride,
 }: {
   text: string;
   voice: string;
   mood: TtsMood;
   rate: number;
+  prosodyOverride?: { rate: string; pitch: string };
 }): Promise<Buffer> {
   const warm = takeWarmEdgeClient(voice);
   const tts = warm ?? new MsEdgeTTS({ connectionTimeoutMs: 10_000, synthesisTimeoutMs: 25_000 });
   try {
     if (!warm) {
-      await tts.setMetadata(voice, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
+      await tts.setMetadata(voice, OUTPUT_FORMAT.AUDIO_24KHZ_96KBITRATE_MONO_MP3);
     }
-    const prosody = edgeProsodyForMood(mood, rate);
+    const prosody = prosodyOverride ?? sentenceProsodyForEdge(text, mood, rate);
     const { audioStream } = tts.toStream(escapeSsmlText(text), prosody);
     const chunks: Buffer[] = [];
     for await (const chunk of audioStream) {
@@ -393,17 +515,34 @@ async function synthesizeSingleEdgeChunk({
 }
 
 export const defaultEdgeSynthesizer: EdgeSynthesizeFn = async ({ text, voice, mood, rate }) => {
-  const pieces = splitTextForTts(text, 165);
-  if (pieces.length <= 1) {
+  const groups = splitTextByEmotionForTts(text, 165, mood);
+  if (groups.length === 0) {
     return synthesizeSingleEdgeChunk({ text, voice, mood, rate });
   }
+  if (groups.length === 1) {
+    return synthesizeSingleEdgeChunk({
+      text: groups[0].text,
+      voice,
+      mood,
+      rate,
+      prosodyOverride: sentenceProsodyForEdge(groups[0].text, mood, rate),
+    });
+  }
 
-  // Synthesize sentence chunks in parallel batches of 4 for fast turnaround.
+  // Synthesize sentence/emotion groups in parallel batches of 4 for fast turnaround.
   const buffers: Buffer[] = [];
-  for (let i = 0; i < pieces.length; i += 4) {
-    const batch = pieces.slice(i, i + 4);
+  for (let i = 0; i < groups.length; i += 4) {
+    const batch = groups.slice(i, i + 4);
     const results = await Promise.all(
-      batch.map((piece) => synthesizeSingleEdgeChunk({ text: piece, voice, mood, rate })),
+      batch.map((group) =>
+        synthesizeSingleEdgeChunk({
+          text: group.text,
+          voice,
+          mood,
+          rate,
+          prosodyOverride: sentenceProsodyForEdge(group.text, mood, rate),
+        }),
+      ),
     );
     buffers.push(...results);
   }
@@ -489,9 +628,10 @@ export async function synthesizeSpeech(
   const mood: TtsMood = input.mood ?? 'encouraging';
   const rate = Math.max(0.75, Math.min(1.5, input.rate ?? 1));
   const voice = defaultVoiceForProvider(provider, input.voice ?? ttsConfig.voice, input.gender);
+  const naturalText = formatTextForNaturalSpeech(input.text) || input.text.trim();
 
   if (provider === 'edge') {
-    const audio = await edgeSynthesizeFn({ text: input.text, voice, mood, rate });
+    const audio = await edgeSynthesizeFn({ text: naturalText, voice, mood, rate });
     return {
       audio,
       contentType: 'audio/mpeg',
@@ -518,7 +658,7 @@ export async function synthesizeSpeech(
       body: JSON.stringify({
         model: ttsConfig.model || 'tts-1',
         voice: voice === 'default' ? undefined : voice,
-        input: input.text,
+        input: naturalText,
         speed: rate,
         instructions,
         response_format: 'wav',
@@ -542,7 +682,7 @@ export async function synthesizeSpeech(
         method: 'POST',
         headers,
         body: JSON.stringify({
-          text: input.text,
+          text: naturalText,
           ...(voice !== 'default' ? { profile_id: voice } : {}),
           ...(ttsConfig.model ? { engine: ttsConfig.model } : {}),
           instruct: instructions,
@@ -567,12 +707,14 @@ export async function synthesizeSpeech(
   if (provider === 'groq') {
     const prefix = groqMoodPrefix(mood);
     const maxChunk = 195 - prefix.length;
-    const chunks = splitTextForTts(input.text, maxChunk);
+    const groups = splitTextByEmotionForTts(naturalText, maxChunk, mood);
     const model = ttsConfig.model || 'canopylabs/orpheus-v1-english';
     const wavParts: Buffer[] = [];
 
-    for (let i = 0; i < chunks.length; i += 1) {
-      const styled = i === 0 && !chunks[i].startsWith('[') ? `${prefix}${chunks[i]}` : chunks[i];
+    for (let i = 0; i < groups.length; i += 1) {
+      const group = groups[i];
+      const tag = groqMoodPrefix(group.emotion);
+      const styled = !group.text.startsWith('[') ? `${tag}${group.text}` : group.text;
       const res = await fetchFn('https://api.groq.com/openai/v1/audio/speech', {
         method: 'POST',
         headers: {
@@ -618,7 +760,7 @@ export async function synthesizeSpeech(
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        contents: [{ parts: [{ text: `${promptPrefix}${input.text}` }] }],
+        contents: [{ parts: [{ text: `${promptPrefix}${naturalText}` }] }],
         generationConfig: {
           responseModalities: ['AUDIO'],
           speechConfig: {
@@ -675,7 +817,7 @@ export async function synthesizeSpeech(
       },
       body: JSON.stringify({
         model,
-        input: input.text,
+        input: naturalText,
         voice,
         speed: rate,
         instructions: openaiInstructionsForMood(mood),
@@ -706,7 +848,7 @@ export async function synthesizeSpeech(
           Accept: 'audio/mpeg',
         },
         body: JSON.stringify({
-          text: input.text,
+          text: naturalText,
           model_id: model,
           voice_settings: {
             stability: mood === 'celebratory' ? 0.38 : mood === 'focused' ? 0.65 : 0.48,
@@ -740,7 +882,7 @@ export async function synthesizeSpeech(
       },
       body: JSON.stringify({
         model_id: model,
-        transcript: input.text,
+        transcript: naturalText,
         voice: { mode: 'id', id: voice },
         output_format: {
           container: 'wav',
@@ -773,7 +915,7 @@ export async function synthesizeSpeech(
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      text: input.text,
+      text: naturalText,
       voice,
       rate: speechmaRate,
       pitch: speechmaPitch,

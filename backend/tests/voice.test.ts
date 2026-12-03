@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   concatWavBuffers,
+  detectSentenceEmotion,
   edgeProsodyForMood,
   escapeSsmlText,
+  formatTextForNaturalSpeech,
   pcm16ToWav,
+  sentenceProsodyForEdge,
+  splitTextByEmotionForTts,
   splitTextForTts,
   type EdgeSynthesizeFn,
   type TtsFetch,
@@ -311,5 +315,27 @@ describe('Voice TTS routes & synthesis', () => {
       pcm16ToWav(Buffer.from([3, 4]), 24_000, 1),
     ]);
     expect(merged.length).toBe(48);
+  });
+
+  it('normalizes shorthand punctuation and infers sentence-level emotion and prosody', () => {
+    expect(formatTextForNaturalSpeech('Squats 3x8-12, rest 90s · 45m total: keep pushing!')).toBe(
+      'Squats 3 sets of 8 to 12, rest 90 seconds, 45 minutes total... keep pushing!',
+    );
+
+    expect(detectSentenceEmotion('Awesome job today!')).toBe('celebratory');
+    expect(detectSentenceEmotion('How did your morning go?')).toBe('inquisitive');
+    expect(detectSentenceEmotion('Take a slow breath... yesterday was tough.')).toBe('empathetic');
+
+    const excited = sentenceProsodyForEdge('Great job today!', 'encouraging', 1);
+    const gentle = sentenceProsodyForEdge('Take a slow breath...', 'encouraging', 1);
+    expect(excited.pitch).toBe('+6Hz');
+    expect(gentle.pitch).toBe('-3Hz');
+
+    const groups = splitTextByEmotionForTts(
+      'Great job today! How did that feel? Take a breath... you can rest now.',
+      165,
+      'encouraging',
+    );
+    expect(groups.map((g) => g.emotion)).toEqual(['celebratory', 'inquisitive', 'empathetic']);
   });
 });

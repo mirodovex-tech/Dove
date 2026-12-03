@@ -13,6 +13,8 @@ import { getTierEntitlements } from '../lib/subscriptions';
 import type { BubbleMood, DoveReply, VoiceGender, VoiceStatus } from '../lib/types';
 import {
   chunkSpeechText,
+  detectChunkEmotion,
+  emotionToApiMood,
   getAvailableVoices,
   isSpeechSynthesisSupported,
   pickPreferredVoice,
@@ -436,10 +438,7 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
 
       const activeVoices = voices.length > 0 ? voices : getAvailableVoices();
       const chosenVoice = pickPreferredVoice(activeVoices, selectedVoiceUri || null, voiceGender);
-      const moodPitch =
-        (voiceGender === 'male' ? 0.94 : 1.02) +
-        (mood === 'celebratory' ? 0.05 : mood === 'focused' ? -0.04 : 0);
-      const moodRate = mood === 'celebratory' ? Math.min(1.45, rate * 1.04) : rate;
+      const baseGenderPitch = voiceGender === 'male' ? 0.94 : 1.02;
 
       const speakChunk = (index: number) => {
         if (runTokenRef.current !== token) return;
@@ -448,14 +447,36 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
           return;
         }
 
-        const utterance = new SpeechSynthesisUtterance(chunks[index]);
+        const chunkText = chunks[index];
+        const emotion = detectChunkEmotion(chunkText, mood);
+        const emotionPitch =
+          emotion === 'celebratory'
+            ? 0.06
+            : emotion === 'inquisitive'
+              ? 0.04
+              : emotion === 'empathetic'
+                ? -0.04
+                : emotion === 'focused'
+                  ? -0.02
+                  : 0.01;
+        const emotionRateFactor =
+          emotion === 'celebratory'
+            ? 1.03
+            : emotion === 'empathetic'
+              ? 0.92
+              : emotion === 'inquisitive'
+                ? 0.96
+                : 0.97;
+
+        const utterance = new SpeechSynthesisUtterance(chunkText);
         if (chosenVoice) utterance.voice = chosenVoice;
-        utterance.rate = moodRate;
-        utterance.pitch = moodPitch;
+        utterance.rate = Math.max(0.75, Math.min(1.45, rate * emotionRateFactor));
+        utterance.pitch = baseGenderPitch + emotionPitch;
 
         utterance.onend = () => {
           if (runTokenRef.current !== token) return;
-          speakChunk(index + 1);
+          // Brief natural breathing pause between sentences
+          window.setTimeout(() => speakChunk(index + 1), 95);
         };
         utterance.onerror = () => {
           if (runTokenRef.current !== token) return;
@@ -613,13 +634,14 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
 
         const chunks = splitProgressiveChunks(cleaned.slice(0, 1500));
         const fetchChunkBlob = async (chunkText: string): Promise<Blob> => {
-          const key = `cloud|${cloudStatus.provider}|${voiceGender}|${effectiveCloudVoice}|${mood}|${rate}|${chunkText}`;
+          const chunkMood = emotionToApiMood(detectChunkEmotion(chunkText, mood));
+          const key = `cloud|${cloudStatus.provider}|${voiceGender}|${effectiveCloudVoice}|${chunkMood}|${rate}|${chunkText}`;
           const cached = getCachedBlob(key);
           if (cached) return cached;
           const blob = await api.voiceSpeak(
             {
               text: chunkText,
-              mood,
+              mood: chunkMood,
               gender: voiceGender,
               ...(effectiveCloudVoice ? { voice: effectiveCloudVoice } : {}),
               rate,
