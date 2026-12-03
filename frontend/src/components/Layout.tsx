@@ -137,8 +137,8 @@ export default function Layout() {
 
   return (
     <div className="min-h-screen bg-[#050507] text-zinc-100">
-      {/* Sidebar, on wide screens */}
-      <aside className="fixed inset-y-0 left-0 z-20 hidden w-64 flex-col border-r border-white/[0.08] bg-[#08080b] md:flex">
+      {/* Sidebar, on wide screens (right-docked Copilot-style panel) */}
+      <aside className="fixed inset-y-0 right-0 z-20 hidden w-64 flex-col border-l border-white/[0.08] bg-[#08080b] md:flex">
         <Link to="/" className="flex h-16 items-center gap-3 px-6">
           <Logo />
           <span className="text-lg font-bold tracking-tight text-white">Dove</span>
@@ -211,7 +211,7 @@ export default function Layout() {
         </div>
       </header>
 
-      <div className="md:pl-64">
+      <div className="md:pr-64">
         <main className="mx-auto w-full max-w-3xl px-4 pt-6 pb-32 sm:px-6 md:py-8 md:pb-24">
           <Outlet />
         </main>

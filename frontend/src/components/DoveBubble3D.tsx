@@ -211,7 +211,7 @@ export function FloatingDoveWidget() {
   const voice = useVoice();
 
   return (
-    <div className="fixed right-4 bottom-20 z-30 flex flex-col items-end gap-3 md:right-6 md:bottom-6">
+    <div className="fixed right-4 bottom-20 z-30 flex flex-col items-end gap-3 md:right-[17.5rem] md:bottom-6">
       {open && (
         <div
           role="dialog"
