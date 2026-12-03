@@ -2,6 +2,7 @@ import { createApp } from '../src/app.js';
 import { createDatabase, type AppDatabase } from '../src/db/client.js';
 import { runMigrations } from '../src/db/migrate.js';
 import type { AiClient } from '../src/integrations/ai/types.js';
+import type { VideoLookup } from '../src/integrations/ai/videos.js';
 
 export type TestApp = ReturnType<typeof createApp>;
 
@@ -10,7 +11,11 @@ export type TestApp = ReturnType<typeof createApp>;
  * stand-in client is passed, so no test can ever call a real AI service.
  */
 export function createTestApp(
-  options: { ai?: AiClient | null; aiLimits?: { perMinute: number; perDay: number } } = {},
+  options: {
+    ai?: AiClient | null;
+    aiLimits?: { perMinute?: number; perDay?: number; simulationPerDay?: number };
+    videoLookup?: VideoLookup;
+  } = {},
 ): {
   app: TestApp;
   db: AppDatabase;
@@ -18,7 +23,12 @@ export function createTestApp(
   const db = createDatabase(':memory:');
   runMigrations(db);
   return {
-    app: createApp({ db, ai: options.ai ?? null, aiLimits: options.aiLimits }),
+    app: createApp({
+      db,
+      ai: options.ai ?? null,
+      aiLimits: options.aiLimits,
+      videoLookup: options.videoLookup,
+    }),
     db,
   };
 }

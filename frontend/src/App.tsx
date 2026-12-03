@@ -7,6 +7,7 @@ import { ToastProvider } from './context/ToastContext';
 import AuthPage from './pages/AuthPage';
 import ChatPage from './pages/ChatPage';
 import CoachPage from './pages/CoachPage';
+import CustomerTestPage from './pages/CustomerTestPage';
 import HabitDetailPage from './pages/HabitDetailPage';
 import HabitsPage from './pages/HabitsPage';
 import NewHabitPage from './pages/NewHabitPage';
@@ -55,6 +56,7 @@ export default function App() {
                 <Route path="habits/:habitId" element={<HabitDetailPage />} />
                 <Route path="coach" element={<CoachPage />} />
                 <Route path="chat" element={<ChatPage />} />
+                <Route path="customer-test" element={<CustomerTestPage />} />
                 <Route path="settings" element={<SettingsPage />} />
               </Route>
             </Route>

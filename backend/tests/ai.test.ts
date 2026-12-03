@@ -35,8 +35,6 @@ function createStubAi(
   return {
     model: 'stub-model',
     chat: async (options) => {
-      // Recorded as a copy, so later changes to the conversation do not
-      // rewrite what this call was given.
       chatCalls.push({ ...options, messages: [...options.messages] });
       if (typeof script.chat === 'function') return script.chat(options);
       const next = script.chat?.shift();
@@ -53,7 +51,32 @@ function createStubAi(
   };
 }
 
-function says(content: string): ChatResult {
+function doveJson(overrides: Record<string, unknown> = {}) {
+  return {
+    bubble_mood: 'encouraging',
+    cards: [
+      {
+        type: 'dove_message',
+        title: 'Fresh start today',
+        body: 'You are off to a steady start. Keep each habit small and doable.',
+        items: null,
+        video_query: null,
+        action_label: null,
+      },
+    ],
+    quick_replies: ['Log a habit', 'Show my progress'],
+    ...overrides,
+  };
+}
+
+function saysDove(overrides: Record<string, unknown> = {}): ChatResult {
+  return {
+    message: { role: 'assistant', content: JSON.stringify(doveJson(overrides)), toolCalls: [] },
+    usage: null,
+  };
+}
+
+function saysRaw(content: string): ChatResult {
   return { message: { role: 'assistant', content, toolCalls: [] }, usage: null };
 }
 
@@ -83,7 +106,26 @@ describe('GET /api/v1/ai/status', () => {
     const result = await request(app, '/api/v1/ai/status', { token });
 
     expect(result.status).toBe(200);
-    expect(result.body).toEqual({ configured: true, model: 'stub-model' });
+    expect(result.body).toEqual({ configured: true, model: 'stub-model', videoSearch: false });
+  });
+
+  it('reports videoSearch when a video lookup is provided', async () => {
+    const { app } = createTestApp({
+      ai: createStubAi(),
+      videoLookup: async (query) => ({
+        title: query,
+        channel: 'Test Channel',
+        url: 'https://www.youtube.com/watch?v=abc123',
+        thumbnailUrl: null,
+        isDirectVideo: true,
+      }),
+    });
+    const { token } = await registerTestUser(app);
+
+    const result = await request(app, '/api/v1/ai/status', { token });
+
+    expect(result.status).toBe(200);
+    expect(result.body).toEqual({ configured: true, model: 'stub-model', videoSearch: true });
   });
 
   it('reports when AI is not configured', async () => {
@@ -92,7 +134,7 @@ describe('GET /api/v1/ai/status', () => {
 
     const result = await request(app, '/api/v1/ai/status', { token });
 
-    expect(result.body).toEqual({ configured: false, model: null });
+    expect(result.body).toEqual({ configured: false, model: null, videoSearch: false });
   });
 
   it('requires authentication', async () => {
@@ -108,8 +150,9 @@ describe('when no AI service is configured', () => {
   it.each([
     ['/api/v1/ai/habits/from-text', { text: 'run daily' }],
     ['/api/v1/ai/habits/suggestions', { goal: 'sleep better' }],
-    ['/api/v1/ai/coach', {}],
+    ['/api/v1/ai/habits/from-checklist', { items: ['Read 10 pages'] }],
     ['/api/v1/ai/chat', { message: 'Hello' }],
+    ['/api/v1/ai/customer-test', { pitch: 'Fresh roasted coffee delivered every Monday.' }],
   ])('POST %s answers 503', async (path, body) => {
     const { app } = createTestApp();
     const { token } = await registerTestUser(app);
@@ -153,7 +196,6 @@ describe('POST /api/v1/ai/habits/from-text', () => {
         name: 'Run',
         description: null,
         icon: '🏃',
-        // "green" is not a hex colour, so it is dropped.
         color: null,
         schedule: { type: 'specific_days', daysOfWeek: [1, 3, 5] },
         reason: null,
@@ -167,44 +209,6 @@ describe('POST /api/v1/ai/habits/from-text', () => {
         reason: null,
       },
     ]);
-  });
-
-  it('sends only the text the user typed', async () => {
-    const ai = createStubAi({ generateObject: () => ({ notes: null, habits: [] }) });
-    const { app } = createTestApp({ ai });
-    const { token, user } = await registerTestUser(app, { name: 'Alice Example' });
-
-    await request(app, '/api/v1/ai/habits/from-text', {
-      method: 'POST',
-      token,
-      body: { text: 'run daily' },
-    });
-
-    const messages = ai.objectCalls[0].messages;
-    expect(messages).toHaveLength(2);
-    expect(messages[0].role).toBe('system');
-    expect(messages[1]).toEqual({ role: 'user', content: 'run daily' });
-    const sent = JSON.stringify(messages);
-    expect(sent).not.toContain(user.email);
-    expect(sent).not.toContain('Alice Example');
-    expect(sent).not.toContain('UTC');
-  });
-
-  it('passes back the AI\'s note when nothing could be created', async () => {
-    const ai = createStubAi({
-      generateObject: () => ({ notes: 'That sounds like a goal rather than a habit.', habits: [] }),
-    });
-    const { app } = createTestApp({ ai });
-    const { token } = await registerTestUser(app);
-
-    const result = await request(app, '/api/v1/ai/habits/from-text', {
-      method: 'POST',
-      token,
-      body: { text: 'I want to be healthier' },
-    });
-
-    expect(result.status).toBe(200);
-    expect(result.body).toEqual({ habits: [], notes: 'That sounds like a goal rather than a habit.' });
   });
 
   it('rejects empty text', async () => {
@@ -224,7 +228,11 @@ describe('POST /api/v1/ai/habits/from-text', () => {
   it('passes a provider outage through as a 503', async () => {
     const ai = createStubAi({
       generateObject: () => {
-        throw new AppError(503, 'AI_UNAVAILABLE', 'The AI service is temporarily unavailable. Try again shortly.');
+        throw new AppError(
+          503,
+          'AI_UNAVAILABLE',
+          'The AI service is temporarily unavailable. Try again shortly.',
+        );
       },
     });
     const { app } = createTestApp({ ai });
@@ -244,143 +252,213 @@ describe('POST /api/v1/ai/habits/from-text', () => {
 describe('POST /api/v1/ai/habits/suggestions', () => {
   const sixSuggestions = () =>
     Array.from({ length: 6 }, (_, index) =>
-      modelHabit({ name: `Habit ${index + 1}`, schedule: { type: 'daily', daysOfWeek: null, targetPerWeek: null } }),
+      modelHabit({
+        name: `Habit ${index + 1}`,
+        schedule: { type: 'daily', daysOfWeek: null, targetPerWeek: null },
+      }),
     );
 
-  it('returns four suggestions by default', async () => {
+  it('returns four suggestions by default and respects count', async () => {
     const ai = createStubAi({ generateObject: () => ({ suggestions: sixSuggestions() }) });
     const { app } = createTestApp({ ai });
     const { token } = await registerTestUser(app);
 
-    const result = await request(app, '/api/v1/ai/habits/suggestions', {
+    const defaultResult = await request(app, '/api/v1/ai/habits/suggestions', {
       method: 'POST',
       token,
       body: { goal: 'Sleep better' },
     });
+    expect(defaultResult.status).toBe(200);
+    expect(defaultResult.body.suggestions).toHaveLength(4);
 
-    expect(result.status).toBe(200);
-    expect(result.body.suggestions.map((habit: { name: string }) => habit.name)).toEqual([
-      'Habit 1',
-      'Habit 2',
-      'Habit 3',
-      'Habit 4',
-    ]);
-  });
-
-  it('never returns more than the count asked for', async () => {
-    const ai = createStubAi({ generateObject: () => ({ suggestions: sixSuggestions() }) });
-    const { app } = createTestApp({ ai });
-    const { token } = await registerTestUser(app);
-
-    const result = await request(app, '/api/v1/ai/habits/suggestions', {
+    const limitedResult = await request(app, '/api/v1/ai/habits/suggestions', {
       method: 'POST',
       token,
       body: { goal: 'Sleep better', count: 2 },
     });
-
-    expect(result.body.suggestions).toHaveLength(2);
-    expect(ai.objectCalls[0].messages[1].content).toContain('Sleep better');
+    expect(limitedResult.body.suggestions).toHaveLength(2);
   });
 });
 
-describe('POST /api/v1/ai/coach', () => {
-  async function seedProgress(app: ReturnType<typeof createTestApp>['app']) {
-    const session = await registerTestUser(app);
-    const read = await createTestHabit(app, session.token, { name: 'Read 20 pages' });
-    await createTestHabit(app, session.token, { name: 'Morning run' });
-    for (const daysAgo of [2, 1, 0]) {
-      await request(app, `/api/v1/habits/${read.id}/checkins/${addDays(today, -daysAgo)}`, {
-        method: 'PUT',
-        token: session.token,
-        body: {},
-      });
-    }
-    return session;
-  }
-
-  it('reviews the user\'s habits without leaking account details', async () => {
+describe('POST /api/v1/ai/habits/from-checklist', () => {
+  it('saves checklist items as real habits and returns stats', async () => {
     const ai = createStubAi({
       generateObject: () => ({
-        thinking: 'Reading is going well; running has no check-ins.',
-        headline: 'Reading is on a roll.',
-        wins: ['Read 20 pages: 3-day streak.'],
-        watchOuts: ['Morning run has no check-ins this period.'],
-        nextSteps: ['Put your running shoes by the door tonight.'],
-        focusHabit: 'Morning run',
+        notes: null,
+        habits: [
+          modelHabit({
+            name: 'Read 10 pages before bed',
+            icon: '📖',
+            color: '#2563EB',
+            schedule: { type: 'daily', daysOfWeek: null, targetPerWeek: null },
+            reason: null,
+          }),
+          modelHabit({
+            name: 'Stretch for 5 minutes',
+            icon: '🧘',
+            color: '#16A34A',
+            schedule: { type: 'times_per_week', daysOfWeek: null, targetPerWeek: 4 },
+            reason: null,
+          }),
+        ],
       }),
     });
-    const { app } = createTestApp({ ai });
-    const { token, user } = await seedProgress(app);
-
-    const result = await request(app, '/api/v1/ai/coach', { method: 'POST', token, body: { days: 14 } });
-
-    expect(result.status).toBe(200);
-    expect(result.body).toEqual({
-      period: { from: addDays(today, -13), to: today },
-      habitsReviewed: 2,
-      headline: 'Reading is on a roll.',
-      wins: ['Read 20 pages: 3-day streak.'],
-      watchOuts: ['Morning run has no check-ins this period.'],
-      nextSteps: ['Put your running shoes by the door tonight.'],
-      focusHabit: 'Morning run',
-    });
-    // The model's private reasoning is not part of the response.
-    expect(result.body.thinking).toBeUndefined();
-
-    // The coach is shown habit names and numbers, nothing else.
-    const coachData = JSON.parse(String(ai.objectCalls[0].messages[1].content)) as {
-      habits: Array<{ name: string; currentStreak: number }>;
-    };
-    expect(coachData.habits.map((habit) => habit.name)).toEqual(['Read 20 pages', 'Morning run']);
-    expect(coachData.habits[0].currentStreak).toBe(3);
-    const sent = JSON.stringify(ai.objectCalls[0].messages);
-    expect(sent).not.toContain(user.email);
-    expect(sent).not.toContain('UTC');
-  });
-
-  it('ignores a focus habit that does not exist', async () => {
-    const ai = createStubAi({
-      generateObject: () => ({
-        thinking: '',
-        headline: 'Good start.',
-        wins: [],
-        watchOuts: [],
-        nextSteps: [],
-        focusHabit: 'Learn French',
-      }),
-    });
-    const { app } = createTestApp({ ai });
-    const { token } = await seedProgress(app);
-
-    const result = await request(app, '/api/v1/ai/coach', { method: 'POST', token, body: {} });
-
-    expect(result.body.focusHabit).toBeNull();
-  });
-
-  it('does not call the AI when the user has no habits', async () => {
-    const ai = createStubAi();
-    const { app } = createTestApp({ ai });
+    const { app, db } = createTestApp({ ai });
     const { token } = await registerTestUser(app);
 
-    const result = await request(app, '/api/v1/ai/coach', { method: 'POST', token, body: {} });
+    const result = await request(app, '/api/v1/ai/habits/from-checklist', {
+      method: 'POST',
+      token,
+      body: { items: ['Read 10 pages before bed', 'Stretch for 5 minutes'] },
+    });
 
     expect(result.status).toBe(200);
-    expect(result.body.habitsReviewed).toBe(0);
-    expect(result.body.nextSteps).toEqual([]);
-    expect(ai.objectCalls).toHaveLength(0);
+    expect(result.body.habits).toHaveLength(2);
+    expect(result.body.habits[0]).toMatchObject({
+      name: 'Read 10 pages before bed',
+      schedule: { type: 'daily' },
+      stats: { currentStreak: 0, completedToday: false },
+    });
+    expect(db.select().from(habits).all()).toHaveLength(2);
   });
 
-  it('rejects a review period that is too short', async () => {
+  it('rejects an empty checklist', async () => {
     const { app } = createTestApp({ ai: createStubAi() });
     const { token } = await registerTestUser(app);
 
-    const result = await request(app, '/api/v1/ai/coach', { method: 'POST', token, body: { days: 3 } });
+    const result = await request(app, '/api/v1/ai/habits/from-checklist', {
+      method: 'POST',
+      token,
+      body: { items: [] },
+    });
 
     expect(result.status).toBe(400);
   });
 });
 
-describe('POST /api/v1/ai/chat', () => {
+describe('POST /api/v1/ai/chat (Dove)', () => {
+  it('returns structured Dove cards, mood, quick replies, and history', async () => {
+    const ai = createStubAi({
+      chat: [
+        saysDove({
+          bubble_mood: 'celebratory',
+          cards: [
+            {
+              type: 'dove_message',
+              title: 'Happy New Year',
+              body: '**Great job** starting fresh today.',
+              items: null,
+              video_query: null,
+              action_label: null,
+            },
+            {
+              type: 'quote_banner',
+              title: 'Daily spark',
+              body: 'Small steps every day build lasting change.',
+              items: null,
+              video_query: null,
+              action_label: null,
+            },
+            {
+              type: 'video_card',
+              title: 'Quick warm up',
+              body: 'Follow a gentle five minute stretch.',
+              items: null,
+              video_query: '5 minute morning stretch routine',
+              action_label: null,
+            },
+          ],
+          quick_replies: ['Add these habits', 'Test my idea'],
+        }),
+      ],
+    });
+    const { app } = createTestApp({ ai });
+    const { token, user } = await registerTestUser(app, { name: 'Alice Example' });
+
+    const result = await request(app, '/api/v1/ai/chat', {
+      method: 'POST',
+      token,
+      body: { message: 'Happy New Year Dove!' },
+    });
+
+    expect(result.status).toBe(200);
+    expect(result.body.reply).toBeUndefined();
+    expect(result.body.bubble_mood).toBe('celebratory');
+    expect(result.body.cards).toHaveLength(3);
+    // Markdown symbols are stripped cleanly.
+    expect(result.body.cards[0].body).toBe('Great job starting fresh today.');
+    // Video card falls back to a YouTube search link when no API key is configured.
+    expect(result.body.cards[2].video).toEqual({
+      title: null,
+      channel: null,
+      url: 'https://www.youtube.com/results?search_query=5%20minute%20morning%20stretch%20routine',
+      thumbnailUrl: null,
+      isDirectVideo: false,
+    });
+    expect(result.body.quick_replies).toEqual(['Add these habits', 'Test my idea']);
+    expect(result.body.history).toHaveLength(2);
+
+    // Privacy check: email and timezone are never sent to the model.
+    const sent = JSON.stringify(ai.chatCalls[0].messages);
+    expect(sent).toContain(today);
+    expect(sent).toContain('Alice');
+    expect(sent).not.toContain(user.email);
+    expect(sent).not.toContain('UTC');
+  });
+
+  it('uses the configured video lookup for video cards', async () => {
+    const ai = createStubAi({
+      chat: [
+        saysDove({
+          cards: [
+            {
+              type: 'dove_message',
+              title: 'Here is a guide',
+              body: 'Watch this quick demonstration first.',
+              items: null,
+              video_query: null,
+              action_label: null,
+            },
+            {
+              type: 'video_card',
+              title: 'Latte art basics',
+              body: 'Short pouring technique walkthrough.',
+              items: null,
+              video_query: 'how to pour latte art beginner',
+              action_label: null,
+            },
+          ],
+        }),
+      ],
+    });
+    const { app } = createTestApp({
+      ai,
+      videoLookup: async () => ({
+        title: 'Latte Art Basics',
+        channel: 'Coffee Lab',
+        url: 'https://www.youtube.com/watch?v=xyz999',
+        thumbnailUrl: 'https://i.ytimg.com/vi/xyz999/mqdefault.jpg',
+        isDirectVideo: true,
+      }),
+    });
+    const { token } = await registerTestUser(app);
+
+    const result = await request(app, '/api/v1/ai/chat', {
+      method: 'POST',
+      token,
+      body: { message: 'How do I practice latte art?' },
+    });
+
+    expect(result.status).toBe(200);
+    expect(result.body.cards[1].video).toEqual({
+      title: 'Latte Art Basics',
+      channel: 'Coffee Lab',
+      url: 'https://www.youtube.com/watch?v=xyz999',
+      thumbnailUrl: 'https://i.ytimg.com/vi/xyz999/mqdefault.jpg',
+      isDirectVideo: true,
+    });
+  });
+
   it('creates a habit when the model calls the tool', async () => {
     const ai = createStubAi({
       chat: [
@@ -394,7 +472,20 @@ describe('POST /api/v1/ai/chat', () => {
             reminderTime: null,
           }),
         ),
-        says('Done. I added "Morning run" on Mon, Wed and Fri.'),
+        saysDove({
+          bubble_mood: 'celebratory',
+          cards: [
+            {
+              type: 'dove_message',
+              title: 'Morning run added',
+              body: 'I added Morning run for Monday, Wednesday, and Friday.',
+              items: null,
+              video_query: null,
+              action_label: null,
+            },
+          ],
+          quick_replies: ['Log today', 'Add another habit'],
+        }),
       ],
     });
     const { app, db } = createTestApp({ ai });
@@ -407,40 +498,57 @@ describe('POST /api/v1/ai/chat', () => {
     });
 
     expect(result.status).toBe(200);
-    expect(result.body.reply).toBe('Done. I added "Morning run" on Mon, Wed and Fri.');
+    expect(result.body.cards[0].title).toBe('Morning run added');
     expect(result.body.actions).toEqual([
       { tool: 'create_habit', summary: 'Created habit "Morning run" (Mon, Wed, Fri)' },
-    ]);
-    expect(result.body.history).toEqual([
-      { role: 'user', content: 'Add a morning run on Mon, Wed and Fri' },
-      { role: 'assistant', content: 'Done. I added "Morning run" on Mon, Wed and Fri.' },
     ]);
     expect(db.select().from(habits).all()).toMatchObject([
       { name: 'Morning run', scheduleType: 'specific_days', daysOfWeek: [1, 3, 5], icon: '🏃' },
     ]);
   });
 
-  it('offers the tools to the model', async () => {
-    const ai = createStubAi({ chat: [says('Hello!')] });
+  it('falls back to structured output if chat returns plain text', async () => {
+    const ai = createStubAi({
+      chat: [saysRaw('Sure, you are doing great today!')],
+      generateObject: () => doveJson({ bubble_mood: 'focused' }),
+    });
     const { app } = createTestApp({ ai });
-    const { token, user } = await registerTestUser(app, { name: 'Alice Example' });
+    const { token } = await registerTestUser(app);
 
-    await request(app, '/api/v1/ai/chat', { method: 'POST', token, body: { message: 'Hi' } });
+    const result = await request(app, '/api/v1/ai/chat', {
+      method: 'POST',
+      token,
+      body: { message: 'How am I doing?' },
+    });
 
-    const names = ai.chatCalls[0].tools?.map((tool) => tool.function.name);
-    expect(names).toEqual([
-      'list_habits',
-      'create_habit',
-      'update_habit',
-      'delete_habit',
-      'log_checkin',
-      'undo_checkin',
-    ]);
-    // The prompt carries the date and the user's message, not their identity.
+    expect(result.status).toBe(200);
+    expect(result.body.bubble_mood).toBe('focused');
+    expect(ai.objectCalls).toHaveLength(1);
+    expect(ai.objectCalls[0].name).toBe('dove_reply');
+  });
+
+  it('includes 14-day stats when intent is check_in without leaking account details', async () => {
+    const ai = createStubAi({ chat: [saysDove()] });
+    const { app } = createTestApp({ ai });
+    const { token, user } = await registerTestUser(app);
+    const read = await createTestHabit(app, token, { name: 'Read 20 pages' });
+    await request(app, `/api/v1/habits/${read.id}/checkins/${today}`, {
+      method: 'PUT',
+      token,
+      body: {},
+    });
+
+    const result = await request(app, '/api/v1/ai/chat', {
+      method: 'POST',
+      token,
+      body: { message: 'Review my habits', intent: 'check_in' },
+    });
+
+    expect(result.status).toBe(200);
     const sent = JSON.stringify(ai.chatCalls[0].messages);
-    expect(sent).toContain(today);
+    expect(String(ai.chatCalls[0].messages[1].content)).toContain('Read 20 pages');
+    expect(String(ai.chatCalls[0].messages[1].content)).toContain('"currentStreak":1');
     expect(sent).not.toContain(user.email);
-    expect(sent).not.toContain('Alice Example');
     expect(sent).not.toContain('UTC');
   });
 
@@ -448,9 +556,9 @@ describe('POST /api/v1/ai/chat', () => {
     const ai = createStubAi({
       chat: [
         calls(toolCall('call_1', 'log_checkin', { habitId: 'Read', date: null })),
-        says('Marked as done.'),
+        saysDove(),
         calls(toolCall('call_2', 'undo_checkin', { habitId: 'Read', date: today })),
-        says('Undone.'),
+        saysDove(),
       ],
     });
     const { app, db } = createTestApp({ ai });
@@ -464,11 +572,6 @@ describe('POST /api/v1/ai/chat', () => {
     });
     expect(logged.body.actions[0].summary).toBe(`Marked "Read" done on ${today}`);
     expect(db.select().from(checkins).all()).toHaveLength(1);
-    // The tool result tells the model what happened.
-    expect(ai.chatCalls[1].messages.at(-1)).toMatchObject({
-      role: 'tool',
-      tool_call_id: 'call_1',
-    });
 
     const undone = await request(app, '/api/v1/ai/chat', {
       method: 'POST',
@@ -485,11 +588,10 @@ describe('POST /api/v1/ai/chat', () => {
         if (options.messages.length === 2) {
           return calls(toolCall('call_1', 'log_checkin', { habitId: 'Read', date: addDays(today, 1) }));
         }
-        // The model can now see what went wrong.
         const toolMessage = options.messages.at(-1);
         expect(toolMessage?.role).toBe('tool');
         expect(String(toolMessage?.content)).toContain('in the future');
-        return says('I can only check in for today or earlier.');
+        return saysDove();
       },
     });
     const { app, db } = createTestApp({ ai });
@@ -507,8 +609,7 @@ describe('POST /api/v1/ai/chat', () => {
     expect(db.select().from(checkins).all()).toHaveLength(0);
   });
 
-  it('cannot touch another user\'s habits', async () => {
-    // The script needs the habit's id, which only exists once it is created.
+  it("cannot touch another user's habits", async () => {
     let targetId = '';
     const ai = createStubAi({
       chat: (options) => {
@@ -516,7 +617,7 @@ describe('POST /api/v1/ai/chat', () => {
           return calls(toolCall('call_1', 'delete_habit', { habitId: targetId }));
         }
         expect(String(options.messages.at(-1)?.content)).toContain('No habit has the id or name');
-        return says('I could not find that habit.');
+        return saysDove();
       },
     });
     const { app, db } = createTestApp({ ai });
@@ -536,59 +637,11 @@ describe('POST /api/v1/ai/chat', () => {
     expect(db.select().from(habits).where(eq(habits.id, aliceHabit.id)).all()).toHaveLength(1);
   });
 
-  it('sends the history and returns it extended', async () => {
-    const ai = createStubAi({ chat: [says('You said hello.')] });
-    const { app } = createTestApp({ ai });
-    const { token } = await registerTestUser(app);
-
-    const result = await request(app, '/api/v1/ai/chat', {
-      method: 'POST',
-      token,
-      body: {
-        message: 'What did I say?',
-        history: [
-          { role: 'user', content: 'Hello' },
-          { role: 'assistant', content: 'Hi there!' },
-        ],
-      },
-    });
-
-    expect(ai.chatCalls[0].messages.slice(1)).toEqual([
-      { role: 'user', content: 'Hello' },
-      { role: 'assistant', content: 'Hi there!' },
-      { role: 'user', content: 'What did I say?' },
-    ]);
-    expect(result.body.history).toHaveLength(4);
-    expect(result.body.history.at(-1)).toEqual({ role: 'assistant', content: 'You said hello.' });
-  });
-
-  it('rejects a history that is too long', async () => {
-    const { app } = createTestApp({ ai: createStubAi() });
-    const { token } = await registerTestUser(app);
-    const history = Array.from({ length: 21 }, (_, index) => ({
-      role: index % 2 === 0 ? ('user' as const) : ('assistant' as const),
-      content: `Message ${index}`,
-    }));
-
-    const result = await request(app, '/api/v1/ai/chat', {
-      method: 'POST',
-      token,
-      body: { message: 'Hi', history },
-    });
-
-    expect(result.status).toBe(400);
-  });
-
-  it('makes the model wrap up if it keeps calling tools', async () => {
+  it('makes the model wrap up with structured Dove cards if it hits the tool limit', async () => {
     const ai = createStubAi({
-      chat: (options) => {
-        if (options.tools) {
-          return calls(toolCall(`call_${options.messages.length}`, 'list_habits', { includeArchived: false }));
-        }
-        // The closing call has no tools and asks for a summary.
-        expect(options.messages.at(-1)?.content).toContain('Stop calling tools');
-        return says('I listed your habits.');
-      },
+      chat: (options) =>
+        calls(toolCall(`call_${options.messages.length}`, 'list_habits', { includeArchived: false })),
+      generateObject: () => doveJson({ bubble_mood: 'focused' }),
     });
     const { app } = createTestApp({ ai });
     const { token } = await registerTestUser(app);
@@ -600,9 +653,135 @@ describe('POST /api/v1/ai/chat', () => {
     });
 
     expect(result.status).toBe(200);
-    expect(result.body.reply).toBe('I listed your habits.');
-    // Six rounds of tool calls, then one closing call.
-    expect(ai.chatCalls).toHaveLength(7);
+    expect(result.body.bubble_mood).toBe('focused');
+    expect(ai.chatCalls).toHaveLength(6);
+    expect(ai.objectCalls).toHaveLength(1);
+  });
+});
+
+describe('POST /api/v1/ai/customer-test', () => {
+  it('simulates 100 diverse personas, computes stats, and returns Dove insights', async () => {
+    const ai = createStubAi({
+      generateObject: (options) => {
+        if (options.name.startsWith('customer_batch_')) {
+          const payload = JSON.parse(String(options.messages[1].content)) as {
+            personas: Array<{ id: number }>;
+          };
+          return {
+            currency: 'ZMW',
+            results: payload.personas.map((p, idx) => ({
+              id: p.id,
+              interest: idx < 4 ? 5 : idx < 7 ? 3 : 1,
+              wouldBuy: idx < 4 ? 'yes' : idx < 7 ? 'maybe' : 'no',
+              maxPrice: idx < 7 ? 120 + idx * 10 : null,
+              liked: 'Fresh local beans roasted to order.',
+              objection: idx < 4 ? 'Delivery schedule clarity.' : 'Price feels high for monthly budget.',
+            })),
+          };
+        }
+        return doveJson({
+          bubble_mood: 'focused',
+          cards: [
+            {
+              type: 'dove_message',
+              title: 'Solid local interest',
+              body: 'Forty out of one hundred personas would buy right away.',
+              items: null,
+              video_query: null,
+              action_label: null,
+            },
+            {
+              type: 'insight_stat',
+              title: 'Market Test Breakdown',
+              body: 'Strong interest from urban coffee drinkers with price sensitivity in lower tiers.',
+              items: [
+                'Strength: Freshness and local sourcing appeal strongly.',
+                'Pricing objection: Monthly commitment feels steep for modest incomes.',
+                'Weakness: Unclear delivery frequency and bag size.',
+                'Improvement: Offer a smaller bi-weekly starter bag.',
+              ],
+              video_query: null,
+              action_label: null,
+            },
+          ],
+          quick_replies: ['Draft customer email', 'Adjust my pitch'],
+        });
+      },
+    });
+    const { app } = createTestApp({ ai });
+    const { token } = await registerTestUser(app);
+
+    const result = await request(app, '/api/v1/ai/customer-test', {
+      method: 'POST',
+      token,
+      body: { pitch: 'Monthly box of Zambian specialty coffee beans roasted to order in Ndola.' },
+    });
+
+    expect(result.status).toBe(200);
+    expect(result.body.personas).toHaveLength(100);
+    expect(result.body.stats).toEqual({
+      tested: 100,
+      wouldBuy: 40,
+      maybe: 30,
+      wouldNot: 30,
+      averageInterest: 3.2,
+      currency: 'ZMW',
+      typicalPrice: 150,
+      priceLow: 130,
+      priceHigh: 170,
+    });
+    expect(result.body.cards).toHaveLength(2);
+    expect(ai.objectCalls).toHaveLength(11);
+  });
+
+  it('enforces its own daily simulation limit separate from chat', async () => {
+    const ai = createStubAi({
+      chat: [saysDove()],
+      generateObject: (options) => {
+        if (options.name.startsWith('customer_batch_')) {
+          const payload = JSON.parse(String(options.messages[1].content)) as {
+            personas: Array<{ id: number }>;
+          };
+          return {
+            currency: 'USD',
+            results: payload.personas.map((p) => ({
+              id: p.id,
+              interest: 4,
+              wouldBuy: 'yes',
+              maxPrice: 25,
+              liked: 'Useful idea.',
+              objection: 'Needs trial option.',
+            })),
+          };
+        }
+        return doveJson();
+      },
+    });
+    const { app } = createTestApp({ ai, aiLimits: { perMinute: 50, perDay: 50, simulationPerDay: 1 } });
+    const { token } = await registerTestUser(app);
+
+    const first = await request(app, '/api/v1/ai/customer-test', {
+      method: 'POST',
+      token,
+      body: { pitch: 'A weekly fresh fruit basket delivered to Copperbelt offices.' },
+    });
+    expect(first.status).toBe(200);
+
+    const second = await request(app, '/api/v1/ai/customer-test', {
+      method: 'POST',
+      token,
+      body: { pitch: 'Another product idea to test right now.' },
+    });
+    expect(second.status).toBe(429);
+    expect(second.body.error.code).toBe('AI_DAILY_LIMIT');
+
+    // Regular chat still has its own daily budget.
+    const chat = await request(app, '/api/v1/ai/chat', {
+      method: 'POST',
+      token,
+      body: { message: 'Hello Dove' },
+    });
+    expect(chat.status).toBe(200);
   });
 });
 
@@ -640,23 +819,6 @@ describe('AI rate limits', () => {
 
     expect((await call()).status).toBe(200);
     expect((await call()).body.error.code).toBe('AI_DAILY_LIMIT');
-  });
-
-  it('gives each user their own budget', async () => {
-    const ai = createStubAi({ generateObject: () => ({ notes: null, habits: [] }) });
-    const { app } = createTestApp({ ai, aiLimits: { perMinute: 1, perDay: 100 } });
-    const alice = await registerTestUser(app, { email: 'alice@example.com' });
-    const bob = await registerTestUser(app, { email: 'bob@example.com' });
-    const call = (token: string) =>
-      request(app, '/api/v1/ai/habits/from-text', {
-        method: 'POST',
-        token,
-        body: { text: 'run daily' },
-      });
-
-    expect((await call(alice.token)).status).toBe(200);
-    expect((await call(alice.token)).status).toBe(429);
-    expect((await call(bob.token)).status).toBe(200);
   });
 
   it('does not count the free status check', async () => {

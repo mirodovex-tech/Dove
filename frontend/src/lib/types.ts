@@ -92,25 +92,85 @@ export type HabitProposal = {
 export type ParseHabitsResponse = { habits: HabitProposal[]; notes: string | null };
 export type SuggestionsResponse = { suggestions: HabitProposal[] };
 
-export type CoachReview = {
-  period: { from: string; to: string };
-  habitsReviewed: number;
-  headline: string;
-  wins: string[];
-  watchOuts: string[];
-  nextSteps: string[];
-  focusHabit: string | null;
+export type BubbleMood = 'encouraging' | 'focused' | 'celebratory';
+
+export type DoveCardType =
+  | 'dove_message'
+  | 'quote_banner'
+  | 'task_checklist'
+  | 'video_card'
+  | 'action_draft'
+  | 'insight_stat';
+
+export type VideoResult = {
+  title: string | null;
+  channel: string | null;
+  url: string;
+  thumbnailUrl: string | null;
+  isDirectVideo: boolean;
+};
+
+export type DoveCard = {
+  type: DoveCardType;
+  title: string;
+  body: string;
+  items: string[] | null;
+  video_query: string | null;
+  action_label: string | null;
+  video?: VideoResult | null;
+};
+
+export type DoveReply = {
+  bubble_mood: BubbleMood;
+  cards: DoveCard[];
+  quick_replies: string[];
 };
 
 export type ChatTurn = { role: 'user' | 'assistant'; content: string };
+export type ChatIntent = 'chat' | 'check_in';
 
-export type ChatResponse = {
-  reply: string;
+export type ChatResponse = DoveReply & {
   actions: { tool: string; summary: string }[];
   history: ChatTurn[];
 };
 
-export type AiStatus = { configured: boolean; model: string | null };
+export type ChecklistHabitsResponse = {
+  habits: HabitWithStats[];
+};
+
+export type CustomerTestStats = {
+  tested: number;
+  wouldBuy: number;
+  maybe: number;
+  wouldNot: number;
+  averageInterest: number;
+  currency: string;
+  typicalPrice: number | null;
+  priceLow: number | null;
+  priceHigh: number | null;
+};
+
+export type PersonaResult = {
+  id: number;
+  name: string;
+  age: number;
+  role: string;
+  income: string;
+  location: string;
+  context: string;
+  interest: number;
+  wouldBuy: 'yes' | 'maybe' | 'no';
+  maxPrice: number | null;
+  liked: string;
+  objection: string;
+};
+
+export type CustomerTestResponse = DoveReply & {
+  stats: CustomerTestStats;
+  personas: PersonaResult[];
+};
+
+export type AiStatus = { configured: boolean; model: string | null; videoSearch: boolean };
 
 export type ApiErrorBody = {
   error: {

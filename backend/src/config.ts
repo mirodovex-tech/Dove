@@ -23,6 +23,12 @@ const envSchema = z.object({
   // Budgets that keep a runaway client from spending the whole AI bill.
   AI_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(1000).default(20),
   AI_DAILY_LIMIT: z.coerce.number().int().min(1).max(100_000).default(200),
+  // A customer test makes a dozen AI calls, so it has its own, smaller budget.
+  AI_SIMULATION_DAILY_LIMIT: z.coerce.number().int().min(1).max(1000).default(5),
+
+  // Optional. With a key, video cards show a real YouTube video; without one
+  // they link to a YouTube search for the same query.
+  YOUTUBE_API_KEY: z.string().min(1).optional(),
 });
 
 export type Config = {
@@ -44,6 +50,11 @@ export type Config = {
     timeoutMs: number;
     rateLimitPerMinute: number;
     dailyLimit: number;
+    simulationDailyLimit: number;
+  };
+  videos: {
+    /** Absent when no YouTube key is configured. */
+    youtubeApiKey?: string;
   };
 };
 
@@ -105,6 +116,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       timeoutMs: data.AI_TIMEOUT_MS,
       rateLimitPerMinute: data.AI_RATE_LIMIT_PER_MINUTE,
       dailyLimit: data.AI_DAILY_LIMIT,
+      simulationDailyLimit: data.AI_SIMULATION_DAILY_LIMIT,
+    },
+    videos: {
+      youtubeApiKey: data.YOUTUBE_API_KEY,
     },
   };
 }

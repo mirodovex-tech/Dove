@@ -1,0 +1,324 @@
+import { useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { FlaskConical, Search, Upload, Users } from 'lucide-react';
+import { DoveCardList } from '../components/DoveCards';
+import { Alert, Button, ErrorAlert, PageHeader, cx } from '../components/ui';
+import { ApiError, api } from '../lib/api';
+import { useAiStatus } from '../lib/hooks';
+import type { CustomerTestResponse } from '../lib/types';
+
+type BuyFilter = 'all' | 'yes' | 'maybe' | 'no';
+
+export default function CustomerTestPage() {
+  const navigate = useNavigate();
+  const ai = useAiStatus();
+  const aiReady = ai.data?.configured === true;
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const [pitch, setPitch] = useState('');
+  const [catalog, setCatalog] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<ApiError | null>(null);
+  const [result, setResult] = useState<CustomerTestResponse | null>(null);
+
+  const [filter, setFilter] = useState<BuyFilter>('all');
+  const [query, setQuery] = useState('');
+  const [showAll, setShowAll] = useState(false);
+
+  const handleFile = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const content = String(reader.result ?? '').trim().slice(0, 6000);
+      if (content) setCatalog(content);
+    };
+    reader.readAsText(file);
+  };
+
+  const runTest = async (event: FormEvent) => {
+    event.preventDefault();
+    if (pitch.trim().length < 10 || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const data = await api.customerTest(pitch.trim(), catalog);
+      setResult(data);
+      setFilter('all');
+      setQuery('');
+      setShowAll(false);
+    } catch (caught) {
+      setError(caught as ApiError);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const filteredPersonas = useMemo(() => {
+    if (!result) return [];
+    const term = query.trim().toLowerCase();
+    return result.personas.filter((persona) => {
+      if (filter !== 'all' && persona.wouldBuy !== filter) return false;
+      if (!term) return true;
+      return (
+        persona.name.toLowerCase().includes(term) ||
+        persona.role.toLowerCase().includes(term) ||
+        persona.location.toLowerCase().includes(term) ||
+        persona.objection.toLowerCase().includes(term) ||
+        persona.liked.toLowerCase().includes(term)
+      );
+    });
+  }, [result, filter, query]);
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="100-Customer Test"
+        subtitle="Stress-test your product pitch across 100 diverse fictional customer personas before launching."
+      />
+
+      {!ai.loading && !aiReady && (
+        <Alert tone="info" title="AI is not set up on the server yet">
+          The customer simulation needs an API key in the backend settings.
+        </Alert>
+      )}
+
+      <form onSubmit={(e) => void runTest(e)} className="card space-y-4 p-4 sm:p-5">
+        <div>
+          <label htmlFor="pitch" className="label">
+            Your product or service pitch
+          </label>
+          <textarea
+            id="pitch"
+            className="input min-h-28 resize-y"
+            value={pitch}
+            onChange={(event) => setPitch(event.target.value)}
+            maxLength={4000}
+            placeholder="Example: A monthly box of freshly roasted Zambian specialty coffee beans delivered to your door in Ndola and Lusaka for K280 per bag."
+            disabled={!aiReady || busy}
+          />
+          <p className="mt-1 text-xs text-stone-500">
+            Include what you sell, who it is for, and your target price if you have one.
+          </p>
+        </div>
+
+        <div>
+          <div className="mb-1.5 flex items-center justify-between gap-2">
+            <label htmlFor="catalog" className="text-sm font-medium text-stone-700">
+              Product catalog or CSV (optional)
+            </label>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".csv,.txt,text/csv,text/plain"
+              onChange={handleFile}
+              className="hidden"
+            />
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              disabled={!aiReady || busy}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              <Upload className="h-3.5 w-3.5" aria-hidden />
+              Upload CSV
+            </Button>
+          </div>
+          <textarea
+            id="catalog"
+            className="input min-h-20 resize-y font-mono text-xs"
+            value={catalog}
+            onChange={(event) => setCatalog(event.target.value)}
+            maxLength={6000}
+            placeholder="Product,Price,Notes&#10;Starter Bag 250g,280,Whole bean or ground"
+            disabled={!aiReady || busy}
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-xs text-stone-500">
+            Simulates 100 diverse personas across incomes, professions, and locations.
+          </p>
+          <Button
+            type="submit"
+            loading={busy}
+            disabled={!aiReady || pitch.trim().length < 10}
+          >
+            <FlaskConical className="h-4 w-4" aria-hidden />
+            Run 100-Customer Test
+          </Button>
+        </div>
+      </form>
+
+      <ErrorAlert error={error} />
+
+      {busy && (
+        <div className="card p-6 text-center text-sm text-stone-600" role="status">
+          Testing your pitch across 100 diverse customer personas… this takes a few seconds.
+        </div>
+      )}
+
+      {result && !busy && (
+        <div className="space-y-6">
+          {/* Summary metrics */}
+          <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="card p-4">
+              <p className="text-xs font-medium text-stone-500">Would buy</p>
+              <p className="mt-1 text-2xl font-semibold text-emerald-700">
+                {result.stats.wouldBuy}
+                <span className="text-sm font-normal text-stone-400">/{result.stats.tested}</span>
+              </p>
+            </div>
+            <div className="card p-4">
+              <p className="text-xs font-medium text-stone-500">Maybe</p>
+              <p className="mt-1 text-2xl font-semibold text-amber-700">{result.stats.maybe}</p>
+            </div>
+            <div className="card p-4">
+              <p className="text-xs font-medium text-stone-500">Avg. interest</p>
+              <p className="mt-1 text-2xl font-semibold text-stone-900">
+                {result.stats.averageInterest}
+                <span className="text-sm font-normal text-stone-400">/5</span>
+              </p>
+            </div>
+            <div className="card p-4">
+              <p className="text-xs font-medium text-stone-500">Typical price</p>
+              <p className="mt-1 text-2xl font-semibold text-stone-900">
+                {result.stats.typicalPrice !== null
+                  ? `${result.stats.currency} ${result.stats.typicalPrice}`
+                  : '—'}
+              </p>
+              {result.stats.priceLow !== null && result.stats.priceHigh !== null && (
+                <p className="mt-0.5 text-xs text-stone-500">
+                  Range: {result.stats.currency} {result.stats.priceLow}–{result.stats.priceHigh}
+                </p>
+              )}
+            </div>
+          </section>
+
+          {/* Dove synthesis cards */}
+          <section>
+            <DoveCardList
+              reply={result}
+              showQuickReplies
+              onQuickReply={(text) =>
+                navigate(`/chat?prompt=${encodeURIComponent(text)}`)
+              }
+            />
+          </section>
+
+          {/* Individual persona reactions */}
+          <section className="card p-4 sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="flex items-center gap-2 text-base font-semibold text-stone-900">
+                <Users className="h-4 w-4 text-stone-600" aria-hidden />
+                Customer reactions ({filteredPersonas.length})
+              </h2>
+              <div className="relative w-full sm:w-64">
+                <Search
+                  className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-stone-400"
+                  aria-hidden
+                />
+                <input
+                  className="input pl-9"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder="Filter by role, city, objection…"
+                  aria-label="Filter persona reactions"
+                />
+              </div>
+            </div>
+
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {(
+                [
+                  ['all', `All (${result.personas.length})`],
+                  ['yes', `Would buy (${result.stats.wouldBuy})`],
+                  ['maybe', `Maybe (${result.stats.maybe})`],
+                  ['no', `Would not (${result.stats.wouldNot})`],
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setFilter(key)}
+                  className={cx(
+                    'chip border transition',
+                    filter === key
+                      ? 'border-stone-900 bg-stone-900 text-white'
+                      : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-50',
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            <ul className="mt-4 space-y-2.5">
+              {(showAll ? filteredPersonas : filteredPersonas.slice(0, 12)).map((persona) => (
+                <li
+                  key={persona.id}
+                  className="rounded-xl border border-stone-200/90 bg-stone-50/50 p-3.5"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="text-sm font-semibold text-stone-900">
+                        {persona.name}, {persona.age} · {persona.role}
+                      </p>
+                      <p className="text-xs text-stone-500">
+                        {persona.location} · {persona.income} income
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {persona.maxPrice !== null && (
+                        <span className="chip border border-stone-200 bg-white text-stone-700">
+                          Max {result.stats.currency} {persona.maxPrice}
+                        </span>
+                      )}
+                      <span
+                        className={cx(
+                          'chip',
+                          persona.wouldBuy === 'yes' && 'bg-emerald-50 text-emerald-700',
+                          persona.wouldBuy === 'maybe' && 'bg-amber-50 text-amber-800',
+                          persona.wouldBuy === 'no' && 'bg-stone-200 text-stone-700',
+                        )}
+                      >
+                        {persona.interest}/5 · {persona.wouldBuy}
+                      </span>
+                    </div>
+                  </div>
+                  <p className="mt-2 text-xs text-stone-500">{persona.context}</p>
+                  <div className="mt-2 grid gap-1.5 text-sm sm:grid-cols-2">
+                    <p className="text-stone-700">
+                      <span className="font-medium text-emerald-700">Liked:</span> {persona.liked}
+                    </p>
+                    <p className="text-stone-700">
+                      <span className="font-medium text-amber-700">Objection:</span>{' '}
+                      {persona.objection}
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+
+            {filteredPersonas.length > 12 && (
+              <div className="mt-4 flex justify-center">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setShowAll((current) => !current)}
+                >
+                  {showAll
+                    ? 'Show fewer'
+                    : `Show all ${filteredPersonas.length} reactions`}
+                </Button>
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+    </div>
+  );
+}

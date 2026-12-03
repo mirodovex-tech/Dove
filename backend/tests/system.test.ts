@@ -37,7 +37,8 @@ describe('system routes', () => {
     expect(Object.keys(result.body.paths).sort()).toEqual([
       '/',
       '/api/v1/ai/chat',
-      '/api/v1/ai/coach',
+      '/api/v1/ai/customer-test',
+      '/api/v1/ai/habits/from-checklist',
       '/api/v1/ai/habits/from-text',
       '/api/v1/ai/habits/suggestions',
       '/api/v1/ai/status',

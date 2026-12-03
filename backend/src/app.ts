@@ -8,6 +8,7 @@ import { config } from './config.js';
 import type { AppDatabase } from './db/client.js';
 import { createConfiguredAiClient } from './integrations/ai/index.js';
 import type { AiClient } from './integrations/ai/types.js';
+import type { VideoLookup } from './integrations/ai/videos.js';
 import { errorHandler, notFoundHandler, validationHook } from './middleware/error.js';
 import { jsonContent } from './openapi.js';
 import { createAiRoutes } from './routes/ai.js';
@@ -72,10 +73,12 @@ export function createApp({
   db,
   ai,
   aiLimits,
+  videoLookup,
 }: {
   db: AppDatabase;
   ai?: AiClient | null;
-  aiLimits?: { perMinute: number; perDay: number };
+  aiLimits?: { perMinute?: number; perDay?: number; simulationPerDay?: number };
+  videoLookup?: VideoLookup;
 }) {
   const aiClient = ai === undefined ? createConfiguredAiClient() : ai;
   const app = new OpenAPIHono<AppBindings>({ defaultHook: validationHook });
@@ -147,7 +150,16 @@ export function createApp({
   app.route('/api/v1/habits', createHabitRoutes(db));
   app.route('/api/v1/habits', createCheckinRoutes(db));
   app.route('/api/v1/today', createOverviewRoutes(db));
-  app.route('/api/v1/ai', createAiRoutes({ db, ai: aiClient, limits: aiLimits }));
+  app.route(
+    '/api/v1/ai',
+    createAiRoutes({
+      db,
+      ai: aiClient,
+      limits: aiLimits,
+      youtubeApiKey: config.videos.youtubeApiKey,
+      videoLookup,
+    }),
+  );
   app.route('/', createDocsRoutes());
 
   app.doc('/openapi.json', {

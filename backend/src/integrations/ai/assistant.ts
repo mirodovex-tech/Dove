@@ -1,9 +1,18 @@
+import { and, eq, isNull } from 'drizzle-orm';
 import type { AppDatabase } from '../../db/client.js';
+import { habits } from '../../db/schema.js';
 import { dayOfWeek, todayInTimezone } from '../../lib/dates.js';
 import type { AuthUser } from '../../types.js';
-import { buildAssistantPrompt } from './prompts.js';
+import { buildCoachInput } from './coach.js';
+import {
+  buildDovePrompt,
+  modelDoveReplySchema,
+  normalizeDoveReply,
+  type ModelDoveReply,
+} from './dove.js';
 import { ToolError, createAssistantTools } from './tools.js';
 import type { AiClient, ChatMessage } from './types.js';
+import { createVideoLookup, enrichDoveCards, type EnrichedDoveCard, type VideoLookup } from './videos.js';
 
 /** How many times the model may call tools before it has to answer. */
 const MAX_TOOL_ROUNDS = 6;
@@ -17,7 +26,9 @@ export type AssistantAction = {
 };
 
 export type AssistantReply = {
-  reply: string;
+  bubble_mood: ModelDoveReply['bubble_mood'];
+  cards: EnrichedDoveCard[];
+  quick_replies: string[];
   actions: AssistantAction[];
   /** The conversation so far, for the client to send back next time. */
   history: ChatTurn[];
@@ -31,8 +42,41 @@ function parseArguments(raw: string): unknown {
   }
 }
 
+function tryParseDoveReply(content: string | null): ModelDoveReply | null {
+  if (!content) return null;
+  let text = content.trim();
+  const fenced = text.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+  if (fenced) text = fenced[1].trim();
+
+  try {
+    const parsed = JSON.parse(text) as unknown;
+    const validated = modelDoveReplySchema.safeParse(parsed);
+    if (validated.success) {
+      return normalizeDoveReply(validated.data);
+    }
+  } catch {
+    // Fall through to structured generation.
+  }
+  return null;
+}
+
+function serializeReplyForHistory(reply: ModelDoveReply): string {
+  const serialized = JSON.stringify(reply);
+  if (serialized.length <= 7800) return serialized;
+  const compact: ModelDoveReply = {
+    bubble_mood: reply.bubble_mood,
+    cards: reply.cards.map((card) => ({
+      ...card,
+      body: card.body.slice(0, 240),
+      items: card.items ? card.items.slice(0, 5) : null,
+    })),
+    quick_replies: reply.quick_replies,
+  };
+  return JSON.stringify(compact).slice(0, 7800);
+}
+
 /**
- * Runs one turn of the chat assistant.
+ * Runs one turn of Dove.
  *
  * The model may call tools several times before it answers; each call is run
  * against the user's own data and its result is handed back to the model.
@@ -45,35 +89,70 @@ export async function runAssistant(options: {
   user: AuthUser;
   message: string;
   history: ChatTurn[];
+  intent?: 'chat' | 'check_in';
+  videoLookup?: VideoLookup;
 }): Promise<AssistantReply> {
-  const { ai, db, user, message, history } = options;
+  const { ai, db, user, message, history, intent = 'chat', videoLookup = createVideoLookup() } =
+    options;
 
   const today = todayInTimezone(user.timezone);
+  const firstName = user.name.trim().split(/\s+/)[0] || null;
+  const checkInInput = intent === 'check_in' ? buildCoachInput(db, user, 14) : null;
+  const hasHabits =
+    intent === 'check_in'
+      ? checkInInput !== null
+      : db
+          .select({ id: habits.id })
+          .from(habits)
+          .where(and(eq(habits.userId, user.id), isNull(habits.archivedAt)))
+          .get() !== undefined;
+
   const tools = createAssistantTools(db, user);
   const actions: AssistantAction[] = [];
 
-  // The full conversation for the model, including tool calls and their
-  // results. `history` below is the readable part that the client keeps.
   const messages: ChatMessage[] = [
     {
       role: 'system',
-      content: buildAssistantPrompt(today, dayOfWeek(today), user.weekStartsOn),
+      content: buildDovePrompt({
+        today,
+        weekday: dayOfWeek(today),
+        weekStartsOn: user.weekStartsOn,
+        firstName,
+        hasHabits,
+      }),
     },
+    ...(intent === 'check_in'
+      ? [
+          {
+            role: 'system' as const,
+            content: checkInInput
+              ? `The user asked for a progress check-in. Base your review strictly on these 14-day habit stats: ${JSON.stringify(checkInInput)}`
+              : 'The user asked for a progress check-in, but they have no active habits yet. Welcome them warmly and offer a simple New Year starter roadmap.',
+          },
+        ]
+      : []),
     ...history.map((turn): ChatMessage => ({ role: turn.role, content: turn.content })),
     { role: 'user', content: message },
   ];
 
-  const finish = (content: string | null): AssistantReply => {
-    const reply = content?.trim() || 'I could not finish that request. Please try again.';
+  const finish = async (rawReply: ModelDoveReply): Promise<AssistantReply> => {
+    const normalized = normalizeDoveReply(rawReply);
+    const cards = await enrichDoveCards(normalized.cards, videoLookup);
     return {
-      reply,
+      bubble_mood: normalized.bubble_mood,
+      cards,
+      quick_replies: normalized.quick_replies,
       actions,
-      history: [...history, { role: 'user', content: message }, { role: 'assistant', content: reply }],
+      history: [
+        ...history,
+        { role: 'user', content: message },
+        { role: 'assistant', content: serializeReplyForHistory(normalized) },
+      ],
     };
   };
 
   for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
-    const result = await ai.chat({ messages, tools: tools.definitions, maxTokens: 700 });
+    const result = await ai.chat({ messages, tools: tools.definitions, maxTokens: 900 });
     messages.push({
       role: 'assistant',
       content: result.message.content,
@@ -82,7 +161,22 @@ export async function runAssistant(options: {
     });
 
     if (result.message.toolCalls.length === 0) {
-      return finish(result.message.content);
+      const direct = tryParseDoveReply(result.message.content);
+      if (direct) return finish(direct);
+
+      const formatted = await ai.generateObject({
+        name: 'dove_reply',
+        schema: modelDoveReplySchema,
+        maxTokens: 900,
+        messages: [
+          ...messages,
+          {
+            role: 'user',
+            content: 'Reply now using only the required Dove JSON object.',
+          },
+        ],
+      });
+      return finish(formatted);
     }
 
     for (const call of result.message.toolCalls) {
@@ -101,16 +195,19 @@ export async function runAssistant(options: {
     }
   }
 
-  // The model kept calling tools. Ask it to wrap up without any.
-  const closing = await ai.chat({
+  // The model kept calling tools. Ask it to wrap up as a Dove JSON object.
+  const closing = await ai.generateObject({
+    name: 'dove_reply',
+    schema: modelDoveReplySchema,
+    maxTokens: 900,
     messages: [
       ...messages,
       {
         role: 'user',
-        content: 'Stop calling tools. In one or two sentences, tell the user what you just did.',
+        content:
+          'Stop calling tools. Reply now with the Dove JSON object summarizing what you just did.',
       },
     ],
-    maxTokens: 300,
   });
-  return finish(closing.message.content);
+  return finish(closing);
 }

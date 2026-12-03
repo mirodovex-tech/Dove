@@ -1,12 +1,23 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Bot, Check, RotateCcw, Send } from 'lucide-react';
-import { Alert, Button, ErrorAlert, PageHeader, cx } from '../components/ui';
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import {
+  Check,
+  Feather,
+  FlaskConical,
+  Paperclip,
+  RotateCcw,
+  Send,
+  Sparkles,
+  X,
+} from 'lucide-react';
+import { DoveCardList } from '../components/DoveCards';
+import { Alert, Button, ErrorAlert, PageHeader } from '../components/ui';
 import { useUser } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { ApiError, api } from '../lib/api';
 import { toDate } from '../lib/dates';
 import { useAiStatus } from '../lib/hooks';
-import type { ChatTurn } from '../lib/types';
+import type { ChatIntent, ChatResponse, ChatTurn } from '../lib/types';
 
 /** The API keeps the last 20 turns. */
 const MAX_HISTORY = 20;
@@ -20,18 +31,37 @@ const CHANGING_TOOLS = new Set([
   'undo_checkin',
 ]);
 
-/** "Marked "Run" done on 2026-12-03" reads better as "on 3 Dec 2026". */
 function friendlySummary(summary: string): string {
   return summary.replace(/\d{4}-\d{2}-\d{2}/g, (date) =>
     toDate(date).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }),
   );
 }
 
-const STARTERS = [
-  'What are my habits?',
-  'Add a habit to stretch for 5 minutes every morning',
-  'Mark everything due today as done',
-  'How are my streaks going?',
+type ConversationEntry =
+  | { role: 'user'; content: string }
+  | { role: 'assistant'; response: ChatResponse };
+
+const STARTERS: Array<{ label: string; message: string; intent: ChatIntent }> = [
+  {
+    label: 'New Year, New You',
+    message: 'Hi Dove! Help me set up a simple New Year habit roadmap.',
+    intent: 'chat',
+  },
+  {
+    label: 'Review my progress',
+    message: 'How have my habits been going over the last two weeks?',
+    intent: 'check_in',
+  },
+  {
+    label: 'Learn a new skill',
+    message: 'I want to learn a new skill in 15 minutes a day with a helpful video.',
+    intent: 'chat',
+  },
+  {
+    label: 'Grow my business',
+    message: 'I want to launch a small business this year and test my product idea.',
+    intent: 'chat',
+  },
 ];
 
 export default function ChatPage() {
@@ -39,145 +69,212 @@ export default function ChatPage() {
   const { invalidate } = useData();
   const ai = useAiStatus();
   const aiReady = ai.data?.configured === true;
+  const [searchParams, setSearchParams] = useSearchParams();
 
-  const [messages, setMessages] = useState<ChatTurn[]>([]);
+  const [entries, setEntries] = useState<ConversationEntry[]>([]);
   const [history, setHistory] = useState<ChatTurn[]>([]);
-  const [actions, setActions] = useState<{ tool: string; summary: string }[]>([]);
   const [input, setInput] = useState('');
+  const [attachedFile, setAttachedFile] = useState<{ name: string; preview: string } | null>(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const autoTriggeredRef = useRef(false);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-  }, [messages, sending]);
+  }, [entries, sending]);
 
-  const send = async (text: string) => {
-    const message = text.trim();
+  const send = async (text: string, intent: ChatIntent = 'chat') => {
+    const trimmed = text.trim();
+    const attachmentText = attachedFile
+      ? `\n\nAttached product list (${attachedFile.name}):\n${attachedFile.preview}`
+      : '';
+    const message = `${trimmed}${attachmentText}`.slice(0, 2000).trim();
     if (!message || sending) return;
 
-    const pending: ChatTurn[] = [...messages, { role: 'user', content: message }];
-    setMessages(pending);
+    const pendingEntries: ConversationEntry[] = [...entries, { role: 'user', content: message }];
+    setEntries(pendingEntries);
     setInput('');
+    setAttachedFile(null);
     setSending(true);
     setError(null);
-    setActions([]);
 
     try {
-      const result = await api.chat(message, history.slice(-MAX_HISTORY));
-      setMessages([...pending, { role: 'assistant', content: result.reply }]);
+      const result = await api.chat(message, history.slice(-MAX_HISTORY), intent);
+      setEntries([...pendingEntries, { role: 'assistant', response: result }]);
       setHistory(result.history);
-      setActions(result.actions.filter((action) => CHANGING_TOOLS.has(action.tool)));
       if (result.actions.length > 0) invalidate();
     } catch (caught) {
-      // Put the message back so it can be sent again.
-      setMessages(messages);
-      setInput(message);
+      setEntries(entries);
+      setInput(trimmed);
       setError(caught as ApiError);
     } finally {
       setSending(false);
     }
   };
 
+  useEffect(() => {
+    if (!aiReady || autoTriggeredRef.current) return;
+    const intentParam = searchParams.get('intent');
+    const promptParam = searchParams.get('prompt');
+    if (intentParam === 'check_in' || promptParam) {
+      autoTriggeredRef.current = true;
+      setSearchParams({}, { replace: true });
+      void send(
+        promptParam || 'Give me an honest check-in on my habits over the past 14 days.',
+        intentParam === 'check_in' ? 'check_in' : 'chat',
+      );
+    }
+  });
+
   const submit = (event: FormEvent) => {
     event.preventDefault();
     void send(input);
   };
 
+  const handleFile = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const content = String(reader.result ?? '').trim().slice(0, 1400);
+      if (content) setAttachedFile({ name: file.name, preview: content });
+    };
+    reader.readAsText(file);
+  };
+
   const reset = () => {
-    setMessages([]);
+    setEntries([]);
     setHistory([]);
-    setActions([]);
+    setAttachedFile(null);
     setError(null);
   };
 
   return (
     <div className="flex flex-col">
       <PageHeader
-        title="Assistant"
-        subtitle="Ask a question, or tell it what to change. It can manage your habits and check-ins."
+        title="Dove"
+        subtitle="Your New Year goal companion and business assistant."
         actions={
-          messages.length > 0 ? (
-            <Button variant="secondary" size="sm" onClick={reset}>
-              <RotateCcw className="h-4 w-4" aria-hidden />
-              New chat
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={!aiReady || sending}
+              onClick={() =>
+                void send('Give me an honest check-in on my habits over the past 14 days.', 'check_in')
+              }
+            >
+              <Sparkles className="h-4 w-4" aria-hidden />
+              Check in
             </Button>
-          ) : undefined
+            <Link to="/customer-test" className="btn btn-secondary btn-sm">
+              <FlaskConical className="h-4 w-4" aria-hidden />
+              100-Customer Test
+            </Link>
+            {entries.length > 0 && (
+              <Button variant="secondary" size="sm" onClick={reset}>
+                <RotateCcw className="h-4 w-4" aria-hidden />
+                New chat
+              </Button>
+            )}
+          </div>
         }
       />
 
       {!ai.loading && !aiReady && (
         <Alert tone="info" title="AI is not set up on the server yet">
-          The assistant needs an API key in the backend settings.
+          Dove needs an API key in the backend settings.
         </Alert>
       )}
 
-      <div className="mb-4 space-y-4">
-        {messages.length === 0 && !sending && (
+      <div className="mb-4 space-y-5">
+        {entries.length === 0 && !sending && (
           <div className="card p-5">
             <div className="flex items-center gap-3">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-stone-900 text-white">
-                <Bot className="h-5 w-5" aria-hidden />
+                <Feather className="h-5 w-5" aria-hidden />
               </span>
               <div>
-                <p className="font-medium text-stone-900">Hi {user.name.trim().split(/\s+/)[0]}</p>
-                <p className="text-sm text-stone-500">What would you like to do?</p>
+                <p className="font-semibold text-stone-900">
+                  Hi {user.name.trim().split(/\s+/)[0]}, I&apos;m Dove
+                </p>
+                <p className="text-sm text-stone-500">
+                  Start with a New Year roadmap, review your habits, learn a skill, or test a
+                  business pitch.
+                </p>
               </div>
             </div>
             <div className="mt-4 flex flex-wrap gap-2">
               {STARTERS.map((starter) => (
                 <button
-                  key={starter}
+                  key={starter.label}
                   type="button"
                   disabled={!aiReady}
-                  onClick={() => void send(starter)}
-                  className="rounded-full border border-stone-300 bg-white px-3 py-1.5 text-left text-sm text-stone-700 transition hover:border-stone-400 hover:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-50"
+                  onClick={() => void send(starter.message, starter.intent)}
+                  className="rounded-full border border-stone-300 bg-white px-3.5 py-1.5 text-left text-sm text-stone-700 transition hover:border-stone-400 hover:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  {starter}
+                  {starter.label}
                 </button>
               ))}
             </div>
           </div>
         )}
 
-        {messages.map((message, index) => (
-          <div
-            key={index}
-            className={cx('flex', message.role === 'user' ? 'justify-end' : 'justify-start')}
-          >
-            <div
-              className={cx(
-                'max-w-[85%] rounded-2xl px-4 py-2.5 text-sm whitespace-pre-wrap',
-                message.role === 'user'
-                  ? 'bg-stone-900 text-white'
-                  : 'border border-stone-200 bg-white text-stone-800',
+        {entries.map((entry, index) => {
+          if (entry.role === 'user') {
+            return (
+              <div key={index} className="flex justify-end">
+                <div className="max-w-[85%] rounded-2xl bg-stone-900 px-4 py-2.5 text-sm whitespace-pre-wrap text-white">
+                  {entry.content}
+                </div>
+              </div>
+            );
+          }
+
+          const changedActions = entry.response.actions.filter((action) =>
+            CHANGING_TOOLS.has(action.tool),
+          );
+          const isLatest = index === entries.length - 1;
+
+          return (
+            <div key={index} className="space-y-2.5">
+              <DoveCardList
+                reply={entry.response}
+                showQuickReplies={isLatest && !sending}
+                disabledQuickReplies={!aiReady || sending}
+                onQuickReply={(text) => void send(text)}
+              />
+              {changedActions.length > 0 && (
+                <ul className="space-y-1.5" aria-label="What Dove updated">
+                  {changedActions.map((action, actionIndex) => (
+                    <li
+                      key={actionIndex}
+                      className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900"
+                    >
+                      <Check
+                        className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600"
+                        strokeWidth={3}
+                        aria-hidden
+                      />
+                      {friendlySummary(action.summary)}
+                    </li>
+                  ))}
+                </ul>
               )}
-            >
-              {message.content}
             </div>
-          </div>
-        ))}
+          );
+        })}
 
         {sending && (
-          <div className="flex justify-start">
-            <div className="rounded-2xl border border-stone-200 bg-white px-4 py-2.5 text-sm text-stone-500">
-              Thinking…
-            </div>
+          <div className="flex items-center gap-2 text-sm text-stone-500" role="status">
+            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-stone-900 text-white">
+              <Feather className="h-3.5 w-3.5" aria-hidden />
+            </span>
+            Dove is thinking…
           </div>
-        )}
-
-        {actions.length > 0 && !sending && (
-          <ul className="space-y-1.5" aria-label="What the assistant changed">
-            {actions.map((action, index) => (
-              <li
-                key={index}
-                className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900"
-              >
-                <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" strokeWidth={3} aria-hidden />
-                {friendlySummary(action.summary)}
-              </li>
-            ))}
-          </ul>
         )}
 
         <div ref={endRef} />
@@ -185,21 +282,61 @@ export default function ChatPage() {
 
       <ErrorAlert error={error} />
 
-      <form onSubmit={submit} className="sticky bottom-20 flex gap-2 md:bottom-4">
-        <input
-          className="input flex-1 shadow-sm"
-          value={input}
-          onChange={(event) => setInput(event.target.value)}
-          placeholder={aiReady ? 'Type a message…' : 'AI is not available'}
-          aria-label="Message"
-          maxLength={2000}
-          disabled={!aiReady || sending}
-        />
-        <Button type="submit" loading={sending} disabled={!aiReady || !input.trim()} aria-label="Send">
-          <Send className="h-4 w-4" aria-hidden />
-          <span className="hidden sm:inline">Send</span>
-        </Button>
-      </form>
+      <div className="sticky bottom-16 z-10 -mx-1 space-y-2 bg-stone-50/95 px-1 pt-2 pb-2 backdrop-blur md:bottom-0 md:pb-4">
+        {attachedFile && (
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs text-stone-700 shadow-sm">
+            <span className="truncate">
+              Attached product file: <strong>{attachedFile.name}</strong>
+            </span>
+            <button
+              type="button"
+              onClick={() => setAttachedFile(null)}
+              className="rounded p-0.5 text-stone-400 hover:bg-stone-100 hover:text-stone-700"
+              aria-label="Remove attached file"
+            >
+              <X className="h-4 w-4" aria-hidden />
+            </button>
+          </div>
+        )}
+
+        <form onSubmit={submit} className="flex gap-2">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".csv,.txt,text/csv,text/plain"
+            onChange={handleFile}
+            className="hidden"
+          />
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={!aiReady || sending}
+            onClick={() => fileInputRef.current?.click()}
+            title="Attach product CSV or list"
+            aria-label="Attach product CSV"
+          >
+            <Paperclip className="h-4 w-4" aria-hidden />
+          </Button>
+          <input
+            className="input flex-1 shadow-sm"
+            value={input}
+            onChange={(event) => setInput(event.target.value)}
+            placeholder={aiReady ? 'Message Dove…' : 'AI is not available'}
+            aria-label="Message"
+            maxLength={2000}
+            disabled={!aiReady || sending}
+          />
+          <Button
+            type="submit"
+            loading={sending}
+            disabled={!aiReady || (!input.trim() && !attachedFile)}
+            aria-label="Send"
+          >
+            <Send className="h-4 w-4" aria-hidden />
+            <span className="hidden sm:inline">Send</span>
+          </Button>
+        </form>
+      </div>
     </div>
   );
 }

@@ -113,11 +113,12 @@ Everything lives under `/api/v1`. Endpoints marked 🔒 need an `Authorization: 
 | `PUT` | `/habits/{habitId}/checkins/{date}` | Mark done on a date 🔒 |
 | `DELETE` | `/habits/{habitId}/checkins/{date}` | Undo 🔒 |
 | `GET` | `/today` | The daily screen 🔒 |
-| `GET` | `/ai/status` | Whether AI is available, and which model 🔒 |
+| `GET` | `/ai/status` | Whether AI and video search are available, and which model 🔒 |
 | `POST` | `/ai/habits/from-text` | Turn plain English into habits (nothing is saved) 🔒 |
 | `POST` | `/ai/habits/suggestions` | Suggest habits for a goal (nothing is saved) 🔒 |
-| `POST` | `/ai/coach` | A written review of recent progress 🔒 |
-| `POST` | `/ai/chat` | Chat with an assistant that can change your habits 🔒 |
+| `POST` | `/ai/habits/from-checklist` | Save items from a Dove checklist as habits 🔒 |
+| `POST` | `/ai/chat` | Chat with Dove (typed cards, quick replies, tools, `check_in` intent) 🔒 |
+| `POST` | `/ai/customer-test` | Run a 100-persona customer stress-test on a pitch 🔒 |
 | `GET` | `/health` | Health check |
 
 The OpenAPI document is at `/openapi.json`, which you can import into Postman, Insomnia or Bruno.
@@ -160,8 +161,9 @@ Today never breaks a streak: if a habit is not done yet today, the streak still 
   | --- | --- |
   | `/ai/habits/from-text` | The text you type. Nothing else. |
   | `/ai/habits/suggestions` | The goal you type. Nothing else. |
-  | `/ai/coach` | Your habit names, schedules and stats for the period. Not your email, name, timezone or check-in notes. |
-  | `/ai/chat` | Your messages, plus the habits and check-ins the assistant looks up while answering. |
+  | `/ai/habits/from-checklist` | The checklist items you choose to save as habits. |
+  | `/ai/chat` | Your messages, first name, habits/check-ins Dove looks up, and (for `check_in`) 14-day habit stats. Not your email, timezone or check-in notes. |
+  | `/ai/customer-test` | Your product pitch and optional catalog text. |
 
 - **Structured answers.** The model is asked for JSON that follows a strict schema, and the reply is checked against that schema before it is used. If it does not fit, the model is asked once to correct it.
 - **Assistant actions.** In chat, the model does not touch the database itself. It asks for a tool call (`create_habit`, `log_checkin`, …), the server runs it for the signed-in user only, and the result goes back to the model. The reply lists what changed.
@@ -234,6 +236,8 @@ Copy `backend/.env.example` to `backend/.env` to change any of these. Everything
 | `AI_TIMEOUT_MS` | `30000` | How long to wait for the AI service |
 | `AI_RATE_LIMIT_PER_MINUTE` | `20` | AI requests a user may make per minute |
 | `AI_DAILY_LIMIT` | `200` | AI requests a user may make per day |
+| `AI_SIMULATION_DAILY_LIMIT` | `5` | 100-persona customer tests a user may run per day |
+| `YOUTUBE_API_KEY` | none | Optional YouTube Data API key for resolving `video_card` links directly |
 
 ## Adding Google sign-in later
 

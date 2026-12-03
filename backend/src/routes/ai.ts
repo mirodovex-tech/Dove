@@ -1,8 +1,10 @@
+import { randomUUID } from 'node:crypto';
 import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
 import { config } from '../config.js';
 import type { AppDatabase } from '../db/client.js';
+import { habits, type HabitRow } from '../db/schema.js';
 import { runAssistant } from '../integrations/ai/assistant.js';
-import { buildCoachInput, generateCoachReview } from '../integrations/ai/coach.js';
+import { DOVE_CHECKLIST_PROMPT } from '../integrations/ai/dove.js';
 import { HABIT_PARSER_PROMPT, HABIT_SUGGESTER_PROMPT } from '../integrations/ai/prompts.js';
 import {
   habitSuggestionsSchema,
@@ -10,8 +12,10 @@ import {
   toHabitProposal,
 } from '../integrations/ai/proposals.js';
 import { createAiRateLimiter } from '../integrations/ai/rate-limit.js';
+import { runCustomerTest } from '../integrations/ai/simulation.js';
 import type { AiClient } from '../integrations/ai/types.js';
-import { addDays, todayInTimezone } from '../lib/dates.js';
+import { createVideoLookup, type VideoLookup } from '../integrations/ai/videos.js';
+import { todayInTimezone } from '../lib/dates.js';
 import { AppError } from '../lib/errors.js';
 import { createRequireAuth } from '../middleware/auth.js';
 import { errorResponse, jsonContent } from '../openapi.js';
@@ -19,13 +23,17 @@ import {
   aiStatusSchema,
   chatRequestSchema,
   chatResponseSchema,
-  coachRequestSchema,
-  coachResponseSchema,
+  checklistHabitsRequestSchema,
+  checklistHabitsResponseSchema,
+  customerTestRequestSchema,
+  customerTestResponseSchema,
   parseHabitsRequestSchema,
   parseHabitsResponseSchema,
   suggestionsRequestSchema,
   suggestionsResponseSchema,
 } from '../schemas/ai.js';
+import { createHabitSchema } from '../schemas/habits.js';
+import { buildStats, toHabitResponse, toScheduleColumns } from '../services/habits.js';
 import type { AppBindings } from '../types.js';
 
 const TAGS = ['AI'];
@@ -81,17 +89,17 @@ const suggestionsRoute = createRoute({
   },
 });
 
-const coachRoute = createRoute({
+const checklistHabitsRoute = createRoute({
   method: 'post',
-  path: '/coach',
+  path: '/habits/from-checklist',
   tags: TAGS,
-  summary: 'Get a coaching review',
+  summary: "Save Dove's checklist items as habits",
   description:
-    "Writes a short review of the user's progress: wins, things to watch and next steps. The names of the user's habits and their stats are shared with the AI service; notes and account details are not.",
+    'Turns items from a Dove task_checklist card into real habits with schedules and saves them to the tracker.',
   security: [{ bearerAuth: [] }],
-  request: { body: { required: true, ...jsonContent(coachRequestSchema) } },
+  request: { body: { required: true, ...jsonContent(checklistHabitsRequestSchema) } },
   responses: {
-    200: { description: 'The review', ...jsonContent(coachResponseSchema) },
+    200: { description: 'The habits created', ...jsonContent(checklistHabitsResponseSchema) },
     ...aiErrors,
   },
 });
@@ -100,13 +108,31 @@ const chatRoute = createRoute({
   method: 'post',
   path: '/chat',
   tags: TAGS,
-  summary: 'Chat with the assistant',
+  summary: 'Chat with Dove',
   description:
-    'The assistant can answer questions and act on the user\'s habits: list, create, update and delete them, and log or undo check-ins. The conversation is not stored; send `history` back with each message. Messages and the habit data the assistant needs are shared with the AI service.',
+    'Dove answers with typed cards and quick replies, and can act on the user\'s habits: list, create, update and delete them, and log or undo check-ins. Use `intent: "check_in"` for a progress review.',
   security: [{ bearerAuth: [] }],
   request: { body: { required: true, ...jsonContent(chatRequestSchema) } },
   responses: {
-    200: { description: 'The reply and what it changed', ...jsonContent(chatResponseSchema) },
+    200: { description: "Dove's structured card reply and what changed", ...jsonContent(chatResponseSchema) },
+    ...aiErrors,
+  },
+});
+
+const customerTestRoute = createRoute({
+  method: 'post',
+  path: '/customer-test',
+  tags: TAGS,
+  summary: 'Run a 100-persona customer stress-test',
+  description:
+    'Evaluates a product pitch (and optional catalog) across 100 diverse fictional customer personas and returns aggregate stats, individual reactions, and Dove\'s insight breakdown.',
+  security: [{ bearerAuth: [] }],
+  request: { body: { required: true, ...jsonContent(customerTestRequestSchema) } },
+  responses: {
+    200: {
+      description: '100-persona simulation results and Dove summary',
+      ...jsonContent(customerTestResponseSchema),
+    },
     ...aiErrors,
   },
 });
@@ -118,14 +144,24 @@ const chatRoute = createRoute({
 export function createAiRoutes({
   db,
   ai,
-  limits = { perMinute: config.ai.rateLimitPerMinute, perDay: config.ai.dailyLimit },
+  limits = {},
+  youtubeApiKey = config.videos.youtubeApiKey,
+  videoLookup,
 }: {
   db: AppDatabase;
   ai: AiClient | null;
-  limits?: { perMinute: number; perDay: number };
+  limits?: { perMinute?: number; perDay?: number; simulationPerDay?: number };
+  youtubeApiKey?: string;
+  videoLookup?: VideoLookup;
 }) {
+  const perMinute = limits.perMinute ?? config.ai.rateLimitPerMinute;
+  const perDay = limits.perDay ?? config.ai.dailyLimit;
+  const simulationPerDay = limits.simulationPerDay ?? config.ai.simulationDailyLimit;
+
   const app = new OpenAPIHono<AppBindings>();
-  const limiter = createAiRateLimiter(limits);
+  const limiter = createAiRateLimiter({ perMinute, perDay });
+  const simulationLimiter = createAiRateLimiter({ perMinute, perDay: simulationPerDay });
+  const lookup = videoLookup ?? createVideoLookup(youtubeApiKey);
 
   app.use('*', createRequireAuth(db));
 
@@ -140,12 +176,26 @@ export function createAiRoutes({
     return ai;
   };
 
-  app.openapi(statusRoute, (c) => c.json({ configured: ai !== null, model: ai?.model ?? null }, 200));
+  app.openapi(statusRoute, (c) =>
+    c.json(
+      {
+        configured: ai !== null,
+        model: ai?.model ?? null,
+        videoSearch: Boolean(youtubeApiKey || videoLookup),
+      },
+      200,
+    ),
+  );
 
   // Every route below spends money when it calls the AI, so each user gets a
-  // budget. The status route above is free.
+  // budget. The status route above is free, and customer-test uses its own
+  // daily simulation budget.
   app.use('*', async (c, next) => {
-    limiter.consume(c.get('user').id);
+    if (c.req.path.endsWith('/customer-test')) {
+      simulationLimiter.consume(c.get('user').id);
+    } else {
+      limiter.consume(c.get('user').id);
+    }
     await next();
   });
 
@@ -183,39 +233,106 @@ export function createAiRoutes({
     return c.json({ suggestions: result.suggestions.slice(0, count).map(toHabitProposal) }, 200);
   });
 
-  app.openapi(coachRoute, async (c) => {
+  app.openapi(checklistHabitsRoute, async (c) => {
     const client = requireAi();
     const user = c.get('user');
-    const { days } = c.req.valid('json');
+    const { items } = c.req.valid('json');
 
-    const input = buildCoachInput(db, user, days);
-    if (!input) {
-      // Nothing to review yet, so there is no point paying for an AI call.
-      const today = todayInTimezone(user.timezone);
-      return c.json(
-        {
-          period: { from: addDays(today, -(days - 1)), to: today },
-          habitsReviewed: 0,
-          headline: 'Add your first habit and I will have something to review.',
-          wins: [],
-          watchOuts: [],
-          nextSteps: [],
-          focusHabit: null,
-        },
-        200,
-      );
-    }
+    const result = await client.generateObject({
+      name: 'checklist_habits',
+      schema: parsedHabitsSchema,
+      maxTokens: 1000,
+      messages: [
+        { role: 'system', content: DOVE_CHECKLIST_PROMPT },
+        { role: 'user', content: JSON.stringify({ items }) },
+      ],
+    });
 
-    const review = await generateCoachReview(client, input);
-    return c.json({ period: input.period, habitsReviewed: input.habits.length, ...review }, 200);
+    const proposals = result.habits.map(toHabitProposal);
+    const toCreate =
+      proposals.length > 0
+        ? proposals
+        : items.map((item) => ({
+            name: item.slice(0, 80),
+            description: null,
+            icon: null,
+            color: null,
+            schedule: { type: 'daily' as const },
+            reason: null,
+          }));
+
+    const now = new Date().toISOString();
+    const today = todayInTimezone(user.timezone);
+
+    const rows = db.transaction(() => {
+      const inserted: HabitRow[] = [];
+      for (const proposal of toCreate.slice(0, 10)) {
+        const parsed = createHabitSchema.safeParse({
+          name: proposal.name,
+          description: proposal.description ?? undefined,
+          icon: proposal.icon ?? undefined,
+          color: proposal.color ?? undefined,
+          schedule: proposal.schedule,
+        });
+        if (!parsed.success) continue;
+
+        const row: HabitRow = {
+          id: randomUUID(),
+          userId: user.id,
+          name: parsed.data.name,
+          description: parsed.data.description ?? null,
+          color: parsed.data.color ?? null,
+          icon: parsed.data.icon ?? null,
+          ...toScheduleColumns(parsed.data.schedule),
+          reminderTime: parsed.data.reminderTime ?? null,
+          archivedAt: null,
+          createdAt: now,
+          updatedAt: now,
+        };
+        db.insert(habits).values(row).run();
+        inserted.push(row);
+      }
+      return inserted;
+    });
+
+    return c.json(
+      {
+        habits: rows.map((row) => ({
+          ...toHabitResponse(row),
+          stats: buildStats(row, [], today, user),
+        })),
+      },
+      200,
+    );
   });
 
   app.openapi(chatRoute, async (c) => {
     const client = requireAi();
     const user = c.get('user');
-    const { message, history } = c.req.valid('json');
+    const { message, history, intent } = c.req.valid('json');
 
-    const result = await runAssistant({ ai: client, db, user, message, history });
+    const result = await runAssistant({
+      ai: client,
+      db,
+      user,
+      message,
+      history,
+      intent,
+      videoLookup: lookup,
+    });
+    return c.json(result, 200);
+  });
+
+  app.openapi(customerTestRoute, async (c) => {
+    const client = requireAi();
+    const { pitch, catalog } = c.req.valid('json');
+
+    const result = await runCustomerTest({
+      ai: client,
+      pitch,
+      catalog,
+      videoLookup: lookup,
+    });
     return c.json(result, 200);
   });
 

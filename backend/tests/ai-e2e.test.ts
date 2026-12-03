@@ -146,10 +146,13 @@ describe('end to end against a local AI stand-in', () => {
       name: 'parsed_habits',
       strict: true,
     });
-    expect(received[0].body.messages.at(-1)).toEqual({ role: 'user', content: 'run on Mon, Wed and Fri' });
+    expect(received[0].body.messages.at(-1)).toEqual({
+      role: 'user',
+      content: 'run on Mon, Wed and Fri',
+    });
   });
 
-  it('runs a tool call from the chat assistant', async () => {
+  it('runs a tool call from Dove and returns structured cards', async () => {
     received = [];
     const today = todayInTimezone('UTC');
     let turn = 0;
@@ -182,10 +185,26 @@ describe('end to end against a local AI stand-in', () => {
           ]),
         };
       }
-      // The second request carries the tool results back to the model.
       const roles = entry.body.messages.map((message) => message.role);
       expect(roles.filter((role) => role === 'tool')).toHaveLength(2);
-      return { json: completion('Added Stretch and marked it done for today.') };
+      return {
+        json: completion(
+          JSON.stringify({
+            bubble_mood: 'celebratory',
+            cards: [
+              {
+                type: 'dove_message',
+                title: 'Stretch logged today',
+                body: 'I added Stretch as a daily habit and checked it off for today.',
+                items: null,
+                video_query: null,
+                action_label: null,
+              },
+            ],
+            quick_replies: ['Add another habit', 'Check my progress'],
+          }),
+        ),
+      };
     };
     const { token } = await registerTestUser(app, { email: 'chat@example.com' });
 
@@ -196,7 +215,11 @@ describe('end to end against a local AI stand-in', () => {
     });
 
     expect(result.status).toBe(200);
-    expect(result.body.reply).toBe('Added Stretch and marked it done for today.');
+    expect(result.body.bubble_mood).toBe('celebratory');
+    expect(result.body.cards[0]).toMatchObject({
+      type: 'dove_message',
+      title: 'Stretch logged today',
+    });
     expect(result.body.actions).toEqual([
       { tool: 'create_habit', summary: 'Created habit "Stretch" (every day)' },
       { tool: 'log_checkin', summary: `Marked "Stretch" done on ${today}` },

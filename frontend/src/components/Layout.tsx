@@ -1,4 +1,4 @@
-import { CalendarCheck, ListChecks, MessageCircle, Plus, Settings, Trophy } from 'lucide-react';
+import { CalendarCheck, Feather, FlaskConical, ListChecks, Plus, Settings } from 'lucide-react';
 import { Link, NavLink, Outlet } from 'react-router-dom';
 import { useUser } from '../context/AuthContext';
 import { cx } from './ui';
@@ -6,8 +6,8 @@ import { cx } from './ui';
 const NAV = [
   { to: '/', label: 'Today', icon: CalendarCheck, end: true },
   { to: '/habits', label: 'Habits', icon: ListChecks, end: false },
-  { to: '/coach', label: 'Coach', icon: Trophy, end: false },
-  { to: '/chat', label: 'Assistant', icon: MessageCircle, end: false },
+  { to: '/chat', label: 'Dove', icon: Feather, end: false },
+  { to: '/customer-test', label: 'Market Test', icon: FlaskConical, end: false },
   { to: '/settings', label: 'Settings', icon: Settings, end: false },
 ];
 

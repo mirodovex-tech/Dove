@@ -1,75 +1,52 @@
 import { z } from '@hono/zod-openapi';
-import { dateStringSchema } from './common.js';
-import { scheduleSchema } from './habits.js';
+import { habitWithStatsSchema, scheduleSchema } from './habits.js';
 
-/** A habit the AI proposes. Send it to `POST /habits` to create it. */
-export const habitProposalSchema = z
+export const CARD_TYPES = [
+  'dove_message',
+  'quote_banner',
+  'task_checklist',
+  'video_card',
+  'action_draft',
+  'insight_stat',
+] as const;
+
+export const BUBBLE_MOODS = ['encouraging', 'focused', 'celebratory'] as const;
+
+export const videoResultSchema = z
   .object({
-    name: z.string(),
-    description: z.string().nullable(),
-    icon: z.string().nullable(),
-    color: z.string().nullable(),
-    schedule: scheduleSchema,
-    reason: z.string().nullable().openapi({ description: 'Why the AI chose this habit or schedule.' }),
+    title: z.string().nullable(),
+    channel: z.string().nullable(),
+    url: z.string(),
+    thumbnailUrl: z.string().nullable(),
+    isDirectVideo: z.boolean(),
   })
-  .openapi('HabitProposal');
+  .openapi('VideoResult');
 
-export const parseHabitsRequestSchema = z
+/** One card in a reply from Dove. Optional fields are `null` when not used. */
+export const doveCardSchema = z
   .object({
-    text: z
-      .string()
-      .trim()
-      .min(1, 'Describe your habits')
-      .max(1000)
-      .openapi({ example: 'Run on Mon, Wed and Fri, and read 20 pages every night' }),
+    type: z.enum(CARD_TYPES),
+    title: z.string(),
+    body: z.string(),
+    items: z.array(z.string()).nullable(),
+    video_query: z.string().nullable(),
+    action_label: z.string().nullable(),
+    video: videoResultSchema.nullable().optional(),
   })
-  .openapi('ParseHabitsRequest');
+  .openapi('DoveCard');
 
-export const parseHabitsResponseSchema = z
+/** The reply format Dove answers in. See `src/integrations/ai/dove.ts`. */
+export const doveReplySchema = z
   .object({
-    habits: z.array(habitProposalSchema),
-    notes: z.string().nullable().openapi({ description: 'A remark from the AI, if it has one.' }),
+    bubble_mood: z.enum(BUBBLE_MOODS),
+    cards: z.array(doveCardSchema).min(1).max(4),
+    quick_replies: z.array(z.string()).min(2).max(3),
   })
-  .openapi('ParseHabitsResponse');
-
-export const suggestionsRequestSchema = z
-  .object({
-    goal: z.string().trim().min(1, 'Describe your goal').max(500).openapi({ example: 'Sleep better' }),
-    count: z.number().int().min(1).max(8).default(4),
-  })
-  .openapi('HabitSuggestionsRequest');
-
-export const suggestionsResponseSchema = z
-  .object({ suggestions: z.array(habitProposalSchema) })
-  .openapi('HabitSuggestionsResponse');
-
-export const coachRequestSchema = z
-  .object({
-    days: z
-      .number()
-      .int()
-      .min(7)
-      .max(90)
-      .default(30)
-      .openapi({ description: 'How many days to review, ending today.' }),
-  })
-  .openapi('CoachRequest');
-
-export const coachResponseSchema = z
-  .object({
-    period: z.object({ from: dateStringSchema, to: dateStringSchema }),
-    habitsReviewed: z.number().int(),
-    headline: z.string(),
-    wins: z.array(z.string()),
-    watchOuts: z.array(z.string()),
-    nextSteps: z.array(z.string()),
-    focusHabit: z.string().nullable(),
-  })
-  .openapi('CoachReview');
+  .openapi('DoveReply');
 
 export const chatTurnSchema = z.object({
   role: z.enum(['user', 'assistant']),
-  content: z.string().min(1).max(2000),
+  content: z.string().min(1).max(8000),
 });
 
 export const chatRequestSchema = z
@@ -81,24 +58,135 @@ export const chatRequestSchema = z
       .default([])
       .openapi({
         description:
-          'Earlier messages, oldest first. Send back the `history` from the previous reply, keeping only the most recent 20.',
+          'Earlier messages, oldest first. Send back the `history` from the previous reply, keeping only the most recent 20 turns.',
       }),
+    intent: z
+      .enum(['chat', 'check_in'])
+      .default('chat')
+      .openapi({ description: "`check_in` asks Dove to review the user's recent progress." }),
   })
   .openapi('ChatRequest');
 
-export const chatResponseSchema = z
-  .object({
-    reply: z.string(),
+export const chatResponseSchema = doveReplySchema
+  .extend({
     actions: z
       .array(z.object({ tool: z.string(), summary: z.string() }))
-      .openapi({ description: 'What the assistant changed, in the order it happened.' }),
+      .openapi({ description: "What Dove changed in the user's habits, in the order it happened." }),
     history: z.array(chatTurnSchema),
   })
   .openapi('ChatResponse');
+
+export const habitProposalSchema = z
+  .object({
+    name: z.string(),
+    description: z.string().nullable(),
+    icon: z.string().nullable(),
+    color: z.string().nullable(),
+    schedule: scheduleSchema,
+    reason: z.string().nullable(),
+  })
+  .openapi('HabitProposal');
+
+export const parseHabitsRequestSchema = z
+  .object({
+    text: z
+      .string()
+      .trim()
+      .min(1, 'Describe what you want to do')
+      .max(1000)
+      .openapi({ example: 'Run on Monday, Wednesday and Friday, and read 20 pages every night' }),
+  })
+  .openapi('ParseHabitsRequest');
+
+export const parseHabitsResponseSchema = z
+  .object({
+    habits: z.array(habitProposalSchema),
+    notes: z.string().nullable(),
+  })
+  .openapi('ParseHabitsResponse');
+
+export const suggestionsRequestSchema = z
+  .object({
+    goal: z.string().trim().min(1, 'Describe your goal').max(500).openapi({ example: 'Sleep better' }),
+    count: z.number().int().min(1).max(8).default(4),
+  })
+  .openapi('SuggestionsRequest');
+
+export const suggestionsResponseSchema = z
+  .object({
+    suggestions: z.array(habitProposalSchema),
+  })
+  .openapi('SuggestionsResponse');
+
+export const checklistHabitsRequestSchema = z
+  .object({
+    items: z
+      .array(z.string().trim().min(1).max(200))
+      .min(1, 'The checklist is empty')
+      .max(10)
+      .openapi({ example: ['Read 10 pages before bed', 'Stretch for 5 minutes'] }),
+  })
+  .openapi('ChecklistHabitsRequest');
+
+export const checklistHabitsResponseSchema = z
+  .object({ habits: z.array(habitWithStatsSchema) })
+  .openapi('ChecklistHabitsResponse');
+
+export const customerTestRequestSchema = z
+  .object({
+    pitch: z
+      .string()
+      .trim()
+      .min(10, 'Describe your product or idea in a sentence or two')
+      .max(4000)
+      .openapi({ example: 'A monthly box of Zambian coffee beans, roasted to order.' }),
+    catalog: z
+      .string()
+      .trim()
+      .max(6000)
+      .optional()
+      .openapi({ description: 'Optional product list (for example rows from a CSV), as plain text.' }),
+  })
+  .openapi('CustomerTestRequest');
+
+export const customerTestStatsSchema = z.object({
+  tested: z.number().int(),
+  wouldBuy: z.number().int(),
+  maybe: z.number().int(),
+  wouldNot: z.number().int(),
+  averageInterest: z.number(),
+  currency: z.string(),
+  typicalPrice: z.number().nullable(),
+  priceLow: z.number().nullable(),
+  priceHigh: z.number().nullable(),
+});
+
+export const personaResultSchema = z.object({
+  id: z.number().int(),
+  name: z.string(),
+  age: z.number().int(),
+  role: z.string(),
+  income: z.string(),
+  location: z.string(),
+  context: z.string(),
+  interest: z.number().int().min(1).max(5),
+  wouldBuy: z.enum(['yes', 'maybe', 'no']),
+  maxPrice: z.number().nullable(),
+  liked: z.string(),
+  objection: z.string(),
+});
+
+export const customerTestResponseSchema = doveReplySchema
+  .extend({
+    stats: customerTestStatsSchema,
+    personas: z.array(personaResultSchema),
+  })
+  .openapi('CustomerTestResponse');
 
 export const aiStatusSchema = z
   .object({
     configured: z.boolean(),
     model: z.string().nullable(),
+    videoSearch: z.boolean().openapi({ description: 'True when video cards can show real videos.' }),
   })
   .openapi('AiStatus');

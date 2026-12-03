@@ -2,11 +2,13 @@ import type {
   AiStatus,
   ApiErrorBody,
   AuthResponse,
+  ChatIntent,
   ChatResponse,
   ChatTurn,
   Checkin,
   CheckinPage,
-  CoachReview,
+  ChecklistHabitsResponse,
+  CustomerTestResponse,
   HabitProposal,
   HabitWithStats,
   ParseHabitsResponse,
@@ -235,7 +237,7 @@ export const api = {
   uncheck: (habitId: string, date: string) =>
     request<void>(`/api/v1/habits/${habitId}/checkins/${date}`, { method: 'DELETE' }),
 
-  // AI
+  // AI (Dove)
   aiStatus: (signal?: AbortSignal) => request<AiStatus>('/api/v1/ai/status', { signal }),
   parseHabits: (text: string) =>
     request<ParseHabitsResponse>('/api/v1/ai/habits/from-text', { method: 'POST', body: { text } }),
@@ -244,9 +246,18 @@ export const api = {
       method: 'POST',
       body: { goal, count },
     }),
-  coach: (days: number) => request<CoachReview>('/api/v1/ai/coach', { method: 'POST', body: { days } }),
-  chat: (message: string, history: ChatTurn[]) =>
-    request<ChatResponse>('/api/v1/ai/chat', { method: 'POST', body: { message, history } }),
+  createHabitsFromChecklist: (items: string[]) =>
+    request<ChecklistHabitsResponse>('/api/v1/ai/habits/from-checklist', {
+      method: 'POST',
+      body: { items },
+    }),
+  chat: (message: string, history: ChatTurn[], intent: ChatIntent = 'chat') =>
+    request<ChatResponse>('/api/v1/ai/chat', { method: 'POST', body: { message, history, intent } }),
+  customerTest: (pitch: string, catalog?: string) =>
+    request<CustomerTestResponse>('/api/v1/ai/customer-test', {
+      method: 'POST',
+      body: catalog?.trim() ? { pitch, catalog: catalog.trim() } : { pitch },
+    }),
 };
 
 /** Turns any thrown value into a message that is safe to show. */
