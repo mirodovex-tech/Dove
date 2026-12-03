@@ -255,25 +255,57 @@ export default function ChatPage() {
         actions={
           <div className="flex flex-wrap gap-2">
             {voice.supported && (
-              <Button
-                variant={voice.autoSpeak ? 'primary' : 'secondary'}
-                size="sm"
-                onClick={() => voice.setAutoSpeak(!voice.autoSpeak)}
-                aria-pressed={voice.autoSpeak}
-                title={voice.autoSpeak ? 'Dove speaks replies automatically' : 'Auto-voice muted'}
-              >
-                {voice.autoSpeak ? (
-                  <>
-                    <Volume2 className="h-4 w-4" aria-hidden />
-                    Voice On
-                  </>
-                ) : (
-                  <>
-                    <VolumeX className="h-4 w-4" aria-hidden />
-                    Voice Off
-                  </>
-                )}
-              </Button>
+              <>
+                <Button
+                  variant={voice.autoSpeak ? 'primary' : 'secondary'}
+                  size="sm"
+                  onClick={() => voice.setAutoSpeak(!voice.autoSpeak)}
+                  aria-pressed={voice.autoSpeak}
+                  title={voice.autoSpeak ? 'Dove speaks replies automatically' : 'Auto-voice muted'}
+                >
+                  {voice.autoSpeak ? (
+                    <>
+                      <Volume2 className="h-4 w-4" aria-hidden />
+                      Voice On
+                    </>
+                  ) : (
+                    <>
+                      <VolumeX className="h-4 w-4" aria-hidden />
+                      Voice Off
+                    </>
+                  )}
+                </Button>
+                <div
+                  role="group"
+                  aria-label="App voice gender"
+                  className="inline-flex items-center rounded-xl border border-white/12 bg-white/[0.04] p-0.5"
+                >
+                  <button
+                    type="button"
+                    onClick={() => voice.setVoiceGender('female')}
+                    aria-pressed={voice.voiceGender === 'female'}
+                    className={`rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+                      voice.voiceGender === 'female'
+                        ? 'bg-white text-zinc-950'
+                        : 'text-zinc-400 hover:text-zinc-100'
+                    }`}
+                  >
+                    Female
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => voice.setVoiceGender('male')}
+                    aria-pressed={voice.voiceGender === 'male'}
+                    className={`rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+                      voice.voiceGender === 'male'
+                        ? 'bg-white text-zinc-950'
+                        : 'text-zinc-400 hover:text-zinc-100'
+                    }`}
+                  >
+                    Male
+                  </button>
+                </div>
+              </>
             )}
             {voice.isSpeaking && (
               <Button variant="secondary" size="sm" onClick={voice.stop}>

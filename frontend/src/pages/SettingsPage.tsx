@@ -753,6 +753,43 @@ export default function SettingsPage() {
           </p>
         ) : (
           <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-white/[0.025] px-3 py-2.5">
+              <div>
+                <p className="text-xs font-semibold text-white">App voice</p>
+                <p className="text-[11px] text-zinc-400">
+                  Switch Dove between Female (Ava) and Male (Andrew).
+                </p>
+              </div>
+              <div className="inline-flex rounded-xl border border-white/10 bg-[#050507] p-0.5">
+                <button
+                  type="button"
+                  onClick={() => voice.setVoiceGender('female')}
+                  aria-pressed={voice.voiceGender === 'female'}
+                  className={cx(
+                    'rounded-lg px-3 py-1 text-xs font-medium transition',
+                    voice.voiceGender === 'female'
+                      ? 'bg-white text-zinc-950'
+                      : 'text-zinc-400 hover:text-zinc-200',
+                  )}
+                >
+                  Female
+                </button>
+                <button
+                  type="button"
+                  onClick={() => voice.setVoiceGender('male')}
+                  aria-pressed={voice.voiceGender === 'male'}
+                  className={cx(
+                    'rounded-lg px-3 py-1 text-xs font-medium transition',
+                    voice.voiceGender === 'male'
+                      ? 'bg-white text-zinc-950'
+                      : 'text-zinc-400 hover:text-zinc-200',
+                  )}
+                >
+                  Male
+                </button>
+              </div>
+            </div>
+
             {(voice.cloudStatus.configured || voice.localVoiceboxEnabled) && voice.browserSupported && (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-white/[0.025] px-3 py-2.5">
                 <div>
@@ -840,7 +877,9 @@ export default function SettingsPage() {
                     onChange={(e) => voice.setSelectedCloudVoice(e.target.value)}
                   >
                     <option value="">
-                      Default ({voice.cloudStatus.defaultVoice ?? 'Recommended'})
+                      {voice.voiceGender === 'male'
+                        ? 'Default Male (Andrew)'
+                        : `Default Female (${voice.cloudStatus.defaultVoice === 'en-US-AvaMultilingualNeural' ? 'Ava' : voice.cloudStatus.defaultVoice ?? 'Recommended'})`}
                     </option>
                     {voice.cloudStatus.voices.map((v) => (
                       <option key={v.id} value={v.id}>

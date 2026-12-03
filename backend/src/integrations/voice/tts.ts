@@ -13,9 +13,12 @@ export type TtsProvider =
 
 export type TtsMood = 'encouraging' | 'focused' | 'celebratory';
 
+export type TtsGender = 'female' | 'male';
+
 export type TtsVoiceOption = {
   id: string;
   label: string;
+  gender?: TtsGender;
 };
 
 export type TtsConfig = {
@@ -30,6 +33,7 @@ export type TtsSynthesisInput = {
   text: string;
   mood?: TtsMood;
   voice?: string;
+  gender?: TtsGender;
   rate?: number;
 };
 
@@ -53,63 +57,72 @@ export const PROVIDER_LABELS: Record<TtsProvider, string> = {
 
 export const PROVIDER_VOICES: Record<TtsProvider, TtsVoiceOption[]> = {
   edge: [
-    { id: 'en-US-AvaMultilingualNeural', label: 'Ava (Warm & expressive)' },
-    { id: 'en-US-AndrewMultilingualNeural', label: 'Andrew (Friendly & upbeat)' },
-    { id: 'en-US-EmmaMultilingualNeural', label: 'Emma (Bright & cheerful)' },
-    { id: 'en-US-BrianMultilingualNeural', label: 'Brian (Calm & steady)' },
-    { id: 'en-GB-SoniaNeural', label: 'Sonia (British · Warm)' },
-    { id: 'en-GB-RyanNeural', label: 'Ryan (British · Crisp)' },
-    { id: 'en-AU-NatashaNeural', label: 'Natasha (Australian · Lively)' },
+    { id: 'en-US-AvaMultilingualNeural', label: 'Ava — Female (Warm & expressive)', gender: 'female' },
+    { id: 'en-US-AndrewMultilingualNeural', label: 'Andrew — Male (Friendly & upbeat)', gender: 'male' },
+    { id: 'en-US-EmmaMultilingualNeural', label: 'Emma — Female (Bright & cheerful)', gender: 'female' },
+    { id: 'en-US-BrianMultilingualNeural', label: 'Brian — Male (Calm & steady)', gender: 'male' },
+    { id: 'en-GB-SoniaNeural', label: 'Sonia — Female (British · Warm)', gender: 'female' },
+    { id: 'en-GB-RyanNeural', label: 'Ryan — Male (British · Crisp)', gender: 'male' },
+    { id: 'en-AU-NatashaNeural', label: 'Natasha — Female (Australian · Lively)', gender: 'female' },
   ],
   voicebox: [
-    { id: 'kokoro:af_heart', label: 'Kokoro Heart (Warm & expressive)' },
-    { id: 'kokoro:af_bella', label: 'Kokoro Bella (Friendly & natural)' },
-    { id: 'kokoro:bf_emma', label: 'Kokoro Emma (British & clear)' },
-    { id: 'kokoro:am_adam', label: 'Kokoro Adam (Upbeat coach)' },
+    { id: 'kokoro:af_heart', label: 'Kokoro Heart — Female (Warm & expressive)', gender: 'female' },
+    { id: 'kokoro:am_adam', label: 'Kokoro Adam — Male (Upbeat coach)', gender: 'male' },
+    { id: 'kokoro:af_bella', label: 'Kokoro Bella — Female (Friendly & natural)', gender: 'female' },
+    { id: 'kokoro:bf_emma', label: 'Kokoro Emma — Female (British & clear)', gender: 'female' },
     { id: 'default', label: 'Voicebox Default Profile' },
   ],
   groq: [
-    { id: 'autumn', label: 'Autumn (Warm & expressive)' },
-    { id: 'diana', label: 'Diana (Bright & clear)' },
-    { id: 'hannah', label: 'Hannah (Friendly & natural)' },
-    { id: 'troy', label: 'Troy (Upbeat coach)' },
-    { id: 'austin', label: 'Austin (Steady & grounded)' },
-    { id: 'daniel', label: 'Daniel (Calm narrator)' },
+    { id: 'autumn', label: 'Autumn — Female (Warm & expressive)', gender: 'female' },
+    { id: 'troy', label: 'Troy — Male (Upbeat coach)', gender: 'male' },
+    { id: 'diana', label: 'Diana — Female (Bright & clear)', gender: 'female' },
+    { id: 'austin', label: 'Austin — Male (Steady & grounded)', gender: 'male' },
+    { id: 'hannah', label: 'Hannah — Female (Friendly & natural)', gender: 'female' },
+    { id: 'daniel', label: 'Daniel — Male (Calm narrator)', gender: 'male' },
   ],
   gemini: [
-    { id: 'Kore', label: 'Kore (Warm & upbeat)' },
-    { id: 'Aoede', label: 'Aoede (Breezy & playful)' },
-    { id: 'Puck', label: 'Puck (Lively & fun)' },
-    { id: 'Zephyr', label: 'Zephyr (Bright & clear)' },
-    { id: 'Charon', label: 'Charon (Calm & steady)' },
+    { id: 'Kore', label: 'Kore — Female (Warm & upbeat)', gender: 'female' },
+    { id: 'Puck', label: 'Puck — Male (Lively & fun)', gender: 'male' },
+    { id: 'Aoede', label: 'Aoede — Female (Breezy & playful)', gender: 'female' },
+    { id: 'Charon', label: 'Charon — Male (Calm & steady)', gender: 'male' },
+    { id: 'Zephyr', label: 'Zephyr — Female (Bright & clear)', gender: 'female' },
   ],
   openai: [
-    { id: 'coral', label: 'Coral (Warm & expressive)' },
-    { id: 'sage', label: 'Sage (Calm & thoughtful)' },
-    { id: 'shimmer', label: 'Shimmer (Bright & cheerful)' },
-    { id: 'nova', label: 'Nova (Friendly & energetic)' },
-    { id: 'alloy', label: 'Alloy (Balanced)' },
+    { id: 'coral', label: 'Coral — Female (Warm & expressive)', gender: 'female' },
+    { id: 'onyx', label: 'Onyx — Male (Warm & steady)', gender: 'male' },
+    { id: 'shimmer', label: 'Shimmer — Female (Bright & cheerful)', gender: 'female' },
+    { id: 'echo', label: 'Echo — Male (Friendly & clear)', gender: 'male' },
+    { id: 'nova', label: 'Nova — Female (Friendly & energetic)', gender: 'female' },
+    { id: 'sage', label: 'Sage — Female (Calm & thoughtful)', gender: 'female' },
   ],
   elevenlabs: [
-    { id: 'EXAVITQu4vr4xnSDxMaL', label: 'Sarah (Warm & reassuring)' },
-    { id: '21m00Tcm4TlvDq8ikWAM', label: 'Rachel (Clear & expressive)' },
-    { id: 'XB0fDUnXU5powFXDhCwa', label: 'Charlotte (Playful & smooth)' },
-    { id: 'pNInz6obpgDQGcFmaJgB', label: 'Adam (Confident coach)' },
+    { id: 'EXAVITQu4vr4xnSDxMaL', label: 'Sarah — Female (Warm & reassuring)', gender: 'female' },
+    { id: 'pNInz6obpgDQGcFmaJgB', label: 'Adam — Male (Confident coach)', gender: 'male' },
+    { id: '21m00Tcm4TlvDq8ikWAM', label: 'Rachel — Female (Clear & expressive)', gender: 'female' },
+    { id: 'XB0fDUnXU5powFXDhCwa', label: 'Charlotte — Female (Playful & smooth)', gender: 'female' },
   ],
   cartesia: [
-    { id: 'a0e99841-438c-4a64-b679-ae501e7d6091', label: 'Barbershop Man (Warm)' },
-    { id: '79a125e8-cd45-4c13-8a67-188112f4dd22', label: 'British Lady (Clear & lively)' },
-    { id: '694f9389-aac1-45b6-b726-9d9369183238', label: 'Reflective Woman (Calm)' },
+    { id: '79a125e8-cd45-4c13-8a67-188112f4dd22', label: 'British Lady — Female (Clear & lively)', gender: 'female' },
+    { id: 'a0e99841-438c-4a64-b679-ae501e7d6091', label: 'Barbershop Man — Male (Warm)', gender: 'male' },
+    { id: '694f9389-aac1-45b6-b726-9d9369183238', label: 'Reflective Woman — Female (Calm)', gender: 'female' },
   ],
   speechma: [
-    { id: 'voice-1', label: 'Speechma Default (voice-1)' },
-    { id: 'voice-2', label: 'Speechma Voice 2' },
+    { id: 'voice-1', label: 'Speechma Default (voice-1)', gender: 'female' },
+    { id: 'voice-2', label: 'Speechma Voice 2', gender: 'male' },
     { id: 'voice-3', label: 'Speechma Voice 3' },
   ],
 };
 
-export function defaultVoiceForProvider(provider: TtsProvider, configuredVoice?: string): string {
+export function defaultVoiceForProvider(
+  provider: TtsProvider,
+  configuredVoice?: string,
+  gender?: TtsGender,
+): string {
   if (configuredVoice?.trim()) return configuredVoice.trim();
+  if (gender) {
+    const match = PROVIDER_VOICES[provider].find((v) => v.gender === gender);
+    if (match) return match.id;
+  }
   return PROVIDER_VOICES[provider][0].id;
 }
 
@@ -475,7 +488,7 @@ export async function synthesizeSpeech(
   const apiKey = ttsConfig.apiKey ?? '';
   const mood: TtsMood = input.mood ?? 'encouraging';
   const rate = Math.max(0.75, Math.min(1.5, input.rate ?? 1));
-  const voice = defaultVoiceForProvider(provider, input.voice ?? ttsConfig.voice);
+  const voice = defaultVoiceForProvider(provider, input.voice ?? ttsConfig.voice, input.gender);
 
   if (provider === 'edge') {
     const audio = await edgeSynthesizeFn({ text: input.text, voice, mood, rate });

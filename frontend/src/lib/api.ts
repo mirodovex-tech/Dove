@@ -409,6 +409,7 @@ export const api = {
       text: string;
       mood?: 'encouraging' | 'focused' | 'celebratory';
       voice?: string;
+      gender?: 'female' | 'male';
       rate?: number;
     },
     signal?: AbortSignal,

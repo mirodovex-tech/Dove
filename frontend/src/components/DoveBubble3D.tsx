@@ -262,30 +262,61 @@ export function FloatingDoveWidget() {
               <ArrowRight className="h-3.5 w-3.5 text-zinc-400" aria-hidden />
             </Link>
             {voice.supported && (
-              <button
-                type="button"
-                onClick={() => voice.setAutoSpeak(!voice.autoSpeak)}
-                className="flex w-full items-center justify-between rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-xs font-medium text-zinc-200 transition hover:border-white/15 hover:bg-white/[0.07]"
-              >
-                <span className="inline-flex items-center gap-1.5">
-                  {voice.autoSpeak ? (
-                    <Volume2 className="h-3.5 w-3.5 text-emerald-400" aria-hidden />
-                  ) : (
-                    <VolumeX className="h-3.5 w-3.5 text-zinc-400" aria-hidden />
-                  )}
-                  Dove Auto-Voice
-                </span>
-                <span
-                  className={cx(
-                    'rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase',
-                    voice.autoSpeak
-                      ? 'bg-emerald-500/20 text-emerald-300'
-                      : 'bg-white/[0.08] text-zinc-400',
-                  )}
+              <>
+                <button
+                  type="button"
+                  onClick={() => voice.setAutoSpeak(!voice.autoSpeak)}
+                  className="flex w-full items-center justify-between rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-xs font-medium text-zinc-200 transition hover:border-white/15 hover:bg-white/[0.07]"
                 >
-                  {voice.autoSpeak ? 'On' : 'Off'}
-                </span>
-              </button>
+                  <span className="inline-flex items-center gap-1.5">
+                    {voice.autoSpeak ? (
+                      <Volume2 className="h-3.5 w-3.5 text-emerald-400" aria-hidden />
+                    ) : (
+                      <VolumeX className="h-3.5 w-3.5 text-zinc-400" aria-hidden />
+                    )}
+                    Dove Auto-Voice
+                  </span>
+                  <span
+                    className={cx(
+                      'rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase',
+                      voice.autoSpeak
+                        ? 'bg-emerald-500/20 text-emerald-300'
+                        : 'bg-white/[0.08] text-zinc-400',
+                    )}
+                  >
+                    {voice.autoSpeak ? 'On' : 'Off'}
+                  </span>
+                </button>
+                <div className="flex items-center justify-between rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 text-xs">
+                  <span className="font-medium text-zinc-300">App voice</span>
+                  <div className="inline-flex rounded-lg border border-white/10 bg-[#050507] p-0.5">
+                    <button
+                      type="button"
+                      onClick={() => voice.setVoiceGender('female')}
+                      className={cx(
+                        'rounded-md px-2 py-0.5 text-[11px] font-medium transition',
+                        voice.voiceGender === 'female'
+                          ? 'bg-white text-zinc-950'
+                          : 'text-zinc-400 hover:text-zinc-200',
+                      )}
+                    >
+                      Female
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => voice.setVoiceGender('male')}
+                      className={cx(
+                        'rounded-md px-2 py-0.5 text-[11px] font-medium transition',
+                        voice.voiceGender === 'male'
+                          ? 'bg-white text-zinc-950'
+                          : 'text-zinc-400 hover:text-zinc-200',
+                      )}
+                    >
+                      Male
+                    </button>
+                  </div>
+                </div>
+              </>
             )}
           </div>
         </div>

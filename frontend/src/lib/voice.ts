@@ -58,6 +58,7 @@ export function getAvailableVoices(): SpeechSynthesisVoice[] {
 export function pickPreferredVoice(
   voices: SpeechSynthesisVoice[],
   preferredUri?: string | null,
+  gender?: 'female' | 'male',
 ): SpeechSynthesisVoice | null {
   if (voices.length === 0) return null;
   if (preferredUri) {
@@ -68,15 +69,29 @@ export function pickPreferredVoice(
   const english = voices.filter((v) => /^en\b/i.test(v.lang));
   const pool = english.length > 0 ? english : voices;
 
-  const ranked = [...pool].sort((a, b) => scoreVoice(b) - scoreVoice(a));
+  const ranked = [...pool].sort((a, b) => scoreVoice(b, gender) - scoreVoice(a, gender));
   return ranked[0] ?? null;
 }
 
-function scoreVoice(voice: SpeechSynthesisVoice): number {
+const FEMALE_VOICE_RE =
+  /samantha|ava|emma|aria|jenny|libby|sonia|natasha|zira|victoria|karen|moira|tessa|fiona|susan|hazel|female|woman/i;
+const MALE_VOICE_RE =
+  /andrew|brian|daniel|guy|ryan|david|alex|mark|george|oliver|liam|thomas|arthur|male|man\b/i;
+
+function scoreVoice(voice: SpeechSynthesisVoice, gender?: 'female' | 'male'): number {
   let score = 0;
   const name = voice.name.toLowerCase();
   if (/natural|neural|online|premium|enhanced/i.test(name)) score += 50;
-  if (/google|samantha|ava|allison|serena|daniel|aria|jenny|guy|libby/i.test(name)) score += 25;
+  if (/google|samantha|ava|andrew|brian|emma|allison|serena|daniel|aria|jenny|guy|libby/i.test(name)) {
+    score += 25;
+  }
+  if (gender === 'female') {
+    if (FEMALE_VOICE_RE.test(name)) score += 60;
+    else if (MALE_VOICE_RE.test(name)) score -= 40;
+  } else if (gender === 'male') {
+    if (MALE_VOICE_RE.test(name)) score += 60;
+    else if (FEMALE_VOICE_RE.test(name)) score -= 40;
+  }
   if (!voice.localService) score += 10;
   if (/en-us|en-gb/i.test(voice.lang)) score += 8;
   if (voice.default) score += 4;

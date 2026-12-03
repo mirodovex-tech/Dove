@@ -32,6 +32,7 @@ const voiceStatusSchema = z.object({
     z.object({
       id: z.string(),
       label: z.string(),
+      gender: z.enum(['female', 'male']).optional(),
     }),
   ),
 });
@@ -40,6 +41,7 @@ const speakRequestSchema = z.object({
   text: z.string().trim().min(1).max(1500),
   mood: z.enum(['encouraging', 'focused', 'celebratory']).optional().default('encouraging'),
   voice: z.string().trim().min(1).max(120).optional(),
+  gender: z.enum(['female', 'male']).optional(),
   rate: z.number().min(0.75).max(1.5).optional().default(1),
 });
 
@@ -118,6 +120,7 @@ export function createVoiceService({
     text: string;
     mood: TtsMood;
     voice?: string;
+    gender?: 'female' | 'male';
     rate: number;
   }): Promise<{
     audio: Buffer;
@@ -127,7 +130,9 @@ export function createVoiceService({
     cached: boolean;
   }> {
     const provider = ttsConfig.provider;
-    const voice = provider ? defaultVoiceForProvider(provider, body.voice ?? ttsConfig.voice) : '';
+    const voice = provider
+      ? defaultVoiceForProvider(provider, body.voice ?? ttsConfig.voice, body.gender)
+      : '';
     const cacheKey = `${provider ?? 'none'}|${voice}|${body.mood}|${body.rate.toFixed(2)}|${body.text}`;
 
     if (cache && provider && isTtsConfigured(ttsConfig)) {

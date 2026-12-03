@@ -121,7 +121,8 @@ export function createApp({
     edgeSynthesizer,
   });
   if (resolvedTtsConfig.provider === 'edge') {
-    prewarmEdgeConnection(resolvedTtsConfig.voice);
+    prewarmEdgeConnection(resolvedTtsConfig.voice ?? 'en-US-AvaMultilingualNeural');
+    prewarmEdgeConnection('en-US-AndrewMultilingualNeural');
   }
   const app = new OpenAPIHono<AppBindings>({ defaultHook: validationHook });
 

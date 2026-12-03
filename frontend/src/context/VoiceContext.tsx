@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import { api } from '../lib/api';
-import type { BubbleMood, DoveReply, VoiceStatus } from '../lib/types';
+import type { BubbleMood, DoveReply, VoiceGender, VoiceStatus } from '../lib/types';
 import {
   chunkSpeechText,
   getAvailableVoices,
@@ -25,6 +25,7 @@ const STORAGE_VOICE_URI = 'dove_voice_uri';
 const STORAGE_CLOUD_VOICE = 'dove_voice_cloud_id';
 const STORAGE_RATE = 'dove_voice_rate';
 const STORAGE_ENGINE_MODE = 'dove_voice_engine_mode';
+const STORAGE_GENDER = 'dove_voice_gender';
 const STORAGE_LOCAL_VB_ENABLED = 'dove_voicebox_enabled';
 const STORAGE_LOCAL_VB_URL = 'dove_voicebox_url';
 const STORAGE_LOCAL_VB_VOICE = 'dove_voicebox_voice';
@@ -75,6 +76,8 @@ type VoiceContextValue = {
   setRate: (rate: number) => void;
   voiceMode: 'neural' | 'instant';
   setVoiceMode: (mode: 'neural' | 'instant') => void;
+  voiceGender: VoiceGender;
+  setVoiceGender: (gender: VoiceGender) => void;
   speakText: (id: string, text: string, mood?: BubbleMood) => void;
   speakReply: (id: string, reply: Pick<DoveReply, 'cards'> & { bubble_mood?: BubbleMood }) => void;
   stop: () => void;
@@ -150,6 +153,9 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
   const [rate, setRateState] = useState(() => readNumber(STORAGE_RATE, 1));
   const [voiceMode, setVoiceModeState] = useState<'neural' | 'instant'>(() =>
     readString(STORAGE_ENGINE_MODE, 'neural') === 'instant' ? 'instant' : 'neural',
+  );
+  const [voiceGender, setVoiceGenderState] = useState<VoiceGender>(() =>
+    readString(STORAGE_GENDER, 'female') === 'male' ? 'male' : 'female',
   );
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>(() => getAvailableVoices());
   const [cloudStatus, setCloudStatus] = useState<VoiceStatus>(EMPTY_CLOUD_STATUS);
@@ -378,6 +384,39 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const setVoiceGender = useCallback(
+    (gender: VoiceGender) => {
+      setVoiceGenderState(gender);
+      try {
+        localStorage.setItem(STORAGE_GENDER, gender);
+      } catch {
+        // ignore
+      }
+      // Clear mismatched explicit overrides so Dove switches cleanly between female & male voices
+      if (selectedCloudVoice) {
+        const currentMeta = cloudStatus.voices.find((v) => v.id === selectedCloudVoice);
+        if (currentMeta?.gender && currentMeta.gender !== gender) {
+          setSelectedCloudVoice('');
+        }
+      }
+      if (selectedVoiceUri) {
+        setSelectedVoiceUri('');
+      }
+      if (localVoiceboxEnabled) {
+        setLocalVoiceboxVoice(gender === 'male' ? 'kokoro:am_adam' : 'kokoro:af_heart');
+      }
+    },
+    [
+      cloudStatus.voices,
+      localVoiceboxEnabled,
+      selectedCloudVoice,
+      selectedVoiceUri,
+      setLocalVoiceboxVoice,
+      setSelectedCloudVoice,
+      setSelectedVoiceUri,
+    ],
+  );
+
   const speakWithBrowser = useCallback(
     (id: string, text: string, mood: BubbleMood, token: number) => {
       if (!browserSupported) {
@@ -391,8 +430,10 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
       }
 
       const activeVoices = voices.length > 0 ? voices : getAvailableVoices();
-      const chosenVoice = pickPreferredVoice(activeVoices, selectedVoiceUri || null);
-      const moodPitch = mood === 'celebratory' ? 1.07 : mood === 'focused' ? 0.97 : 1.02;
+      const chosenVoice = pickPreferredVoice(activeVoices, selectedVoiceUri || null, voiceGender);
+      const moodPitch =
+        (voiceGender === 'male' ? 0.94 : 1.02) +
+        (mood === 'celebratory' ? 0.05 : mood === 'focused' ? -0.04 : 0);
       const moodRate = mood === 'celebratory' ? Math.min(1.45, rate * 1.04) : rate;
 
       const speakChunk = (index: number) => {
@@ -425,7 +466,7 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
 
       speakChunk(0);
     },
-    [browserSupported, voices, selectedVoiceUri, rate],
+    [browserSupported, voices, selectedVoiceUri, voiceGender, rate],
   );
 
   const playBlobOnce = useCallback(
@@ -567,13 +608,14 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
 
         const chunks = splitProgressiveChunks(cleaned.slice(0, 1500));
         const fetchChunkBlob = async (chunkText: string): Promise<Blob> => {
-          const key = `cloud|${cloudStatus.provider}|${selectedCloudVoice}|${mood}|${rate}|${chunkText}`;
+          const key = `cloud|${cloudStatus.provider}|${voiceGender}|${selectedCloudVoice}|${mood}|${rate}|${chunkText}`;
           const cached = getCachedBlob(key);
           if (cached) return cached;
           const blob = await api.voiceSpeak(
             {
               text: chunkText,
               mood,
+              gender: voiceGender,
               ...(selectedCloudVoice ? { voice: selectedCloudVoice } : {}),
               rate,
             },
@@ -632,6 +674,7 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
       rate,
       selectedCloudVoice,
       speakWithBrowser,
+      voiceGender,
       voiceMode,
     ],
   );
@@ -672,6 +715,8 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
       setRate,
       voiceMode,
       setVoiceMode,
+      voiceGender,
+      setVoiceGender,
       speakText,
       speakReply,
       stop,
@@ -702,6 +747,8 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
       setRate,
       voiceMode,
       setVoiceMode,
+      voiceGender,
+      setVoiceGender,
       speakText,
       speakReply,
       stop,

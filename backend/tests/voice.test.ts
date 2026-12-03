@@ -278,6 +278,29 @@ describe('Voice TTS routes & synthesis', () => {
     expect(seen[0].mood).toBe('celebratory');
     expect(edgeProsodyForMood('celebratory', 1.1)).toEqual({ rate: '+14%', pitch: '+4Hz' });
     expect(escapeSsmlText('Run & Read < 10m')).toBe('Run &amp; Read &lt; 10m');
+
+    // Gender selection resolves Female (Ava) and Male (Andrew) automatically
+    const femaleRes = await app.request('/api/v1/voice/speak', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${session.token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ text: 'Female voice check', gender: 'female' }),
+    });
+    expect(femaleRes.status).toBe(200);
+    expect(seen[seen.length - 1].voice).toBe('en-US-AvaMultilingualNeural');
+
+    const maleRes = await app.request('/api/v1/voice/speak', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${session.token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ text: 'Male voice check', gender: 'male' }),
+    });
+    expect(maleRes.status).toBe(200);
+    expect(seen[seen.length - 1].voice).toBe('en-US-AndrewMultilingualNeural');
   });
 
   it('splits sentences and concatenates WAV buffers cleanly', () => {
