@@ -252,8 +252,10 @@ export async function fetchVoiceboxVoices(
   ttsConfig: TtsConfig,
   fetchFn: TtsFetch = fetch,
 ): Promise<TtsVoiceOption[]> {
-  const baseUrl = (ttsConfig.baseUrl || 'http://127.0.0.1:17493').replace(/\/+$/, '');
-  const headers: Record<string, string> = {};
+  const baseUrl = (ttsConfig.baseUrl || 'http://127.0.0.1:17493')
+    .replace(/\/+$/, '')
+    .replace(/\/mcp$/i, '');
+  const headers: Record<string, string> = { 'X-Voicebox-Client-Id': 'dove' };
   if (ttsConfig.apiKey) headers.Authorization = `Bearer ${ttsConfig.apiKey}`;
 
   try {
@@ -322,9 +324,12 @@ export async function synthesizeSpeech(
   const voice = defaultVoiceForProvider(provider, input.voice ?? ttsConfig.voice);
 
   if (provider === 'voicebox') {
-    const baseUrl = (ttsConfig.baseUrl || 'http://127.0.0.1:17493').replace(/\/+$/, '');
+    const baseUrl = (ttsConfig.baseUrl || 'http://127.0.0.1:17493')
+      .replace(/\/+$/, '')
+      .replace(/\/mcp$/i, '');
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
+      'X-Voicebox-Client-Id': 'dove',
       ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
     };
     const instructions = openaiInstructionsForMood(mood);

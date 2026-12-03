@@ -108,6 +108,13 @@ function readNumber(key: string, fallback: number): number {
   }
 }
 
+function normalizeVoiceboxUrl(raw: string): string {
+  return raw
+    .trim()
+    .replace(/\/+$/, '')
+    .replace(/\/mcp$/i, '');
+}
+
 function voiceboxInstruct(mood: BubbleMood): string {
   if (mood === 'celebratory') return 'warm, cheerful, upbeat, playful';
   if (mood === 'focused') return 'calm, clear, steady, encouraging';
@@ -176,13 +183,14 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
   }, [refreshCloudStatus]);
 
   const probeLocalVoicebox = useCallback(async (): Promise<boolean> => {
-    const base = localVoiceboxUrl.trim().replace(/\/+$/, '');
+    const base = normalizeVoiceboxUrl(localVoiceboxUrl);
     if (!base) {
       setLocalVoiceboxReachable(false);
       return false;
     }
     try {
       const res = await fetch(`${base}/v1/audio/voices`, {
+        headers: { 'X-Voicebox-Client-Id': 'dove' },
         signal: AbortSignal.timeout(2500),
       });
       if (res.ok) {
@@ -456,14 +464,17 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
       if (localVoiceboxEnabled && localVoiceboxUrl.trim()) {
         const controller = new AbortController();
         fetchControllerRef.current = controller;
-        const base = localVoiceboxUrl.trim().replace(/\/+$/, '');
+        const base = normalizeVoiceboxUrl(localVoiceboxUrl);
         const instruct = voiceboxInstruct(mood);
 
         void (async () => {
           try {
             let res = await fetch(`${base}/v1/audio/speech`, {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
+              headers: {
+                'Content-Type': 'application/json',
+                'X-Voicebox-Client-Id': 'dove',
+              },
               body: JSON.stringify({
                 model: 'tts-1',
                 voice: localVoiceboxVoice || undefined,
