@@ -6,8 +6,11 @@ import { requestId } from 'hono/request-id';
 import { secureHeaders } from 'hono/secure-headers';
 import { config } from './config.js';
 import type { AppDatabase } from './db/client.js';
+import { createConfiguredAiClient } from './integrations/ai/index.js';
+import type { AiClient } from './integrations/ai/types.js';
 import { errorHandler, notFoundHandler, validationHook } from './middleware/error.js';
 import { jsonContent } from './openapi.js';
+import { createAiRoutes } from './routes/ai.js';
 import { createAuthRoutes } from './routes/auth.js';
 import { createCheckinRoutes } from './routes/checkins.js';
 import { createDocsRoutes } from './routes/docs.js';
@@ -60,9 +63,21 @@ const rootRoute = createRoute({
 
 /**
  * Builds the API. The database is passed in so tests can supply an isolated
- * in-memory one.
+ * in-memory one, and the AI client so tests can supply a stand-in.
+ *
+ * @param ai  omit to build the client from the server's settings; pass null to
+ *            run without AI
  */
-export function createApp({ db }: { db: AppDatabase }) {
+export function createApp({
+  db,
+  ai,
+  aiLimits,
+}: {
+  db: AppDatabase;
+  ai?: AiClient | null;
+  aiLimits?: { perMinute: number; perDay: number };
+}) {
+  const aiClient = ai === undefined ? createConfiguredAiClient() : ai;
   const app = new OpenAPIHono<AppBindings>({ defaultHook: validationHook });
 
   app.openAPIRegistry.registerComponent('securitySchemes', 'bearerAuth', {
@@ -132,6 +147,7 @@ export function createApp({ db }: { db: AppDatabase }) {
   app.route('/api/v1/habits', createHabitRoutes(db));
   app.route('/api/v1/habits', createCheckinRoutes(db));
   app.route('/api/v1/today', createOverviewRoutes(db));
+  app.route('/api/v1/ai', createAiRoutes({ db, ai: aiClient, limits: aiLimits }));
   app.route('/', createDocsRoutes());
 
   app.doc('/openapi.json', {
@@ -151,6 +167,7 @@ export function createApp({ db }: { db: AppDatabase }) {
       { name: 'Habits', description: 'Habits and their stats' },
       { name: 'Check-ins', description: 'Daily completions' },
       { name: 'Overview', description: 'Screens that combine several resources' },
+      { name: 'AI', description: 'Features powered by an AI service' },
     ],
   });
 

@@ -36,6 +36,11 @@ describe('system routes', () => {
     expect(result.body.openapi).toBe('3.0.0');
     expect(Object.keys(result.body.paths).sort()).toEqual([
       '/',
+      '/api/v1/ai/chat',
+      '/api/v1/ai/coach',
+      '/api/v1/ai/habits/from-text',
+      '/api/v1/ai/habits/suggestions',
+      '/api/v1/ai/status',
       '/api/v1/auth/change-password',
       '/api/v1/auth/login',
       '/api/v1/auth/logout',

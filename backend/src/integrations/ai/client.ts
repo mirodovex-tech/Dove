@@ -1,0 +1,288 @@
+import { AppError } from '../../lib/errors.js';
+import { toStrictJsonSchema } from './json-schema.js';
+import type {
+  AiClient,
+  ChatMessage,
+  ChatOptions,
+  ChatResult,
+  GenerateObjectOptions,
+  ToolCall,
+} from './types.js';
+
+export type AiClientConfig = {
+  apiKey: string;
+  /** Base URL of the API, e.g. `https://api.openai.com/v1`. */
+  baseUrl: string;
+  model: string;
+  /** How long to wait for the provider before giving up. */
+  timeoutMs: number;
+};
+
+const DEFAULT_MAX_TOKENS = 800;
+
+type ProviderResponse = {
+  choices?: Array<{ message?: { content?: unknown; tool_calls?: unknown } }>;
+  usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
+};
+
+/** Hides anything that looks like a secret before it reaches the logs. */
+function redact(text: string): string {
+  return text.replace(/[A-Za-z0-9_-]{24,}/g, '***').slice(0, 300);
+}
+
+function providerMessage(bodyText: string): string {
+  try {
+    const parsed = JSON.parse(bodyText) as { error?: { message?: unknown }; message?: unknown };
+    const message = parsed.error?.message ?? parsed.message;
+    if (typeof message === 'string') return message;
+  } catch {
+    // Not JSON; fall through to the raw text.
+  }
+  return bodyText;
+}
+
+/**
+ * Turns a failed provider response into an error for the client. The provider's
+ * own message is logged (with secrets masked) but never sent to the client.
+ */
+function toProviderError(status: number, bodyText: string): AppError {
+  console.error(`[ai] provider returned ${status}: ${redact(providerMessage(bodyText))}`);
+
+  if (status === 401 || status === 403) {
+    return new AppError(
+      502,
+      'AI_AUTH_ERROR',
+      'The AI service rejected the API key. Check AI_API_KEY in the server settings.',
+    );
+  }
+  if (status === 429) {
+    return new AppError(503, 'AI_RATE_LIMITED', 'The AI service is rate limited. Try again shortly.');
+  }
+  if (status >= 400 && status < 500) {
+    return new AppError(502, 'AI_PROVIDER_ERROR', 'The AI service rejected the request.');
+  }
+  return new AppError(
+    503,
+    'AI_UNAVAILABLE',
+    'The AI service is temporarily unavailable. Try again shortly.',
+  );
+}
+
+function parseToolCalls(raw: unknown): ToolCall[] {
+  if (!Array.isArray(raw)) return [];
+
+  const calls: ToolCall[] = [];
+  for (const item of raw) {
+    const candidate = item as { id?: unknown; function?: { name?: unknown; arguments?: unknown } };
+    if (typeof candidate?.id !== 'string' || typeof candidate.function?.name !== 'string') {
+      continue;
+    }
+    calls.push({
+      id: candidate.id,
+      type: 'function',
+      function: {
+        name: candidate.function.name,
+        arguments: typeof candidate.function.arguments === 'string' ? candidate.function.arguments : '{}',
+      },
+    });
+  }
+  return calls;
+}
+
+/**
+ * A client for any service that speaks OpenAI's chat-completions API
+ * (OpenAI itself, and most other providers).
+ */
+export function createAiClient(config: AiClientConfig): AiClient {
+  const endpoint = `${config.baseUrl.replace(/\/+$/, '')}/chat/completions`;
+  // Some compatible services only offer plain JSON mode. This flips to false
+  // the first time a strict JSON schema is rejected, and stays false.
+  let supportsJsonSchema = true;
+  // Older compatible services only know `max_tokens`. This flips to false the
+  // first time `max_completion_tokens` is rejected, and stays false.
+  let supportsMaxCompletionTokens = true;
+
+  async function send(body: Record<string, unknown>): Promise<{ response: Response; text: string }> {
+    try {
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${config.apiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(config.timeoutMs),
+      });
+      return { response, text: await response.text() };
+    } catch (error) {
+      // Timed out, DNS failed, connection dropped, ...
+      console.error('[ai] request failed:', error instanceof Error ? error.message : String(error));
+      throw new AppError(
+        503,
+        'AI_UNAVAILABLE',
+        'The AI service could not be reached. Try again shortly.',
+      );
+    }
+  }
+
+  async function post(body: Record<string, unknown>): Promise<ProviderResponse> {
+    let { response, text } = await send(body);
+
+    if (
+      !response.ok &&
+      response.status === 400 &&
+      supportsMaxCompletionTokens &&
+      body.max_completion_tokens !== undefined &&
+      /max_completion_tokens/i.test(providerMessage(text))
+    ) {
+      const { max_completion_tokens: limit, ...rest } = body;
+      supportsMaxCompletionTokens = false;
+      console.warn('[ai] provider does not accept max_completion_tokens; using max_tokens instead');
+      ({ response, text } = await send({ ...rest, max_tokens: limit }));
+    }
+
+    if (!response.ok) throw toProviderError(response.status, text);
+
+    try {
+      return JSON.parse(text) as ProviderResponse;
+    } catch {
+      throw new AppError(
+        502,
+        'AI_INVALID_RESPONSE',
+        'The AI service returned a response the server could not read.',
+      );
+    }
+  }
+
+  async function chat(options: ChatOptions): Promise<ChatResult> {
+    const limit = options.maxTokens ?? DEFAULT_MAX_TOKENS;
+    const body: Record<string, unknown> = {
+      model: config.model,
+      messages: options.messages,
+      ...(supportsMaxCompletionTokens
+        ? { max_completion_tokens: limit }
+        : { max_tokens: limit }),
+    };
+    if (options.tools && options.tools.length > 0) {
+      body.tools = options.tools;
+      body.tool_choice = 'auto';
+    }
+    if (options.responseFormat) {
+      body.response_format = options.responseFormat;
+    }
+
+    const data = await post(body);
+    const message = data.choices?.[0]?.message;
+    if (!message) {
+      throw new AppError(502, 'AI_INVALID_RESPONSE', 'The AI service returned an empty response.');
+    }
+
+    const usage = data.usage;
+    if (usage) {
+      // Token counts only: what was sent and received is never logged.
+      console.log(
+        `[ai] ${config.model}: ${usage.prompt_tokens ?? 0} prompt + ${usage.completion_tokens ?? 0} completion tokens`,
+      );
+    }
+
+    return {
+      message: {
+        role: 'assistant',
+        content: typeof message.content === 'string' ? message.content : null,
+        toolCalls: parseToolCalls(message.tool_calls),
+      },
+      usage: usage
+        ? {
+            promptTokens: usage.prompt_tokens ?? 0,
+            completionTokens: usage.completion_tokens ?? 0,
+            totalTokens: usage.total_tokens ?? 0,
+          }
+        : null,
+    };
+  }
+
+  async function generateObject<T>(options: GenerateObjectOptions<T>): Promise<T> {
+    const jsonSchema = toStrictJsonSchema(options.schema);
+    const maxTokens = options.maxTokens ?? DEFAULT_MAX_TOKENS;
+
+    const askForJson = async (messages: ChatMessage[]): Promise<string | null> => {
+      if (supportsJsonSchema) {
+        try {
+          const result = await chat({
+            messages,
+            maxTokens,
+            responseFormat: {
+              type: 'json_schema',
+              json_schema: { name: options.name, strict: true, schema: jsonSchema },
+            },
+          });
+          return result.message.content;
+        } catch (error) {
+          if (!(error instanceof AppError && error.code === 'AI_PROVIDER_ERROR')) throw error;
+          supportsJsonSchema = false;
+          console.warn('[ai] provider rejected a strict JSON schema; using JSON mode instead');
+        }
+      }
+
+      // JSON mode: the schema goes in the prompt and Zod checks the answer.
+      const result = await chat({
+        messages: [
+          ...messages,
+          {
+            role: 'system',
+            content: `Reply with a single JSON object and nothing else. It must match this JSON Schema:\n${JSON.stringify(jsonSchema)}`,
+          },
+        ],
+        maxTokens,
+        responseFormat: { type: 'json_object' },
+      });
+      return result.message.content;
+    };
+
+    const parse = (content: string | null) => {
+      if (!content) return { ok: false as const, issues: ['The response was empty.'] };
+
+      let value: unknown;
+      try {
+        value = JSON.parse(content);
+      } catch {
+        return { ok: false as const, issues: ['The response was not valid JSON.'] };
+      }
+
+      const result = options.schema.safeParse(value);
+      if (result.success) return { ok: true as const, value: result.data };
+
+      return {
+        ok: false as const,
+        issues: result.error.issues.map(
+          (issue) => `${issue.path.map(String).join('.') || 'root'}: ${issue.message}`,
+        ),
+      };
+    };
+
+    const firstContent = await askForJson(options.messages);
+    const first = parse(firstContent);
+    if (first.ok) return first.value;
+
+    // One repair attempt: tell the model exactly what was wrong.
+    const retryContent = await askForJson([
+      ...options.messages,
+      { role: 'assistant', content: firstContent ?? '' },
+      {
+        role: 'user',
+        content: `That answer was not usable: ${first.issues.join('; ')}. Reply again with corrected JSON that matches the required schema exactly.`,
+      },
+    ]);
+    const retry = parse(retryContent);
+    if (retry.ok) return retry.value;
+
+    console.error(`[ai] structured output "${options.name}" failed validation: ${retry.issues.join('; ')}`);
+    throw new AppError(
+      502,
+      'AI_INVALID_RESPONSE',
+      'The AI service returned an unexpected response. Try again.',
+    );
+  }
+
+  return { model: config.model, chat, generateObject };
+}

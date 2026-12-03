@@ -50,6 +50,7 @@ export function errorHandler(err: Error, c: Context): Response {
     return c.json(
       { error: { code: err.code, message: err.message, ...(err.details ? { details: err.details } : {}) } },
       err.status,
+      err.headers,
     );
   }
 

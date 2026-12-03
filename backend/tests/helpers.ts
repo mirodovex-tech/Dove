@@ -1,14 +1,26 @@
 import { createApp } from '../src/app.js';
 import { createDatabase, type AppDatabase } from '../src/db/client.js';
 import { runMigrations } from '../src/db/migrate.js';
+import type { AiClient } from '../src/integrations/ai/types.js';
 
 export type TestApp = ReturnType<typeof createApp>;
 
-/** A fresh API backed by an isolated in-memory database. */
-export function createTestApp(): { app: TestApp; db: AppDatabase } {
+/**
+ * A fresh API backed by an isolated in-memory database. AI is off unless a
+ * stand-in client is passed, so no test can ever call a real AI service.
+ */
+export function createTestApp(
+  options: { ai?: AiClient | null; aiLimits?: { perMinute: number; perDay: number } } = {},
+): {
+  app: TestApp;
+  db: AppDatabase;
+} {
   const db = createDatabase(':memory:');
   runMigrations(db);
-  return { app: createApp({ db }), db };
+  return {
+    app: createApp({ db, ai: options.ai ?? null, aiLimits: options.aiLimits }),
+    db,
+  };
 }
 
 type RequestOptions = {

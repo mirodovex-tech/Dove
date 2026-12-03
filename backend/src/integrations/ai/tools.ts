@@ -1,0 +1,332 @@
+import { randomUUID } from 'node:crypto';
+import { and, asc, eq, isNull, sql } from 'drizzle-orm';
+import { z } from 'zod';
+import type { AppDatabase } from '../../db/client.js';
+import { checkins, habits, type HabitRow } from '../../db/schema.js';
+import { isValidDateString, todayInTimezone } from '../../lib/dates.js';
+import { describeSchedule } from '../../lib/schedules.js';
+import { calculateStreaks } from '../../lib/streaks.js';
+import { createHabitSchema } from '../../schemas/habits.js';
+import { getCheckinDatesByHabit, toSchedule, toScheduleColumns } from '../../services/habits.js';
+import type { AuthUser } from '../../types.js';
+import { toStrictJsonSchema } from './json-schema.js';
+import { modelScheduleSchema, toHabitProposal, toSchedule as toModelSchedule } from './proposals.js';
+import type { ToolDefinition } from './types.js';
+
+export type ToolOutcome = {
+  /** What happened, in a sentence for the user. */
+  summary: string;
+  /** What is sent back to the model. */
+  data: unknown;
+};
+
+/** A problem the model can fix, such as naming a habit that does not exist. */
+export class ToolError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ToolError';
+  }
+}
+
+type Tool = {
+  name: string;
+  description: string;
+  parameters: z.ZodType;
+  run(args: unknown): ToolOutcome;
+};
+
+function defineTool<S extends z.ZodType>(tool: {
+  name: string;
+  description: string;
+  parameters: S;
+  run(args: z.output<S>): ToolOutcome;
+}): Tool {
+  // `execute` validates arguments with `parameters` before calling `run`,
+  // which is what makes this cast safe.
+  return tool as unknown as Tool;
+}
+
+function formatIssues(error: z.ZodError): string {
+  return error.issues
+    .map((issue) => `${issue.path.map(String).join('.') || 'arguments'}: ${issue.message}`)
+    .join('; ');
+}
+
+const dateArg = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD')
+  .refine(isValidDateString, 'Not a real calendar date');
+
+/**
+ * The actions the chat assistant can take. Every tool works only on the
+ * signed-in user's own data.
+ */
+export function createAssistantTools(db: AppDatabase, user: AuthUser) {
+  const today = todayInTimezone(user.timezone);
+
+  /** Finds a habit by id, or by exact name if the model used the name. */
+  function resolveHabit(idOrName: string): HabitRow {
+    const byId = db
+      .select()
+      .from(habits)
+      .where(and(eq(habits.id, idOrName), eq(habits.userId, user.id)))
+      .get();
+    if (byId) return byId;
+
+    const byName = db
+      .select()
+      .from(habits)
+      .where(and(eq(habits.userId, user.id), sql`lower(${habits.name}) = ${idOrName.toLowerCase()}`))
+      .get();
+    if (byName) return byName;
+
+    throw new ToolError(
+      `No habit has the id or name "${idOrName}". Call list_habits to see what exists.`,
+    );
+  }
+
+  function resolveDate(value: string | null): string {
+    const date = value ?? today;
+    if (date > today) throw new ToolError(`That date is in the future. Today is ${today}.`);
+    return date;
+  }
+
+  const tools: Tool[] = [
+    defineTool({
+      name: 'list_habits',
+      description:
+        "List the user's habits with their schedule, whether they are done today and their current streak. Call this before acting on a habit to get its id.",
+      parameters: z.object({
+        includeArchived: z.boolean().describe('True to include archived habits as well.'),
+      }),
+      run: ({ includeArchived }) => {
+        const rows = db
+          .select()
+          .from(habits)
+          .where(
+            and(eq(habits.userId, user.id), includeArchived ? undefined : isNull(habits.archivedAt)),
+          )
+          .orderBy(asc(habits.createdAt))
+          .all();
+        const datesByHabit = getCheckinDatesByHabit(db, user.id);
+
+        return {
+          summary: `Listed ${rows.length} ${rows.length === 1 ? 'habit' : 'habits'}`,
+          data: {
+            today,
+            habits: rows.map((row) => {
+              const dates = datesByHabit.get(row.id) ?? [];
+              const streaks = calculateStreaks(toSchedule(row), dates, today, user.weekStartsOn);
+              return {
+                id: row.id,
+                name: row.name,
+                schedule: describeSchedule(toSchedule(row)),
+                archived: row.archivedAt !== null,
+                completedToday: dates.includes(today),
+                currentStreak: streaks.currentStreak,
+                streakUnit: streaks.streakUnit,
+              };
+            }),
+          },
+        };
+      },
+    }),
+
+    defineTool({
+      name: 'create_habit',
+      description: 'Create a new habit for the user.',
+      parameters: z.object({
+        name: z.string().min(1).max(80).describe('Short, concrete, in the imperative.'),
+        description: z.string().max(500).nullable().describe('Optional detail, or null.'),
+        icon: z.string().max(16).nullable().describe('A single emoji, or null.'),
+        color: z.string().max(20).nullable().describe('A hex colour such as #4F46E5, or null.'),
+        schedule: modelScheduleSchema,
+        reminderTime: z.string().max(5).nullable().describe('24-hour time HH:MM, or null.'),
+      }),
+      run: (args) => {
+        const proposal = toHabitProposal({ ...args, reason: null });
+        const parsed = createHabitSchema.safeParse({
+          name: proposal.name,
+          description: proposal.description ?? undefined,
+          icon: proposal.icon ?? undefined,
+          color: proposal.color ?? undefined,
+          schedule: proposal.schedule,
+          reminderTime: args.reminderTime ?? undefined,
+        });
+        if (!parsed.success) {
+          throw new ToolError(`That habit is not valid: ${formatIssues(parsed.error)}`);
+        }
+
+        const now = new Date().toISOString();
+        const row: HabitRow = {
+          id: randomUUID(),
+          userId: user.id,
+          name: parsed.data.name,
+          description: parsed.data.description ?? null,
+          color: parsed.data.color ?? null,
+          icon: parsed.data.icon ?? null,
+          ...toScheduleColumns(parsed.data.schedule),
+          reminderTime: parsed.data.reminderTime ?? null,
+          archivedAt: null,
+          createdAt: now,
+          updatedAt: now,
+        };
+        db.insert(habits).values(row).run();
+
+        const schedule = describeSchedule(parsed.data.schedule);
+        return {
+          summary: `Created habit "${row.name}" (${schedule})`,
+          data: { id: row.id, name: row.name, schedule },
+        };
+      },
+    }),
+
+    defineTool({
+      name: 'update_habit',
+      description: 'Rename a habit, change its schedule, or archive or restore it.',
+      parameters: z.object({
+        habitId: z.string().describe("The habit's id from list_habits."),
+        name: z.string().min(1).max(80).nullable().describe('A new name, or null to keep the current one.'),
+        schedule: modelScheduleSchema.nullable().describe('A new schedule, or null to keep the current one.'),
+        archived: z
+          .boolean()
+          .nullable()
+          .describe('true to archive, false to restore, null to leave unchanged.'),
+      }),
+      run: ({ habitId, name, schedule, archived }) => {
+        const habit = resolveHabit(habitId);
+        const now = new Date().toISOString();
+
+        db.update(habits)
+          .set({
+            ...(name !== null ? { name: name.trim() } : {}),
+            ...(schedule !== null ? toScheduleColumns(toModelSchedule(schedule)) : {}),
+            ...(archived !== null ? { archivedAt: archived ? now : null } : {}),
+            updatedAt: now,
+          })
+          .where(eq(habits.id, habit.id))
+          .run();
+
+        const updated = db.select().from(habits).where(eq(habits.id, habit.id)).get() ?? habit;
+        const scheduleText = describeSchedule(toSchedule(updated));
+        return {
+          summary: `Updated habit "${updated.name}"`,
+          data: {
+            id: updated.id,
+            name: updated.name,
+            schedule: scheduleText,
+            archived: updated.archivedAt !== null,
+          },
+        };
+      },
+    }),
+
+    defineTool({
+      name: 'delete_habit',
+      description:
+        'Permanently delete a habit and all of its check-ins. Only call this after the user has confirmed.',
+      parameters: z.object({
+        habitId: z.string().describe("The habit's id from list_habits."),
+      }),
+      run: ({ habitId }) => {
+        const habit = resolveHabit(habitId);
+        db.delete(habits).where(eq(habits.id, habit.id)).run();
+        return { summary: `Deleted habit "${habit.name}"`, data: { id: habit.id, deleted: true } };
+      },
+    }),
+
+    defineTool({
+      name: 'log_checkin',
+      description: 'Mark a habit as done on a date.',
+      parameters: z.object({
+        habitId: z.string().describe("The habit's id from list_habits."),
+        date: dateArg.nullable().describe('The date, YYYY-MM-DD. Null means today.'),
+      }),
+      run: ({ habitId, date }) => {
+        const habit = resolveHabit(habitId);
+        const day = resolveDate(date);
+
+        const existing = db
+          .select({ id: checkins.id })
+          .from(checkins)
+          .where(and(eq(checkins.habitId, habit.id), eq(checkins.date, day)))
+          .get();
+        if (existing) {
+          return {
+            summary: `"${habit.name}" was already done on ${day}`,
+            data: { habitId: habit.id, date: day, alreadyDone: true },
+          };
+        }
+
+        const now = new Date().toISOString();
+        db.insert(checkins)
+          .values({
+            id: randomUUID(),
+            habitId: habit.id,
+            userId: user.id,
+            date: day,
+            note: null,
+            createdAt: now,
+            updatedAt: now,
+          })
+          .run();
+
+        return {
+          summary: `Marked "${habit.name}" done on ${day}`,
+          data: { habitId: habit.id, date: day, alreadyDone: false },
+        };
+      },
+    }),
+
+    defineTool({
+      name: 'undo_checkin',
+      description: 'Remove a check-in, for example when the user says they marked it by mistake.',
+      parameters: z.object({
+        habitId: z.string().describe("The habit's id from list_habits."),
+        date: dateArg.nullable().describe('The date, YYYY-MM-DD. Null means today.'),
+      }),
+      run: ({ habitId, date }) => {
+        const habit = resolveHabit(habitId);
+        const day = resolveDate(date);
+
+        const result = db
+          .delete(checkins)
+          .where(and(eq(checkins.habitId, habit.id), eq(checkins.date, day)))
+          .run();
+        if (result.changes === 0) {
+          throw new ToolError(`"${habit.name}" has no check-in on ${day}.`);
+        }
+
+        return {
+          summary: `Removed the check-in for "${habit.name}" on ${day}`,
+          data: { habitId: habit.id, date: day, removed: true },
+        };
+      },
+    }),
+  ];
+
+  return {
+    definitions: tools.map(
+      (tool): ToolDefinition => ({
+        type: 'function',
+        function: {
+          name: tool.name,
+          description: tool.description,
+          parameters: toStrictJsonSchema(tool.parameters),
+        },
+      }),
+    ),
+
+    /** Validates the arguments and runs the tool. Throws ToolError on failure. */
+    execute(name: string, args: unknown): ToolOutcome {
+      const tool = tools.find((candidate) => candidate.name === name);
+      if (!tool) throw new ToolError(`There is no tool called "${name}".`);
+
+      const parsed = tool.parameters.safeParse(args);
+      if (!parsed.success) {
+        throw new ToolError(`Invalid arguments for ${name}: ${formatIssues(parsed.error)}`);
+      }
+      return tool.run(parsed.data);
+    },
+  };
+}

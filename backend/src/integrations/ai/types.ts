@@ -1,0 +1,74 @@
+import type { z } from 'zod';
+
+/** A tool call requested by the model. Matches the provider's wire format. */
+export type ToolCall = {
+  id: string;
+  type: 'function';
+  function: { name: string; arguments: string };
+};
+
+/**
+ * One message in a conversation. The shape matches the OpenAI chat-completions
+ * wire format, so messages can be sent to the provider unchanged.
+ *
+ * An assistant message may have no text (the model can answer with tool calls
+ * only, or with nothing at all), and `tool_calls` is left out when there are
+ * none, because some providers reject an empty list.
+ */
+export type ChatMessage =
+  | { role: 'system' | 'user'; content: string }
+  | { role: 'assistant'; content: string | null; tool_calls?: ToolCall[] }
+  | { role: 'tool'; tool_call_id: string; content: string };
+
+export type ToolDefinition = {
+  type: 'function';
+  function: {
+    name: string;
+    description: string;
+    /** JSON Schema describing the arguments. */
+    parameters: Record<string, unknown>;
+  };
+};
+
+export type TokenUsage = {
+  promptTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+};
+
+export type ChatResult = {
+  message: { role: 'assistant'; content: string | null; toolCalls: ToolCall[] };
+  usage: TokenUsage | null;
+};
+
+export type ChatOptions = {
+  messages: ChatMessage[];
+  tools?: ToolDefinition[];
+  /** Hard cap on how many tokens the model may generate. */
+  maxTokens?: number;
+  /** Passed through as `response_format`; used for structured output. */
+  responseFormat?: Record<string, unknown>;
+};
+
+export type GenerateObjectOptions<T> = {
+  messages: ChatMessage[];
+  /** The shape the answer must have. The result is validated against it. */
+  schema: z.ZodType<T>;
+  /** A name for the schema, used in the provider's logs. */
+  name: string;
+  maxTokens?: number;
+};
+
+/**
+ * The only part of the app that talks to an AI provider.
+ *
+ * Everything above it (routes, prompts, tools) depends on this interface, so a
+ * different provider can be swapped in without touching the rest.
+ */
+export interface AiClient {
+  readonly model: string;
+  /** Free-form chat, optionally with tools the model may call. */
+  chat(options: ChatOptions): Promise<ChatResult>;
+  /** Asks for a JSON answer and returns it validated against `schema`. */
+  generateObject<T>(options: GenerateObjectOptions<T>): Promise<T>;
+}

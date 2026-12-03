@@ -14,6 +14,15 @@ const envSchema = z.object({
     .default('15m'),
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(365).default(30),
   CORS_ORIGINS: z.string().default('*'),
+
+  // AI provider. Any service that speaks OpenAI's chat-completions API works.
+  AI_API_KEY: z.string().min(1).optional(),
+  AI_BASE_URL: z.string().url().default('https://api.openai.com/v1'),
+  AI_MODEL: z.string().min(1).default('gpt-6-luna'),
+  AI_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120_000).default(30_000),
+  // Budgets that keep a runaway client from spending the whole AI bill.
+  AI_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(1000).default(20),
+  AI_DAILY_LIMIT: z.coerce.number().int().min(1).max(100_000).default(200),
 });
 
 export type Config = {
@@ -27,6 +36,15 @@ export type Config = {
   refreshTokenTtlDays: number;
   /** `'*'` or a list of allowed browser origins. */
   corsOrigins: string | string[];
+  ai: {
+    /** Absent when no key is configured; the AI endpoints then return 503. */
+    apiKey?: string;
+    baseUrl: string;
+    model: string;
+    timeoutMs: number;
+    rateLimitPerMinute: number;
+    dailyLimit: number;
+  };
 };
 
 /**
@@ -80,6 +98,14 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
             .split(',')
             .map((origin) => origin.trim())
             .filter(Boolean),
+    ai: {
+      apiKey: data.AI_API_KEY,
+      baseUrl: data.AI_BASE_URL.replace(/\/+$/, ''),
+      model: data.AI_MODEL,
+      timeoutMs: data.AI_TIMEOUT_MS,
+      rateLimitPerMinute: data.AI_RATE_LIMIT_PER_MINUTE,
+      dailyLimit: data.AI_DAILY_LIMIT,
+    },
   };
 }
 
