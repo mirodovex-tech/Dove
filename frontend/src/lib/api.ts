@@ -26,6 +26,7 @@ import type {
   TimeOfDay,
   TodayResponse,
   User,
+  VoiceStatus,
   WorkWindow,
 } from './types';
 
@@ -178,6 +179,44 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   if (!response.ok) throw await toApiError(response);
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
+}
+
+async function requestBlob(
+  path: string,
+  options: { method?: string; body?: unknown; signal?: AbortSignal } = {},
+): Promise<Blob> {
+  const { method = 'POST', body, signal } = options;
+
+  const send = () =>
+    fetch(`${BASE}${path}`, {
+      method,
+      credentials: 'same-origin',
+      headers: {
+        ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+        ...(accessToken
+          ? {
+              Authorization: `Bearer ${accessToken}`,
+              'X-Access-Token': accessToken,
+            }
+          : {}),
+      },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+      signal,
+    });
+
+  let response = await send();
+
+  if (response.status === 401 && refreshToken) {
+    if (await refreshSession()) {
+      response = await send();
+    } else {
+      setSession(null);
+      onSessionExpired?.();
+    }
+  }
+
+  if (!response.ok) throw await toApiError(response);
+  return response.blob();
 }
 
 const query = (params: Record<string, string | number | boolean | undefined>): string => {
@@ -362,6 +401,18 @@ export const api = {
       method: 'POST',
       body: catalog?.trim() ? { pitch, catalog: catalog.trim() } : { pitch },
     }),
+
+  // Voice (Neural TTS + status)
+  voiceStatus: (signal?: AbortSignal) => request<VoiceStatus>('/api/v1/voice/status', { signal }),
+  voiceSpeak: (
+    body: {
+      text: string;
+      mood?: 'encouraging' | 'focused' | 'celebratory';
+      voice?: string;
+      rate?: number;
+    },
+    signal?: AbortSignal,
+  ) => requestBlob('/api/v1/voice/speak', { method: 'POST', body, signal }),
 };
 
 /** Turns any thrown value into a message that is safe to show. */

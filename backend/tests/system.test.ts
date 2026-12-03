@@ -61,6 +61,8 @@ describe('system routes', () => {
       '/api/v1/subscriptions/select',
       '/api/v1/today',
       '/api/v1/today/reschedule',
+      '/api/v1/voice/speak',
+      '/api/v1/voice/status',
       '/health',
     ]);
     expect(result.body.components.securitySchemes.bearerAuth.scheme).toBe('bearer');

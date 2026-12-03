@@ -705,7 +705,21 @@ export default function SettingsPage() {
               <Volume2 className="h-5 w-5" aria-hidden />
             </span>
             <div>
-              <h2 className="text-sm font-semibold text-white">Dove Voice</h2>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-sm font-semibold text-white">Dove Voice</h2>
+                <span
+                  className={cx(
+                    'rounded-full border px-2 py-0.5 text-[10px] font-semibold',
+                    voice.cloudStatus.configured
+                      ? 'border-emerald-500/30 bg-emerald-500/15 text-emerald-300'
+                      : 'border-white/12 bg-white/[0.05] text-zinc-400',
+                  )}
+                >
+                  {voice.cloudStatus.configured
+                    ? `Neural: ${voice.cloudStatus.providerLabel}`
+                    : 'Browser voice · Cloud API ready'}
+                </span>
+              </div>
               <p className="text-xs text-zinc-400">
                 Let Dove read its replies aloud automatically in chat, check-ins, and briefings.
               </p>
@@ -735,24 +749,47 @@ export default function SettingsPage() {
           </p>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label className="label" htmlFor="dove-voice-select">
-                Voice
-              </label>
-              <select
-                id="dove-voice-select"
-                className="input"
-                value={voice.selectedVoiceUri}
-                onChange={(e) => voice.setSelectedVoiceUri(e.target.value)}
-              >
-                <option value="">Automatic (best English voice)</option>
-                {voice.voices.map((v) => (
-                  <option key={v.voiceURI} value={v.voiceURI}>
-                    {v.name} ({v.lang})
+            {voice.cloudStatus.configured ? (
+              <div>
+                <label className="label" htmlFor="dove-cloud-voice-select">
+                  Neural Voice ({voice.cloudStatus.providerLabel})
+                </label>
+                <select
+                  id="dove-cloud-voice-select"
+                  className="input"
+                  value={voice.selectedCloudVoice}
+                  onChange={(e) => voice.setSelectedCloudVoice(e.target.value)}
+                >
+                  <option value="">
+                    Default ({voice.cloudStatus.defaultVoice ?? 'Recommended'})
                   </option>
-                ))}
-              </select>
-            </div>
+                  {voice.cloudStatus.voices.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {v.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : (
+              <div>
+                <label className="label" htmlFor="dove-voice-select">
+                  Voice
+                </label>
+                <select
+                  id="dove-voice-select"
+                  className="input"
+                  value={voice.selectedVoiceUri}
+                  onChange={(e) => voice.setSelectedVoiceUri(e.target.value)}
+                >
+                  <option value="">Automatic (best English voice)</option>
+                  {voice.voices.map((v) => (
+                    <option key={v.voiceURI} value={v.voiceURI}>
+                      {v.name} ({v.lang})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
 
             <div>
               <label className="label" htmlFor="dove-voice-rate">

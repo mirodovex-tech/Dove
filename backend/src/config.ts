@@ -139,6 +139,21 @@ const envSchema = z.object({
   // Optional. With a key, video cards show a real YouTube video; without one
   // they link to a YouTube search for the same query.
   YOUTUBE_API_KEY: z.string().min(1).optional(),
+
+  // Optional Neural Text-to-Speech (Dove Voice).
+  // Set TTS_PROVIDER + TTS_API_KEY, or any provider-specific key below.
+  TTS_PROVIDER: z
+    .enum(['auto', 'groq', 'gemini', 'openai', 'elevenlabs', 'cartesia', 'speechma'])
+    .default('auto'),
+  TTS_API_KEY: z.string().min(1).optional(),
+  TTS_VOICE: z.string().min(1).optional(),
+  TTS_MODEL: z.string().min(1).optional(),
+  GROQ_TTS_API_KEY: z.string().min(1).optional(),
+  GEMINI_TTS_API_KEY: z.string().min(1).optional(),
+  OPENAI_TTS_API_KEY: z.string().min(1).optional(),
+  ELEVENLABS_API_KEY: z.string().min(1).optional(),
+  CARTESIA_API_KEY: z.string().min(1).optional(),
+  SPEECHMA_API_KEY: z.string().min(1).optional(),
 });
 
 export type Config = {
@@ -170,6 +185,12 @@ export type Config = {
   videos: {
     /** Absent when no YouTube key is configured. */
     youtubeApiKey?: string;
+  };
+  tts: {
+    provider: 'groq' | 'gemini' | 'openai' | 'elevenlabs' | 'cartesia' | 'speechma' | null;
+    apiKey?: string;
+    voice?: string;
+    model?: string;
   };
 };
 
@@ -241,6 +262,62 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const baseUrl = data.AI_BASE_URL.replace(/\/+$/, '');
   const slots = loadAiSlots(env, data.AI_TIMEOUT_MS);
 
+  const resolveTts = (): Config['tts'] => {
+    const candidates: Array<{
+      provider: NonNullable<Config['tts']['provider']>;
+      key?: string;
+    }> = [
+      { provider: 'groq', key: data.GROQ_TTS_API_KEY },
+      { provider: 'gemini', key: data.GEMINI_TTS_API_KEY },
+      { provider: 'cartesia', key: data.CARTESIA_API_KEY },
+      { provider: 'elevenlabs', key: data.ELEVENLABS_API_KEY },
+      { provider: 'openai', key: data.OPENAI_TTS_API_KEY },
+      { provider: 'speechma', key: data.SPEECHMA_API_KEY },
+    ];
+
+    if (data.TTS_PROVIDER !== 'auto') {
+      const matched = candidates.find((c) => c.provider === data.TTS_PROVIDER)?.key;
+      const apiKey = data.TTS_API_KEY ?? matched;
+      return {
+        provider: apiKey ? data.TTS_PROVIDER : null,
+        apiKey,
+        voice: data.TTS_VOICE,
+        model: data.TTS_MODEL,
+      };
+    }
+
+    const first = candidates.find((c) => Boolean(c.key));
+    if (first?.key) {
+      return {
+        provider: first.provider,
+        apiKey: first.key,
+        voice: data.TTS_VOICE,
+        model: data.TTS_MODEL,
+      };
+    }
+
+    if (data.TTS_API_KEY) {
+      const key = data.TTS_API_KEY;
+      const inferred: NonNullable<Config['tts']['provider']> = key.startsWith('gsk_')
+        ? 'groq'
+        : key.startsWith('AIza')
+          ? 'gemini'
+          : key.startsWith('sm_')
+            ? 'speechma'
+            : key.startsWith('sk-')
+              ? 'openai'
+              : 'elevenlabs';
+      return {
+        provider: inferred,
+        apiKey: key,
+        voice: data.TTS_VOICE,
+        model: data.TTS_MODEL,
+      };
+    }
+
+    return { provider: null, voice: data.TTS_VOICE, model: data.TTS_MODEL };
+  };
+
   // Keep legacy single-key configuration working cleanly alongside slots.
   if (data.AI_API_KEY) {
     slots.push({
@@ -287,6 +364,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     videos: {
       youtubeApiKey: data.YOUTUBE_API_KEY,
     },
+    tts: resolveTts(),
   };
 }
 

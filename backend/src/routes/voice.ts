@@ -1,0 +1,182 @@
+import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
+import { config } from '../config.js';
+import type { AppDatabase } from '../db/client.js';
+import type { AiCache } from '../integrations/ai/cost-control.js';
+import { createAiRateLimiter } from '../integrations/ai/rate-limit.js';
+import {
+  PROVIDER_LABELS,
+  PROVIDER_VOICES,
+  defaultVoiceForProvider,
+  synthesizeSpeech,
+  type TtsConfig,
+  type TtsFetch,
+} from '../integrations/voice/tts.js';
+import { createRequireAuth } from '../middleware/auth.js';
+import { errorResponse, jsonContent } from '../openapi.js';
+import type { AppBindings } from '../types.js';
+
+const TAGS = ['Voice'];
+const MAX_CACHED_AUDIO_BYTES = 600 * 1024;
+
+const voiceStatusSchema = z.object({
+  configured: z.boolean(),
+  provider: z.string().nullable(),
+  providerLabel: z.string().nullable(),
+  defaultVoice: z.string().nullable(),
+  voices: z.array(
+    z.object({
+      id: z.string(),
+      label: z.string(),
+    }),
+  ),
+});
+
+const speakRequestSchema = z.object({
+  text: z.string().trim().min(1).max(1500),
+  mood: z.enum(['encouraging', 'focused', 'celebratory']).optional().default('encouraging'),
+  voice: z.string().trim().min(1).max(120).optional(),
+  rate: z.number().min(0.75).max(1.5).optional().default(1),
+});
+
+const statusRoute = createRoute({
+  method: 'get',
+  path: '/status',
+  tags: TAGS,
+  summary: 'Is neural voice configured?',
+  description:
+    'Reports whether a cloud neural TTS provider key is configured on the server and returns its selectable voices.',
+  security: [{ bearerAuth: [] }],
+  responses: {
+    200: { description: 'Voice configuration status', ...jsonContent(voiceStatusSchema) },
+    401: errorResponse('Missing, invalid or expired credentials'),
+  },
+});
+
+const speakRoute = createRoute({
+  method: 'post',
+  path: '/speak',
+  tags: TAGS,
+  summary: 'Synthesize Dove speech audio',
+  description:
+    'Generates expressive spoken audio for a Dove reply using the configured neural TTS provider (with caching).',
+  security: [{ bearerAuth: [] }],
+  request: { body: { required: true, ...jsonContent(speakRequestSchema) } },
+  responses: {
+    200: {
+      description: 'Synthesized audio stream (audio/mpeg or audio/wav)',
+      content: {
+        'audio/mpeg': { schema: { type: 'string', format: 'binary' } },
+        'audio/wav': { schema: { type: 'string', format: 'binary' } },
+      },
+    },
+    400: errorResponse('The request was invalid'),
+    401: errorResponse('Missing, invalid or expired credentials'),
+    429: errorResponse('Too many voice synthesis requests'),
+    502: errorResponse('The neural TTS provider returned an error'),
+    503: errorResponse('No neural voice API key is configured'),
+  },
+});
+
+type CachedAudio = {
+  base64: string;
+  contentType: 'audio/mpeg' | 'audio/wav';
+  provider: string;
+  voice: string;
+};
+
+export function createVoiceRoutes({
+  db,
+  ttsConfig,
+  cache,
+  fetchFn,
+  limits,
+}: {
+  db: AppDatabase;
+  ttsConfig: TtsConfig;
+  cache?: AiCache;
+  fetchFn?: TtsFetch;
+  limits?: { perMinute?: number; perDay?: number };
+}) {
+  const router = new OpenAPIHono<AppBindings>();
+  const requireAuth = createRequireAuth(db);
+  const rateLimit = createAiRateLimiter({
+    perMinute: limits?.perMinute ?? 30,
+    perDay: limits?.perDay ?? 300,
+  });
+
+  router.use('*', requireAuth);
+
+  router.openapi(statusRoute, (c) => {
+    const provider = ttsConfig.provider;
+    if (!provider || !ttsConfig.apiKey) {
+      return c.json(
+        {
+          configured: false,
+          provider: null,
+          providerLabel: null,
+          defaultVoice: null,
+          voices: [],
+        },
+        200,
+      );
+    }
+
+    return c.json(
+      {
+        configured: true,
+        provider,
+        providerLabel: PROVIDER_LABELS[provider],
+        defaultVoice: defaultVoiceForProvider(provider, ttsConfig.voice),
+        voices: PROVIDER_VOICES[provider],
+      },
+      200,
+    );
+  });
+
+  router.openapi(speakRoute, async (c) => {
+    const user = c.get('user');
+    rateLimit.consume(user.id);
+
+    const body = c.req.valid('json');
+    const provider = ttsConfig.provider;
+    const voice = provider ? defaultVoiceForProvider(provider, body.voice ?? ttsConfig.voice) : '';
+    const cacheKey = `${provider ?? 'none'}|${voice}|${body.mood}|${body.rate.toFixed(2)}|${body.text}`;
+
+    if (cache && provider && ttsConfig.apiKey) {
+      const hit = cache.get<CachedAudio>('tts', cacheKey);
+      if (hit) {
+        const buf = Buffer.from(hit.base64, 'base64');
+        return c.body(new Uint8Array(buf), 200, {
+          'Content-Type': hit.contentType,
+          'X-Voice-Provider': hit.provider,
+          'X-Voice-Cached': 'true',
+        });
+      }
+    }
+
+    const result = await synthesizeSpeech(ttsConfig, body, fetchFn);
+
+    if (cache && result.audio.length > 0 && result.audio.length <= MAX_CACHED_AUDIO_BYTES) {
+      const ttlMs = config.ai.cacheTtlHours * 3_600_000;
+      cache.set<CachedAudio>(
+        'tts',
+        cacheKey,
+        {
+          base64: result.audio.toString('base64'),
+          contentType: result.contentType,
+          provider: result.provider,
+          voice: result.voice,
+        },
+        ttlMs,
+      );
+    }
+
+    return c.body(new Uint8Array(result.audio), 200, {
+      'Content-Type': result.contentType,
+      'X-Voice-Provider': result.provider,
+      'X-Voice-Cached': 'false',
+    });
+  });
+
+  return router;
+}

@@ -344,6 +344,14 @@ export type CustomerTestResponse = DoveReply & {
 
 export type AiStatus = { configured: boolean; model: string | null; videoSearch: boolean };
 
+export type VoiceStatus = {
+  configured: boolean;
+  provider: string | null;
+  providerLabel: string | null;
+  defaultVoice: string | null;
+  voices: { id: string; label: string }[];
+};
+
 export type ApiErrorBody = {
   error: {
     code: string;

@@ -21,7 +21,9 @@ import { createHabitRoutes } from './routes/habits.js';
 import { createOnboardingRoutes } from './routes/onboarding.js';
 import { createOverviewRoutes } from './routes/overview.js';
 import { createSubscriptionRoutes } from './routes/subscriptions.js';
+import { createVoiceRoutes } from './routes/voice.js';
 import type { AppBindings } from './types.js';
+import type { TtsConfig, TtsFetch } from './integrations/voice/tts.js';
 
 export const API_VERSION = '0.1.0';
 
@@ -78,11 +80,15 @@ export function createApp({
   ai,
   aiLimits,
   videoLookup,
+  ttsConfig,
+  ttsFetch,
 }: {
   db: AppDatabase;
   ai?: AiClient | null;
   aiLimits?: { perMinute?: number; perDay?: number; simulationPerDay?: number };
   videoLookup?: VideoLookup;
+  ttsConfig?: TtsConfig;
+  ttsFetch?: TtsFetch;
 }) {
   const aiCache = createAiCache(db);
   const costTracker = createCostTracker(db, {
@@ -135,7 +141,7 @@ export function createApp({
       origin: config.corsOrigins,
       allowHeaders: ['Authorization', 'Content-Type', 'X-Access-Token'],
       allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-      exposeHeaders: ['X-Request-Id'],
+      exposeHeaders: ['X-Request-Id', 'X-Voice-Provider', 'X-Voice-Cached'],
       maxAge: 86_400,
     }),
   );
@@ -192,6 +198,15 @@ export function createApp({
       costTracker,
     }),
   );
+  app.route(
+    '/api/v1/voice',
+    createVoiceRoutes({
+      db,
+      ttsConfig: ttsConfig ?? config.tts,
+      cache: aiCache,
+      fetchFn: ttsFetch,
+    }),
+  );
   app.route('/', createDocsRoutes());
 
   app.doc('/openapi.json', {
@@ -214,6 +229,7 @@ export function createApp({
       { name: 'Check-ins', description: 'Daily completions' },
       { name: 'Overview', description: 'Screens that combine several resources' },
       { name: 'AI', description: 'Features powered by Dove AI' },
+      { name: 'Voice', description: 'Neural text-to-speech playback for Dove' },
     ],
   });
 
