@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import { api } from '../lib/api';
+import { getTierEntitlements } from '../lib/subscriptions';
 import type { BubbleMood, DoveReply, VoiceGender, VoiceStatus } from '../lib/types';
 import {
   chunkSpeechText,
@@ -129,7 +130,8 @@ function voiceboxInstruct(mood: BubbleMood): string {
 }
 
 export function VoiceProvider({ children }: { children: ReactNode }) {
-  const { status: authStatus } = useAuth();
+  const { status: authStatus, user } = useAuth();
+  const entitlements = getTierEntitlements(user?.subscriptionTier);
   const browserSupported = isSpeechSynthesisSupported();
   const [autoSpeak, setAutoSpeakState] = useState(() => readBool(STORAGE_AUTO_SPEAK, true));
   const [selectedVoiceUri, setSelectedVoiceUriState] = useState(() =>
@@ -167,7 +169,10 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
   const fetchControllerRef = useRef<AbortController | null>(null);
   const blobCacheRef = useRef<Map<string, Blob>>(new Map());
 
-  const supported = browserSupported || cloudStatus.configured || localVoiceboxEnabled;
+  const effectiveVoiceboxEnabled = localVoiceboxEnabled && entitlements.capabilities.voiceboxStudio;
+  const effectiveCloudVoice = entitlements.capabilities.allNeuralVoices ? selectedCloudVoice : '';
+
+  const supported = browserSupported || cloudStatus.configured || effectiveVoiceboxEnabled;
 
   useEffect(() => {
     if (!browserSupported) return;
@@ -253,10 +258,10 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
   }, [localVoiceboxUrl]);
 
   useEffect(() => {
-    if (localVoiceboxEnabled) {
+    if (effectiveVoiceboxEnabled) {
       void probeLocalVoicebox();
     }
-  }, [localVoiceboxEnabled, probeLocalVoicebox]);
+  }, [effectiveVoiceboxEnabled, probeLocalVoicebox]);
 
   const cleanupAudio = useCallback(() => {
     fetchControllerRef.current?.abort();
@@ -504,7 +509,7 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
     (id: string, text: string, mood: BubbleMood = 'encouraging') => {
       const cleaned = text.replace(/\s+/g, ' ').trim();
       if (!cleaned) return;
-      if (!browserSupported && !cloudStatus.configured && !localVoiceboxEnabled) return;
+      if (!browserSupported && !cloudStatus.configured && !effectiveVoiceboxEnabled) return;
 
       runTokenRef.current += 1;
       const token = runTokenRef.current;
@@ -535,8 +540,8 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      // 1. Direct local Voicebox studio if enabled by the user
-      if (localVoiceboxEnabled && localVoiceboxUrl.trim()) {
+      // 1. Direct local Voicebox studio if enabled by the user and unlocked on their tier
+      if (effectiveVoiceboxEnabled && localVoiceboxUrl.trim()) {
         const controller = new AbortController();
         fetchControllerRef.current = controller;
         const base = normalizeVoiceboxUrl(localVoiceboxUrl);
@@ -608,7 +613,7 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
 
         const chunks = splitProgressiveChunks(cleaned.slice(0, 1500));
         const fetchChunkBlob = async (chunkText: string): Promise<Blob> => {
-          const key = `cloud|${cloudStatus.provider}|${voiceGender}|${selectedCloudVoice}|${mood}|${rate}|${chunkText}`;
+          const key = `cloud|${cloudStatus.provider}|${voiceGender}|${effectiveCloudVoice}|${mood}|${rate}|${chunkText}`;
           const cached = getCachedBlob(key);
           if (cached) return cached;
           const blob = await api.voiceSpeak(
@@ -616,7 +621,7 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
               text: chunkText,
               mood,
               gender: voiceGender,
-              ...(selectedCloudVoice ? { voice: selectedCloudVoice } : {}),
+              ...(effectiveCloudVoice ? { voice: effectiveCloudVoice } : {}),
               rate,
             },
             controller.signal,
@@ -667,12 +672,12 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
       cloudStatus.configured,
       cloudStatus.provider,
       cleanupAudio,
-      localVoiceboxEnabled,
+      effectiveCloudVoice,
+      effectiveVoiceboxEnabled,
       localVoiceboxUrl,
       localVoiceboxVoice,
       playBlobOnce,
       rate,
-      selectedCloudVoice,
       speakWithBrowser,
       voiceGender,
       voiceMode,

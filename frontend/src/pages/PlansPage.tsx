@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BarChart3, Check, Crown, Feather, Layers } from 'lucide-react';
+import { BarChart3, Check, Crown, Feather, Layers, Minus } from 'lucide-react';
 import { Alert, Button, ErrorAlert, PageHeader, Skeleton, cx } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { useToast } from '../context/ToastContext';
 import { ApiError, api } from '../lib/api';
 import { useAsync } from '../lib/hooks';
+import { getTierEntitlements } from '../lib/subscriptions';
 import type { SubscriptionTierId } from '../lib/types';
 
 const TIER_ICONS = {
@@ -14,6 +15,80 @@ const TIER_ICONS = {
   plus: Layers,
   business: BarChart3,
 } as const;
+
+const FEATURE_MATRIX: Array<{
+  feature: string;
+  free: string;
+  plus: string;
+  business: string;
+}> = [
+  {
+    feature: 'Active habits & focus timer',
+    free: 'Up to 5 habits',
+    plus: 'Unlimited',
+    business: 'Unlimited',
+  },
+  {
+    feature: 'Dove AI chats & model routing',
+    free: '10 / day · Starter',
+    plus: '100 / day · Smart + Flagship',
+    business: '250 / day · Priority Flagship',
+  },
+  {
+    feature: 'Neural Voice clips (Ava & Andrew)',
+    free: '20 / day + Instant voice',
+    plus: '150 / day + Instant voice',
+    business: '500 / day + Instant voice',
+  },
+  {
+    feature: 'App voice toggle (Female / Male)',
+    free: 'Included',
+    plus: 'Included',
+    business: 'Included',
+  },
+  {
+    feature: 'All 7+ regional Neural voices & Voicebox Studio',
+    free: '—',
+    plus: 'Included',
+    business: 'Included',
+  },
+  {
+    feature: 'Voice input & hands-free Auto-send',
+    free: 'Tap-to-dictate mic',
+    plus: 'Hands-free Auto-send',
+    business: 'Hands-free Auto-send',
+  },
+  {
+    feature: 'Streak Freezes',
+    free: '2 / month',
+    plus: 'Unlimited',
+    business: 'Unlimited',
+  },
+  {
+    feature: 'Missed-habit auto-reschedule',
+    free: '2 / week',
+    plus: 'Unlimited',
+    business: 'Unlimited',
+  },
+  {
+    feature: 'Vacation / Away Mode protection',
+    free: '—',
+    plus: 'Included',
+    business: 'Included',
+  },
+  {
+    feature: 'Calendar sync (.ics) & busy blocks',
+    free: 'Export feed + 1 sync/day · 5 blocks',
+    plus: 'Unlimited live sync & blocks',
+    business: 'Unlimited live sync & blocks',
+  },
+  {
+    feature: '100-Customer Market Test & CSV outreach',
+    free: '—',
+    plus: '—',
+    business: '10 runs / day',
+  },
+];
 
 export default function PlansPage() {
   const { user, updateUser } = useAuth();
@@ -28,6 +103,8 @@ export default function PlansPage() {
   const plans = sub.data?.plans ?? publicPlans.data?.plans ?? [];
   const currentTier = sub.data?.currentTier ?? user?.subscriptionTier ?? 'free';
   const currentPlan = sub.data?.plan ?? plans.find((p) => p.id === currentTier) ?? null;
+  const fallbackEntitlements = getTierEntitlements(currentTier);
+  const allowances = sub.data?.allowances;
 
   const selectPlan = async (tier: SubscriptionTierId) => {
     if (switching) return;
@@ -49,7 +126,7 @@ export default function PlansPage() {
     <div className="space-y-6">
       <PageHeader
         title="Dove Plans"
-        subtitle="Choose the tier that matches your personal routine and business growth goals."
+        subtitle="Every Dove feature allocated cleanly across Starter, Personal, and Business tiers."
       />
 
       <ErrorAlert error={error} />
@@ -67,14 +144,14 @@ export default function PlansPage() {
         <div className="space-y-4">
           <Skeleton className="h-24" />
           <div className="grid gap-4 md:grid-cols-3">
-            <Skeleton className="h-72" />
-            <Skeleton className="h-72" />
-            <Skeleton className="h-72" />
+            <Skeleton className="h-80" />
+            <Skeleton className="h-80" />
+            <Skeleton className="h-80" />
           </div>
         </div>
       ) : plans.length > 0 ? (
         <>
-          <section className="card grid gap-4 p-4 sm:grid-cols-3 sm:p-5">
+          <section className="card grid gap-4 p-4 sm:grid-cols-2 lg:grid-cols-4 sm:p-5">
             <div>
               <p className="text-xs font-medium text-zinc-500 uppercase">Current tier</p>
               <p className="mt-1 flex items-center gap-2 text-lg font-semibold text-white">
@@ -101,21 +178,27 @@ export default function PlansPage() {
               </p>
             </div>
             <div>
-              <p className="text-xs font-medium text-zinc-500 uppercase">Daily Dove AI allowance</p>
-              <p className="mt-1 text-lg font-semibold text-white">
+              <p className="text-xs font-medium text-zinc-500 uppercase">Daily AI &amp; Voice</p>
+              <p className="mt-1 text-base font-semibold text-white">
                 {sub.data
-                  ? `${sub.data.usage.aiDailyLimit} chats / day${
-                      sub.data.usage.customerTestDailyLimit > 0
-                        ? ` · ${sub.data.usage.customerTestDailyLimit} tests / day`
-                        : ''
-                    }`
-                  : currentPlan
-                    ? `${currentPlan.limits.aiDailyLimit} chats / day${
-                        currentPlan.limits.customerTestDailyLimit > 0
-                          ? ` · ${currentPlan.limits.customerTestDailyLimit} tests / day`
-                          : ''
-                      }`
-                    : '—'}
+                  ? `${sub.data.usage.aiDailyLimit} chats · ${allowances?.voiceDailyLimit ?? fallbackEntitlements.limits.voiceDailyLimit} voice clips`
+                  : `${currentPlan?.limits.aiDailyLimit ?? fallbackEntitlements.limits.aiDailyLimit} chats · ${currentPlan?.limits.voiceDailyLimit ?? fallbackEntitlements.limits.voiceDailyLimit} voice clips`}
+              </p>
+            </div>
+            <div>
+              <p className="text-xs font-medium text-zinc-500 uppercase">Freezes &amp; Reschedules</p>
+              <p className="mt-1 text-base font-semibold text-white">
+                {allowances ? (
+                  allowances.streakFreezesPerMonth === null ? (
+                    'Unlimited protection'
+                  ) : (
+                    `${allowances.streakFreezesUsedThisMonth}/${allowances.streakFreezesPerMonth} freezes · ${allowances.autoReschedulesUsedThisWeek}/${allowances.autoReschedulesPerWeek} moves`
+                  )
+                ) : fallbackEntitlements.limits.streakFreezesPerMonth === null ? (
+                  'Unlimited protection'
+                ) : (
+                  `${fallbackEntitlements.limits.streakFreezesPerMonth}/mo freezes`
+                )}
               </p>
             </div>
           </section>
@@ -197,6 +280,55 @@ export default function PlansPage() {
                 </article>
               );
             })}
+          </section>
+
+          <section className="card overflow-hidden">
+            <div className="border-b border-white/[0.08] px-4 py-3.5 sm:px-5">
+              <h2 className="text-sm font-semibold text-white">Feature allocation by tier</h2>
+              <p className="text-xs text-zinc-400">
+                Quick breakdown of voice, scheduling, AI, and business tools across all 3 plans.
+              </p>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[600px] text-left text-xs">
+                <thead>
+                  <tr className="border-b border-white/[0.08] bg-white/[0.02] text-zinc-400">
+                    <th className="px-4 py-3 font-semibold sm:px-5">Feature</th>
+                    <th className="px-4 py-3 font-semibold">Free ($0)</th>
+                    <th className="px-4 py-3 font-semibold text-sky-300">Plus ($9)</th>
+                    <th className="px-4 py-3 font-semibold text-emerald-300">Business ($29)</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/[0.06] text-zinc-300">
+                  {FEATURE_MATRIX.map((row) => (
+                    <tr key={row.feature} className="hover:bg-white/[0.02]">
+                      <td className="px-4 py-3 font-medium text-white sm:px-5">{row.feature}</td>
+                      <td className="px-4 py-3 text-zinc-400">
+                        {row.free === '—' ? (
+                          <Minus className="h-3.5 w-3.5 text-zinc-600" aria-label="Not included" />
+                        ) : (
+                          row.free
+                        )}
+                      </td>
+                      <td className="px-4 py-3">
+                        {row.plus === '—' ? (
+                          <Minus className="h-3.5 w-3.5 text-zinc-600" aria-label="Not included" />
+                        ) : (
+                          row.plus
+                        )}
+                      </td>
+                      <td className="px-4 py-3">
+                        {row.business === '—' ? (
+                          <Minus className="h-3.5 w-3.5 text-zinc-600" aria-label="Not included" />
+                        ) : (
+                          row.business
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </section>
 
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/[0.08] bg-[#0c0c10] px-4 py-3 text-xs text-zinc-400">

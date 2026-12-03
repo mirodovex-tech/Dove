@@ -22,6 +22,7 @@ import { useVoice } from '../context/VoiceContext';
 import { ApiError, api, errorMessage } from '../lib/api';
 import { WEEKDAYS, browserTimezone, orderedWeekdays, todayIn } from '../lib/dates';
 import { useAiStatus, useAsync } from '../lib/hooks';
+import { getTierEntitlements } from '../lib/subscriptions';
 import type { WorkWindow } from '../lib/types';
 
 export default function SettingsPage() {
@@ -31,6 +32,7 @@ export default function SettingsPage() {
   const toast = useToast();
   const voice = useVoice();
   const ai = useAiStatus();
+  const entitlements = getTierEntitlements(user.subscriptionTier);
 
   const [name, setName] = useState(user.name);
   const [timezone, setTimezone] = useState(user.timezone);
@@ -411,10 +413,15 @@ export default function SettingsPage() {
           </div>
 
           <div className="rounded-xl border border-white/[0.08] bg-white/[0.03] p-3.5 space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 text-sm font-medium text-white">
                 <Plane className="h-4 w-4 text-sky-400" aria-hidden />
                 Vacation / away mode
+                {!entitlements.capabilities.vacationMode && (
+                  <span className="rounded-full border border-sky-500/30 bg-sky-500/15 px-2 py-0.5 text-[10px] font-semibold text-sky-300">
+                    Plus
+                  </span>
+                )}
               </span>
               {(vacationStart || vacationEnd) && (
                 <button
@@ -432,32 +439,41 @@ export default function SettingsPage() {
             <p className="text-xs text-zinc-400">
               Scheduled days inside this window are paused without breaking your habit streaks.
             </p>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div>
-                <label className="label" htmlFor="vacation-start">
-                  Start date
-                </label>
-                <input
-                  id="vacation-start"
-                  type="date"
-                  className="input"
-                  value={vacationStart}
-                  onChange={(e) => setVacationStart(e.target.value)}
-                />
+            {!entitlements.capabilities.vacationMode ? (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-[#08080b] px-3 py-2 text-xs text-zinc-300">
+                <span>Vacation &amp; Away Mode streak protection is included on Plus ($9/mo).</span>
+                <Link to="/plans" className="font-semibold text-sky-300 hover:underline">
+                  Upgrade to Plus
+                </Link>
               </div>
-              <div>
-                <label className="label" htmlFor="vacation-end">
-                  End date
-                </label>
-                <input
-                  id="vacation-end"
-                  type="date"
-                  className="input"
-                  value={vacationEnd}
-                  onChange={(e) => setVacationEnd(e.target.value)}
-                />
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="label" htmlFor="vacation-start">
+                    Start date
+                  </label>
+                  <input
+                    id="vacation-start"
+                    type="date"
+                    className="input"
+                    value={vacationStart}
+                    onChange={(e) => setVacationStart(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <label className="label" htmlFor="vacation-end">
+                    End date
+                  </label>
+                  <input
+                    id="vacation-end"
+                    type="date"
+                    className="input"
+                    value={vacationEnd}
+                    onChange={(e) => setVacationEnd(e.target.value)}
+                  />
+                </div>
               </div>
-            </div>
+            )}
           </div>
 
           <ErrorAlert error={scheduleError} />
@@ -476,8 +492,15 @@ export default function SettingsPage() {
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.05] text-zinc-200">
             <Calendar className="h-5 w-5" aria-hidden />
           </span>
-          <div>
-            <h2 className="text-sm font-semibold text-white">Calendar sync (.ics)</h2>
+          <div className="flex-1">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold text-white">Calendar sync (.ics)</h2>
+              <span className="rounded-full border border-white/10 bg-white/[0.05] px-2.5 py-0.5 text-[10px] font-semibold text-zinc-300">
+                {entitlements.limits.calendarSyncDailyLimit === null
+                  ? 'Unlimited live sync & busy blocks'
+                  : `Free: ${entitlements.limits.calendarSyncDailyLimit} sync/day · ${entitlements.limits.maxManualBusyBlocks} busy blocks`}
+              </span>
+            </div>
             <p className="text-xs text-zinc-400">
               Subscribe to your Dove habits in Google/Apple/Outlook Calendar, or import external
               calendar events so Dove flags conflicts.
@@ -675,10 +698,10 @@ export default function SettingsPage() {
             Current tier:{' '}
             <span className="font-medium text-white capitalize">{user.subscriptionTier}</span>{' '}
             {user.subscriptionTier === 'free'
-              ? '($0/month · up to 5 active habits)'
+              ? '($0/month · 5 habits · 10 AI chats · 20 voice clips/day)'
               : user.subscriptionTier === 'plus'
-                ? '($9/month · unlimited habits)'
-                : '($29/month · unlimited habits + 100-Customer Test)'}
+                ? '($9/month · unlimited habits & voice accents · 100 AI chats · 150 voice clips/day)'
+                : '($29/month · 250 AI chats · 500 voice clips/day · 100-Customer Test)'}
           </p>
         </div>
         <Link to="/plans" className="btn btn-secondary">
@@ -710,18 +733,22 @@ export default function SettingsPage() {
                 <span
                   className={cx(
                     'rounded-full border px-2 py-0.5 text-[10px] font-semibold',
-                    voice.localVoiceboxEnabled || voice.cloudStatus.configured
+                    (voice.localVoiceboxEnabled && entitlements.capabilities.voiceboxStudio) ||
+                      voice.cloudStatus.configured
                       ? 'border-emerald-500/30 bg-emerald-500/15 text-emerald-300'
                       : 'border-white/12 bg-white/[0.05] text-zinc-400',
                   )}
                 >
-                  {voice.localVoiceboxEnabled
+                  {voice.localVoiceboxEnabled && entitlements.capabilities.voiceboxStudio
                     ? voice.localVoiceboxReachable === false
                       ? 'Voicebox offline · Browser fallback'
                       : 'Voicebox (Open Source)'
                     : voice.cloudStatus.configured
                       ? `Neural: ${voice.cloudStatus.providerLabel}`
                       : 'Browser voice · Voicebox / API ready'}
+                </span>
+                <span className="rounded-full border border-white/10 bg-white/[0.05] px-2 py-0.5 text-[10px] font-semibold text-zinc-300">
+                  {entitlements.limits.voiceDailyLimit} neural clips/day
                 </span>
               </div>
               <p className="text-xs text-zinc-400">
@@ -790,7 +817,9 @@ export default function SettingsPage() {
               </div>
             </div>
 
-            {(voice.cloudStatus.configured || voice.localVoiceboxEnabled) && voice.browserSupported && (
+            {(voice.cloudStatus.configured ||
+              (voice.localVoiceboxEnabled && entitlements.capabilities.voiceboxStudio)) &&
+              voice.browserSupported && (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-white/[0.025] px-3 py-2.5">
                 <div>
                   <p className="text-xs font-semibold text-white">Playback speed mode</p>
@@ -847,7 +876,7 @@ export default function SettingsPage() {
                     ))}
                   </select>
                 </div>
-              ) : voice.localVoiceboxEnabled ? (
+              ) : voice.localVoiceboxEnabled && entitlements.capabilities.voiceboxStudio ? (
                 <div>
                   <label className="label" htmlFor="dove-voicebox-voice-select">
                     Voicebox Voice / Profile
@@ -873,8 +902,9 @@ export default function SettingsPage() {
                   <select
                     id="dove-cloud-voice-select"
                     className="input"
-                    value={voice.selectedCloudVoice}
+                    value={entitlements.capabilities.allNeuralVoices ? voice.selectedCloudVoice : ''}
                     onChange={(e) => voice.setSelectedCloudVoice(e.target.value)}
+                    disabled={!entitlements.capabilities.allNeuralVoices}
                   >
                     <option value="">
                       {voice.voiceGender === 'male'
@@ -887,6 +917,15 @@ export default function SettingsPage() {
                       </option>
                     ))}
                   </select>
+                  {!entitlements.capabilities.allNeuralVoices && (
+                    <p className="mt-1 text-[11px] text-zinc-400">
+                      Ava &amp; Andrew included on Free.{' '}
+                      <Link to="/plans" className="font-medium text-sky-300 hover:underline">
+                        Upgrade to Plus
+                      </Link>{' '}
+                      for all {voice.cloudStatus.voices.length} regional voices.
+                    </p>
+                  )}
                 </div>
               ) : (
                 <div>
@@ -962,29 +1001,40 @@ export default function SettingsPage() {
             <div className="rounded-xl border border-white/[0.08] bg-white/[0.025] p-3.5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <p className="text-xs font-semibold text-white">
+                  <p className="flex items-center gap-2 text-xs font-semibold text-white">
                     Voicebox Local Studio (Open Source)
+                    {!entitlements.capabilities.voiceboxStudio && (
+                      <span className="rounded-full border border-sky-500/30 bg-sky-500/15 px-2 py-0.5 text-[10px] font-semibold text-sky-300">
+                        Plus
+                      </span>
+                    )}
                   </p>
                   <p className="text-[11px] text-zinc-400">
                     Connect directly to Voicebox running on your computer (free, no API key).
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => voice.setLocalVoiceboxEnabled(!voice.localVoiceboxEnabled)}
-                  aria-pressed={voice.localVoiceboxEnabled}
-                  className={cx(
-                    'rounded-full border px-3 py-1 text-xs font-semibold transition',
-                    voice.localVoiceboxEnabled
-                      ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-200'
-                      : 'border-white/12 bg-white/[0.04] text-zinc-300 hover:bg-white/[0.08]',
-                  )}
-                >
-                  {voice.localVoiceboxEnabled ? 'Voicebox On' : 'Use Voicebox'}
-                </button>
+                {entitlements.capabilities.voiceboxStudio ? (
+                  <button
+                    type="button"
+                    onClick={() => voice.setLocalVoiceboxEnabled(!voice.localVoiceboxEnabled)}
+                    aria-pressed={voice.localVoiceboxEnabled}
+                    className={cx(
+                      'rounded-full border px-3 py-1 text-xs font-semibold transition',
+                      voice.localVoiceboxEnabled
+                        ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-200'
+                        : 'border-white/12 bg-white/[0.04] text-zinc-300 hover:bg-white/[0.08]',
+                    )}
+                  >
+                    {voice.localVoiceboxEnabled ? 'Voicebox On' : 'Use Voicebox'}
+                  </button>
+                ) : (
+                  <Link to="/plans" className="btn btn-secondary btn-sm">
+                    Unlock on Plus
+                  </Link>
+                )}
               </div>
 
-              {voice.localVoiceboxEnabled && (
+              {entitlements.capabilities.voiceboxStudio && voice.localVoiceboxEnabled && (
                 <div className="flex flex-wrap items-center gap-2">
                   <input
                     type="url"

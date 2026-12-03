@@ -5,6 +5,7 @@ import type { AppDatabase } from '../db/client.js';
 import { checkins, type CheckinRow } from '../db/schema.js';
 import { todayInTimezone } from '../lib/dates.js';
 import { badRequest, notFound } from '../lib/errors.js';
+import { assertCanUseStreakFreeze } from '../lib/subscriptions.js';
 import { createRequireAuth } from '../middleware/auth.js';
 import { commonErrors, jsonContent } from '../openapi.js';
 import {
@@ -154,6 +155,10 @@ export function createCheckinRoutes(db: AppDatabase) {
       .from(checkins)
       .where(and(eq(checkins.habitId, habit.id), eq(checkins.date, date)))
       .get();
+
+    if (resolvedStatus === 'frozen' && (!existing || existing.status !== 'frozen')) {
+      assertCanUseStreakFreeze(db, user, date);
+    }
 
     if (existing) {
       const updated = db

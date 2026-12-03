@@ -231,4 +231,207 @@ describe('subscriptions and tier enforcement', () => {
     expect(eleventh.status).toBe(429);
     expect(eleventh.body.error.code).toBe('AI_DAILY_LIMIT');
   });
+
+  it('allocates voice limits, streak freezes, vacation mode, reschedules, and calendar sync across tiers', async () => {
+    const { app } = createTestApp({
+      ttsConfig: { provider: 'edge' },
+      edgeSynthesizer: async () => Buffer.from([0xff, 0xf3, 0x64, 0xc4]),
+    });
+    const { token } = await registerTestUser(app);
+
+    // Check allowances on Free
+    const subFree = await request(app, '/api/v1/subscriptions', { token });
+    expect(subFree.status).toBe(200);
+    expect(subFree.body.allowances).toMatchObject({
+      voiceDailyLimit: 20,
+      streakFreezesUsedThisMonth: 0,
+      streakFreezesPerMonth: 2,
+      autoReschedulesUsedThisWeek: 0,
+      autoReschedulesPerWeek: 2,
+      manualBusyBlocks: 0,
+      maxManualBusyBlocks: 5,
+      calendarSyncDailyLimit: 1,
+      capabilities: {
+        allNeuralVoices: false,
+        voiceboxStudio: false,
+        handsFreeAutoSend: false,
+        vacationMode: false,
+        customerTest: false,
+      },
+    });
+
+    // 1. Vacation mode is gated to Plus+
+    const vacFree = await request(app, '/api/v1/auth/me', {
+      method: 'PATCH',
+      token,
+      body: { vacationStart: '2026-12-20', vacationEnd: '2026-12-25' },
+    });
+    expect(vacFree.status).toBe(403);
+    expect(vacFree.body.error.code).toBe('PLAN_UPGRADE_REQUIRED');
+
+    // 2. Free gets 2 Streak Freezes per month
+    const habit = await createTestHabit(app, token, { name: 'Meditate' });
+    const f1 = await request(app, `/api/v1/habits/${habit.id}/checkins/2026-12-01`, {
+      method: 'PUT',
+      token,
+      body: { status: 'frozen' },
+    });
+    expect(f1.status).toBe(201);
+    const f2 = await request(app, `/api/v1/habits/${habit.id}/checkins/2026-12-02`, {
+      method: 'PUT',
+      token,
+      body: { status: 'frozen' },
+    });
+    expect(f2.status).toBe(201);
+    const f3 = await request(app, `/api/v1/habits/${habit.id}/checkins/2026-12-03`, {
+      method: 'PUT',
+      token,
+      body: { status: 'frozen' },
+    });
+    expect(f3.status).toBe(403);
+    expect(f3.body.error.code).toBe('PLAN_LIMIT_REACHED');
+
+    // 3. Free gets 2 habit reschedules per week
+    const r1 = await request(app, '/api/v1/today/reschedule', {
+      method: 'POST',
+      token,
+      body: {
+        mode: 'single',
+        habitId: habit.id,
+        originalDate: '2026-12-01',
+        movedToDate: '2026-12-03',
+        startTime: '08:00',
+      },
+    });
+    expect(r1.status).toBe(200);
+    const r2 = await request(app, '/api/v1/today/reschedule', {
+      method: 'POST',
+      token,
+      body: {
+        mode: 'single',
+        habitId: habit.id,
+        originalDate: '2026-12-02',
+        movedToDate: '2026-12-03',
+        startTime: '09:00',
+      },
+    });
+    expect(r2.status).toBe(200);
+    const r3 = await request(app, '/api/v1/today/reschedule', {
+      method: 'POST',
+      token,
+      body: {
+        mode: 'single',
+        habitId: habit.id,
+        originalDate: '2026-12-03',
+        movedToDate: '2026-12-03',
+        startTime: '10:00',
+      },
+    });
+    expect(r3.status).toBe(403);
+    expect(r3.body.error.code).toBe('PLAN_LIMIT_REACHED');
+
+    // 4. Free gets 5 manual busy blocks & 1 .ics sync/day
+    for (let i = 0; i < 5; i += 1) {
+      const b = await request(app, '/api/v1/calendar/busy', {
+        method: 'POST',
+        token,
+        body: {
+          title: `Block ${i}`,
+          date: '2026-12-03',
+          startTime: `1${i}:00`,
+          endTime: `1${i}:30`,
+        },
+      });
+      expect(b.status).toBe(201);
+    }
+    const sixthBlock = await request(app, '/api/v1/calendar/busy', {
+      method: 'POST',
+      token,
+      body: { title: 'Block 6', date: '2026-12-03', startTime: '16:00', endTime: '16:30' },
+    });
+    expect(sixthBlock.status).toBe(403);
+
+    const sampleIcs = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'BEGIN:VEVENT',
+      'UID:sync-1@test',
+      'DTSTART:20261203T180000',
+      'DTEND:20261203T183000',
+      'SUMMARY:Test sync',
+      'END:VEVENT',
+      'END:VCALENDAR',
+    ].join('\r\n');
+    const sync1 = await request(app, '/api/v1/calendar/sync-ics', {
+      method: 'POST',
+      token,
+      body: { icsContent: sampleIcs },
+    });
+    expect(sync1.status).toBe(200);
+    const sync2 = await request(app, '/api/v1/calendar/sync-ics', {
+      method: 'POST',
+      token,
+      body: { icsContent: sampleIcs },
+    });
+    expect(sync2.status).toBe(403);
+    expect(sync2.body.error.code).toBe('PLAN_LIMIT_REACHED');
+
+    // 5. Free gets 20 neural voice clips/day
+    const speak = (text: string) =>
+      app.request('/api/v1/voice/speak', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ text }),
+      });
+
+    for (let i = 0; i < 20; i += 1) {
+      const v = await speak(`Clip ${i}`);
+      expect(v.status).toBe(200);
+    }
+    const v21 = await speak('Clip 21');
+    expect(v21.status).toBe(429);
+    const v21Body = (await v21.json()) as { error: { code: string } };
+    expect(v21Body.error.code).toBe('VOICE_DAILY_LIMIT');
+
+    // Upgrading to Plus unlocks Vacation Mode, unlimited Freezes/Reschedules/Busy/Sync, and 150 voice clips/day
+    const plus = await request(app, '/api/v1/subscriptions/select', {
+      method: 'POST',
+      token,
+      body: { tier: 'plus' },
+    });
+    expect(plus.status).toBe(200);
+    expect(plus.body.allowances.voiceDailyLimit).toBe(150);
+    expect(plus.body.allowances.capabilities.vacationMode).toBe(true);
+    expect(plus.body.allowances.capabilities.handsFreeAutoSend).toBe(true);
+
+    const vacPlus = await request(app, '/api/v1/auth/me', {
+      method: 'PATCH',
+      token,
+      body: { vacationStart: '2026-12-20', vacationEnd: '2026-12-25' },
+    });
+    expect(vacPlus.status).toBe(200);
+
+    const f3Plus = await request(app, `/api/v1/habits/${habit.id}/checkins/2026-12-03`, {
+      method: 'PUT',
+      token,
+      body: { status: 'frozen' },
+    });
+    expect(f3Plus.status).toBe(201);
+
+    const v21Plus = await speak('Clip 21 on Plus');
+    expect(v21Plus.status).toBe(200);
+
+    // Business unlocks 500 voice clips/day + Customer Test
+    const biz = await request(app, '/api/v1/subscriptions/select', {
+      method: 'POST',
+      token,
+      body: { tier: 'business' },
+    });
+    expect(biz.status).toBe(200);
+    expect(biz.body.allowances.voiceDailyLimit).toBe(500);
+    expect(biz.body.allowances.capabilities.customerTest).toBe(true);
+  });
 });

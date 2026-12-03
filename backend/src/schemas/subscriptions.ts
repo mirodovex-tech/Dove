@@ -16,6 +16,18 @@ export const subscriptionPlanSchema = z
       maxActiveHabits: z.number().int().nullable(),
       aiDailyLimit: z.number().int(),
       customerTestDailyLimit: z.number().int(),
+      voiceDailyLimit: z.number().int(),
+      streakFreezesPerMonth: z.number().int().nullable(),
+      autoReschedulesPerWeek: z.number().int().nullable(),
+      calendarSyncDailyLimit: z.number().int().nullable(),
+      maxManualBusyBlocks: z.number().int().nullable(),
+    }),
+    capabilities: z.object({
+      allNeuralVoices: z.boolean(),
+      voiceboxStudio: z.boolean(),
+      handsFreeAutoSend: z.boolean(),
+      vacationMode: z.boolean(),
+      customerTest: z.boolean(),
     }),
     features: z.array(z.string()),
   })
@@ -30,6 +42,20 @@ export const subscriptionUsageSchema = z
   })
   .openapi('SubscriptionUsage');
 
+export const subscriptionAllowancesSchema = z
+  .object({
+    voiceDailyLimit: z.number().int(),
+    streakFreezesUsedThisMonth: z.number().int(),
+    streakFreezesPerMonth: z.number().int().nullable(),
+    autoReschedulesUsedThisWeek: z.number().int(),
+    autoReschedulesPerWeek: z.number().int().nullable(),
+    manualBusyBlocks: z.number().int(),
+    maxManualBusyBlocks: z.number().int().nullable(),
+    calendarSyncDailyLimit: z.number().int().nullable(),
+    capabilities: subscriptionPlanSchema.shape.capabilities,
+  })
+  .openapi('SubscriptionAllowances');
+
 export const plansListResponseSchema = z
   .object({
     plans: z.array(subscriptionPlanSchema),
@@ -41,6 +67,7 @@ export const currentSubscriptionResponseSchema = z
     currentTier: subscriptionTierSchema,
     plan: subscriptionPlanSchema,
     usage: subscriptionUsageSchema,
+    allowances: subscriptionAllowancesSchema,
     plans: z.array(subscriptionPlanSchema),
   })
   .openapi('CurrentSubscriptionResponse');
@@ -57,5 +84,6 @@ export const selectSubscriptionResponseSchema = z
     currentTier: subscriptionTierSchema,
     plan: subscriptionPlanSchema,
     usage: subscriptionUsageSchema,
+    allowances: subscriptionAllowancesSchema,
   })
   .openapi('SelectSubscriptionResponse');

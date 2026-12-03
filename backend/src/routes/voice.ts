@@ -17,6 +17,8 @@ import {
   type TtsMood,
 } from '../integrations/voice/tts.js';
 import { createRequireAuth } from '../middleware/auth.js';
+import { AppError } from '../lib/errors.js';
+import { getPlan } from '../lib/subscriptions.js';
 import { errorResponse, jsonContent } from '../openapi.js';
 import type { AppBindings } from '../types.js';
 
@@ -267,7 +269,23 @@ export function createVoiceRoutes({
 
   router.openapi(speakRoute, async (c) => {
     const user = c.get('user');
-    rateLimit.consume(user.id);
+    const plan = getPlan(user.subscriptionTier);
+    try {
+      rateLimit.consume(user.id, {
+        perDay: limits?.perDay ?? plan.limits.voiceDailyLimit,
+      });
+    } catch (err) {
+      if (err instanceof AppError && err.code === 'AI_DAILY_LIMIT') {
+        throw new AppError(
+          429,
+          'VOICE_DAILY_LIMIT',
+          `Daily limit of ${plan.limits.voiceDailyLimit} neural voice clips reached on ${plan.name}. Switch to Instant (0ms) browser voice in Settings or upgrade to Plus ($9/month) for 150 clips/day.`,
+          undefined,
+          err.headers,
+        );
+      }
+      throw err;
+    }
 
     const body = c.req.valid('json');
     const result = await service.synthesizeWithCache(body);

@@ -23,6 +23,7 @@ import { useVoice } from '../context/VoiceContext';
 import { ApiError, api } from '../lib/api';
 import { toDate } from '../lib/dates';
 import { useAiStatus } from '../lib/hooks';
+import { getTierEntitlements } from '../lib/subscriptions';
 import type { ChatIntent, ChatResponse, ChatTurn } from '../lib/types';
 
 /** The API keeps the last 20 turns. */
@@ -107,6 +108,8 @@ export default function ChatPage() {
   const voice = useVoice();
   const ai = useAiStatus();
   const aiReady = ai.data?.configured === true;
+  const entitlements = getTierEntitlements(user.subscriptionTier);
+  const handsFreeAllowed = entitlements.capabilities.handsFreeAutoSend;
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [entries, setEntries] = useState<ConversationEntry[]>([]);
@@ -123,7 +126,8 @@ export default function ChatPage() {
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
   const transcriptRef = useRef('');
   const cancelVoiceRef = useRef(false);
-  const autoSendRef = useRef(autoSendVoice);
+  const autoSendRef = useRef(handsFreeAllowed && autoSendVoice);
+  autoSendRef.current = handsFreeAllowed && autoSendVoice;
   const sendLatestRef = useRef<(text: string, intent?: ChatIntent) => Promise<void>>(async () => {});
   const autoTriggeredRef = useRef(false);
 
@@ -131,7 +135,7 @@ export default function ChatPage() {
 
   const setAutoSendVoice = (next: boolean) => {
     setAutoSendVoiceState(next);
-    autoSendRef.current = next;
+    autoSendRef.current = handsFreeAllowed && next;
     try {
       localStorage.setItem(STORAGE_AUTO_SEND_VOICE, String(next));
     } catch {
@@ -545,19 +549,29 @@ export default function ChatPage() {
               </span>
             </div>
             <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setAutoSendVoice(!autoSendVoice)}
-                className={cx(
-                  'rounded-lg border px-2 py-1 text-[11px] font-medium transition',
-                  autoSendVoice
-                    ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-200'
-                    : 'border-white/15 bg-white/[0.06] text-zinc-300',
-                )}
-                title="Automatically send as soon as you finish speaking"
-              >
-                {autoSendVoice ? 'Auto-send On' : 'Auto-send Off'}
-              </button>
+              {handsFreeAllowed ? (
+                <button
+                  type="button"
+                  onClick={() => setAutoSendVoice(!autoSendVoice)}
+                  className={cx(
+                    'rounded-lg border px-2 py-1 text-[11px] font-medium transition',
+                    autoSendVoice
+                      ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-200'
+                      : 'border-white/15 bg-white/[0.06] text-zinc-300',
+                  )}
+                  title="Automatically send as soon as you finish speaking"
+                >
+                  {autoSendVoice ? 'Auto-send On' : 'Auto-send Off'}
+                </button>
+              ) : (
+                <Link
+                  to="/plans"
+                  className="rounded-lg border border-sky-500/30 bg-sky-500/15 px-2 py-1 text-[11px] font-medium text-sky-300 hover:bg-sky-500/25"
+                  title="Plus & Business unlock hands-free automatic sending"
+                >
+                  Auto-send (Plus)
+                </Link>
+              )}
               {input.trim() && (
                 <Button
                   type="button"

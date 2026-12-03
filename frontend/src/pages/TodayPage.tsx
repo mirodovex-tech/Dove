@@ -47,6 +47,7 @@ import {
   todayIn,
 } from '../lib/dates';
 import { useAsync } from '../lib/hooks';
+import { getTierEntitlements } from '../lib/subscriptions';
 import type { TimeOfDay, TodayHabit } from '../lib/types';
 
 const SECTION_META: Array<{ id: TimeOfDay; label: string }> = [
@@ -480,6 +481,7 @@ export default function TodayPage() {
   };
 
   const firstName = user.name.trim().split(/\s+/)[0] || user.name;
+  const entitlements = getTierEntitlements(user.subscriptionTier);
   const progress = dueCount === 0 ? 0 : doneCount / dueCount;
   const availability = today.data?.availability;
   const conflicts = today.data?.conflicts ?? [];
@@ -629,6 +631,14 @@ export default function TodayPage() {
               </h2>
               <p className="text-xs text-zinc-400">
                 Dove found open windows in your schedule today to catch up without overloading you.
+                {entitlements.limits.autoReschedulesPerWeek !== null && (
+                  <>
+                    {' '}
+                    <Link to="/plans" className="font-medium text-sky-300 hover:underline">
+                      Free: {entitlements.limits.autoReschedulesPerWeek}/wk · Plus: Unlimited
+                    </Link>
+                  </>
+                )}
               </p>
             </div>
             <Button size="sm" loading={rescheduling} onClick={() => void autoRescheduleAll()}>

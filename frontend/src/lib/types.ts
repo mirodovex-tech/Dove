@@ -2,6 +2,14 @@
 
 export type SubscriptionTierId = 'free' | 'plus' | 'business';
 
+export type SubscriptionCapabilities = {
+  allNeuralVoices: boolean;
+  voiceboxStudio: boolean;
+  handsFreeAutoSend: boolean;
+  vacationMode: boolean;
+  customerTest: boolean;
+};
+
 export type SubscriptionPlan = {
   id: SubscriptionTierId;
   name: string;
@@ -13,7 +21,13 @@ export type SubscriptionPlan = {
     maxActiveHabits: number | null;
     aiDailyLimit: number;
     customerTestDailyLimit: number;
+    voiceDailyLimit: number;
+    streakFreezesPerMonth: number | null;
+    autoReschedulesPerWeek: number | null;
+    calendarSyncDailyLimit: number | null;
+    maxManualBusyBlocks: number | null;
   };
+  capabilities: SubscriptionCapabilities;
   features: string[];
 };
 
@@ -24,10 +38,23 @@ export type SubscriptionUsage = {
   customerTestDailyLimit: number;
 };
 
+export type SubscriptionAllowances = {
+  voiceDailyLimit: number;
+  streakFreezesUsedThisMonth: number;
+  streakFreezesPerMonth: number | null;
+  autoReschedulesUsedThisWeek: number;
+  autoReschedulesPerWeek: number | null;
+  manualBusyBlocks: number;
+  maxManualBusyBlocks: number | null;
+  calendarSyncDailyLimit: number | null;
+  capabilities: SubscriptionCapabilities;
+};
+
 export type CurrentSubscriptionResponse = {
   currentTier: SubscriptionTierId;
   plan: SubscriptionPlan;
   usage: SubscriptionUsage;
+  allowances: SubscriptionAllowances;
   plans: SubscriptionPlan[];
 };
 
@@ -36,6 +63,7 @@ export type SelectSubscriptionResponse = {
   currentTier: SubscriptionTierId;
   plan: SubscriptionPlan;
   usage: SubscriptionUsage;
+  allowances: SubscriptionAllowances;
 };
 
 export type WorkWindow = {

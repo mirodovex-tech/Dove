@@ -6,6 +6,8 @@ import type { AppDatabase } from '../db/client.js';
 import { calendarBusyBlocks, habitOverrides, habits, users } from '../db/schema.js';
 import { addDays, isValidDateString, todayInTimezone } from '../lib/dates.js';
 import { AppError, badRequest, notFound, unauthorized } from '../lib/errors.js';
+import { assertCanCreateBusyBlock, getPlan } from '../lib/subscriptions.js';
+import { createAiRateLimiter } from '../integrations/ai/rate-limit.js';
 import { verifyAccessToken, verifyCalendarFeedToken } from '../lib/tokens.js';
 import { ACCESS_TOKEN_COOKIE, createRequireAuth } from '../middleware/auth.js';
 import { commonErrors, jsonContent } from '../openapi.js';
@@ -145,6 +147,7 @@ const syncIcsRoute = createRoute({
 export function createCalendarRoutes(db: AppDatabase) {
   const app = new OpenAPIHono<AppBindings>();
   const requireAuth = createRequireAuth(db);
+  const syncLimiter = createAiRateLimiter({ perMinute: 10, perDay: 100 });
 
   // Publicly subscribable ICS feed authenticated via signed feed token OR standard bearer/cookie auth.
   app.get('/feed.ics', async (c) => {
@@ -240,6 +243,7 @@ export function createCalendarRoutes(db: AppDatabase) {
 
   app.openapi(createBusyRoute, (c) => {
     const user = c.get('user');
+    assertCanCreateBusyBlock(db, user);
     const body = c.req.valid('json');
     if (body.endTime <= body.startTime) {
       throw badRequest('`endTime` must be after `startTime`', 'INVALID_TIME_RANGE');
@@ -285,6 +289,21 @@ export function createCalendarRoutes(db: AppDatabase) {
 
   app.openapi(syncIcsRoute, async (c) => {
     const user = c.get('user');
+    const plan = getPlan(user.subscriptionTier);
+    try {
+      syncLimiter.consume(user.id, {
+        perDay: plan.limits.calendarSyncDailyLimit ?? 100,
+      });
+    } catch (err) {
+      if (err instanceof AppError && err.code === 'AI_DAILY_LIMIT') {
+        throw new AppError(
+          403,
+          'PLAN_LIMIT_REACHED',
+          `The ${plan.name} plan includes ${plan.limits.calendarSyncDailyLimit} external .ics calendar sync per day. Upgrade to Plus ($9/month) for unlimited live calendar sync.`,
+        );
+      }
+      throw err;
+    }
     const body = c.req.valid('json') ?? {};
     const targetUrl = body.icsUrl ?? user.calendarIcsUrl ?? null;
 

@@ -2,9 +2,13 @@ import { eq } from 'drizzle-orm';
 import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
 import type { AppDatabase } from '../db/client.js';
 import { users } from '../db/schema.js';
+import { todayInTimezone } from '../lib/dates.js';
 import {
   ALL_SUBSCRIPTION_PLANS,
   countActiveHabits,
+  countManualBusyBlocks,
+  countMonthlyStreakFreezes,
+  countWeeklyAutoReschedules,
   getPlan,
   normalizeTier,
 } from '../lib/subscriptions.js';
@@ -26,7 +30,7 @@ const plansRoute = createRoute({
   path: '/plans',
   tags: TAGS,
   summary: 'List all Dove subscription tiers',
-  description: 'Returns the 3 subscription tiers, prices, limits, and features.',
+  description: 'Returns the 3 subscription tiers, prices, limits, capabilities, and features.',
   responses: {
     200: { description: 'Available subscription plans', ...jsonContent(plansListResponseSchema) },
   },
@@ -40,7 +44,7 @@ const currentRoute = createRoute({
   security: [{ bearerAuth: [] }],
   responses: {
     200: {
-      description: 'Current subscription plan and habit/AI limits',
+      description: 'Current subscription plan, habit/AI limits, and feature allowances',
       ...jsonContent(currentSubscriptionResponseSchema),
     },
     ...commonErrors,
@@ -73,8 +77,9 @@ export function createSubscriptionRoutes(db: AppDatabase) {
   app.use('/', requireAuth);
   app.use('/select', requireAuth);
 
-  const buildUsage = (userId: string, tier: string) => {
+  const buildUsage = (userId: string, tier: string, timezone: string) => {
     const plan = getPlan(tier);
+    const monthPrefix = todayInTimezone(timezone).slice(0, 7);
     return {
       plan,
       usage: {
@@ -83,19 +88,31 @@ export function createSubscriptionRoutes(db: AppDatabase) {
         aiDailyLimit: plan.limits.aiDailyLimit,
         customerTestDailyLimit: plan.limits.customerTestDailyLimit,
       },
+      allowances: {
+        voiceDailyLimit: plan.limits.voiceDailyLimit,
+        streakFreezesUsedThisMonth: countMonthlyStreakFreezes(db, userId, monthPrefix),
+        streakFreezesPerMonth: plan.limits.streakFreezesPerMonth,
+        autoReschedulesUsedThisWeek: countWeeklyAutoReschedules(db, userId),
+        autoReschedulesPerWeek: plan.limits.autoReschedulesPerWeek,
+        manualBusyBlocks: countManualBusyBlocks(db, userId),
+        maxManualBusyBlocks: plan.limits.maxManualBusyBlocks,
+        calendarSyncDailyLimit: plan.limits.calendarSyncDailyLimit,
+        capabilities: plan.capabilities,
+      },
     };
   };
 
   app.openapi(currentRoute, (c) => {
     const user = c.get('user');
     const currentTier = normalizeTier(user.subscriptionTier);
-    const { plan, usage } = buildUsage(user.id, currentTier);
+    const { plan, usage, allowances } = buildUsage(user.id, currentTier, user.timezone);
 
     return c.json(
       {
         currentTier,
         plan,
         usage,
+        allowances,
         plans: ALL_SUBSCRIPTION_PLANS,
       },
       200,
@@ -118,13 +135,14 @@ export function createSubscriptionRoutes(db: AppDatabase) {
       .returning()
       .get();
 
-    const { plan, usage } = buildUsage(updated.id, tier);
+    const { plan, usage, allowances } = buildUsage(updated.id, tier, updated.timezone);
     return c.json(
       {
         user: toPublicUser(updated),
         currentTier: tier,
         plan,
         usage,
+        allowances,
       },
       200,
     );

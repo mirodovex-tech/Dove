@@ -1,7 +1,9 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, BarChart3, Mic, Sparkles, Volume2, VolumeX, X } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
 import { useVoice } from '../context/VoiceContext';
+import { getTierEntitlements } from '../lib/subscriptions';
 import { DoveMark } from './Layout';
 import { cx } from './ui';
 
@@ -208,7 +210,9 @@ export function DoveHeroBubble({
  */
 export function FloatingDoveWidget() {
   const [open, setOpen] = useState(false);
+  const { user } = useAuth();
   const voice = useVoice();
+  const entitlements = getTierEntitlements(user?.subscriptionTier);
 
   return (
     <div className="fixed right-4 bottom-20 z-30 flex flex-col items-end gap-3 md:right-[17.5rem] md:bottom-6">
@@ -241,7 +245,7 @@ export function FloatingDoveWidget() {
             >
               <span className="inline-flex items-center gap-1.5">
                 <Mic className="h-3.5 w-3.5 text-emerald-400" aria-hidden />
-                Talk to Dove (Voice)
+                Talk to Dove ({entitlements.capabilities.handsFreeAutoSend ? 'Hands-free' : 'Dictate'})
               </span>
               <ArrowRight className="h-3.5 w-3.5 text-emerald-300" aria-hidden />
             </Link>

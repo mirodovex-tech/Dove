@@ -4,6 +4,7 @@ import type { AppDatabase } from '../db/client.js';
 import { habitOverrides } from '../db/schema.js';
 import { todayInTimezone } from '../lib/dates.js';
 import { badRequest } from '../lib/errors.js';
+import { assertCanReschedule } from '../lib/subscriptions.js';
 import { createRequireAuth } from '../middleware/auth.js';
 import { commonErrors, jsonContent } from '../openapi.js';
 import {
@@ -97,6 +98,7 @@ export function createOverviewRoutes(db: AppDatabase) {
 
   app.openapi(rescheduleRoute, (c) => {
     const user = c.get('user');
+    assertCanReschedule(db, user);
     const today = todayInTimezone(user.timezone);
     const body = c.req.valid('json');
     const now = new Date().toISOString();

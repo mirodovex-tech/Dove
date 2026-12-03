@@ -6,7 +6,7 @@ import type { AppDatabase } from '../db/client.js';
 import { users, type UserRow } from '../db/schema.js';
 import { badRequest, conflict, unauthorized } from '../lib/errors.js';
 import { DUMMY_PASSWORD_HASH, hashPassword, verifyPassword } from '../lib/password.js';
-import { normalizeTier } from '../lib/subscriptions.js';
+import { assertCanUseVacationMode, normalizeTier } from '../lib/subscriptions.js';
 import { ACCESS_TOKEN_COOKIE, createRequireAuth } from '../middleware/auth.js';
 import { signCalendarFeedToken } from '../lib/tokens.js';
 import { commonErrors, errorResponse, jsonContent } from '../openapi.js';
@@ -272,6 +272,17 @@ export function createAuthRoutes(db: AppDatabase) {
   app.openapi(updateMeRoute, (c) => {
     const user = c.get('user');
     const body = c.req.valid('json');
+
+    const settingVacation =
+      (body.vacationStart !== undefined &&
+        body.vacationStart !== null &&
+        body.vacationStart !== user.vacationStart) ||
+      (body.vacationEnd !== undefined &&
+        body.vacationEnd !== null &&
+        body.vacationEnd !== user.vacationEnd);
+    if (settingVacation) {
+      assertCanUseVacationMode(user);
+    }
 
     const updated = db
       .update(users)
