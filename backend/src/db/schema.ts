@@ -22,6 +22,8 @@ export const users = sqliteTable('users', {
   /** Null for accounts that only sign in through an external provider. */
   passwordHash: text('password_hash'),
   name: text('name').notNull(),
+  /** Optional preset avatar ID ("preset:...") or compact data-URL portrait. */
+  avatarId: text('avatar_id'),
   /** IANA timezone, e.g. "Africa/Lusaka". Decides what "today" means. */
   timezone: text('timezone').notNull().default('UTC'),
   /** 0 = weeks start on Sunday, 1 = weeks start on Monday. */

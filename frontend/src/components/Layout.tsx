@@ -3,6 +3,7 @@ import { CalendarCheck, Crown, Feather, ListChecks, Plus, Settings } from 'lucid
 import { Link, NavLink, Outlet } from 'react-router-dom';
 import { useUser } from '../context/AuthContext';
 import { FloatingDoveWidget } from './DoveBubble3D';
+import { ProfileAvatar } from './ProfileAvatar';
 import { TierBadge, cx } from './ui';
 
 const PRIMARY_NAV = [
@@ -116,17 +117,6 @@ export function Logo({ className = 'h-8 w-8' }: { className?: string }) {
   );
 }
 
-function initials(name: string): string {
-  return (
-    name
-      .trim()
-      .split(/\s+/)
-      .slice(0, 2)
-      .map((part) => part.charAt(0).toUpperCase())
-      .join('') || '?'
-  );
-}
-
 export default function Layout() {
   const user = useUser();
 
@@ -206,12 +196,10 @@ export default function Layout() {
 
         <div className="border-t border-white/[0.08] p-4">
           <Link
-            to="/settings"
+            to="/settings#profile"
             className="flex items-center gap-3 rounded-xl p-1 -m-1 transition hover:bg-white/[0.04]"
           >
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/[0.08] text-xs font-semibold text-white">
-              {initials(user.name)}
-            </div>
+            <ProfileAvatar name={user.name} avatarId={user.avatarId} size="sm" animated />
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-medium text-zinc-100">{user.name}</p>
               <p className="truncate text-xs text-zinc-500">{user.email}</p>
@@ -229,6 +217,9 @@ export default function Layout() {
         <div className="flex items-center gap-2">
           <Link to="/plans" aria-label="Manage subscription plan">
             <TierBadge tier={user.subscriptionTier} />
+          </Link>
+          <Link to="/settings#profile" aria-label="Profile settings" className="rounded-full">
+            <ProfileAvatar name={user.name} avatarId={user.avatarId} size="xs" animated />
           </Link>
           <Link to="/habits/new" className="btn btn-primary btn-sm">
             <Plus className="h-4 w-4" aria-hidden />

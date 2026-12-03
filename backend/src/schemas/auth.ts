@@ -39,6 +39,18 @@ const timezoneSchema = z
 
 const nameSchema = z.string().trim().min(1, 'Name is required').max(80);
 
+const avatarIdSchema = z
+  .string()
+  .trim()
+  .max(90_000, 'Profile picture must be under 65 KB')
+  .refine(
+    (value) =>
+      /^preset:[a-z0-9-]{2,40}$/.test(value) ||
+      /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(value),
+    'Choose a built-in avatar or upload a valid PNG/JPEG/WebP image',
+  )
+  .nullable();
+
 export const registerSchema = z
   .object({
     email: emailSchema,
@@ -71,6 +83,7 @@ export const changePasswordSchema = z
 export const updateProfileSchema = z
   .object({
     name: nameSchema.optional(),
+    avatarId: avatarIdSchema.optional(),
     timezone: timezoneSchema.optional(),
     weekStartsOn: z
       .number()
@@ -100,6 +113,7 @@ export const userSchema = z
     id: z.string(),
     email: z.string(),
     name: z.string(),
+    avatarId: z.string().nullable(),
     timezone: z.string(),
     weekStartsOn: z.number().int().min(0).max(1),
     subscriptionTier: z.enum(SUBSCRIPTION_TIER_IDS),

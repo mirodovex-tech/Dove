@@ -14,6 +14,7 @@ import {
   Trash2,
   Volume2,
 } from 'lucide-react';
+import { ProfileAvatarPicker } from '../components/ProfileAvatar';
 import { Badge, Button, ErrorAlert, PageHeader, TierBadge, cx } from '../components/ui';
 import { useAuth, useUser } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
@@ -34,6 +35,8 @@ export default function SettingsPage() {
   const entitlements = getTierEntitlements(user.subscriptionTier);
 
   const [name, setName] = useState(user.name);
+  const [avatarId, setAvatarId] = useState<string | null>(user.avatarId ?? null);
+  const [savingAvatar, setSavingAvatar] = useState(false);
   const [timezone, setTimezone] = useState(user.timezone);
   const [weekStartsOn, setWeekStartsOn] = useState(user.weekStartsOn);
   const [savingProfile, setSavingProfile] = useState(false);
@@ -77,6 +80,7 @@ export default function SettingsPage() {
     try {
       const result = await api.updateProfile({
         name: name.trim(),
+        avatarId,
         timezone: timezone.trim(),
         weekStartsOn,
       });
@@ -87,6 +91,23 @@ export default function SettingsPage() {
       setProfileError(caught as ApiError);
     } finally {
       setSavingProfile(false);
+    }
+  };
+
+  const selectAvatar = async (nextAvatarId: string | null) => {
+    const previous = avatarId;
+    setAvatarId(nextAvatarId);
+    setSavingAvatar(true);
+    setProfileError(null);
+    try {
+      const result = await api.updateProfile({ avatarId: nextAvatarId });
+      updateUser(result.user);
+      toast.show('Profile picture updated', 'success');
+    } catch (caught) {
+      setAvatarId(previous);
+      setProfileError(caught as ApiError);
+    } finally {
+      setSavingAvatar(false);
     }
   };
 
@@ -241,6 +262,14 @@ export default function SettingsPage() {
 
       <section id="profile" className="card p-4 sm:p-5 scroll-mt-6">
         <h2 className="mb-4 text-sm font-semibold text-white">Profile</h2>
+        <div className="mb-5">
+          <ProfileAvatarPicker
+            name={name || user.name}
+            value={avatarId}
+            saving={savingAvatar}
+            onSelect={selectAvatar}
+          />
+        </div>
         <form onSubmit={saveProfile} className="space-y-4">
           <div>
             <label className="label" htmlFor="profile-name">

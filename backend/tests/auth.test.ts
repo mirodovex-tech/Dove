@@ -287,4 +287,44 @@ describe('auth', () => {
       expect(viaCookie.body.user.email).toBe('proxy@example.com');
     });
   });
+
+  describe('profile avatar selection', () => {
+    it('persists preset and data-URL avatars via PATCH /api/v1/auth/me and rejects invalid values', async () => {
+      const session = await registerTestUser(app);
+      const initialMe = await request(app, '/api/v1/auth/me', { token: session.token });
+      expect(initialMe.status).toBe(200);
+      expect(initialMe.body.user.avatarId).toBeNull();
+
+      const presetRes = await request(app, '/api/v1/auth/me', {
+        method: 'PATCH',
+        token: session.token,
+        body: { avatarId: 'preset:solar-fox' },
+      });
+      expect(presetRes.status).toBe(200);
+      expect(presetRes.body.user.avatarId).toBe('preset:solar-fox');
+
+      const dataRes = await request(app, '/api/v1/auth/me', {
+        method: 'PATCH',
+        token: session.token,
+        body: { avatarId: 'data:image/png;base64,iVBORw0KGgo=' },
+      });
+      expect(dataRes.status).toBe(200);
+      expect(dataRes.body.user.avatarId).toBe('data:image/png;base64,iVBORw0KGgo=');
+
+      const badRes = await request(app, '/api/v1/auth/me', {
+        method: 'PATCH',
+        token: session.token,
+        body: { avatarId: 'https://evil.example/avatar.svg' },
+      });
+      expect(badRes.status).toBe(400);
+
+      const resetRes = await request(app, '/api/v1/auth/me', {
+        method: 'PATCH',
+        token: session.token,
+        body: { avatarId: null },
+      });
+      expect(resetRes.status).toBe(200);
+      expect(resetRes.body.user.avatarId).toBeNull();
+    });
+  });
 });

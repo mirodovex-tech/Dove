@@ -297,6 +297,7 @@ export const api = {
   me: (signal?: AbortSignal) => request<{ user: User }>('/api/v1/auth/me', { signal }),
   updateProfile: (body: {
     name?: string;
+    avatarId?: string | null;
     timezone?: string;
     weekStartsOn?: number;
     wakeTime?: string;

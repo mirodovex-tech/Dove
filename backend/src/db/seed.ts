@@ -210,6 +210,7 @@ async function seed(): Promise<void> {
         email: DEMO_ACCOUNT.email,
         passwordHash,
         name: DEMO_ACCOUNT.name,
+        avatarId: 'preset:aurora-dove',
         timezone: TIMEZONE,
         weekStartsOn: 1,
         subscriptionTier: 'business',

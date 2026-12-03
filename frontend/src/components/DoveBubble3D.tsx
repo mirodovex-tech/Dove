@@ -1,6 +1,22 @@
-import { useState, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Mic, Sparkles, Volume2, VolumeX, X } from 'lucide-react';
+import {
+  ArrowRight,
+  GripHorizontal,
+  Mic,
+  RotateCcw,
+  Sparkles,
+  Volume2,
+  VolumeX,
+  X,
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useVoice } from '../context/VoiceContext';
 import { getTierEntitlements } from '../lib/subscriptions';
@@ -25,7 +41,7 @@ const MARK_SIZE_CLASSES: Record<OrbSize, string> = {
 const MOOD_GLOW: Record<OrbMood, string> = {
   encouraging: 'bg-white/15',
   focused: 'bg-zinc-200/18',
-  celebratory: 'bg-white/20',
+  celebratory: 'bg-white/22',
 };
 
 /**
@@ -35,6 +51,7 @@ export function DoveOrb3D({
   size = 'md',
   mood = 'encouraging',
   speaking = false,
+  dragging = false,
   onClick,
   label,
   className,
@@ -42,10 +59,12 @@ export function DoveOrb3D({
   size?: OrbSize;
   mood?: OrbMood;
   speaking?: boolean;
+  dragging?: boolean;
   onClick?: () => void;
   label?: string;
   className?: string;
 }) {
+  const [tilt, setTilt] = useState({ rx: 0, ry: 0 });
   const moodClass =
     mood === 'celebratory'
       ? 'dove-orb-celebratory'
@@ -53,16 +72,36 @@ export function DoveOrb3D({
         ? 'dove-orb-focused'
         : 'dove-orb-encouraging';
 
+  const handleTilt = (event: ReactPointerEvent<HTMLSpanElement>) => {
+    if (dragging) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    const nx = (event.clientX - rect.left) / rect.width - 0.5;
+    const ny = (event.clientY - rect.top) / rect.height - 0.5;
+    setTilt({
+      rx: Math.round(-ny * 18 * 10) / 10,
+      ry: Math.round(nx * 18 * 10) / 10,
+    });
+  };
+
+  const resetTilt = () => {
+    if (tilt.rx !== 0 || tilt.ry !== 0) setTilt({ rx: 0, ry: 0 });
+  };
+
   const orb = (
-    <span className={cx('dove-orb-stage relative inline-flex items-center justify-center', className)}>
+    <span
+      onPointerMove={handleTilt}
+      onPointerLeave={resetTilt}
+      className={cx('dove-orb-stage relative inline-flex items-center justify-center', className)}
+    >
       <span
         className={cx(
-          'dove-orb-aura pointer-events-none absolute -inset-3 rounded-full blur-2xl',
+          'dove-orb-aura pointer-events-none absolute -inset-3 rounded-full blur-2xl transition-all duration-300',
           MOOD_GLOW[mood],
-          speaking && 'opacity-100 scale-110',
+          (speaking || dragging) && 'opacity-100 scale-125',
         )}
         aria-hidden
       />
+      <span className="dove-orb-orbit-secondary" aria-hidden />
       {speaking && (
         <>
           <span className="dove-orb-speak-ring" aria-hidden />
@@ -70,9 +109,17 @@ export function DoveOrb3D({
         </>
       )}
       <span
+        style={{
+          transform: dragging
+            ? 'scale(1.1) translateY(-2px)'
+            : tilt.rx !== 0 || tilt.ry !== 0
+              ? `rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg) scale(1.05)`
+              : undefined,
+        }}
         className={cx(
-          'dove-orb-3d dove-orb-float relative flex items-center justify-center overflow-hidden border',
-          speaking ? 'border-white/55' : 'border-white/25',
+          'dove-orb-3d relative flex items-center justify-center overflow-hidden border transition-transform duration-200',
+          !dragging && tilt.rx === 0 && tilt.ry === 0 && 'dove-orb-float',
+          speaking || dragging ? 'border-white/60' : 'border-white/25',
           SIZE_CLASSES[size],
           moodClass,
         )}
@@ -82,11 +129,23 @@ export function DoveOrb3D({
         <span className="dove-orb-rim" aria-hidden />
         <DoveMark
           className={cx(
-            'relative z-10 drop-shadow-[0_3px_12px_rgba(255,255,255,0.35)]',
+            'relative z-10 transition-transform duration-300 drop-shadow-[0_3px_12px_rgba(255,255,255,0.35)]',
+            speaking && 'scale-105',
             MARK_SIZE_CLASSES[size],
           )}
           fill="#ffffff"
         />
+        {speaking && (
+          <span
+            className="pointer-events-none absolute right-2 bottom-1.5 left-2 z-20 flex items-end justify-center gap-0.5"
+            aria-hidden
+          >
+            <span className="dove-eq-bar" style={{ animationDelay: '0ms' }} />
+            <span className="dove-eq-bar" style={{ animationDelay: '140ms' }} />
+            <span className="dove-eq-bar" style={{ animationDelay: '280ms' }} />
+            <span className="dove-eq-bar" style={{ animationDelay: '90ms' }} />
+          </span>
+        )}
       </span>
     </span>
   );
@@ -133,7 +192,7 @@ export function DoveHeroBubble({
   };
 
   return (
-    <section className="relative overflow-hidden rounded-3xl border border-white/[0.09] bg-gradient-to-br from-[#101014] via-[#09090c] to-[#050507] p-5 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.95)] sm:p-6">
+    <section className="dove-pop-in relative overflow-hidden rounded-3xl border border-white/[0.09] bg-gradient-to-br from-[#101014] via-[#09090c] to-[#050507] p-5 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.95)] sm:p-6">
       <div
         className="pointer-events-none absolute -top-24 -left-16 h-64 w-64 rounded-full bg-white/[0.045] blur-3xl"
         aria-hidden
@@ -205,22 +264,170 @@ export function DoveHeroBubble({
   );
 }
 
+const STORAGE_BUBBLE_POS = 'dove_floating_pos_v1';
+const BUBBLE_SIZE = 48;
+const EDGE_MARGIN = 16;
+
+type BubblePoint = { x: number; y: number };
+
+function defaultBubblePosition(): BubblePoint {
+  if (typeof window === 'undefined') return { x: 24, y: 24 };
+  const isDesktop = window.innerWidth >= 768;
+  const rightSafe = isDesktop ? 256 + 24 : 16;
+  const bottomSafe = isDesktop ? 24 : 80;
+  return {
+    x: Math.max(EDGE_MARGIN, window.innerWidth - rightSafe - BUBBLE_SIZE),
+    y: Math.max(EDGE_MARGIN, window.innerHeight - bottomSafe - BUBBLE_SIZE),
+  };
+}
+
+function clampBubblePosition(point: BubblePoint): BubblePoint {
+  if (typeof window === 'undefined') return point;
+  const isDesktop = window.innerWidth >= 768;
+  const maxX = Math.max(
+    EDGE_MARGIN,
+    window.innerWidth - (isDesktop ? 256 + EDGE_MARGIN : EDGE_MARGIN) - BUBBLE_SIZE,
+  );
+  const maxY = Math.max(
+    EDGE_MARGIN,
+    window.innerHeight - (isDesktop ? EDGE_MARGIN : 72) - BUBBLE_SIZE,
+  );
+  const minY = isDesktop ? EDGE_MARGIN : 64;
+  return {
+    x: Math.min(Math.max(EDGE_MARGIN, point.x), maxX),
+    y: Math.min(Math.max(minY, point.y), maxY),
+  };
+}
+
+function readStoredBubblePosition(): { pos: BubblePoint; customized: boolean } {
+  try {
+    const raw = localStorage.getItem(STORAGE_BUBBLE_POS);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<BubblePoint>;
+      if (typeof parsed.x === 'number' && typeof parsed.y === 'number') {
+        return { pos: clampBubblePosition({ x: parsed.x, y: parsed.y }), customized: true };
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return { pos: defaultBubblePosition(), customized: false };
+}
+
 /**
- * Floating 3D Dove Orb launcher pinned to the bottom-right corner across main pages.
+ * Movable Floating 3D Dove Orb launcher — drag anywhere on screen, tap to open quick menu.
  */
 export function FloatingDoveWidget() {
   const [open, setOpen] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const [{ pos, customized }, setBubbleState] = useState(() => readStoredBubblePosition());
   const { user } = useAuth();
   const voice = useVoice();
   const entitlements = getTierEntitlements(user?.subscriptionTier);
 
+  const dragRef = useRef<{
+    active: boolean;
+    pointerId: number;
+    startX: number;
+    startY: number;
+    originX: number;
+    originY: number;
+    moved: boolean;
+  } | null>(null);
+
+  useEffect(() => {
+    const onResize = () => {
+      setBubbleState((prev) => ({
+        pos: prev.customized ? clampBubblePosition(prev.pos) : defaultBubblePosition(),
+        customized: prev.customized,
+      }));
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  const persistPosition = useCallback((next: BubblePoint, nextCustomized: boolean) => {
+    try {
+      if (nextCustomized) {
+        localStorage.setItem(STORAGE_BUBBLE_POS, JSON.stringify(next));
+      } else {
+        localStorage.removeItem(STORAGE_BUBBLE_POS);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  const resetPosition = useCallback(() => {
+    const def = defaultBubblePosition();
+    setBubbleState({ pos: def, customized: false });
+    persistPosition(def, false);
+  }, [persistPosition]);
+
+  const handlePointerDown = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    if (event.button !== 0 && event.pointerType === 'mouse') return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    dragRef.current = {
+      active: true,
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      originX: pos.x,
+      originY: pos.y,
+      moved: false,
+    };
+  };
+
+  const handlePointerMove = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    const state = dragRef.current;
+    if (!state || !state.active || state.pointerId !== event.pointerId) return;
+    const dx = event.clientX - state.startX;
+    const dy = event.clientY - state.startY;
+    if (!state.moved && Math.hypot(dx, dy) >= 6) {
+      state.moved = true;
+      setDragging(true);
+      setOpen(false);
+    }
+    if (state.moved) {
+      const next = clampBubblePosition({ x: state.originX + dx, y: state.originY + dy });
+      setBubbleState({ pos: next, customized: true });
+    }
+  };
+
+  const finishDrag = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    const state = dragRef.current;
+    if (!state || state.pointerId !== event.pointerId) return;
+    dragRef.current = null;
+    if (state.moved) {
+      setDragging(false);
+      persistPosition(pos, true);
+    } else {
+      setOpen((current) => !current);
+    }
+  };
+
+  const vw = typeof window !== 'undefined' ? window.innerWidth : 1024;
+  const vh = typeof window !== 'undefined' ? window.innerHeight : 768;
+  const openBelow = pos.y < vh * 0.45;
+  const alignLeft = pos.x < vw * 0.45;
+
   return (
-    <div className="fixed right-4 bottom-20 z-30 flex flex-col items-end gap-3 md:right-[17.5rem] md:bottom-6">
+    <div
+      style={{
+        transform: `translate3d(${pos.x}px, ${pos.y}px, 0)`,
+        transition: dragging ? 'none' : 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1)',
+      }}
+      className="fixed top-0 left-0 z-30"
+    >
       {open && (
         <div
           role="dialog"
           aria-label="Dove quick menu"
-          className="w-80 rounded-2xl border border-white/[0.12] bg-[#0c0c10]/95 p-4 text-zinc-100 shadow-[0_24px_60px_-12px_rgba(0,0,0,0.95)] backdrop-blur-xl"
+          className={cx(
+            'dove-pop-in absolute w-80 max-w-[calc(100vw-2rem)] rounded-2xl border border-white/[0.12] bg-[#0c0c10]/95 p-4 text-zinc-100 shadow-[0_24px_60px_-12px_rgba(0,0,0,0.95)] backdrop-blur-xl',
+            openBelow ? 'top-14' : 'bottom-14',
+            alignLeft ? 'left-0' : 'right-0',
+          )}
         >
           <div className="flex items-start justify-between gap-2 border-b border-white/[0.08] pb-3">
             <div>
@@ -228,8 +435,9 @@ export function FloatingDoveWidget() {
                 <p className="text-sm font-semibold text-white">Dove Assistant</p>
                 {user && <TierBadge tier={user.subscriptionTier} />}
               </div>
-              <p className="mt-0.5 text-xs text-zinc-400">
-                Daily coaching, skill planning &amp; business ideas
+              <p className="mt-0.5 flex items-center gap-1.5 text-xs text-zinc-400">
+                <GripHorizontal className="h-3 w-3 text-zinc-500" aria-hidden />
+                Drag bubble anywhere · Double-click to reset
               </p>
             </div>
             <button
@@ -323,17 +531,42 @@ export function FloatingDoveWidget() {
                 </div>
               </div>
             )}
+            {customized && (
+              <button
+                type="button"
+                onClick={resetPosition}
+                className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.02] px-3 py-1.5 text-[11px] font-medium text-zinc-400 transition hover:border-white/15 hover:text-zinc-200"
+              >
+                <RotateCcw className="h-3 w-3" aria-hidden />
+                Reset bubble position
+              </button>
+            )}
           </div>
         </div>
       )}
 
-      <DoveOrb3D
-        size="sm"
-        mood={open ? 'focused' : 'encouraging'}
-        speaking={voice.isSpeaking}
-        onClick={() => setOpen((current) => !current)}
-        label={open ? 'Close Dove quick menu' : 'Open Dove quick menu'}
-      />
+      <button
+        type="button"
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={finishDrag}
+        onPointerCancel={finishDrag}
+        onDoubleClick={resetPosition}
+        style={{ touchAction: 'none' }}
+        aria-label={open ? 'Close Dove quick menu' : 'Open or drag Dove quick menu'}
+        title="Click to open · Drag to move · Double-click to reset"
+        className={cx(
+          'group relative inline-flex select-none items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#050507]',
+          dragging ? 'cursor-grabbing' : 'cursor-grab',
+        )}
+      >
+        <DoveOrb3D
+          size="sm"
+          mood={open ? 'focused' : 'encouraging'}
+          speaking={voice.isSpeaking}
+          dragging={dragging}
+        />
+      </button>
     </div>
   );
 }

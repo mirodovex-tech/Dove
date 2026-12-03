@@ -136,6 +136,7 @@ export function toPublicUser(user: UserRow) {
     id: user.id,
     email: user.email,
     name: user.name,
+    avatarId: user.avatarId ?? null,
     timezone: user.timezone,
     weekStartsOn: user.weekStartsOn,
     subscriptionTier: normalizeTier(user.subscriptionTier),
@@ -173,6 +174,7 @@ export function createAuthRoutes(db: AppDatabase) {
       email: body.email,
       passwordHash: await hashPassword(body.password),
       name: body.name,
+      avatarId: null,
       timezone: body.timezone ?? 'UTC',
       weekStartsOn: 1,
       subscriptionTier: 'free',
@@ -288,6 +290,7 @@ export function createAuthRoutes(db: AppDatabase) {
       .update(users)
       .set({
         ...(body.name !== undefined ? { name: body.name } : {}),
+        ...(body.avatarId !== undefined ? { avatarId: body.avatarId } : {}),
         ...(body.timezone !== undefined ? { timezone: body.timezone } : {}),
         ...(body.weekStartsOn !== undefined ? { weekStartsOn: body.weekStartsOn } : {}),
         ...(body.wakeTime !== undefined ? { wakeTime: body.wakeTime } : {}),

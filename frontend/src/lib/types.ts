@@ -77,6 +77,7 @@ export type User = {
   id: string;
   email: string;
   name: string;
+  avatarId: string | null;
   timezone: string;
   weekStartsOn: number;
   subscriptionTier: SubscriptionTierId;
