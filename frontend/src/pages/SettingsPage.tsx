@@ -5,11 +5,11 @@ import {
   Copy,
   Download,
   ExternalLink,
+  Heart,
   LogOut,
   Plane,
   Plus,
   RefreshCw,
-  SlidersHorizontal,
   Square,
   Trash2,
   Volume2,
@@ -21,7 +21,7 @@ import { useToast } from '../context/ToastContext';
 import { useVoice } from '../context/VoiceContext';
 import { ApiError, api, errorMessage } from '../lib/api';
 import { WEEKDAYS, browserTimezone, orderedWeekdays, todayIn } from '../lib/dates';
-import { useAiStatus, useAsync } from '../lib/hooks';
+import { useAsync } from '../lib/hooks';
 import { getTierEntitlements } from '../lib/subscriptions';
 import type { WorkWindow } from '../lib/types';
 
@@ -31,7 +31,6 @@ export default function SettingsPage() {
   const { version, invalidate } = useData();
   const toast = useToast();
   const voice = useVoice();
-  const ai = useAiStatus();
   const entitlements = getTierEntitlements(user.subscriptionTier);
 
   const [name, setName] = useState(user.name);
@@ -226,8 +225,9 @@ export default function SettingsPage() {
         {[
           { href: '#profile', label: 'Profile' },
           { href: '#schedule', label: 'Schedule & Calendar' },
-          { href: '#voice', label: 'Voice & AI' },
+          { href: '#voice', label: 'Voice' },
           { href: '#account', label: 'Security & Plan' },
+          { href: '#about', label: 'About' },
         ].map((item) => (
           <a
             key={item.href}
@@ -765,8 +765,8 @@ export default function SettingsPage() {
                       ? 'Voicebox offline · Browser fallback'
                       : 'Voicebox (Open Source)'
                     : voice.cloudStatus.configured
-                      ? `Neural: ${voice.cloudStatus.providerLabel}`
-                      : 'Browser voice · Voicebox / API ready'}
+                      ? 'Neural Voice Active'
+                      : 'Browser voice ready'}
                 </Badge>
                 <Badge tone="neutral">{entitlements.limits.voiceDailyLimit} neural clips/day</Badge>
               </div>
@@ -916,7 +916,7 @@ export default function SettingsPage() {
               ) : voice.cloudStatus.configured ? (
                 <div>
                   <label className="label" htmlFor="dove-cloud-voice-select">
-                    Neural Voice ({voice.cloudStatus.providerLabel})
+                    Neural Voice
                   </label>
                   <select
                     id="dove-cloud-voice-select"
@@ -1093,21 +1093,30 @@ export default function SettingsPage() {
         )}
       </section>
 
-      <section className="card flex items-center gap-3 p-4 sm:p-5">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.05] text-zinc-200">
-          <SlidersHorizontal className="h-5 w-5" aria-hidden />
-        </span>
-        <div className="min-w-0 flex-1">
-          <h2 className="text-sm font-semibold text-white">Assistant Engine</h2>
-          <p className="text-sm text-zinc-400">
-            {ai.loading
-              ? 'Checking…'
-              : ai.error
-                ? `Could not verify status (${ai.error.message})`
-                : ai.data?.configured
-                  ? `Active (${ai.data.model})`
-                  : 'Not configured on the server'}
-          </p>
+      <section id="about" className="card p-5 space-y-3 scroll-mt-6">
+        <div className="flex items-start gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.05] text-rose-300">
+            <Heart className="h-5 w-5" aria-hidden />
+          </span>
+          <div className="min-w-0 flex-1 space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-sm font-semibold text-white">About Dove</h2>
+              <Badge tone="neutral">Made by Mirodove</Badge>
+            </div>
+            <p className="text-sm leading-relaxed text-zinc-300">
+              Dove was crafted by two young friends who believe in one simple, slightly cheesy truth:
+              <span className="text-white font-medium">
+                {' '}
+                discipline is just self-respect in action.
+              </span>{' '}
+              Fueled by late-night talks, big dreams, and stubborn optimism, we built Dove so the
+              tiny promises you make to yourself every morning turn into a life you are proud of.
+            </p>
+            <p className="text-xs leading-relaxed text-zinc-400">
+              No matter how impossible your goal looks today, show up one small tick at a time —
+              because great futures are built on ordinary days done right.
+            </p>
+          </div>
         </div>
       </section>
 
