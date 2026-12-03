@@ -281,6 +281,62 @@ export type EdgeSynthesizeFn = (params: {
   rate: number;
 }) => Promise<Buffer>;
 
+type WarmEdgeEntry = {
+  tts: MsEdgeTTS;
+  voice: string;
+  createdAt: number;
+};
+
+const warmEdgePool: WarmEdgeEntry[] = [];
+const WARM_MAX_AGE_MS = 25_000;
+
+function takeWarmEdgeClient(voice: string): MsEdgeTTS | null {
+  const now = Date.now();
+  while (warmEdgePool.length > 0) {
+    const entry = warmEdgePool.shift()!;
+    if (entry.voice === voice && now - entry.createdAt < WARM_MAX_AGE_MS) {
+      return entry.tts;
+    }
+    try {
+      entry.tts.close();
+    } catch {
+      // ignore
+    }
+  }
+  return null;
+}
+
+export function prewarmEdgeConnection(voice = PROVIDER_VOICES.edge[0].id): void {
+  if (process.env.NODE_ENV === 'test') return;
+  const now = Date.now();
+  const validCount = warmEdgePool.filter(
+    (e) => e.voice === voice && now - e.createdAt < WARM_MAX_AGE_MS,
+  ).length;
+  if (validCount >= 1) return;
+
+  const tts = new MsEdgeTTS({ connectionTimeoutMs: 8_000, synthesisTimeoutMs: 25_000 });
+  void tts
+    .setMetadata(voice, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3)
+    .then(() => {
+      if (warmEdgePool.length >= 2) {
+        try {
+          tts.close();
+        } catch {
+          // ignore
+        }
+        return;
+      }
+      warmEdgePool.push({ tts, voice, createdAt: Date.now() });
+    })
+    .catch(() => {
+      try {
+        tts.close();
+      } catch {
+        // ignore
+      }
+    });
+}
+
 async function synthesizeSingleEdgeChunk({
   text,
   voice,
@@ -292,9 +348,12 @@ async function synthesizeSingleEdgeChunk({
   mood: TtsMood;
   rate: number;
 }): Promise<Buffer> {
-  const tts = new MsEdgeTTS({ connectionTimeoutMs: 10_000, synthesisTimeoutMs: 25_000 });
+  const warm = takeWarmEdgeClient(voice);
+  const tts = warm ?? new MsEdgeTTS({ connectionTimeoutMs: 10_000, synthesisTimeoutMs: 25_000 });
   try {
-    await tts.setMetadata(voice, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
+    if (!warm) {
+      await tts.setMetadata(voice, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
+    }
     const prosody = edgeProsodyForMood(mood, rate);
     const { audioStream } = tts.toStream(escapeSsmlText(text), prosody);
     const chunks: Buffer[] = [];
@@ -316,6 +375,7 @@ async function synthesizeSingleEdgeChunk({
     } catch {
       // ignore close errors
     }
+    prewarmEdgeConnection(voice);
   }
 }
 

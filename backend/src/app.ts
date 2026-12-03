@@ -21,9 +21,9 @@ import { createHabitRoutes } from './routes/habits.js';
 import { createOnboardingRoutes } from './routes/onboarding.js';
 import { createOverviewRoutes } from './routes/overview.js';
 import { createSubscriptionRoutes } from './routes/subscriptions.js';
-import { createVoiceRoutes } from './routes/voice.js';
+import { createVoiceRoutes, createVoiceService } from './routes/voice.js';
 import type { AppBindings } from './types.js';
-import type { EdgeSynthesizeFn, TtsConfig, TtsFetch } from './integrations/voice/tts.js';
+import { prewarmEdgeConnection, type EdgeSynthesizeFn, type TtsConfig, type TtsFetch } from './integrations/voice/tts.js';
 
 export const API_VERSION = '0.1.0';
 
@@ -113,6 +113,16 @@ export function createApp({
           },
         })
       : ai;
+  const resolvedTtsConfig = ttsConfig ?? config.tts;
+  const voiceService = createVoiceService({
+    ttsConfig: resolvedTtsConfig,
+    cache: aiCache,
+    fetchFn: ttsFetch,
+    edgeSynthesizer,
+  });
+  if (resolvedTtsConfig.provider === 'edge') {
+    prewarmEdgeConnection(resolvedTtsConfig.voice);
+  }
   const app = new OpenAPIHono<AppBindings>({ defaultHook: validationHook });
 
   app.openAPIRegistry.registerComponent('securitySchemes', 'bearerAuth', {
@@ -198,16 +208,28 @@ export function createApp({
       videoLookup,
       cache: aiCache,
       costTracker,
+      onChatReply: (reply) => {
+        const firstCard = reply.cards.find((c) => c.type === 'dove_message') ?? reply.cards[0];
+        if (!firstCard) return;
+        const script =
+          firstCard.type === 'dove_message' &&
+          firstCard.title &&
+          !/^dove\b/i.test(firstCard.title.trim())
+            ? `${firstCard.title}. ${firstCard.body}`
+            : firstCard.body;
+        voiceService.prewarmFirstSentence(script, reply.bubble_mood);
+      },
     }),
   );
   app.route(
     '/api/v1/voice',
     createVoiceRoutes({
       db,
-      ttsConfig: ttsConfig ?? config.tts,
+      ttsConfig: resolvedTtsConfig,
       cache: aiCache,
       fetchFn: ttsFetch,
       edgeSynthesizer,
+      voiceService,
     }),
   );
   app.route('/', createDocsRoutes());

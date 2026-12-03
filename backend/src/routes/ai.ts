@@ -3,7 +3,7 @@ import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
 import { config } from '../config.js';
 import type { AppDatabase } from '../db/client.js';
 import { habits, type HabitRow } from '../db/schema.js';
-import { runAssistant } from '../integrations/ai/assistant.js';
+import { runAssistant, type AssistantReply } from '../integrations/ai/assistant.js';
 import type { AiCache, CostTracker } from '../integrations/ai/cost-control.js';
 import { DOVE_CHECKLIST_PROMPT } from '../integrations/ai/dove.js';
 import { HABIT_PARSER_PROMPT, HABIT_SUGGESTER_PROMPT } from '../integrations/ai/prompts.js';
@@ -151,6 +151,7 @@ export function createAiRoutes({
   videoLookup,
   cache,
   costTracker,
+  onChatReply,
 }: {
   db: AppDatabase;
   ai: AiClient | null;
@@ -159,6 +160,7 @@ export function createAiRoutes({
   videoLookup?: VideoLookup;
   cache?: AiCache;
   costTracker?: CostTracker;
+  onChatReply?: (reply: AssistantReply) => void;
 }) {
   const perMinute = limits.perMinute ?? config.ai.rateLimitPerMinute;
   const perDay = limits.perDay ?? config.ai.dailyLimit;
@@ -434,6 +436,7 @@ export function createAiRoutes({
       cache,
       costTracker,
     });
+    onChatReply?.(result);
     return c.json(result, 200);
   });
 

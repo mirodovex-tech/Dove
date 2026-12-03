@@ -753,8 +753,64 @@ export default function SettingsPage() {
           </p>
         ) : (
           <div className="space-y-4">
+            {(voice.cloudStatus.configured || voice.localVoiceboxEnabled) && voice.browserSupported && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-white/[0.025] px-3 py-2.5">
+                <div>
+                  <p className="text-xs font-semibold text-white">Playback speed mode</p>
+                  <p className="text-[11px] text-zinc-400">
+                    Neural sounds studio-warm; Instant speaks immediately with zero wait.
+                  </p>
+                </div>
+                <div className="inline-flex rounded-xl border border-white/10 bg-[#050507] p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => voice.setVoiceMode('neural')}
+                    className={cx(
+                      'rounded-lg px-2.5 py-1 text-xs font-medium transition',
+                      voice.voiceMode === 'neural'
+                        ? 'bg-white text-zinc-950'
+                        : 'text-zinc-400 hover:text-zinc-200',
+                    )}
+                  >
+                    Neural (Expressive)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => voice.setVoiceMode('instant')}
+                    className={cx(
+                      'rounded-lg px-2.5 py-1 text-xs font-medium transition',
+                      voice.voiceMode === 'instant'
+                        ? 'bg-white text-zinc-950'
+                        : 'text-zinc-400 hover:text-zinc-200',
+                    )}
+                  >
+                    Instant (0ms)
+                  </button>
+                </div>
+              </div>
+            )}
+
             <div className="grid gap-4 sm:grid-cols-2">
-              {voice.localVoiceboxEnabled ? (
+              {voice.voiceMode === 'instant' && voice.browserSupported ? (
+                <div>
+                  <label className="label" htmlFor="dove-voice-select">
+                    Browser Voice (Instant)
+                  </label>
+                  <select
+                    id="dove-voice-select"
+                    className="input"
+                    value={voice.selectedVoiceUri}
+                    onChange={(e) => voice.setSelectedVoiceUri(e.target.value)}
+                  >
+                    <option value="">Automatic (best English voice)</option>
+                    {voice.voices.map((v) => (
+                      <option key={v.voiceURI} value={v.voiceURI}>
+                        {v.name} ({v.lang})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : voice.localVoiceboxEnabled ? (
                 <div>
                   <label className="label" htmlFor="dove-voicebox-voice-select">
                     Voicebox Voice / Profile

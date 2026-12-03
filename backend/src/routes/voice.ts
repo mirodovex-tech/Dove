@@ -9,10 +9,12 @@ import {
   defaultVoiceForProvider,
   fetchVoiceboxVoices,
   isTtsConfigured,
+  splitTextForTts,
   synthesizeSpeech,
   type EdgeSynthesizeFn,
   type TtsConfig,
   type TtsFetch,
+  type TtsMood,
 } from '../integrations/voice/tts.js';
 import { createRequireAuth } from '../middleware/auth.js';
 import { errorResponse, jsonContent } from '../openapi.js';
@@ -87,12 +89,123 @@ type CachedAudio = {
   voice: string;
 };
 
+export type VoiceService = {
+  prewarmFirstSentence: (text: string, mood?: TtsMood) => void;
+};
+
+export function createVoiceService({
+  ttsConfig,
+  cache,
+  fetchFn,
+  edgeSynthesizer,
+}: {
+  ttsConfig: TtsConfig;
+  cache?: AiCache;
+  fetchFn?: TtsFetch;
+  edgeSynthesizer?: EdgeSynthesizeFn;
+}) {
+  const inFlight = new Map<
+    string,
+    Promise<{
+      audio: Buffer;
+      contentType: 'audio/mpeg' | 'audio/wav';
+      provider: string;
+      voice: string;
+    }>
+  >();
+
+  async function synthesizeWithCache(body: {
+    text: string;
+    mood: TtsMood;
+    voice?: string;
+    rate: number;
+  }): Promise<{
+    audio: Buffer;
+    contentType: 'audio/mpeg' | 'audio/wav';
+    provider: string;
+    voice: string;
+    cached: boolean;
+  }> {
+    const provider = ttsConfig.provider;
+    const voice = provider ? defaultVoiceForProvider(provider, body.voice ?? ttsConfig.voice) : '';
+    const cacheKey = `${provider ?? 'none'}|${voice}|${body.mood}|${body.rate.toFixed(2)}|${body.text}`;
+
+    if (cache && provider && isTtsConfigured(ttsConfig)) {
+      const hit = cache.get<CachedAudio>('tts', cacheKey);
+      if (hit) {
+        return {
+          audio: Buffer.from(hit.base64, 'base64'),
+          contentType: hit.contentType,
+          provider: hit.provider,
+          voice: hit.voice,
+          cached: true,
+        };
+      }
+    }
+
+    const existing = inFlight.get(cacheKey);
+    if (existing) {
+      const res = await existing;
+      return { ...res, cached: true };
+    }
+
+    const promise = (async () => {
+      const result = await synthesizeSpeech(ttsConfig, body, fetchFn, edgeSynthesizer);
+      if (cache && result.audio.length > 0 && result.audio.length <= MAX_CACHED_AUDIO_BYTES) {
+        const ttlMs = config.ai.cacheTtlHours * 3_600_000;
+        cache.set<CachedAudio>(
+          'tts',
+          cacheKey,
+          {
+            base64: result.audio.toString('base64'),
+            contentType: result.contentType,
+            provider: result.provider,
+            voice: result.voice,
+          },
+          ttlMs,
+        );
+      }
+      return {
+        audio: result.audio,
+        contentType: result.contentType,
+        provider: result.provider,
+        voice: result.voice,
+      };
+    })();
+
+    inFlight.set(cacheKey, promise);
+    try {
+      const res = await promise;
+      return { ...res, cached: false };
+    } finally {
+      inFlight.delete(cacheKey);
+    }
+  }
+
+  function prewarmFirstSentence(text: string, mood: TtsMood = 'encouraging'): void {
+    if (process.env.NODE_ENV === 'test') return;
+    if (!isTtsConfigured(ttsConfig)) return;
+    const chunks = splitTextForTts(text, 135);
+    if (chunks.length === 0) return;
+    void synthesizeWithCache({
+      text: chunks[0],
+      mood,
+      rate: 1,
+    }).catch(() => {
+      // ignore background prewarm failures
+    });
+  }
+
+  return { synthesizeWithCache, prewarmFirstSentence };
+}
+
 export function createVoiceRoutes({
   db,
   ttsConfig,
   cache,
   fetchFn,
   edgeSynthesizer,
+  voiceService,
   limits,
 }: {
   db: AppDatabase;
@@ -100,6 +213,7 @@ export function createVoiceRoutes({
   cache?: AiCache;
   fetchFn?: TtsFetch;
   edgeSynthesizer?: EdgeSynthesizeFn;
+  voiceService?: ReturnType<typeof createVoiceService>;
   limits?: { perMinute?: number; perDay?: number };
 }) {
   const router = new OpenAPIHono<AppBindings>();
@@ -108,6 +222,9 @@ export function createVoiceRoutes({
     perMinute: limits?.perMinute ?? 30,
     perDay: limits?.perDay ?? 300,
   });
+  const service =
+    voiceService ??
+    createVoiceService({ ttsConfig, cache, fetchFn, edgeSynthesizer });
 
   router.use('*', requireAuth);
 
@@ -148,43 +265,12 @@ export function createVoiceRoutes({
     rateLimit.consume(user.id);
 
     const body = c.req.valid('json');
-    const provider = ttsConfig.provider;
-    const voice = provider ? defaultVoiceForProvider(provider, body.voice ?? ttsConfig.voice) : '';
-    const cacheKey = `${provider ?? 'none'}|${voice}|${body.mood}|${body.rate.toFixed(2)}|${body.text}`;
-
-    if (cache && provider && isTtsConfigured(ttsConfig)) {
-      const hit = cache.get<CachedAudio>('tts', cacheKey);
-      if (hit) {
-        const buf = Buffer.from(hit.base64, 'base64');
-        return c.body(new Uint8Array(buf), 200, {
-          'Content-Type': hit.contentType,
-          'X-Voice-Provider': hit.provider,
-          'X-Voice-Cached': 'true',
-        });
-      }
-    }
-
-    const result = await synthesizeSpeech(ttsConfig, body, fetchFn, edgeSynthesizer);
-
-    if (cache && result.audio.length > 0 && result.audio.length <= MAX_CACHED_AUDIO_BYTES) {
-      const ttlMs = config.ai.cacheTtlHours * 3_600_000;
-      cache.set<CachedAudio>(
-        'tts',
-        cacheKey,
-        {
-          base64: result.audio.toString('base64'),
-          contentType: result.contentType,
-          provider: result.provider,
-          voice: result.voice,
-        },
-        ttlMs,
-      );
-    }
+    const result = await service.synthesizeWithCache(body);
 
     return c.body(new Uint8Array(result.audio), 200, {
       'Content-Type': result.contentType,
       'X-Voice-Provider': result.provider,
-      'X-Voice-Cached': 'false',
+      'X-Voice-Cached': result.cached ? 'true' : 'false',
     });
   });
 

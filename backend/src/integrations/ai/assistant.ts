@@ -182,14 +182,17 @@ export async function runAssistant(options: {
     }
   }
 
-  const hasHabits =
+  const activeHabits =
     intent === 'check_in'
-      ? checkInInput !== null
+      ? []
       : db
-          .select({ id: habits.id })
+          .select({ id: habits.id, name: habits.name })
           .from(habits)
           .where(and(eq(habits.userId, user.id), isNull(habits.archivedAt)))
-          .get() !== undefined;
+          .limit(10)
+          .all();
+
+  const hasHabits = intent === 'check_in' ? checkInInput !== null : activeHabits.length > 0;
 
   const tools = createAssistantTools(db, user);
   const actions: AssistantAction[] = [];
@@ -210,6 +213,7 @@ export async function runAssistant(options: {
         weekStartsOn: user.weekStartsOn,
         firstName,
         hasHabits,
+        habitNames: activeHabits.map((h) => h.name),
       }),
     },
     ...(intent === 'check_in'

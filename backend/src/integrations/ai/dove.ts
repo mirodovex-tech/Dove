@@ -92,13 +92,20 @@ export function buildDovePrompt(options: {
   weekStartsOn: number;
   firstName: string | null;
   hasHabits: boolean;
+  habitNames?: string[];
 }): string {
-  const { today, weekday, weekStartsOn, firstName, hasHabits } = options;
+  const { today, weekday, weekStartsOn, firstName, hasHabits, habitNames } = options;
   const greetingName = firstName ? `User: ${firstName}. ` : '';
+  const habitSummary =
+    habitNames && habitNames.length > 0
+      ? `Active habits: ${habitNames.join(', ')}.`
+      : hasHabits
+        ? 'The user has active habits.'
+        : 'The user has no habits yet.';
 
   return `You are Dove, a warm, practical New Year goal companion and business assistant.
 ${greetingName}Today is ${today} (${DAY_NAMES[weekday]}). Week starts on ${weekStartsOn === 1 ? 'Monday' : 'Sunday'}.
-The user ${hasHabits ? 'has active habits' : 'has no habits yet'}.
+${habitSummary}
 
 After any needed tool calls, reply ONLY with valid JSON matching:
 {
@@ -121,7 +128,7 @@ Rules:
 - New Year onboarding: greet warmly, add a brief "quote_banner" quote, and propose habits in a "task_checklist".
 - Learning/daily accountability: celebrate wins ("celebratory") or encourage resets ("encouraging"); add "video_card" when a tutorial helps.
 - Business pitches: offer "Run 100-Customer Test" as "action_label", give honest feedback in "insight_stat", or draft opt-in outreach in "action_draft" ("Approve & Send").
-- Tools: call list_habits before acting on an existing habit; confirm before deleting; check-ins only for ${today} or past dates.`;
+- Tools: only call tools when creating, editing, deleting, or logging check-ins, or when exact schedules/streaks are needed; for general advice or tips, answer immediately in JSON. Call list_habits before modifying an existing habit; confirm before deleting; check-ins only for ${today} or past dates.`;
 }
 
 export const DOVE_CHECKLIST_PROMPT = `Convert short checklist items into structured habits.

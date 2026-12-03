@@ -24,6 +24,7 @@ const STORAGE_AUTO_SPEAK = 'dove_voice_auto_speak';
 const STORAGE_VOICE_URI = 'dove_voice_uri';
 const STORAGE_CLOUD_VOICE = 'dove_voice_cloud_id';
 const STORAGE_RATE = 'dove_voice_rate';
+const STORAGE_ENGINE_MODE = 'dove_voice_engine_mode';
 const STORAGE_LOCAL_VB_ENABLED = 'dove_voicebox_enabled';
 const STORAGE_LOCAL_VB_URL = 'dove_voicebox_url';
 const STORAGE_LOCAL_VB_VOICE = 'dove_voicebox_voice';
@@ -72,6 +73,8 @@ type VoiceContextValue = {
   probeLocalVoicebox: () => Promise<boolean>;
   rate: number;
   setRate: (rate: number) => void;
+  voiceMode: 'neural' | 'instant';
+  setVoiceMode: (mode: 'neural' | 'instant') => void;
   speakText: (id: string, text: string, mood?: BubbleMood) => void;
   speakReply: (id: string, reply: Pick<DoveReply, 'cards'> & { bubble_mood?: BubbleMood }) => void;
   stop: () => void;
@@ -145,6 +148,9 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
     useState<VoiceOption[]>(DEFAULT_VOICEBOX_VOICES);
   const [localVoiceboxReachable, setLocalVoiceboxReachable] = useState<boolean | null>(null);
   const [rate, setRateState] = useState(() => readNumber(STORAGE_RATE, 1));
+  const [voiceMode, setVoiceModeState] = useState<'neural' | 'instant'>(() =>
+    readString(STORAGE_ENGINE_MODE, 'neural') === 'instant' ? 'instant' : 'neural',
+  );
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>(() => getAvailableVoices());
   const [cloudStatus, setCloudStatus] = useState<VoiceStatus>(EMPTY_CLOUD_STATUS);
   const [speakingId, setSpeakingId] = useState<string | null>(null);
@@ -363,6 +369,15 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const setVoiceMode = useCallback((mode: 'neural' | 'instant') => {
+    setVoiceModeState(mode);
+    try {
+      localStorage.setItem(STORAGE_ENGINE_MODE, mode);
+    } catch {
+      // ignore
+    }
+  }, []);
+
   const speakWithBrowser = useCallback(
     (id: string, text: string, mood: BubbleMood, token: number) => {
       if (!browserSupported) {
@@ -472,6 +487,12 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
         }
         blobCacheRef.current.set(cacheKey, blob);
       };
+
+      // 0. If user picked Instant (0ms browser speech) mode, play immediately
+      if (voiceMode === 'instant' && browserSupported) {
+        speakWithBrowser(id, cleaned, mood, token);
+        return;
+      }
 
       // 1. Direct local Voicebox studio if enabled by the user
       if (localVoiceboxEnabled && localVoiceboxUrl.trim()) {
@@ -611,6 +632,7 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
       rate,
       selectedCloudVoice,
       speakWithBrowser,
+      voiceMode,
     ],
   );
 
@@ -648,6 +670,8 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
       probeLocalVoicebox,
       rate,
       setRate,
+      voiceMode,
+      setVoiceMode,
       speakText,
       speakReply,
       stop,
@@ -676,6 +700,8 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
       probeLocalVoicebox,
       rate,
       setRate,
+      voiceMode,
+      setVoiceMode,
       speakText,
       speakReply,
       stop,
