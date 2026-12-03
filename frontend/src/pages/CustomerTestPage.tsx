@@ -1,8 +1,11 @@
 import { useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { FlaskConical, Search, Upload, Users } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Crown, FlaskConical, Search, Upload, Users } from 'lucide-react';
 import { DoveCardList } from '../components/DoveCards';
 import { Alert, Button, ErrorAlert, PageHeader, cx } from '../components/ui';
+import { useAuth, useUser } from '../context/AuthContext';
+import { useData } from '../context/DataContext';
+import { useToast } from '../context/ToastContext';
 import { ApiError, api } from '../lib/api';
 import { useAiStatus } from '../lib/hooks';
 import type { CustomerTestResponse } from '../lib/types';
@@ -11,9 +14,31 @@ type BuyFilter = 'all' | 'yes' | 'maybe' | 'no';
 
 export default function CustomerTestPage() {
   const navigate = useNavigate();
+  const user = useUser();
+  const { updateUser } = useAuth();
+  const { invalidate } = useData();
+  const toast = useToast();
   const ai = useAiStatus();
   const aiReady = ai.data?.configured === true;
+  const isBusiness = user.subscriptionTier === 'business';
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [upgrading, setUpgrading] = useState(false);
+
+  const upgradeToBusiness = async () => {
+    if (upgrading) return;
+    setUpgrading(true);
+    setError(null);
+    try {
+      const res = await api.selectSubscription('business');
+      updateUser(res.user);
+      invalidate();
+      toast.show('Switched to Dove Business ($29/month)', 'success');
+    } catch (caught) {
+      setError(caught as ApiError);
+    } finally {
+      setUpgrading(false);
+    }
+  };
 
   const [pitch, setPitch] = useState('');
   const [catalog, setCatalog] = useState('');
@@ -77,6 +102,24 @@ export default function CustomerTestPage() {
         title="100-Customer Test"
         subtitle="Stress-test your product pitch across 100 diverse fictional customer personas before launching."
       />
+
+      {!isBusiness && (
+        <Alert tone="info" title="Included on the Business plan ($29/month)">
+          <p>
+            The 100-Customer Market Test, CSV product catalog analysis, and opt-in outreach drafts
+            unlock on the <strong>Business</strong> tier.
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button size="sm" loading={upgrading} onClick={() => void upgradeToBusiness()}>
+              <Crown className="h-3.5 w-3.5" aria-hidden />
+              Switch to Business ($29/mo)
+            </Button>
+            <Link to="/plans" className="btn btn-secondary btn-sm">
+              Compare all 3 plans
+            </Link>
+          </div>
+        </Alert>
+      )}
 
       {!ai.loading && !aiReady && (
         <Alert tone="info" title="AI is not set up on the server yet">
@@ -144,7 +187,7 @@ export default function CustomerTestPage() {
           <Button
             type="submit"
             loading={busy}
-            disabled={!aiReady || pitch.trim().length < 10}
+            disabled={!isBusiness || !aiReady || pitch.trim().length < 10}
           >
             <FlaskConical className="h-4 w-4" aria-hidden />
             Run 100-Customer Test

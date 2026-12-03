@@ -8,10 +8,14 @@ import type {
   Checkin,
   CheckinPage,
   ChecklistHabitsResponse,
+  CurrentSubscriptionResponse,
   CustomerTestResponse,
   HabitProposal,
   HabitWithStats,
   ParseHabitsResponse,
+  SelectSubscriptionResponse,
+  SubscriptionPlan,
+  SubscriptionTierId,
   SuggestionsResponse,
   TodayResponse,
   User,
@@ -209,6 +213,17 @@ export const api = {
     request<{ user: User }>('/api/v1/auth/me', { method: 'PATCH', body }),
   changePassword: (body: { currentPassword: string; newPassword: string }) =>
     request<void>('/api/v1/auth/change-password', { method: 'POST', body }),
+
+  // Subscriptions
+  subscriptionPlans: (signal?: AbortSignal) =>
+    request<{ plans: SubscriptionPlan[] }>('/api/v1/subscriptions/plans', { auth: false, signal }),
+  subscription: (signal?: AbortSignal) =>
+    request<CurrentSubscriptionResponse>('/api/v1/subscriptions', { signal }),
+  selectSubscription: (tier: SubscriptionTierId) =>
+    request<SelectSubscriptionResponse>('/api/v1/subscriptions/select', {
+      method: 'POST',
+      body: { tier },
+    }),
 
   // Habits and check-ins
   today: (signal?: AbortSignal) => request<TodayResponse>('/api/v1/today', { signal }),

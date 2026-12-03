@@ -710,6 +710,11 @@ describe('POST /api/v1/ai/customer-test', () => {
     });
     const { app } = createTestApp({ ai });
     const { token } = await registerTestUser(app);
+    await request(app, '/api/v1/subscriptions/select', {
+      method: 'POST',
+      token,
+      body: { tier: 'business' },
+    });
 
     const result = await request(app, '/api/v1/ai/customer-test', {
       method: 'POST',
@@ -759,6 +764,11 @@ describe('POST /api/v1/ai/customer-test', () => {
     });
     const { app } = createTestApp({ ai, aiLimits: { perMinute: 50, perDay: 50, simulationPerDay: 1 } });
     const { token } = await registerTestUser(app);
+    await request(app, '/api/v1/subscriptions/select', {
+      method: 'POST',
+      token,
+      body: { tier: 'business' },
+    });
 
     const first = await request(app, '/api/v1/ai/customer-test', {
       method: 'POST',

@@ -1,11 +1,50 @@
 /** Shapes returned by the API. They mirror backend/src/schemas. */
 
+export type SubscriptionTierId = 'free' | 'plus' | 'business';
+
+export type SubscriptionPlan = {
+  id: SubscriptionTierId;
+  name: string;
+  tagline: string;
+  priceMonthly: number;
+  priceLabel: string;
+  description: string;
+  limits: {
+    maxActiveHabits: number | null;
+    aiDailyLimit: number;
+    customerTestDailyLimit: number;
+  };
+  features: string[];
+};
+
+export type SubscriptionUsage = {
+  activeHabits: number;
+  maxActiveHabits: number | null;
+  aiDailyLimit: number;
+  customerTestDailyLimit: number;
+};
+
+export type CurrentSubscriptionResponse = {
+  currentTier: SubscriptionTierId;
+  plan: SubscriptionPlan;
+  usage: SubscriptionUsage;
+  plans: SubscriptionPlan[];
+};
+
+export type SelectSubscriptionResponse = {
+  user: User;
+  currentTier: SubscriptionTierId;
+  plan: SubscriptionPlan;
+  usage: SubscriptionUsage;
+};
+
 export type User = {
   id: string;
   email: string;
   name: string;
   timezone: string;
   weekStartsOn: number;
+  subscriptionTier: SubscriptionTierId;
   createdAt: string;
 };
 

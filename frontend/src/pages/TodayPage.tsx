@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Flame, ListChecks, MessageCircle, Plus, Sparkles } from 'lucide-react';
+import { DoveHeroBubble } from '../components/DoveBubble3D';
 import { HabitIcon } from '../components/HabitIcon';
 import {
   Alert,
@@ -134,6 +135,13 @@ export default function TodayPage() {
           {greeting()}, {firstName}
         </h1>
       </header>
+
+      <DoveHeroBubble
+        firstName={firstName}
+        dueCount={due.length}
+        doneCount={dueDone}
+        tier={user.subscriptionTier}
+      />
 
       {today.error && (
         <Alert tone="error" title="Could not load your habits">

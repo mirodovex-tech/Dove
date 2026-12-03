@@ -5,6 +5,7 @@ import type { AppDatabase } from '../db/client.js';
 import { users, type UserRow } from '../db/schema.js';
 import { badRequest, conflict, unauthorized } from '../lib/errors.js';
 import { DUMMY_PASSWORD_HASH, hashPassword, verifyPassword } from '../lib/password.js';
+import { normalizeTier } from '../lib/subscriptions.js';
 import { createRequireAuth } from '../middleware/auth.js';
 import { commonErrors, errorResponse, jsonContent } from '../openapi.js';
 import {
@@ -128,13 +129,14 @@ const changePasswordRoute = createRoute({
   },
 });
 
-function toPublicUser(user: UserRow) {
+export function toPublicUser(user: UserRow) {
   return {
     id: user.id,
     email: user.email,
     name: user.name,
     timezone: user.timezone,
     weekStartsOn: user.weekStartsOn,
+    subscriptionTier: normalizeTier(user.subscriptionTier),
     createdAt: user.createdAt,
   };
 }
@@ -163,6 +165,8 @@ export function createAuthRoutes(db: AppDatabase) {
       name: body.name,
       timezone: body.timezone ?? 'UTC',
       weekStartsOn: 1,
+      subscriptionTier: 'free',
+      subscriptionUpdatedAt: now,
       createdAt: now,
       updatedAt: now,
     };

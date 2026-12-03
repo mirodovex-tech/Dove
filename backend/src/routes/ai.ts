@@ -17,6 +17,7 @@ import type { AiClient } from '../integrations/ai/types.js';
 import { createVideoLookup, type VideoLookup } from '../integrations/ai/videos.js';
 import { todayInTimezone } from '../lib/dates.js';
 import { AppError } from '../lib/errors.js';
+import { assertCanCreateHabits, assertCanRunCustomerTest, getPlan } from '../lib/subscriptions.js';
 import { createRequireAuth } from '../middleware/auth.js';
 import { errorResponse, jsonContent } from '../openapi.js';
 import {
@@ -188,13 +189,25 @@ export function createAiRoutes({
   );
 
   // Every route below spends money when it calls the AI, so each user gets a
-  // budget. The status route above is free, and customer-test uses its own
-  // daily simulation budget.
+  // tier-aware budget. The status route above is free, and customer-test requires
+  // Business and uses its own daily simulation budget.
   app.use('*', async (c, next) => {
+    if (!ai) {
+      await next();
+      return;
+    }
+
+    const user = c.get('user');
+    const plan = getPlan(user.subscriptionTier);
     if (c.req.path.endsWith('/customer-test')) {
-      simulationLimiter.consume(c.get('user').id);
+      assertCanRunCustomerTest(user);
+      simulationLimiter.consume(user.id, {
+        perDay: limits.simulationPerDay ?? plan.limits.customerTestDailyLimit,
+      });
     } else {
-      limiter.consume(c.get('user').id);
+      limiter.consume(user.id, {
+        perDay: limits.perDay ?? plan.limits.aiDailyLimit,
+      });
     }
     await next();
   });
@@ -237,6 +250,7 @@ export function createAiRoutes({
     const client = requireAi();
     const user = c.get('user');
     const { items } = c.req.valid('json');
+    assertCanCreateHabits(db, user, Math.min(items.length, 10));
 
     const result = await client.generateObject({
       name: 'checklist_habits',
@@ -261,12 +275,15 @@ export function createAiRoutes({
             reason: null,
           }));
 
+    const planned = toCreate.slice(0, 10);
+    assertCanCreateHabits(db, user, planned.length);
+
     const now = new Date().toISOString();
     const today = todayInTimezone(user.timezone);
 
     const rows = db.transaction(() => {
       const inserted: HabitRow[] = [];
-      for (const proposal of toCreate.slice(0, 10)) {
+      for (const proposal of planned) {
         const parsed = createHabitSchema.safeParse({
           name: proposal.name,
           description: proposal.description ?? undefined,
@@ -325,6 +342,7 @@ export function createAiRoutes({
 
   app.openapi(customerTestRoute, async (c) => {
     const client = requireAi();
+    assertCanRunCustomerTest(c.get('user'));
     const { pitch, catalog } = c.req.valid('json');
 
     const result = await runCustomerTest({

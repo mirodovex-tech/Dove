@@ -8,6 +8,13 @@
       "when": 1796281025475,
       "tag": "0000_chief_iron_fist",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1796286325940,
+      "tag": "0001_damp_scarecrow",
+      "breakpoints": true
     }
   ]
 }

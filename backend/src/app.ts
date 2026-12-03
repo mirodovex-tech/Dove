@@ -17,6 +17,7 @@ import { createCheckinRoutes } from './routes/checkins.js';
 import { createDocsRoutes } from './routes/docs.js';
 import { createHabitRoutes } from './routes/habits.js';
 import { createOverviewRoutes } from './routes/overview.js';
+import { createSubscriptionRoutes } from './routes/subscriptions.js';
 import type { AppBindings } from './types.js';
 
 export const API_VERSION = '0.1.0';
@@ -136,7 +137,7 @@ export function createApp({
   app.openapi(rootRoute, (c) =>
     c.json(
       {
-        name: 'Habit Tracker API',
+        name: 'Dove API',
         version: API_VERSION,
         docs: '/docs',
         openapi: '/openapi.json',
@@ -147,6 +148,7 @@ export function createApp({
   );
 
   app.route('/api/v1/auth', createAuthRoutes(db));
+  app.route('/api/v1/subscriptions', createSubscriptionRoutes(db));
   app.route('/api/v1/habits', createHabitRoutes(db));
   app.route('/api/v1/habits', createCheckinRoutes(db));
   app.route('/api/v1/today', createOverviewRoutes(db));
@@ -165,10 +167,10 @@ export function createApp({
   app.doc('/openapi.json', {
     openapi: '3.0.0',
     info: {
-      title: 'Habit Tracker API',
+      title: 'Dove API',
       version: API_VERSION,
       description:
-        'Track habits, log daily check-ins and see streaks.\n\n' +
+        'Track habits, chat with Dove, run 100-customer market tests, and manage subscription tiers.\n\n' +
         'Sign up or sign in through `/api/v1/auth`, then send the access token as ' +
         '`Authorization: Bearer <token>`. Access tokens are short-lived; use ' +
         '`/api/v1/auth/refresh` to get a new one.',
@@ -176,10 +178,11 @@ export function createApp({
     tags: [
       { name: 'System', description: 'Service information' },
       { name: 'Auth', description: 'Accounts and sessions' },
+      { name: 'Subscriptions', description: 'Free, Plus, and Business tiers' },
       { name: 'Habits', description: 'Habits and their stats' },
       { name: 'Check-ins', description: 'Daily completions' },
       { name: 'Overview', description: 'Screens that combine several resources' },
-      { name: 'AI', description: 'Features powered by an AI service' },
+      { name: 'AI', description: 'Features powered by Dove AI' },
     ],
   });
 

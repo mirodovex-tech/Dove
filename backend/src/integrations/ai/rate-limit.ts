@@ -41,7 +41,11 @@ export function createAiRateLimiter({ perMinute, perDay }: { perMinute: number; 
 
   return {
     /** Records one AI request for the user, or throws a 429 if over budget. */
-    consume(userId: string, now = Date.now()): void {
+    consume(userId: string, nowOrOptions: number | { now?: number; perDay?: number } = Date.now()): void {
+      const now = typeof nowOrOptions === 'number' ? nowOrOptions : (nowOrOptions.now ?? Date.now());
+      const effectivePerDay =
+        typeof nowOrOptions === 'number' ? perDay : (nowOrOptions.perDay ?? perDay);
+
       if (minuteWindows.size > 5000) prune(minuteWindows, now);
       if (dayWindows.size > 5000) prune(dayWindows, now);
 
@@ -56,12 +60,12 @@ export function createAiRateLimiter({ perMinute, perDay }: { perMinute: number; 
         );
       }
 
-      const dayWait = take(dayWindows, userId, perDay, 86_400_000, now);
+      const dayWait = take(dayWindows, userId, effectivePerDay, 86_400_000, now);
       if (dayWait !== null) {
         throw new AppError(
           429,
           'AI_DAILY_LIMIT',
-          `The daily limit of ${perDay} AI requests has been reached. Try again tomorrow.`,
+          `The daily limit of ${effectivePerDay} AI requests has been reached. Try again tomorrow.`,
           undefined,
           { 'Retry-After': String(dayWait) },
         );

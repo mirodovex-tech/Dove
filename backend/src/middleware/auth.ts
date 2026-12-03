@@ -3,6 +3,7 @@ import { createMiddleware } from 'hono/factory';
 import type { AppDatabase } from '../db/client.js';
 import { users } from '../db/schema.js';
 import { unauthorized } from '../lib/errors.js';
+import { normalizeTier } from '../lib/subscriptions.js';
 import { verifyAccessToken } from '../lib/tokens.js';
 import type { AppBindings } from '../types.js';
 
@@ -27,24 +28,28 @@ export function createRequireAuth(db: AppDatabase) {
 
     // The token only proves who the client is; the account may have been
     // deleted or its timezone changed since the token was issued.
-    const user = db
+    const row = db
       .select({
         id: users.id,
         email: users.email,
         name: users.name,
         timezone: users.timezone,
         weekStartsOn: users.weekStartsOn,
+        subscriptionTier: users.subscriptionTier,
         createdAt: users.createdAt,
       })
       .from(users)
       .where(eq(users.id, userId))
       .get();
 
-    if (!user) {
+    if (!row) {
       throw unauthorized('Account no longer exists');
     }
 
-    c.set('user', user);
+    c.set('user', {
+      ...row,
+      subscriptionTier: normalizeTier(row.subscriptionTier),
+    });
     await next();
   });
 }

@@ -1,27 +1,29 @@
-# Habit Tracker
+# Dove
 
-A habit tracker built step by step. It has a **backend API** and a **web app** that uses it.
+A personal New Year goal companion, habit tracker, and business assistant built step by step. It has a **backend API** and a **web app** that uses it.
 
 ## What the backend does
 
 - **Accounts** – sign up and sign in with email and password.
+- **Subscriptions** – 3 plans (`Free` $0/month, `Plus` $9/month, `Business` $29/month) with habit caps, AI daily quotas, and Market Test gating.
 - **Habits** – each habit has a schedule: every day, chosen days of the week, or *N* times per week.
 - **Check-ins** – mark a habit done on a date, with an optional note.
 - **Stats** – current streak, longest streak and a completion rate for every habit.
 - **Today** – one call that returns the daily screen: every active habit and whether it is done.
-- **AI** – turns a sentence into habits, suggests habits for a goal, coaches you on your progress, and a chat assistant that can manage your habits for you.
+- **Dove AI** – structured card responses (`dove_message`, `quote_banner`, `task_checklist`, `video_card`, `action_draft`, `insight_stat`), checklist-to-habits conversion, habit tools, and a 100-persona customer simulation.
 - **API docs** – an interactive page where you can try every endpoint.
 
 ## What the web app does
 
 - **Sign in or create an account** – with a one-click demo account (`demo@example.com` / `Demo1234!`).
-- **Today** – the habits due today with one-tap check-ins, streaks and a progress ring.
+- **Today** – a prominent **3D Dove Hero Bubble** at the top of the screen, plus a floating **3D Dove Orb** quick-chat bubble, daily check-ins, streaks, and a progress ring.
 - **Habits** – every habit with its streak and 30-day rate; create, edit, archive or delete.
 - **Habit detail** – a 12-week calendar you can tap to mark or unmark any day, plus notes on check-ins.
 - **New habit** – build one by hand, describe it in plain words, or get ideas for a goal.
-- **Coach** – a written review of the last 7, 30 or 90 days.
-- **Assistant** – a chat that can manage habits and check-ins for you.
-- **Settings** – profile, timezone, password and AI status.
+- **Dove** – full-screen card-based goal companion, skill video recommendations, progress check-ins, and opt-in outreach drafts.
+- **Market Test** – 100-persona customer pitch simulation with CSV catalog upload and breakdown cards (Business tier).
+- **Plans** – switch between **Free** ($0/mo), **Plus** ($9/mo), and **Business** ($29/mo) and track usage.
+- **Settings** – profile, timezone, password, plan management, and AI status.
 
 It is a responsive single-page app: a sidebar on wide screens, a bottom tab bar on phones.
 
@@ -104,6 +106,9 @@ Everything lives under `/api/v1`. Endpoints marked 🔒 need an `Authorization: 
 | `GET` | `/auth/me` | Current user 🔒 |
 | `PATCH` | `/auth/me` | Change name, timezone or week start 🔒 |
 | `POST` | `/auth/change-password` | Change password; signs out everywhere 🔒 |
+| `GET` | `/subscriptions/plans` | List Free, Plus, and Business plans |
+| `GET` | `/subscriptions` | Current tier and usage limits 🔒 |
+| `POST` | `/subscriptions/select` | Switch between Free, Plus, and Business 🔒 |
 | `GET` | `/habits` | List habits with stats 🔒 |
 | `POST` | `/habits` | Create a habit 🔒 |
 | `GET` | `/habits/{habitId}` | One habit with stats 🔒 |

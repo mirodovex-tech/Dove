@@ -1,5 +1,6 @@
 import { z } from '@hono/zod-openapi';
 import { isValidTimezone } from '../lib/dates.js';
+import { SUBSCRIPTION_TIER_IDS } from '../lib/subscriptions.js';
 
 /** Trimmed and lowercased before it is checked, so " You@Example.com " works. */
 const emailSchema = z
@@ -71,6 +72,7 @@ export const userSchema = z
     name: z.string(),
     timezone: z.string(),
     weekStartsOn: z.number().int().min(0).max(1),
+    subscriptionTier: z.enum(SUBSCRIPTION_TIER_IDS),
     createdAt: z.string(),
   })
   .openapi('User');

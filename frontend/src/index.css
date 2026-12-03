@@ -18,6 +18,26 @@
   }
 }
 
+@keyframes dove-float {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-5px) rotate(1deg);
+  }
+}
+
+@keyframes dove-aura {
+  0%, 100% {
+    opacity: 0.55;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1.06);
+  }
+}
+
 @layer components {
   .card {
     @apply rounded-2xl border border-stone-200/90 bg-white shadow-[0_1px_2px_rgba(28,25,23,0.05)];
@@ -61,5 +81,80 @@
 
   .chip {
     @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium;
+  }
+
+  /* 3D Glossy Dove Bubble Sphere */
+  .dove-orb-stage {
+    perspective: 800px;
+  }
+
+  .dove-orb-float {
+    animation: dove-float 4.8s ease-in-out infinite;
+  }
+
+  .dove-orb-aura {
+    animation: dove-aura 4.8s ease-in-out infinite;
+  }
+
+  .dove-orb-3d {
+    position: relative;
+    border-radius: 9999px;
+    transform-style: preserve-3d;
+    transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 280ms ease;
+    box-shadow:
+      0 18px 34px -10px rgba(15, 23, 42, 0.42),
+      0 6px 14px -4px rgba(14, 165, 233, 0.32),
+      inset 0 -12px 22px rgba(15, 23, 42, 0.48),
+      inset 0 6px 14px rgba(255, 255, 255, 0.65);
+  }
+
+  .dove-orb-3d:hover {
+    transform: translateY(-2px) rotateX(6deg) rotateY(-6deg) scale(1.04);
+    box-shadow:
+      0 24px 40px -10px rgba(15, 23, 42, 0.46),
+      0 10px 22px -4px rgba(14, 165, 233, 0.42),
+      inset 0 -12px 22px rgba(15, 23, 42, 0.44),
+      inset 0 7px 16px rgba(255, 255, 255, 0.78);
+  }
+
+  .dove-orb-3d:active {
+    transform: scale(0.96);
+  }
+
+  .dove-orb-encouraging {
+    background:
+      radial-gradient(circle at 30% 24%, rgba(255, 255, 255, 0.92) 0%, rgba(224, 242, 254, 0.68) 18%, rgba(56, 189, 248, 0.75) 45%, rgba(79, 70, 229, 0.88) 78%, rgba(30, 27, 75, 0.98) 100%);
+  }
+
+  .dove-orb-focused {
+    background:
+      radial-gradient(circle at 30% 24%, rgba(255, 255, 255, 0.92) 0%, rgba(224, 231, 255, 0.72) 18%, rgba(99, 102, 241, 0.82) 48%, rgba(67, 56, 202, 0.92) 78%, rgba(15, 23, 42, 0.98) 100%);
+  }
+
+  .dove-orb-celebratory {
+    background:
+      radial-gradient(circle at 30% 24%, rgba(255, 255, 255, 0.94) 0%, rgba(209, 250, 229, 0.75) 18%, rgba(16, 185, 129, 0.8) 46%, rgba(14, 116, 144, 0.92) 78%, rgba(6, 78, 59, 0.98) 100%);
+  }
+
+  .dove-orb-specular {
+    position: absolute;
+    top: 10%;
+    left: 16%;
+    width: 44%;
+    height: 26%;
+    border-radius: 9999px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0.08) 100%);
+    transform: rotate(-22deg);
+    filter: blur(0.6px);
+    pointer-events: none;
+  }
+
+  .dove-orb-rim {
+    position: absolute;
+    inset: 3px;
+    border-radius: 9999px;
+    border: 1px solid rgba(255, 255, 255, 0.38);
+    mask-image: linear-gradient(160deg, rgba(0, 0, 0, 0.9) 0%, transparent 55%, rgba(0, 0, 0, 0.4) 100%);
+    pointer-events: none;
   }
 }

@@ -40,6 +40,11 @@ const MOOD_STYLES: Record<BubbleMood, { label: string; badge: string; border: st
   },
 };
 
+export function MoodBadge({ mood }: { mood: BubbleMood }) {
+  const style = MOOD_STYLES[mood];
+  return <span className={cx('chip border', style.badge)}>{style.label}</span>;
+}
+
 function isCustomerTestLabel(label: string | null): boolean {
   return Boolean(label && /100[- ]customer\s+test/i.test(label));
 }

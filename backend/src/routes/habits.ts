@@ -5,6 +5,7 @@ import type { AppDatabase } from '../db/client.js';
 import { habits, type HabitRow } from '../db/schema.js';
 import { todayInTimezone } from '../lib/dates.js';
 import { notFound } from '../lib/errors.js';
+import { assertCanCreateHabits } from '../lib/subscriptions.js';
 import { createRequireAuth } from '../middleware/auth.js';
 import { commonErrors, jsonContent } from '../openapi.js';
 import { booleanQuerySchema } from '../schemas/common.js';
@@ -152,6 +153,7 @@ export function createHabitRoutes(db: AppDatabase) {
   app.openapi(createHabitRoute, (c) => {
     const user = c.get('user');
     const body = c.req.valid('json');
+    assertCanCreateHabits(db, user, 1);
     const now = new Date().toISOString();
 
     const row: HabitRow = {
@@ -199,6 +201,9 @@ export function createHabitRoutes(db: AppDatabase) {
     const now = new Date().toISOString();
 
     const habit = getOwnedHabit(db, user.id, habitId);
+    if (body.archived === false && habit.archivedAt !== null) {
+      assertCanCreateHabits(db, user, 1);
+    }
 
     const updated = db
       .update(habits)

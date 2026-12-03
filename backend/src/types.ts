@@ -1,3 +1,5 @@
+import type { SubscriptionTierId } from './lib/subscriptions.js';
+
 /**
  * The slice of a user that handlers need. It is loaded from the database on
  * every authenticated request, so it is always current (e.g. the timezone).
@@ -9,6 +11,7 @@ export type AuthUser = {
   timezone: string;
   /** 0 = weeks start on Sunday, 1 = weeks start on Monday. */
   weekStartsOn: number;
+  subscriptionTier: SubscriptionTierId;
   createdAt: string;
 };
 

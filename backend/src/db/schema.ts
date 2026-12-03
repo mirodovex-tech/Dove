@@ -19,6 +19,9 @@ export const users = sqliteTable('users', {
   timezone: text('timezone').notNull().default('UTC'),
   /** 0 = weeks start on Sunday, 1 = weeks start on Monday. */
   weekStartsOn: integer('week_starts_on').notNull().default(1),
+  /** "free" | "plus" | "business". */
+  subscriptionTier: text('subscription_tier').notNull().default('free'),
+  subscriptionUpdatedAt: text('subscription_updated_at'),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
 });

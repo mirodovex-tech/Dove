@@ -4,8 +4,10 @@ import { z } from 'zod';
 import type { AppDatabase } from '../../db/client.js';
 import { checkins, habits, type HabitRow } from '../../db/schema.js';
 import { isValidDateString, todayInTimezone } from '../../lib/dates.js';
+import { AppError } from '../../lib/errors.js';
 import { describeSchedule } from '../../lib/schedules.js';
 import { calculateStreaks } from '../../lib/streaks.js';
+import { assertCanCreateHabits } from '../../lib/subscriptions.js';
 import { createHabitSchema } from '../../schemas/habits.js';
 import { getCheckinDatesByHabit, toSchedule, toScheduleColumns } from '../../services/habits.js';
 import type { AuthUser } from '../../types.js';
@@ -144,6 +146,15 @@ export function createAssistantTools(db: AppDatabase, user: AuthUser) {
         reminderTime: z.string().max(5).nullable().describe('24-hour time HH:MM, or null.'),
       }),
       run: (args) => {
+        try {
+          assertCanCreateHabits(db, user, 1);
+        } catch (error) {
+          if (error instanceof AppError) {
+            throw new ToolError(error.message);
+          }
+          throw error;
+        }
+
         const proposal = toHabitProposal({ ...args, reason: null });
         const parsed = createHabitSchema.safeParse({
           name: proposal.name,

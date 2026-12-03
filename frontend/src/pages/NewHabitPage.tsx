@@ -9,7 +9,7 @@ import { useData } from '../context/DataContext';
 import { useToast } from '../context/ToastContext';
 import { ApiError, api, errorMessage } from '../lib/api';
 import { describeSchedule } from '../lib/dates';
-import { useAiStatus } from '../lib/hooks';
+import { useAiStatus, useAsync } from '../lib/hooks';
 import type { HabitProposal } from '../lib/types';
 
 type ProposalItem = {
@@ -106,9 +106,12 @@ export default function NewHabitPage() {
   const user = useUser();
   const navigate = useNavigate();
   const toast = useToast();
-  const { invalidate } = useData();
+  const { version, invalidate } = useData();
   const ai = useAiStatus();
   const aiReady = ai.data?.configured === true;
+  const activeHabits = useAsync((signal) => api.habits(false, signal), [version]);
+  const activeCount = activeHabits.data?.habits.length ?? 0;
+  const freeAtCap = user.subscriptionTier === 'free' && activeCount >= 5;
 
   const [text, setText] = useState('');
   const [goal, setGoal] = useState('');
@@ -220,6 +223,20 @@ export default function NewHabitPage() {
       </Link>
 
       <PageHeader title="New habit" subtitle="Describe what you want to do, or build it yourself." />
+
+      {freeAtCap && (
+        <Alert tone="info" title="Free plan limit reached (5 of 5 active habits)">
+          <p>
+            Archive an existing habit or upgrade to <strong>Plus ($9/month)</strong> for unlimited
+            habits.
+          </p>
+          <div className="mt-2.5">
+            <Link to="/plans" className="btn btn-primary btn-sm">
+              Upgrade plan
+            </Link>
+          </div>
+        </Alert>
+      )}
 
       {!ai.loading && !aiReady && (
         <Alert tone="info" title="AI is not set up on the server yet">

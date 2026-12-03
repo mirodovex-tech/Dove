@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import { ExternalLink, LogOut, Sparkles } from 'lucide-react';
 import { Button, ErrorAlert, PageHeader } from '../components/ui';
 import { useAuth, useUser } from '../context/AuthContext';
@@ -207,6 +208,24 @@ export default function SettingsPage() {
             </Button>
           </div>
         </form>
+      </section>
+
+      <section className="card flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
+        <div>
+          <h2 className="text-sm font-semibold text-stone-900">Subscription plan</h2>
+          <p className="text-sm text-stone-500">
+            Current tier:{' '}
+            <span className="font-medium text-stone-800 capitalize">{user.subscriptionTier}</span>{' '}
+            {user.subscriptionTier === 'free'
+              ? '($0/month · up to 5 active habits)'
+              : user.subscriptionTier === 'plus'
+                ? '($9/month · unlimited habits)'
+                : '($29/month · unlimited habits + 100-Customer Test)'}
+          </p>
+        </div>
+        <Link to="/plans" className="btn btn-secondary">
+          Manage plans
+        </Link>
       </section>
 
       <section className="card flex items-center gap-3 p-4 sm:p-5">

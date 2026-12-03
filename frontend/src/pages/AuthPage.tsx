@@ -55,15 +55,15 @@ export default function AuthPage() {
     <div className="flex min-h-screen">
       <div className="hidden w-1/2 flex-col justify-between bg-stone-900 p-12 text-white lg:flex">
         <div className="flex items-center gap-2.5">
-          <Logo className="h-7 w-7 [&_rect]:fill-white [&_path]:stroke-stone-900" />
-          <span className="text-lg font-semibold">Habit Tracker</span>
+          <Logo className="h-7 w-7" />
+          <span className="text-lg font-semibold">Dove</span>
         </div>
 
         <div className="max-w-md">
-          <h1 className="text-4xl font-semibold tracking-tight">Small things, every day.</h1>
+          <h1 className="text-4xl font-semibold tracking-tight">Small steps, every day.</h1>
           <p className="mt-4 text-stone-300">
-            Check in, keep your streaks, and let the assistant turn what you want to do into habits
-            you can actually keep.
+            Check in, keep your streaks, learn new skills, and test business ideas with Dove —
+            your personal goal companion and business assistant.
           </p>
           <ul className="mt-8 space-y-3 text-sm text-stone-300">
             {HIGHLIGHTS.map((item) => (
@@ -75,14 +75,14 @@ export default function AuthPage() {
           </ul>
         </div>
 
-        <p className="text-xs text-stone-500">Your data stays on your own server.</p>
+        <p className="text-xs text-stone-500">Free, Plus, and Business plans available inside.</p>
       </div>
 
       <div className="flex flex-1 items-center justify-center px-4 py-12">
         <div className="w-full max-w-sm">
           <div className="mb-8 flex items-center gap-2.5 lg:hidden">
             <Logo />
-            <span className="text-base font-semibold text-stone-900">Habit Tracker</span>
+            <span className="text-base font-semibold text-stone-900">Dove</span>
           </div>
 
           <h2 className="text-2xl font-semibold tracking-tight text-stone-900">

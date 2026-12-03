@@ -170,6 +170,8 @@ async function seed(): Promise<void> {
         name: DEMO_ACCOUNT.name,
         timezone: TIMEZONE,
         weekStartsOn: 1,
+        subscriptionTier: 'business',
+        subscriptionUpdatedAt: now,
         createdAt: now,
         updatedAt: now,
       })

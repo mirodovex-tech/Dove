@@ -11,6 +11,7 @@ import CustomerTestPage from './pages/CustomerTestPage';
 import HabitDetailPage from './pages/HabitDetailPage';
 import HabitsPage from './pages/HabitsPage';
 import NewHabitPage from './pages/NewHabitPage';
+import PlansPage from './pages/PlansPage';
 import SettingsPage from './pages/SettingsPage';
 import TodayPage from './pages/TodayPage';
 
@@ -57,6 +58,7 @@ export default function App() {
                 <Route path="coach" element={<CoachPage />} />
                 <Route path="chat" element={<ChatPage />} />
                 <Route path="customer-test" element={<CustomerTestPage />} />
+                <Route path="plans" element={<PlansPage />} />
                 <Route path="settings" element={<SettingsPage />} />
               </Route>
             </Route>
