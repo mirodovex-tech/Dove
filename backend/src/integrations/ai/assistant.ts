@@ -17,6 +17,7 @@ import {
   type ModelDoveReply,
 } from './dove.js';
 import { toStrictJsonSchema } from './json-schema.js';
+import { lookupLiveInfo } from './live-data.js';
 import { classifyChatComplexity } from './router.js';
 import {
   simulateMarketPersonas,
@@ -78,6 +79,29 @@ const RUN_MARKET_TEST_TOOL: ToolDefinition = {
     description:
       'Simulate how 100 diverse artificially generated people react to a specific product or service the user wants to sell, returning buy-intent statistics, willingness-to-pay, positive feedback, and top reasons not to buy. ONLY call this after the user has explicitly stated what product or service they want to sell.',
     parameters: toStrictJsonSchema(runMarketTestArgsSchema),
+  },
+};
+
+const lookupLiveInfoArgsSchema = z.object({
+  query: z
+    .string()
+    .trim()
+    .min(2, 'Provide a clear search query or question.')
+    .max(300)
+    .describe('The topic, city weather, currency pair, crypto asset, or factual query to look up live.'),
+  kind: z
+    .enum(['auto', 'weather', 'currency', 'crypto', 'facts'])
+    .nullable()
+    .describe('Optional category hint (weather, currency, crypto, facts), or null for auto.'),
+});
+
+const LOOKUP_LIVE_INFO_TOOL: ToolDefinition = {
+  type: 'function',
+  function: {
+    name: 'lookup_live_info',
+    description:
+      'Look up real-life, up-to-date information from live web/API sources: current city weather & forecast, live currency exchange rates, live crypto prices, or factual web/Wikipedia summaries for people, places, science, news, or general knowledge.',
+    parameters: toStrictJsonSchema(lookupLiveInfoArgsSchema),
   },
 };
 
@@ -238,7 +262,7 @@ export async function runAssistant(options: {
   const hasHabits = intent === 'check_in' ? checkInInput !== null : activeHabits.length > 0;
 
   const tools = createAssistantTools(db, user);
-  const allToolDefinitions = [...tools.definitions, RUN_MARKET_TEST_TOOL];
+  const allToolDefinitions = [...tools.definitions, RUN_MARKET_TEST_TOOL, LOOKUP_LIVE_INFO_TOOL];
   const actions: AssistantAction[] = [];
   let marketTestReport: MarketTestReport | undefined;
   const meta: AiCallMeta = {
@@ -301,7 +325,7 @@ export async function runAssistant(options: {
     const result = await ai.chat({
       messages,
       ...(includeTools ? { tools: allToolDefinitions } : {}),
-      maxTokens: 650,
+      maxTokens: 1200,
       meta,
     });
     messages.push({
@@ -317,7 +341,7 @@ export async function runAssistant(options: {
       const formatted = await ai.generateObject({
         name: 'dove_reply',
         schema: modelDoveReplySchema,
-        maxTokens: 650,
+        maxTokens: 1200,
         meta,
         messages: [
           ...messages,
@@ -333,7 +357,28 @@ export async function runAssistant(options: {
     for (const call of result.message.toolCalls) {
       let content: string;
       try {
-        if (call.function.name === 'run_market_test') {
+        if (call.function.name === 'lookup_live_info') {
+          const parsedArgs = lookupLiveInfoArgsSchema.safeParse(
+            parseArguments(call.function.arguments),
+          );
+          if (!parsedArgs.success) {
+            throw new ToolError(
+              parsedArgs.error.issues.map((i) => i.message).join('; ') ||
+                'Invalid query for live lookup.',
+            );
+          }
+
+          const live = await lookupLiveInfo({
+            query: parsedArgs.data.query,
+            kind: parsedArgs.data.kind ?? 'auto',
+            cache,
+          });
+          actions.push({
+            tool: 'lookup_live_info',
+            summary: `Checked live ${live.kind} data for "${live.query}"`,
+          });
+          content = JSON.stringify(live);
+        } else if (call.function.name === 'run_market_test') {
           const parsedArgs = runMarketTestArgsSchema.safeParse(
             parseArguments(call.function.arguments),
           );
@@ -395,7 +440,7 @@ export async function runAssistant(options: {
   const closing = await ai.generateObject({
     name: 'dove_reply',
     schema: modelDoveReplySchema,
-    maxTokens: 650,
+    maxTokens: 1200,
     meta,
     messages: [
       ...messages,

@@ -81,6 +81,11 @@ type ConversationEntry =
 
 const STARTERS: Array<{ label: string; message: string; intent: ChatIntent }> = [
   {
+    label: 'Ask anything / Live info',
+    message: 'What is the live weather in Ndola today and the current USD to ZMW exchange rate?',
+    intent: 'chat',
+  },
+  {
     label: 'Daily routine roadmap',
     message: 'Help me set up a realistic daily habit roadmap tailored to my goals.',
     intent: 'chat',
@@ -89,11 +94,6 @@ const STARTERS: Array<{ label: string; message: string; intent: ChatIntent }> = 
     label: 'Review my progress',
     message: 'How have my habits been going over the last two weeks?',
     intent: 'check_in',
-  },
-  {
-    label: 'Learn a new skill',
-    message: 'I want to learn a new skill in 15 minutes a day with a helpful video.',
-    intent: 'chat',
   },
   {
     label: 'Start a business',
@@ -396,7 +396,7 @@ export default function ChatPage() {
     <div className="flex flex-col">
       <PageHeader
         title="Dove"
-        subtitle="Your personal goal companion, routine architect, and business assistant."
+        subtitle="Chat freely, ask real-world questions with live data, build habits, or test business ideas."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {voice.supported && (
@@ -507,8 +507,8 @@ export default function ChatPage() {
                   Hello {user.name.trim().split(/\s+/)[0]}, I&apos;m Dove
                 </p>
                 <p className="text-sm text-zinc-400">
-                  Design a daily routine, review your 14-day streaks, learn a skill, or stress-test
-                  a business pitch.
+                  Chat about anything, ask live real-world questions, build daily routines, or
+                  stress-test a business pitch.
                 </p>
               </div>
             </div>
@@ -713,7 +713,7 @@ export default function ChatPage() {
               listening
                 ? 'Listening… speak to Dove'
                 : aiReady
-                  ? 'Message Dove…'
+                  ? 'Ask Dove anything or chat freely…'
                   : 'AI is not available'
             }
             aria-label="Message"

@@ -254,8 +254,8 @@ export function tryLocalAssistantReply(options: {
 
     const body =
       active.length === 0
-        ? `Hello ${firstName}. You do not have any habits yet, so tell me a goal and we can set up a simple daily routine.`
-        : `Hello ${firstName}. You have completed ${doneCount} of ${active.length} active habits today.`;
+        ? `Hello ${firstName}. Ask me any real-world question, chat about whatever is on your mind, or share a goal or business idea.`
+        : `Hello ${firstName}. You have completed ${doneCount} of ${active.length} active habits today. Want to chat, look up live real-world info, or check in on your goals?`;
 
     return buildLocalReply(
       {
@@ -272,8 +272,8 @@ export function tryLocalAssistantReply(options: {
         ],
         quick_replies:
           active.length === 0
-            ? ['Build a morning routine', 'Learn a new skill', 'Test a business idea']
-            : ['Check my progress', 'List my habits', 'Suggest a new habit'],
+            ? ['Live weather & news', 'Build a morning routine', 'Test a business idea']
+            : ['Ask a real-world question', 'List my habits', 'Check my progress'],
       },
       [{ tool: 'list_habits', summary: listed.summary }],
       history,
