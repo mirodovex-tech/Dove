@@ -17,6 +17,7 @@ import OnboardingPage from './pages/OnboardingPage';
 import PlansPage from './pages/PlansPage';
 import SettingsPage from './pages/SettingsPage';
 import TodayPage from './pages/TodayPage';
+import WorkoutsPage from './pages/WorkoutsPage';
 
 const BOOT_SPLASH_KEY = 'dove.bootSplashShown';
 
@@ -103,6 +104,7 @@ function AppRoutes() {
             <Route path="habits" element={<HabitsPage />} />
             <Route path="habits/new" element={<NewHabitPage />} />
             <Route path="habits/:habitId" element={<HabitDetailPage />} />
+            <Route path="workouts" element={<WorkoutsPage />} />
             <Route path="coach" element={<CoachPage />} />
             <Route path="chat" element={<ChatPage />} />
             <Route path="customer-test" element={<Navigate to="/chat" replace />} />

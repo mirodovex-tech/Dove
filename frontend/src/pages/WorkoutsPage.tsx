@@ -1,0 +1,691 @@
+import { useMemo, useState, type FormEvent } from 'react';
+import {
+  Activity,
+  BookOpen,
+  Calendar,
+  ChevronDown,
+  Dumbbell,
+  Flame,
+  Play,
+  Sparkles,
+  Timer,
+} from 'lucide-react';
+import { WorkoutPlayer } from '../components/WorkoutPlayer';
+import { Button, ErrorAlert, PageHeader, cx } from '../components/ui';
+import { useUser } from '../context/AuthContext';
+import { useData } from '../context/DataContext';
+import { useToast } from '../context/ToastContext';
+import { ApiError, api } from '../lib/api';
+import { useAsync } from '../lib/hooks';
+import type {
+  BodyRegion,
+  ExerciseDifficulty,
+  ExerciseEquipment,
+  WorkoutDay,
+  WorkoutExercise,
+} from '../lib/types';
+import { getTodayWorkoutDayIndex } from '../lib/workoutCatalog';
+
+const REGION_LABELS: Array<{ id: BodyRegion | 'all'; label: string }> = [
+  { id: 'all', label: 'All body parts' },
+  { id: 'chest', label: 'Chest' },
+  { id: 'back', label: 'Back & Posture' },
+  { id: 'shoulders', label: 'Shoulders' },
+  { id: 'arms', label: 'Arms' },
+  { id: 'core', label: 'Core & Abs' },
+  { id: 'legs', label: 'Legs & Glutes' },
+  { id: 'cardio_mobility', label: 'Cardio & Mobility' },
+];
+
+const GOAL_PRESETS = [
+  'Full-Body Strength & Fitness',
+  'Fat Loss & Conditioning',
+  'Muscle Growth & Definition',
+  'Core, Abs & Posture',
+];
+
+export default function WorkoutsPage() {
+  const user = useUser();
+  const { version, invalidate } = useData();
+  const toast = useToast();
+
+  const [tab, setTab] = useState<'schedule' | 'draft' | 'study'>('schedule');
+  const [selectedRegion, setSelectedRegion] = useState<BodyRegion | 'all'>('all');
+  const [expandedExercises, setExpandedExercises] = useState<Record<string, boolean>>({});
+  const [activeSession, setActiveSession] = useState<{
+    planId: string | null;
+    day: WorkoutDay;
+  } | null>(null);
+
+  // Drafter form state
+  const [goal, setGoal] = useState('Full-Body Strength & Fitness');
+  const [fitnessLevel, setFitnessLevel] = useState<ExerciseDifficulty>('beginner');
+  const [equipment, setEquipment] = useState<ExerciseEquipment>('bodyweight');
+  const [daysPerWeek, setDaysPerWeek] = useState(5);
+  const [focusBodyParts, setFocusBodyParts] = useState<BodyRegion[]>([]);
+  const [createDailyHabit, setCreateDailyHabit] = useState(true);
+  const [drafting, setDrafting] = useState(false);
+  const [draftError, setDraftError] = useState<ApiError | null>(null);
+
+  const planQuery = useAsync((signal) => api.workoutPlan(signal), [version]);
+  const libraryQuery = useAsync((signal) => api.workoutLibrary(signal), []);
+
+  const plan = planQuery.data?.plan ?? null;
+  const recentLogs = planQuery.data?.recentLogs ?? [];
+  const bodyParts = libraryQuery.data?.bodyParts ?? [];
+  const allExercises = libraryQuery.data?.exercises ?? [];
+
+  const todayDayIndex = getTodayWorkoutDayIndex();
+  const [selectedDayIndex, setSelectedDayIndex] = useState(todayDayIndex);
+
+  const selectedDay = useMemo(
+    () => plan?.schedule.find((d) => d.dayIndex === selectedDayIndex) ?? plan?.schedule[0] ?? null,
+    [plan, selectedDayIndex],
+  );
+
+  const filteredGuides = useMemo(
+    () =>
+      selectedRegion === 'all'
+        ? bodyParts
+        : bodyParts.filter((g) => g.region === selectedRegion),
+    [bodyParts, selectedRegion],
+  );
+
+  const filteredExercises = useMemo(
+    () =>
+      selectedRegion === 'all'
+        ? allExercises
+        : allExercises.filter((ex) => ex.bodyRegion === selectedRegion),
+    [allExercises, selectedRegion],
+  );
+
+  const toggleFocusRegion = (region: BodyRegion) => {
+    setFocusBodyParts((prev) =>
+      prev.includes(region) ? prev.filter((r) => r !== region) : [...prev, region],
+    );
+  };
+
+  const toggleExerciseInstructions = (key: string) => {
+    setExpandedExercises((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const handleDraftSubmit = async (event?: FormEvent) => {
+    event?.preventDefault();
+    setDrafting(true);
+    setDraftError(null);
+    try {
+      const res = await api.draftWorkout({
+        goal: goal.trim() || 'Full-Body Strength & Fitness',
+        fitnessLevel,
+        equipment,
+        daysPerWeek,
+        focusBodyParts: focusBodyParts.length > 0 ? focusBodyParts : undefined,
+        savePlan: true,
+        createDailyHabit,
+      });
+      invalidate();
+      setSelectedDayIndex(todayDayIndex);
+      setTab('schedule');
+      toast.show(
+        `Drafted "${res.plan.title}"${res.habitCreated ? ' & added Guided Workout to Today' : ''}`,
+        'success',
+      );
+    } catch (caught) {
+      setDraftError(caught as ApiError);
+    } finally {
+      setDrafting(false);
+    }
+  };
+
+  const startSingleExercisePractice = (ex: WorkoutExercise) => {
+    setActiveSession({
+      planId: plan?.id ?? null,
+      day: {
+        dayIndex: todayDayIndex,
+        dayLabel: 'Quick Practice',
+        isRestDay: false,
+        focusTitle: `${ex.name} Practice`,
+        targetBodyParts: [ex.bodyPartLabel],
+        estimatedMinutes: 5,
+        warmupTip: 'Take 30 seconds to loosen your joints before starting.',
+        cooldownTip: 'Shake out the muscles and breathe slowly.',
+        exercises: [ex],
+      },
+    });
+  };
+
+  return (
+    <div className="space-y-5">
+      <PageHeader
+        title="Workouts & Body Coach"
+        subtitle="AI-studied exercises by body part, custom daily schedules, and voice-coached countdowns."
+        actions={
+          selectedDay && !selectedDay.isRestDay ? (
+            <Button
+              size="sm"
+              onClick={() => setActiveSession({ planId: plan?.id ?? null, day: selectedDay })}
+            >
+              <Play className="h-4 w-4" />
+              Start Workout
+            </Button>
+          ) : (
+            <Button size="sm" onClick={() => setTab('draft')}>
+              <Sparkles className="h-4 w-4" />
+              Draft Schedule
+            </Button>
+          )
+        }
+      />
+
+      {/* Section Tabs */}
+      <div className="grid grid-cols-3 gap-1 rounded-xl border border-white/[0.1] bg-white/[0.03] p-1">
+        {[
+          { id: 'schedule' as const, label: 'Daily Schedule', icon: Calendar },
+          { id: 'draft' as const, label: 'AI Draft Plan', icon: Sparkles },
+          { id: 'study' as const, label: 'Body & Exercises', icon: BookOpen },
+        ].map((item) => {
+          const Icon = item.icon;
+          const active = tab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setTab(item.id)}
+              className={cx(
+                'flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition sm:text-sm',
+                active
+                  ? 'bg-[#5E6AD2] text-white shadow-sm'
+                  : 'text-zinc-400 hover:text-white',
+              )}
+            >
+              <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden />
+              <span className="truncate">{item.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* TAB 1: DAILY SCHEDULE */}
+      {tab === 'schedule' && (
+        <div className="space-y-4">
+          {!plan ? (
+            <div className="card-tactile space-y-4 p-6 text-center">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#5E6AD2]/15 text-[#99a3ff]">
+                <Dumbbell className="h-6 w-6" />
+              </div>
+              <div className="space-y-1">
+                <h2 className="text-lg font-bold text-white">No workout schedule drafted yet</h2>
+                <p className="mx-auto max-w-md text-sm text-zinc-400">
+                  Let Dove study your target body parts and draft a complete 7-day exercise
+                  schedule with step-by-step instructions and live voice coaching.
+                </p>
+              </div>
+              <div className="flex flex-wrap justify-center gap-2">
+                <Button loading={drafting} onClick={() => void handleDraftSubmit()}>
+                  <Sparkles className="h-4 w-4" />
+                  Auto-Draft 5-Day Schedule
+                </Button>
+                <Button variant="secondary" onClick={() => setTab('draft')}>
+                  Customize Goal &amp; Body Parts
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <>
+              {/* Plan Summary */}
+              <div className="card p-4 sm:p-5">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <p className="text-[11px] font-bold tracking-wider text-[#99a3ff] uppercase">
+                      Active Weekly Schedule · {plan.daysPerWeek} Days/Week · {plan.equipment}
+                    </p>
+                    <h2 className="mt-0.5 text-lg font-bold text-white">{plan.title}</h2>
+                    <p className="mt-1 text-xs text-zinc-400">{plan.coachNotes}</p>
+                  </div>
+                  <Button size="sm" variant="secondary" onClick={() => setTab('draft')}>
+                    <Sparkles className="h-3.5 w-3.5" />
+                    Redraft Plan
+                  </Button>
+                </div>
+              </div>
+
+              {/* 7-Day Selector */}
+              <div className="grid grid-cols-7 gap-1.5">
+                {plan.schedule.map((d) => {
+                  const isToday = d.dayIndex === todayDayIndex;
+                  const isSelected = d.dayIndex === selectedDayIndex;
+                  return (
+                    <button
+                      key={d.dayIndex}
+                      type="button"
+                      onClick={() => setSelectedDayIndex(d.dayIndex)}
+                      className={cx(
+                        'flex flex-col items-center rounded-xl border px-1 py-2 text-center transition',
+                        isSelected
+                          ? 'border-[#5E6AD2] bg-[#5E6AD2]/18 text-white'
+                          : 'border-white/[0.1] bg-white/[0.02] text-zinc-400 hover:border-white/25 hover:text-white',
+                      )}
+                    >
+                      <span className="text-[10px] font-bold uppercase">
+                        {d.dayLabel.slice(0, 3)}
+                      </span>
+                      <span className="mt-0.5 text-[10px] text-zinc-400">
+                        {d.isRestDay ? 'Rest' : `${d.exercises.length} ex`}
+                      </span>
+                      {isToday && (
+                        <span className="mt-1 rounded bg-emerald-500/20 px-1 text-[9px] font-bold text-emerald-300">
+                          Today
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Selected Day Exercises */}
+              {selectedDay && (
+                <div className="card-tactile space-y-4 p-4 sm:p-5">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] pb-3.5">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-xs font-bold tracking-wider text-[#99a3ff] uppercase">
+                          {selectedDay.dayLabel}
+                        </span>
+                        {selectedDay.dayIndex === todayDayIndex && (
+                          <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+                            Today’s Session
+                          </span>
+                        )}
+                      </div>
+                      <h3 className="mt-0.5 text-lg font-bold text-white">
+                        {selectedDay.focusTitle}
+                      </h3>
+                      <div className="mt-1.5 flex flex-wrap gap-1.5">
+                        {selectedDay.targetBodyParts.map((bp) => (
+                          <span
+                            key={bp}
+                            className="rounded-md border border-white/[0.1] bg-white/[0.04] px-2 py-0.5 text-[11px] text-zinc-300"
+                          >
+                            {bp}
+                          </span>
+                        ))}
+                        {!selectedDay.isRestDay && (
+                          <span className="inline-flex items-center gap-1 rounded-md border border-white/[0.1] bg-white/[0.04] px-2 py-0.5 text-[11px] text-zinc-300">
+                            <Timer className="h-3 w-3" /> ~{selectedDay.estimatedMinutes} min
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    {!selectedDay.isRestDay && (
+                      <Button
+                        onClick={() => setActiveSession({ planId: plan.id, day: selectedDay })}
+                      >
+                        <Play className="h-4 w-4" />
+                        Start Workout
+                      </Button>
+                    )}
+                  </div>
+
+                  {selectedDay.isRestDay ? (
+                    <div className="space-y-2 rounded-xl border border-white/[0.08] bg-white/[0.02] p-4 text-sm text-zinc-300">
+                      <p className="font-semibold text-white">Active Recovery Day</p>
+                      <p className="text-xs text-zinc-400">{selectedDay.warmupTip}</p>
+                      <p className="text-xs text-zinc-400">{selectedDay.cooldownTip}</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      <p className="text-xs text-zinc-400">
+                        <strong className="text-zinc-200">Warm-up:</strong> {selectedDay.warmupTip}
+                      </p>
+
+                      {selectedDay.exercises.map((ex, idx) => {
+                        const rowKey = `${selectedDay.dayIndex}-${ex.id}-${idx}`;
+                        const expanded = Boolean(expandedExercises[rowKey]);
+                        return (
+                          <div
+                            key={rowKey}
+                            className="rounded-xl border border-white/[0.1] bg-white/[0.02] p-3.5"
+                          >
+                            <div className="flex flex-wrap items-start justify-between gap-2">
+                              <div className="min-w-0 flex-1">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="text-sm font-bold text-white">
+                                    {idx + 1}. {ex.name}
+                                  </span>
+                                  <span className="rounded-full border border-[#5E6AD2]/35 bg-[#5E6AD2]/15 px-2 py-0.5 text-[10px] font-bold text-[#99a3ff]">
+                                    {ex.type === 'timed'
+                                      ? `${ex.sets} × ${ex.durationSeconds}s`
+                                      : `${ex.sets} × ${ex.reps} reps`}
+                                  </span>
+                                </div>
+                                <p className="mt-0.5 text-xs text-zinc-400">
+                                  Targets: {ex.musclesTargeted.join(', ')}
+                                </p>
+                                <p className="mt-1 text-xs text-zinc-300">{ex.howItHelps}</p>
+                              </div>
+
+                              <button
+                                type="button"
+                                onClick={() => toggleExerciseInstructions(rowKey)}
+                                className="inline-flex items-center gap-1 rounded-lg border border-white/[0.12] bg-white/[0.04] px-2.5 py-1 text-xs font-medium text-zinc-300 hover:text-white"
+                              >
+                                How to do it
+                                <ChevronDown
+                                  className={cx(
+                                    'h-3.5 w-3.5 transition-transform',
+                                    expanded && 'rotate-180',
+                                  )}
+                                />
+                              </button>
+                            </div>
+
+                            {expanded && (
+                              <div className="mt-3 space-y-2 border-t border-white/[0.08] pt-3">
+                                <ol className="space-y-1.5">
+                                  {ex.instructions.map((step, sIdx) => (
+                                    <li key={step} className="flex gap-2 text-xs text-zinc-300">
+                                      <span className="font-bold text-[#99a3ff]">{sIdx + 1}.</span>
+                                      <span>{step}</span>
+                                    </li>
+                                  ))}
+                                </ol>
+                                <p className="text-[11px] text-zinc-400">
+                                  <strong className="text-zinc-200">Breathing:</strong>{' '}
+                                  {ex.breathingCue} ·{' '}
+                                  <strong className="text-zinc-200">Avoid:</strong>{' '}
+                                  {ex.commonMistake}
+                                </p>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Recent Completed Workouts */}
+              {recentLogs.length > 0 && (
+                <section className="card p-4">
+                  <h4 className="mb-2 text-xs font-bold tracking-wider text-zinc-400 uppercase">
+                    Recent Completed Sessions
+                  </h4>
+                  <div className="space-y-1.5">
+                    {recentLogs.slice(0, 5).map((log) => (
+                      <div
+                        key={log.id}
+                        className="flex items-center justify-between text-xs text-zinc-300"
+                      >
+                        <span className="truncate font-medium text-white">{log.focusTitle}</span>
+                        <span className="shrink-0 text-emerald-300">
+                          {log.exercisesCompleted} exercises · +{log.xpEarned} XP
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
+            </>
+          )}
+        </div>
+      )}
+
+      {/* TAB 2: AI DRAFT SCHEDULE */}
+      {tab === 'draft' && (
+        <form onSubmit={handleDraftSubmit} className="card-tactile space-y-5 p-5">
+          <div>
+            <h2 className="text-base font-bold text-white">Draft Your Daily Exercise Schedule</h2>
+            <p className="mt-0.5 text-xs text-zinc-400">
+              Dove pairs exercises with the exact muscles and body parts they help, balancing
+              recovery and progression across the week.
+              {(user.bodyWeightKg || user.heightCm) && (
+                <>
+                  {' '}
+                  Using your profile metrics (
+                  {user.bodyWeightKg ? `${user.bodyWeightKg} kg` : ''}
+                  {user.bodyWeightKg && user.heightCm ? ' · ' : ''}
+                  {user.heightCm ? `${user.heightCm} cm` : ''}).
+                </>
+              )}
+            </p>
+          </div>
+
+          <div>
+            <label className="label" htmlFor="workout-goal">
+              Training Goal
+            </label>
+            <input
+              id="workout-goal"
+              className="input"
+              value={goal}
+              onChange={(e) => setGoal(e.target.value)}
+              placeholder="e.g. Build strength, tone abs, improve stamina"
+              required
+            />
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {GOAL_PRESETS.map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => setGoal(preset)}
+                  className={cx(
+                    'rounded-full border px-2.5 py-1 text-[11px] font-medium transition',
+                    goal === preset
+                      ? 'border-[#5E6AD2] bg-[#5E6AD2]/15 text-[#99a3ff]'
+                      : 'border-white/[0.12] bg-white/[0.03] text-zinc-400 hover:text-white',
+                  )}
+                >
+                  {preset}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-3">
+            <div>
+              <label className="label" htmlFor="workout-level">
+                Fitness Level
+              </label>
+              <select
+                id="workout-level"
+                className="input"
+                value={fitnessLevel}
+                onChange={(e) => setFitnessLevel(e.target.value as ExerciseDifficulty)}
+              >
+                <option value="beginner">Beginner</option>
+                <option value="intermediate">Intermediate</option>
+                <option value="advanced">Advanced</option>
+              </select>
+            </div>
+            <div>
+              <label className="label" htmlFor="workout-equipment">
+                Equipment
+              </label>
+              <select
+                id="workout-equipment"
+                className="input"
+                value={equipment}
+                onChange={(e) => setEquipment(e.target.value as ExerciseEquipment)}
+              >
+                <option value="bodyweight">Bodyweight (No gear)</option>
+                <option value="dumbbells">Dumbbells + Bodyweight</option>
+                <option value="bands">Resistance Bands</option>
+                <option value="gym">Full Gym</option>
+              </select>
+            </div>
+            <div>
+              <label className="label" htmlFor="workout-days">
+                Days per Week
+              </label>
+              <select
+                id="workout-days"
+                className="input"
+                value={daysPerWeek}
+                onChange={(e) => setDaysPerWeek(Number(e.target.value))}
+              >
+                {[3, 4, 5, 6, 7].map((d) => (
+                  <option key={d} value={d}>
+                    {d} days / week
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <p className="label">Priority Body Parts (optional — leave empty for balanced full body)</p>
+            <div className="flex flex-wrap gap-2">
+              {REGION_LABELS.filter((r) => r.id !== 'all').map((r) => {
+                const regionId = r.id as BodyRegion;
+                const active = focusBodyParts.includes(regionId);
+                return (
+                  <button
+                    key={r.id}
+                    type="button"
+                    onClick={() => toggleFocusRegion(regionId)}
+                    aria-pressed={active}
+                    className={cx(
+                      'rounded-lg border px-3 py-1.5 text-xs font-medium transition',
+                      active
+                        ? 'border-[#5E6AD2] bg-[#5E6AD2]/20 text-white'
+                        : 'border-white/[0.12] bg-white/[0.03] text-zinc-400 hover:text-white',
+                    )}
+                  >
+                    {r.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <label className="flex items-center gap-2.5 text-xs text-zinc-300">
+            <input
+              type="checkbox"
+              checked={createDailyHabit}
+              onChange={(e) => setCreateDailyHabit(e.target.checked)}
+              className="h-4 w-4 rounded border-white/20 bg-transparent accent-[#5E6AD2]"
+            />
+            Also add a “Guided Daily Workout” block to my Today habits (+2 XP when ticked)
+          </label>
+
+          <ErrorAlert error={draftError} />
+
+          <div className="flex justify-end">
+            <Button type="submit" loading={drafting}>
+              <Sparkles className="h-4 w-4" />
+              Draft My Schedule
+            </Button>
+          </div>
+        </form>
+      )}
+
+      {/* TAB 3: BODY PARTS & EXERCISE STUDY GUIDE */}
+      {tab === 'study' && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap gap-1.5">
+            {REGION_LABELS.map((r) => (
+              <button
+                key={r.id}
+                type="button"
+                onClick={() => setSelectedRegion(r.id)}
+                className={cx(
+                  'rounded-full border px-3 py-1.5 text-xs font-semibold transition',
+                  selectedRegion === r.id
+                    ? 'border-[#5E6AD2] bg-[#5E6AD2] text-white'
+                    : 'border-white/[0.12] bg-white/[0.03] text-zinc-400 hover:text-white',
+                )}
+              >
+                {r.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Anatomical Study Cards */}
+          <div className="grid gap-3 sm:grid-cols-2">
+            {filteredGuides.map((guide) => (
+              <div key={guide.region} className="card space-y-2 p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="inline-flex items-center gap-1.5 text-sm font-bold text-white">
+                    <Activity className="h-4 w-4 text-[#99a3ff]" />
+                    {guide.label}
+                  </h3>
+                  <span className="rounded-full border border-white/[0.12] px-2 py-0.5 text-[10px] font-semibold text-zinc-400">
+                    {guide.recoveryHours}h recovery
+                  </span>
+                </div>
+                <p className="text-xs text-zinc-300">{guide.roleInBody}</p>
+                <p className="text-[11px] text-zinc-400">
+                  <strong className="text-zinc-200">Muscles:</strong> {guide.keyMuscles.join(', ')}
+                </p>
+                <p className="text-[11px] text-zinc-400">
+                  <strong className="text-zinc-200">Training rule:</strong>{' '}
+                  {guide.trainingPrinciples}
+                </p>
+              </div>
+            ))}
+          </div>
+
+          {/* Exercise Library */}
+          <div className="space-y-2.5">
+            <h3 className="text-xs font-bold tracking-wider text-zinc-400 uppercase">
+              Studied Exercises ({filteredExercises.length})
+            </h3>
+            {filteredExercises.map((ex) => (
+              <div key={ex.id} className="card space-y-2.5 p-4">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h4 className="text-sm font-bold text-white">{ex.name}</h4>
+                      <span className="rounded-full border border-[#5E6AD2]/35 bg-[#5E6AD2]/15 px-2 py-0.5 text-[10px] font-bold text-[#99a3ff]">
+                        {ex.type === 'timed'
+                          ? `${ex.sets} × ${ex.durationSeconds}s`
+                          : `${ex.sets} × ${ex.reps} reps`}
+                      </span>
+                      <span className="rounded-full border border-white/10 px-2 py-0.5 text-[10px] text-zinc-400 capitalize">
+                        {ex.difficulty} · {ex.equipment}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xs text-zinc-300">{ex.howItHelps}</p>
+                    <p className="mt-0.5 text-[11px] text-zinc-400">
+                      Muscles: {ex.musclesTargeted.join(', ')}
+                    </p>
+                  </div>
+
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => startSingleExercisePractice(ex)}
+                  >
+                    <Flame className="h-3.5 w-3.5" />
+                    Try with Coach
+                  </Button>
+                </div>
+
+                <ol className="space-y-1 border-t border-white/[0.08] pt-2.5">
+                  {ex.instructions.map((step, i) => (
+                    <li key={step} className="flex gap-2 text-xs text-zinc-300">
+                      <span className="font-bold text-[#99a3ff]">{i + 1}.</span>
+                      <span>{step}</span>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Guided Workout Player Overlay */}
+      {activeSession && (
+        <WorkoutPlayer
+          planId={activeSession.planId}
+          day={activeSession.day}
+          onClose={() => setActiveSession(null)}
+          onCompleted={() => invalidate()}
+        />
+      )}
+    </div>
+  );
+}

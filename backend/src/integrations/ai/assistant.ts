@@ -1,7 +1,8 @@
+import { randomUUID } from 'node:crypto';
 import { and, eq, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 import type { AppDatabase } from '../../db/client.js';
-import { habits } from '../../db/schema.js';
+import { habits, workoutPlans } from '../../db/schema.js';
 import { dayOfWeek, todayInTimezone } from '../../lib/dates.js';
 import type { AuthUser } from '../../types.js';
 import { buildCoachInput } from './coach.js';
@@ -32,6 +33,7 @@ import {
   type EnrichedDoveCard,
   type VideoLookup,
 } from './videos.js';
+import { draftWorkoutSchedule } from './workouts.js';
 
 /** How many times the model may call tools before it has to answer. */
 const MAX_TOOL_ROUNDS = 6;
@@ -102,6 +104,45 @@ const LOOKUP_LIVE_INFO_TOOL: ToolDefinition = {
     description:
       'Look up real-life, up-to-date information from live web/API sources: current city weather & forecast, live currency exchange rates, live crypto prices, or factual web/Wikipedia summaries for people, places, science, news, or general knowledge.',
     parameters: toStrictJsonSchema(lookupLiveInfoArgsSchema),
+  },
+};
+
+const draftWorkoutScheduleArgsSchema = z.object({
+  goal: z
+    .string()
+    .trim()
+    .min(2)
+    .max(120)
+    .describe('Fitness or workout goal (e.g. "Build chest, arms & abs" or "Fat loss & stamina").'),
+  fitnessLevel: z
+    .enum(['beginner', 'intermediate', 'advanced'])
+    .nullable()
+    .describe('User fitness level, or null for beginner.'),
+  equipment: z
+    .enum(['bodyweight', 'dumbbells', 'bands', 'gym'])
+    .nullable()
+    .describe('Available equipment, or null for bodyweight.'),
+  daysPerWeek: z
+    .number()
+    .int()
+    .min(3)
+    .max(7)
+    .nullable()
+    .describe('Active workout days per week (3-7), or null for 5.'),
+  focusBodyParts: z
+    .array(z.enum(['chest', 'back', 'shoulders', 'arms', 'core', 'legs', 'cardio_mobility']))
+    .max(7)
+    .nullable()
+    .describe('Specific body regions to prioritize, or null for balanced full body.'),
+});
+
+const DRAFT_WORKOUT_SCHEDULE_TOOL: ToolDefinition = {
+  type: 'function',
+  function: {
+    name: 'draft_workout_schedule',
+    description:
+      'Study all workouts and target body parts to draft and save a personalized 7-day daily exercise schedule with exact exercise names, target muscles, sets, reps/timers, and step-by-step instructions. The saved schedule is immediately playable in the Workouts tab with voice coaching and exercise countdowns.',
+    parameters: toStrictJsonSchema(draftWorkoutScheduleArgsSchema),
   },
 };
 
@@ -266,6 +307,7 @@ export async function runAssistant(options: {
     ...tools.definitions,
     RUN_MARKET_TEST_TOOL,
     LOOKUP_LIVE_INFO_TOOL,
+    DRAFT_WORKOUT_SCHEDULE_TOOL,
   ];
   const actions: AssistantAction[] = [];
   let marketTestReport: MarketTestReport | undefined;
@@ -467,6 +509,77 @@ export async function runAssistant(options: {
             percentages: { likelyToBuy: likelyPct, maybe: maybePct, unlikelyToBuy: noPct },
             topPositiveFeedback: sim.topPositiveFeedback,
             topReasonsNotToBuy: sim.topReasonsNotToBuy,
+          });
+        } else if (call.function.name === 'draft_workout_schedule') {
+          const parsedArgs = draftWorkoutScheduleArgsSchema.safeParse(
+            parseArguments(call.function.arguments),
+          );
+          if (!parsedArgs.success) {
+            throw new ToolError(
+              parsedArgs.error.issues.map((i) => i.message).join('; ') ||
+                'Invalid workout schedule request.',
+            );
+          }
+
+          const drafted = await draftWorkoutSchedule({
+            ai,
+            user,
+            input: {
+              goal: parsedArgs.data.goal,
+              fitnessLevel: parsedArgs.data.fitnessLevel ?? 'beginner',
+              equipment: parsedArgs.data.equipment ?? 'bodyweight',
+              daysPerWeek: parsedArgs.data.daysPerWeek ?? 5,
+              focusBodyParts: parsedArgs.data.focusBodyParts ?? undefined,
+            },
+          });
+
+          const now = new Date().toISOString();
+          const planId = randomUUID();
+          db.update(workoutPlans)
+            .set({ active: false, updatedAt: now })
+            .where(and(eq(workoutPlans.userId, user.id), eq(workoutPlans.active, true)))
+            .run();
+          db.insert(workoutPlans)
+            .values({
+              id: planId,
+              userId: user.id,
+              title: drafted.title,
+              goal: parsedArgs.data.goal,
+              fitnessLevel: parsedArgs.data.fitnessLevel ?? 'beginner',
+              equipment: parsedArgs.data.equipment ?? 'bodyweight',
+              daysPerWeek: parsedArgs.data.daysPerWeek ?? 5,
+              scheduleJson: JSON.stringify(drafted.schedule),
+              coachNotes: drafted.coachNotes,
+              active: true,
+              createdAt: now,
+              updatedAt: now,
+            })
+            .run();
+
+          actions.push({
+            tool: 'draft_workout_schedule',
+            summary: `Drafted and saved 7-day workout schedule "${drafted.title}"`,
+          });
+
+          content = JSON.stringify({
+            planId,
+            title: drafted.title,
+            coachNotes: drafted.coachNotes,
+            days: drafted.schedule.map((d) => ({
+              day: d.dayLabel,
+              isRestDay: d.isRestDay,
+              focus: d.focusTitle,
+              targetBodyParts: d.targetBodyParts,
+              exercises: d.exercises.map((e) => ({
+                name: e.name,
+                muscles: e.musclesTargeted,
+                prescription:
+                  e.type === 'timed'
+                    ? `${e.sets} x ${e.durationSeconds}s`
+                    : `${e.sets} x ${e.reps} reps`,
+                howTo: e.instructions[0],
+              })),
+            })),
           });
         } else {
           const outcome = tools.execute(call.function.name, parseArguments(call.function.arguments));

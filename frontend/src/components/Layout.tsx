@@ -1,5 +1,5 @@
 import { useState, useId } from 'react';
-import { CalendarCheck, Crown, Feather, ListChecks, Menu, Moon, Plus, Settings, Sun, X } from 'lucide-react';
+import { CalendarCheck, Crown, Dumbbell, Feather, ListChecks, Menu, Moon, Plus, Settings, Sun, X } from 'lucide-react';
 import { Link, NavLink, Outlet } from 'react-router-dom';
 import { useUser } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
@@ -14,6 +14,7 @@ import { StreakXpPill, TierBadge, cx } from './ui';
 const PRIMARY_NAV = [
   { to: '/', label: 'Today', icon: CalendarCheck, end: true },
   { to: '/habits', label: 'Habits', icon: ListChecks, end: false },
+  { to: '/workouts', label: 'Workouts', icon: Dumbbell, end: false },
   { to: '/chat', label: 'Dove', icon: Feather, end: false },
 ];
 
@@ -22,7 +23,13 @@ const ACCOUNT_NAV = [
   { to: '/settings', label: 'Settings', icon: Settings, end: false },
 ];
 
-const MOBILE_NAV = [...PRIMARY_NAV, ACCOUNT_NAV[1]];
+const MOBILE_NAV = [
+  PRIMARY_NAV[0],
+  PRIMARY_NAV[1],
+  PRIMARY_NAV[2],
+  PRIMARY_NAV[3],
+  ACCOUNT_NAV[1],
+];
 
 /**
  * Pure Dove "D + 3-feather" mark (no outer squircle), usable inside icons and the 3D AI bubble.

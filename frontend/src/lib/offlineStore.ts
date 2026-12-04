@@ -9,7 +9,10 @@ import type {
   Checkin,
   CheckinPage,
   CheckinStatus,
+  CompleteWorkoutResponse,
   CurrentSubscriptionResponse,
+  DraftWorkoutRequest,
+  DraftWorkoutResponse,
   HabitWithStats,
   OnboardingProfile,
   OnboardingRequest,
@@ -23,7 +26,16 @@ import type {
   TodayResponse,
   User,
   VoiceStatus,
+  WorkoutLibraryResponse,
+  WorkoutLog,
+  WorkoutPlan,
+  WorkoutPlanResponse,
 } from './types';
+import {
+  BODY_PART_GUIDES,
+  LOCAL_WORKOUT_EXERCISES,
+  buildLocalWorkoutPlan,
+} from './workoutCatalog';
 
 const STORE_KEY = 'dove.offline.state.v1';
 
@@ -33,6 +45,8 @@ type OfflineState = {
   habits: HabitWithStats[];
   checkins: Record<string, Checkin[]>;
   busyBlocks: BusyBlock[];
+  workoutPlan?: WorkoutPlan | null;
+  workoutLogs?: WorkoutLog[];
 };
 
 const PLANS: SubscriptionPlan[] = [
@@ -896,5 +910,57 @@ export const offlineStore = {
       actions,
       history: [...history, { role: 'user', content: message }, { role: 'assistant', content: replyBody }],
     };
+  },
+
+  workoutLibrary(): WorkoutLibraryResponse {
+    return {
+      bodyParts: BODY_PART_GUIDES,
+      exercises: LOCAL_WORKOUT_EXERCISES,
+    };
+  },
+
+  workoutPlan(): WorkoutPlanResponse {
+    const state = loadState();
+    return {
+      plan: state.workoutPlan ?? null,
+      recentLogs: state.workoutLogs ?? [],
+    };
+  },
+
+  draftWorkout(body: DraftWorkoutRequest): DraftWorkoutResponse {
+    const state = loadState();
+    const plan = buildLocalWorkoutPlan(body);
+    if (body.savePlan !== false) {
+      state.workoutPlan = plan;
+      saveState(state);
+    }
+    return {
+      plan,
+      generatedBy: 'encyclopedia_engine',
+      habitCreated: false,
+    };
+  },
+
+  completeWorkout(body: {
+    planId?: string | null;
+    dayIndex: number;
+    focusTitle: string;
+    exercisesCompleted: number;
+    durationSeconds: number;
+  }): CompleteWorkoutResponse {
+    const state = loadState();
+    const log: WorkoutLog = {
+      id: `local-wlog-${Date.now()}`,
+      planId: body.planId ?? null,
+      dayIndex: body.dayIndex,
+      focusTitle: body.focusTitle,
+      exercisesCompleted: body.exercisesCompleted,
+      durationSeconds: body.durationSeconds,
+      xpEarned: 2,
+      completedAt: new Date().toISOString(),
+    };
+    state.workoutLogs = [log, ...(state.workoutLogs ?? [])].slice(0, 14);
+    saveState(state);
+    return { log, xpEarned: 2 };
   },
 };

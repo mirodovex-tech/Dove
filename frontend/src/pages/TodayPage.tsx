@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   ArrowRight,
   CalendarPlus,
+  Dumbbell,
   Link2,
   ListChecks,
   MessageCircle,
@@ -18,6 +19,7 @@ import {
 } from 'lucide-react';
 import { AiInsightsChartPanel, ExecutiveProfileCard } from '../components/ExecutiveAnalytics';
 import { HabitIcon } from '../components/HabitIcon';
+import { WorkoutPlayer } from '../components/WorkoutPlayer';
 import {
   Alert,
   Button,
@@ -57,7 +59,8 @@ import {
 } from '../lib/gamification';
 import { useAsync } from '../lib/hooks';
 import { getTierEntitlements } from '../lib/subscriptions';
-import type { Checkin, TimeOfDay, TodayHabit } from '../lib/types';
+import type { Checkin, TimeOfDay, TodayHabit, WorkoutDay } from '../lib/types';
+import { getTodayWorkoutDayIndex } from '../lib/workoutCatalog';
 
 const SECTION_META: Array<{ id: TimeOfDay; label: string }> = [
   { id: 'morning', label: 'Morning' },
@@ -349,6 +352,11 @@ export default function TodayPage() {
     [version, selectedDate, realToday],
   );
   const habits = useAsync((signal) => api.habits(false, signal), [version]);
+  const workoutPlanQuery = useAsync((signal) => api.workoutPlan(signal), [version]);
+  const [activeWorkoutSession, setActiveWorkoutSession] = useState<{
+    planId: string | null;
+    day: WorkoutDay;
+  } | null>(null);
 
   const habitIdsKey = (habits.data?.habits ?? []).map((h) => h.id).join(',');
   const checkinsHistory = useAsync(
@@ -595,6 +603,13 @@ export default function TodayPage() {
     [habitList, checkinsHistory.data, realToday, selectedDate, doneCount, dueCount],
   );
   const executiveInsight = getExecutiveInsight(doneCount, dueCount, consistencyScore, topStreak);
+  const workoutPlan = workoutPlanQuery.data?.plan ?? null;
+  const selectedJsDay = toDate(date).getDay();
+  const selectedWorkoutDayIdx = selectedJsDay === 0 ? 6 : selectedJsDay - 1;
+  const todayWorkoutDay =
+    workoutPlan?.schedule.find((d) => d.dayIndex === selectedWorkoutDayIdx) ??
+    workoutPlan?.schedule[getTodayWorkoutDayIndex()] ??
+    null;
 
   return (
     <div className="space-y-4">
@@ -658,6 +673,53 @@ export default function TodayPage() {
         summary={executiveInsight.summary}
         series={sevenDaySeries}
       />
+
+      {/* Guided Workout Launcher Card */}
+      <section className="card-tactile flex flex-wrap items-center justify-between gap-3 p-4">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#5E6AD2]/35 bg-[#5E6AD2]/15 text-[#99a3ff]">
+            <Dumbbell className="h-5 w-5" aria-hidden />
+          </span>
+          <div className="min-w-0">
+            <p className="text-[10px] font-bold tracking-wider text-[#99a3ff] uppercase">
+              {todayWorkoutDay ? `${todayWorkoutDay.dayLabel} · Daily Workout` : 'AI Workout Coach'}
+            </p>
+            <p className="truncate text-sm font-bold text-white">
+              {todayWorkoutDay
+                ? todayWorkoutDay.isRestDay
+                  ? 'Active Recovery & Mobility Day'
+                  : todayWorkoutDay.focusTitle
+                : 'Draft a daily exercise schedule'}
+            </p>
+            <p className="truncate text-xs text-zinc-400">
+              {todayWorkoutDay
+                ? todayWorkoutDay.isRestDay
+                  ? todayWorkoutDay.warmupTip
+                  : `${todayWorkoutDay.exercises.length} exercises · ${todayWorkoutDay.targetBodyParts.join(', ')}`
+                : 'Study muscle groups & get voice-coached countdowns'}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-2">
+          {todayWorkoutDay && !todayWorkoutDay.isRestDay ? (
+            <Button
+              size="sm"
+              onClick={() =>
+                setActiveWorkoutSession({ planId: workoutPlan?.id ?? null, day: todayWorkoutDay })
+              }
+            >
+              <Play className="h-3.5 w-3.5" aria-hidden />
+              Workout
+            </Button>
+          ) : (
+            <Link to="/workouts" className="btn btn-secondary btn-sm">
+              <Dumbbell className="h-3.5 w-3.5" aria-hidden />
+              {todayWorkoutDay ? 'View Schedule' : 'Draft Plan'}
+            </Link>
+          )}
+        </div>
+      </section>
 
       {/* Minimalist 7-Day Date Bar */}
       <nav
@@ -1071,6 +1133,15 @@ export default function TodayPage() {
           />
         </Link>
       </section>
+
+      {activeWorkoutSession && (
+        <WorkoutPlayer
+          planId={activeWorkoutSession.planId}
+          day={activeWorkoutSession.day}
+          onClose={() => setActiveWorkoutSession(null)}
+          onCompleted={() => invalidate()}
+        />
+      )}
     </div>
   );
 }

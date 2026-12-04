@@ -15,6 +15,7 @@ import type { AuthUser } from '../../types.js';
 import { toStrictJsonSchema } from './json-schema.js';
 import { modelScheduleSchema, toHabitProposal, toSchedule as toModelSchedule } from './proposals.js';
 import type { ToolDefinition } from './types.js';
+import { BODY_PARTS_STUDY_GUIDE, WORKOUT_ENCYCLOPEDIA } from './workouts.js';
 
 export type ToolOutcome = {
   /** What happened, in a sentence for the user. */
@@ -621,6 +622,44 @@ export function createAssistantTools(db: AppDatabase, user: AuthUser) {
         return {
           summary: `Removed the check-in for "${habit.name}" on ${day}`,
           data: { habitId: habit.id, date: day, removed: true },
+        };
+      },
+    }),
+
+    defineTool({
+      name: 'study_workout_body_parts',
+      description:
+        'Look up exercises, the exact muscles and body parts they strengthen, how they help the body, and step-by-step instructions.',
+      parameters: z.object({
+        bodyRegion: z
+          .enum(['all', 'chest', 'back', 'shoulders', 'arms', 'core', 'legs', 'cardio_mobility'])
+          .nullable()
+          .describe('Specific body region to study, or "all" / null for overview.'),
+      }),
+      run: ({ bodyRegion }) => {
+        const region = bodyRegion && bodyRegion !== 'all' ? bodyRegion : null;
+        const guides = region
+          ? BODY_PARTS_STUDY_GUIDE.filter((g) => g.region === region)
+          : BODY_PARTS_STUDY_GUIDE;
+        const exercises = region
+          ? WORKOUT_ENCYCLOPEDIA.filter((ex) => ex.bodyRegion === region)
+          : WORKOUT_ENCYCLOPEDIA.slice(0, 14);
+        return {
+          summary: `Studied ${guides.length} body region(s) and ${exercises.length} exercise(s)`,
+          data: {
+            bodyParts: guides,
+            exercises: exercises.map((e) => ({
+              name: e.name,
+              bodyPartLabel: e.bodyPartLabel,
+              musclesTargeted: e.musclesTargeted,
+              howItHelps: e.howItHelps,
+              type: e.type,
+              sets: e.sets,
+              reps: e.reps,
+              durationSeconds: e.durationSeconds,
+              instructions: e.instructions,
+            })),
+          },
         };
       },
     }),

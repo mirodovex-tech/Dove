@@ -262,11 +262,52 @@ export const calendarBusyBlocks = sqliteTable(
   (table) => [index('calendar_busy_user_date_idx').on(table.userId, table.date)],
 );
 
+export const workoutPlans = sqliteTable(
+  'workout_plans',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    title: text('title').notNull(),
+    goal: text('goal').notNull(),
+    fitnessLevel: text('fitness_level').notNull(),
+    equipment: text('equipment').notNull(),
+    daysPerWeek: integer('days_per_week').notNull().default(5),
+    scheduleJson: text('schedule_json').notNull(),
+    coachNotes: text('coach_notes').notNull(),
+    active: integer('active', { mode: 'boolean' }).notNull().default(true),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (table) => [index('workout_plans_user_active_idx').on(table.userId, table.active)],
+);
+
+export const workoutLogs = sqliteTable(
+  'workout_logs',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    planId: text('plan_id').references(() => workoutPlans.id, { onDelete: 'set null' }),
+    dayIndex: integer('day_index').notNull(),
+    focusTitle: text('focus_title').notNull(),
+    exercisesCompleted: integer('exercises_completed').notNull().default(0),
+    durationSeconds: integer('duration_seconds').notNull().default(0),
+    xpEarned: integer('xp_earned').notNull().default(2),
+    completedAt: text('completed_at').notNull(),
+  },
+  (table) => [index('workout_logs_user_date_idx').on(table.userId, table.completedAt)],
+);
+
 export type UserRow = typeof users.$inferSelect;
 export type RefreshTokenRow = typeof refreshTokens.$inferSelect;
 export type HabitRow = typeof habits.$inferSelect;
 export type CheckinRow = typeof checkins.$inferSelect;
 export type HabitOverrideRow = typeof habitOverrides.$inferSelect;
+export type WorkoutPlanRow = typeof workoutPlans.$inferSelect;
+export type WorkoutLogRow = typeof workoutLogs.$inferSelect;
 export type CalendarBusyBlockRow = typeof calendarBusyBlocks.$inferSelect;
 export type AiCacheRow = typeof aiCache.$inferSelect;
 export type AiUsageLogRow = typeof aiUsageLogs.$inferSelect;

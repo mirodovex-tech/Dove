@@ -401,3 +401,111 @@ export type ApiErrorBody = {
     details?: { field: string; message: string }[];
   };
 };
+
+export type BodyRegion =
+  | 'chest'
+  | 'back'
+  | 'shoulders'
+  | 'arms'
+  | 'core'
+  | 'legs'
+  | 'cardio_mobility';
+
+export type ExerciseDifficulty = 'beginner' | 'intermediate' | 'advanced';
+export type ExerciseEquipment = 'bodyweight' | 'dumbbells' | 'bands' | 'gym';
+
+export type WorkoutExercise = {
+  id: string;
+  name: string;
+  bodyRegion: BodyRegion;
+  bodyPartLabel: string;
+  musclesTargeted: string[];
+  howItHelps: string;
+  type: 'reps' | 'timed';
+  sets: number;
+  reps: number | null;
+  durationSeconds: number | null;
+  restSeconds: number;
+  difficulty: ExerciseDifficulty;
+  equipment: ExerciseEquipment;
+  instructions: string[];
+  breathingCue: string;
+  commonMistake: string;
+};
+
+export type BodyPartGuide = {
+  region: BodyRegion;
+  label: string;
+  keyMuscles: string[];
+  roleInBody: string;
+  trainingPrinciples: string;
+  recoveryHours: number;
+};
+
+export type WorkoutDay = {
+  dayIndex: number; // 0 = Monday .. 6 = Sunday
+  dayLabel: string;
+  isRestDay: boolean;
+  focusTitle: string;
+  targetBodyParts: string[];
+  estimatedMinutes: number;
+  warmupTip: string;
+  cooldownTip: string;
+  exercises: WorkoutExercise[];
+};
+
+export type WorkoutPlan = {
+  id: string;
+  title: string;
+  goal: string;
+  fitnessLevel: ExerciseDifficulty;
+  equipment: ExerciseEquipment;
+  daysPerWeek: number;
+  schedule: WorkoutDay[];
+  coachNotes: string;
+  active: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type WorkoutLog = {
+  id: string;
+  planId: string | null;
+  dayIndex: number;
+  focusTitle: string;
+  exercisesCompleted: number;
+  durationSeconds: number;
+  xpEarned: number;
+  completedAt: string;
+};
+
+export type WorkoutLibraryResponse = {
+  bodyParts: BodyPartGuide[];
+  exercises: WorkoutExercise[];
+};
+
+export type WorkoutPlanResponse = {
+  plan: WorkoutPlan | null;
+  recentLogs: WorkoutLog[];
+};
+
+export type DraftWorkoutRequest = {
+  goal: string;
+  fitnessLevel: ExerciseDifficulty;
+  equipment: ExerciseEquipment;
+  daysPerWeek: number;
+  focusBodyParts?: BodyRegion[];
+  savePlan?: boolean;
+  createDailyHabit?: boolean;
+};
+
+export type DraftWorkoutResponse = {
+  plan: WorkoutPlan;
+  generatedBy: 'ai' | 'encyclopedia_engine';
+  habitCreated: boolean;
+};
+
+export type CompleteWorkoutResponse = {
+  log: WorkoutLog;
+  xpEarned: number;
+};

@@ -64,6 +64,10 @@ describe('system routes', () => {
       '/api/v1/voice/speak',
       '/api/v1/voice/status',
       '/api/v1/voice/stream',
+      '/api/v1/workouts/complete',
+      '/api/v1/workouts/draft',
+      '/api/v1/workouts/library',
+      '/api/v1/workouts/plan',
       '/health',
     ]);
     expect(result.body.components.securitySchemes.bearerAuth.scheme).toBe('bearer');

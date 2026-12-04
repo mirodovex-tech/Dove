@@ -11,8 +11,11 @@ import type {
   CheckinPage,
   CheckinStatus,
   ChecklistHabitsResponse,
+  CompleteWorkoutResponse,
   CurrentSubscriptionResponse,
   CustomerTestResponse,
+  DraftWorkoutRequest,
+  DraftWorkoutResponse,
   EnergyLevel,
   HabitProposal,
   HabitWithStats,
@@ -29,6 +32,8 @@ import type {
   User,
   VoiceStatus,
   WorkWindow,
+  WorkoutLibraryResponse,
+  WorkoutPlanResponse,
 } from './types';
 
 /**
@@ -534,6 +539,30 @@ export const api = {
     },
     signal?: AbortSignal,
   ) => requestResponse('/api/v1/voice/stream', { method: 'POST', body, signal }),
+
+  // Workouts (Anatomy Study, AI Schedule Drafter, Guided Workout Completion)
+  workoutLibrary: (signal?: AbortSignal) =>
+    isOfflineStandalone()
+      ? Promise.resolve(offlineStore.workoutLibrary())
+      : request<WorkoutLibraryResponse>('/api/v1/workouts/library', { signal }),
+  workoutPlan: (signal?: AbortSignal) =>
+    isOfflineStandalone()
+      ? Promise.resolve(offlineStore.workoutPlan())
+      : request<WorkoutPlanResponse>('/api/v1/workouts/plan', { signal }),
+  draftWorkout: (body: DraftWorkoutRequest) =>
+    isOfflineStandalone()
+      ? Promise.resolve(offlineStore.draftWorkout(body))
+      : request<DraftWorkoutResponse>('/api/v1/workouts/draft', { method: 'POST', body }),
+  completeWorkout: (body: {
+    planId?: string | null;
+    dayIndex: number;
+    focusTitle: string;
+    exercisesCompleted: number;
+    durationSeconds: number;
+  }) =>
+    isOfflineStandalone()
+      ? Promise.resolve(offlineStore.completeWorkout(body))
+      : request<CompleteWorkoutResponse>('/api/v1/workouts/complete', { method: 'POST', body }),
 };
 
 /** Turns any thrown value into a message that is safe to show. */

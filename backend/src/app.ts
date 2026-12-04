@@ -22,6 +22,7 @@ import { createOnboardingRoutes } from './routes/onboarding.js';
 import { createOverviewRoutes } from './routes/overview.js';
 import { createSubscriptionRoutes } from './routes/subscriptions.js';
 import { createVoiceRoutes, createVoiceService } from './routes/voice.js';
+import { createWorkoutRoutes } from './routes/workouts.js';
 import type { AppBindings } from './types.js';
 import { prewarmEdgeConnection, type EdgeSynthesizeFn, type TtsConfig, type TtsFetch } from './integrations/voice/tts.js';
 
@@ -201,6 +202,7 @@ export function createApp({
   app.route('/api/v1/habits', createCheckinRoutes(db));
   app.route('/api/v1/today', createOverviewRoutes(db));
   app.route('/api/v1/calendar', createCalendarRoutes(db));
+  app.route('/api/v1/workouts', createWorkoutRoutes(db, aiClient));
   app.route(
     '/api/v1/ai',
     createAiRoutes({
@@ -258,6 +260,7 @@ export function createApp({
       { name: 'Overview', description: 'Screens that combine several resources' },
       { name: 'AI', description: 'Features powered by Dove AI' },
       { name: 'Voice', description: 'Neural text-to-speech playback for Dove' },
+      { name: 'Workouts', description: 'Anatomical workout study guide, AI daily exercise schedules, and guided sessions' },
     ],
   });
 
