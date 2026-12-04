@@ -11,11 +11,11 @@ import type { HabitProposal } from './proposals.js';
 import { createAssistantTools } from './tools.js';
 
 export type CostTracker = {
-  getMonthlyMicroUsd(month?: string): number;
-  isMonthlyBudgetDowngraded(month?: string): boolean;
-  getUserDailyTokens(userId: string, day?: string): number;
+  getMonthlyMicroUsd(month?: string): Promise<number>;
+  isMonthlyBudgetDowngraded(month?: string): Promise<boolean>;
+  getUserDailyTokens(userId: string, day?: string): Promise<number>;
   dailyTokenLimitFor(tier: SubscriptionTierId): number;
-  assertUserWithinTokenBudget(userId: string, tier: SubscriptionTierId): void;
+  assertUserWithinTokenBudget(userId: string, tier: SubscriptionTierId): Promise<void>;
   recordUsage(entry: {
     userId?: string | null;
     task: string;
@@ -24,12 +24,12 @@ export type CostTracker = {
     promptTokens: number;
     completionTokens: number;
     cached?: boolean;
-  }): number;
+  }): Promise<number>;
 };
 
 export type AiCache = {
-  get<T>(namespace: string, rawKey: string): T | null;
-  set<T>(namespace: string, rawKey: string, value: T, ttlMs: number): void;
+  get<T>(namespace: string, rawKey: string): Promise<T | null>;
+  set<T>(namespace: string, rawKey: string, value: T, ttlMs: number): Promise<void>;
 };
 
 /**
@@ -75,14 +75,14 @@ export function hashCacheKey(namespace: string, rawKey: string): string {
 
 export function createAiCache(db: AppDatabase): AiCache {
   return {
-    get<T>(namespace: string, rawKey: string): T | null {
+    async get<T>(namespace: string, rawKey: string): Promise<T | null> {
       const key = hashCacheKey(namespace, rawKey);
       const nowIso = new Date().toISOString();
-      const row = db
+      const [row] = await db
         .select({ value: aiCache.value })
         .from(aiCache)
         .where(and(eq(aiCache.key, key), gt(aiCache.expiresAt, nowIso)))
-        .get();
+        .limit(1);
       if (!row) return null;
       try {
         return JSON.parse(row.value) as T;
@@ -90,19 +90,19 @@ export function createAiCache(db: AppDatabase): AiCache {
         return null;
       }
     },
-    set<T>(namespace: string, rawKey: string, value: T, ttlMs: number): void {
+    async set<T>(namespace: string, rawKey: string, value: T, ttlMs: number): Promise<void> {
       const key = hashCacheKey(namespace, rawKey);
       const now = Date.now();
       const createdAt = new Date(now).toISOString();
       const expiresAt = new Date(now + ttlMs).toISOString();
       const serialized = JSON.stringify(value);
-      db.insert(aiCache)
+      await db
+        .insert(aiCache)
         .values({ key, namespace, value: serialized, expiresAt, createdAt })
         .onConflictDoUpdate({
           target: aiCache.key,
           set: { value: serialized, expiresAt, createdAt },
-        })
-        .run();
+        });
     },
   };
 }
@@ -113,25 +113,25 @@ export function createCostTracker(
 ): CostTracker {
   const { monthlyBudgetUsd, userDailyTokenLimit } = options;
 
-  const getMonthlyMicroUsd = (month = utcMonth()): number => {
-    const row = db
+  const getMonthlyMicroUsd = async (month = utcMonth()): Promise<number> => {
+    const [row] = await db
       .select({
         total: sql<number>`coalesce(sum(${aiUsageLogs.microUsd}), 0)`,
       })
       .from(aiUsageLogs)
       .where(eq(aiUsageLogs.month, month))
-      .get();
+      .limit(1);
     return Number(row?.total ?? 0);
   };
 
-  const getUserDailyTokens = (userId: string, day = utcDay()): number => {
-    const row = db
+  const getUserDailyTokens = async (userId: string, day = utcDay()): Promise<number> => {
+    const [row] = await db
       .select({
         total: sql<number>`coalesce(sum(${aiUsageLogs.promptTokens} + ${aiUsageLogs.completionTokens}), 0)`,
       })
       .from(aiUsageLogs)
       .where(and(eq(aiUsageLogs.userId, userId), eq(aiUsageLogs.day, day)))
-      .get();
+      .limit(1);
     return Number(row?.total ?? 0);
   };
 
@@ -143,15 +143,15 @@ export function createCostTracker(
 
   return {
     getMonthlyMicroUsd,
-    isMonthlyBudgetDowngraded(month = utcMonth()): boolean {
+    async isMonthlyBudgetDowngraded(month = utcMonth()): Promise<boolean> {
       if (monthlyBudgetUsd <= 0) return false;
-      return getMonthlyMicroUsd(month) >= Math.round(monthlyBudgetUsd * 1_000_000);
+      return (await getMonthlyMicroUsd(month)) >= Math.round(monthlyBudgetUsd * 1_000_000);
     },
     getUserDailyTokens,
     dailyTokenLimitFor,
-    assertUserWithinTokenBudget(userId: string, tier: SubscriptionTierId): void {
+    async assertUserWithinTokenBudget(userId: string, tier: SubscriptionTierId): Promise<void> {
       const limit = dailyTokenLimitFor(tier);
-      const used = getUserDailyTokens(userId);
+      const used = await getUserDailyTokens(userId);
       if (used >= limit) {
         throw new AppError(
           429,
@@ -160,27 +160,25 @@ export function createCostTracker(
         );
       }
     },
-    recordUsage(entry): number {
+    async recordUsage(entry): Promise<number> {
       const now = new Date();
       const microUsd = entry.cached
         ? 0
         : estimateCallMicroUsd(entry.model, entry.promptTokens, entry.completionTokens);
-      db.insert(aiUsageLogs)
-        .values({
-          id: randomUUID(),
-          userId: entry.userId ?? null,
-          month: utcMonth(now),
-          day: utcDay(now),
-          task: entry.task,
-          model: entry.model,
-          slotName: entry.slotName,
-          promptTokens: entry.promptTokens,
-          completionTokens: entry.completionTokens,
-          microUsd,
-          cached: Boolean(entry.cached),
-          createdAt: now.toISOString(),
-        })
-        .run();
+      await db.insert(aiUsageLogs).values({
+        id: randomUUID(),
+        userId: entry.userId ?? null,
+        month: utcMonth(now),
+        day: utcDay(now),
+        task: entry.task,
+        model: entry.model,
+        slotName: entry.slotName,
+        promptTokens: entry.promptTokens,
+        completionTokens: entry.completionTokens,
+        microUsd,
+        cached: Boolean(entry.cached),
+        createdAt: now.toISOString(),
+      });
       return microUsd;
     },
   };
@@ -227,14 +225,14 @@ function buildLocalReply(
  * Resolves clear, unambiguous greetings, habit lists, and single-habit check-ins
  * directly in TypeScript against SQLite tools for $0 AI cost.
  */
-export function tryLocalAssistantReply(options: {
+export async function tryLocalAssistantReply(options: {
   db: AppDatabase;
   user: AuthUser;
   message: string;
   history: ChatTurn[];
   today: string;
   intent: 'chat' | 'check_in';
-}): AssistantReply | null {
+}): Promise<AssistantReply | null> {
   const { db, user, message, history, today, intent } = options;
   if (intent !== 'chat') return null;
 
@@ -253,7 +251,7 @@ export function tryLocalAssistantReply(options: {
   const tools = createAssistantTools(db, user);
 
   if (SIMPLE_GREETING_RE.test(trimmed)) {
-    const listed = tools.execute('list_habits', { includeArchived: false });
+    const listed = await tools.execute('list_habits', { includeArchived: false });
     const listData = listed.data as { habits: Array<{ name: string; completedToday: boolean }> };
     const active = listData.habits;
     const doneCount = active.filter((h) => h.completedToday).length;
@@ -288,7 +286,7 @@ export function tryLocalAssistantReply(options: {
   }
 
   if (LIST_HABITS_RE.test(trimmed)) {
-    const listed = tools.execute('list_habits', { includeArchived: false });
+    const listed = await tools.execute('list_habits', { includeArchived: false });
     const listData = listed.data as {
       habits: Array<{ name: string; completedToday: boolean; currentStreak: number }>;
     };
@@ -347,7 +345,7 @@ export function tryLocalAssistantReply(options: {
   }
 
   if (CONSISTENCY_RE.test(trimmed)) {
-    const report = tools.execute('get_consistency_report', { days: 30 });
+    const report = await tools.execute('get_consistency_report', { days: 30 });
     const data = report.data as {
       activeCount: number;
       consistencyScore7d: number;
@@ -422,7 +420,7 @@ export function tryLocalAssistantReply(options: {
   }
 
   if (BATCH_COMPLETE_RE.test(trimmed)) {
-    const batch = tools.execute('batch_checkin', { habitIdsOrNames: null, date: today });
+    const batch = await tools.execute('batch_checkin', { habitIdsOrNames: null, date: today });
     const data = batch.data as { completedNames: string[]; alreadyDoneCount: number };
     return buildLocalReply(
       {
@@ -462,7 +460,7 @@ export function tryLocalAssistantReply(options: {
   const cleanTarget = targetPhrase.replace(/^my\s+/, '').trim();
   if (!cleanTarget) return null;
 
-  const listed = tools.execute('list_habits', { includeArchived: false });
+  const listed = await tools.execute('list_habits', { includeArchived: false });
   const listData = listed.data as {
     habits: Array<{ id: string; name: string; completedToday: boolean }>;
   };
@@ -481,7 +479,7 @@ export function tryLocalAssistantReply(options: {
 
   const habit = partial[0];
   if (undoMatch) {
-    const undone = tools.execute('undo_checkin', { habitId: habit.id, date: today });
+    const undone = await tools.execute('undo_checkin', { habitId: habit.id, date: today });
     return buildLocalReply(
       {
         bubble_mood: 'focused',
@@ -506,7 +504,7 @@ export function tryLocalAssistantReply(options: {
     );
   }
 
-  const logged = tools.execute('log_checkin', { habitId: habit.id, date: today });
+  const logged = await tools.execute('log_checkin', { habitId: habit.id, date: today });
   return buildLocalReply(
     {
       bubble_mood: 'celebratory',

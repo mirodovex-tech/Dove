@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
+import { pathToFileURL } from 'node:url';
 import { eq } from 'drizzle-orm';
 import { config } from '../config.js';
 import { addDays, dayOfWeek, todayInTimezone } from '../lib/dates.js';
 import { hashPassword } from '../lib/password.js';
 import type { Schedule } from '../lib/streaks.js';
 import { toScheduleColumns } from '../services/habits.js';
-import { createDatabase } from './client.js';
+import { createDatabase, type AppDatabase } from './client.js';
 import { runMigrations } from './migrate.js';
 import { checkins, habits, users, type CheckinRow, type HabitRow } from './schema.js';
 
@@ -121,19 +122,14 @@ function mulberry32(seed: number): () => number {
   };
 }
 
-async function seed(): Promise<void> {
-  const db = createDatabase(config.databasePath);
-  runMigrations(db);
-
-  const existing = db
+export async function seedDatabase(db: AppDatabase): Promise<boolean> {
+  const [existing] = await db
     .select({ id: users.id })
     .from(users)
     .where(eq(users.email, DEMO_ACCOUNT.email))
-    .get();
+    .limit(1);
   if (existing) {
-    console.log(`Demo account ${DEMO_ACCOUNT.email} already exists; nothing to do.`);
-    db.$client.close();
-    return;
+    return false;
   }
 
   const now = new Date().toISOString();
@@ -203,8 +199,8 @@ async function seed(): Promise<void> {
 
   const passwordHash = await hashPassword(DEMO_ACCOUNT.password);
 
-  db.transaction((tx) => {
-    tx.insert(users)
+  await db.transaction(async (tx) => {
+    await tx.insert(users)
       .values({
         id: userId,
         email: DEMO_ACCOUNT.email,
@@ -230,16 +226,23 @@ async function seed(): Promise<void> {
         vacationEnd: null,
         createdAt: now,
         updatedAt: now,
-      })
-      .run();
-    tx.insert(habits).values(habitRows).run();
-    tx.insert(checkins).values(checkinRows).run();
+      });
+    await tx.insert(habits).values(habitRows);
+    await tx.insert(checkins).values(checkinRows);
   });
 
-  db.$client.close();
   console.log(`Created ${DEMO_ACCOUNT.email} with ${habitRows.length} habits.`);
   console.log(`Password: ${DEMO_ACCOUNT.password}`);
   console.log(`Added ${checkinRows.length} check-ins over the last ${HISTORY_DAYS} days.`);
+  return true;
 }
 
-await seed();
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const db = createDatabase(config.databaseUrl ?? config.databasePath);
+  await runMigrations(db);
+  const created = await seedDatabase(db);
+  if (!created) {
+    console.log(`Demo account ${DEMO_ACCOUNT.email} already exists; nothing to do.`);
+  }
+  await db.close?.();
+}

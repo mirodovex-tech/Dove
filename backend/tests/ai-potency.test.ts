@@ -42,7 +42,7 @@ function createCapturingAi(): AiClient & { chatCalls: ChatOptions[] } {
 describe('Dove AI Potency & New Tools', () => {
   it('resolves "consistency score" and "complete all today" locally at $0 AI cost', async () => {
     const ai = createCapturingAi();
-    const { app } = createTestApp({ ai });
+    const { app } = await createTestApp({ ai });
     const { token } = await registerTestUser(app, { email: 'potency@example.com' });
 
     await createTestHabit(app, token, { name: 'Deep Work' });
@@ -79,7 +79,7 @@ describe('Dove AI Potency & New Tools', () => {
 
   it('injects executive snapshot context and exposes new tools to the AI model', async () => {
     const ai = createCapturingAi();
-    const { app } = createTestApp({ ai });
+    const { app } = await createTestApp({ ai });
     const { token } = await registerTestUser(app, { email: 'exec-ctx@example.com' });
 
     await createTestHabit(app, token, { name: 'Zone 2 Run', startTime: '07:00' });
@@ -105,7 +105,7 @@ describe('Dove AI Potency & New Tools', () => {
   });
 
   it('executes suggest_free_slot and get_habit_history accurately', async () => {
-    const { app, db } = createTestApp();
+    const { app, db } = await createTestApp();
     const { token, user } = await registerTestUser(app, { email: 'slots@example.com' });
     const today = todayInTimezone('UTC');
 
@@ -145,11 +145,17 @@ describe('Dove AI Potency & New Tools', () => {
       createdAt: new Date().toISOString(),
     });
 
-    const freeSlots = tools.execute('suggest_free_slot', { date: today, durationMinutes: 45 });
+    const freeSlots = await tools.execute('suggest_free_slot', {
+      date: today,
+      durationMinutes: 45,
+    });
     const slotData = freeSlots.data as { openSlots: Array<{ startTime: string; endTime: string }> };
     expect(slotData.openSlots.length).toBeGreaterThan(0);
 
-    const history = tools.execute('get_habit_history', { habitIdOrName: 'Morning Run', limit: 10 });
+    const history = await tools.execute('get_habit_history', {
+      habitIdOrName: 'Morning Run',
+      limit: 10,
+    });
     const historyData = history.data as { recentCheckins: Array<{ note: string | null }> };
     expect(historyData.recentCheckins.length).toBe(1);
     expect(historyData.recentCheckins[0]?.note).toBe('Felt fast');

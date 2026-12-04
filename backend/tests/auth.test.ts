@@ -4,8 +4,8 @@ import { createTestApp, registerTestUser, request, type TestApp } from './helper
 describe('auth', () => {
   let app: TestApp;
 
-  beforeEach(() => {
-    ({ app } = createTestApp());
+  beforeEach(async () => {
+    ({ app } = await createTestApp());
   });
 
   describe('POST /api/v1/auth/register', () => {

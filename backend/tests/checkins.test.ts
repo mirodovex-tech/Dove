@@ -7,8 +7,8 @@ const today = todayInTimezone('UTC');
 describe('check-ins', () => {
   let app: TestApp;
 
-  beforeEach(() => {
-    ({ app } = createTestApp());
+  beforeEach(async () => {
+    ({ app } = await createTestApp());
   });
 
   describe('PUT /api/v1/habits/{habitId}/checkins/{date}', () => {

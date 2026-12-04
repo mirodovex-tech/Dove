@@ -4,8 +4,8 @@ import { createTestApp, request, type TestApp } from './helpers.js';
 describe('system routes', () => {
   let app: TestApp;
 
-  beforeEach(() => {
-    ({ app } = createTestApp());
+  beforeEach(async () => {
+    ({ app } = await createTestApp());
   });
 
   it('reports its health', async () => {

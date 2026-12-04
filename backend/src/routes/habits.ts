@@ -122,21 +122,20 @@ export function createHabitRoutes(db: AppDatabase) {
   const app = new OpenAPIHono<AppBindings>();
   app.use('*', createRequireAuth(db));
 
-  app.openapi(listHabitsRoute, (c) => {
+  app.openapi(listHabitsRoute, async (c) => {
     const user = c.get('user');
     const { includeArchived = false } = c.req.valid('query');
     const today = todayInTimezone(user.timezone);
 
-    const rows = db
+    const rows = await db
       .select()
       .from(habits)
       .where(
         and(eq(habits.userId, user.id), includeArchived ? undefined : isNull(habits.archivedAt)),
       )
-      .orderBy(asc(habits.createdAt))
-      .all();
+      .orderBy(asc(habits.createdAt));
 
-    const bucketsByHabit = getCheckinBucketsByHabit(db, user.id);
+    const bucketsByHabit = await getCheckinBucketsByHabit(db, user.id);
 
     return c.json(
       {
@@ -154,16 +153,16 @@ export function createHabitRoutes(db: AppDatabase) {
     );
   });
 
-  app.openapi(createHabitRoute, (c) => {
+  app.openapi(createHabitRoute, async (c) => {
     const user = c.get('user');
     const body = c.req.valid('json');
-    assertCanCreateHabits(db, user, 1);
+    await assertCanCreateHabits(db, user, 1);
 
     if (body.startDate && body.endDate && body.startDate > body.endDate) {
       throw badRequest('`startDate` must not be after `endDate`', 'INVALID_DATE_RANGE');
     }
     if (body.stackedAfterHabitId) {
-      getOwnedHabit(db, user.id, body.stackedAfterHabitId);
+      await getOwnedHabit(db, user.id, body.stackedAfterHabitId);
     }
 
     const now = new Date().toISOString();
@@ -191,7 +190,7 @@ export function createHabitRoutes(db: AppDatabase) {
       createdAt: now,
       updatedAt: now,
     };
-    db.insert(habits).values(row).run();
+    await db.insert(habits).values(row);
 
     return c.json(
       { ...toHabitResponse(row), stats: buildStats(row, [], todayInTimezone(user.timezone), user) },
@@ -199,13 +198,13 @@ export function createHabitRoutes(db: AppDatabase) {
     );
   });
 
-  app.openapi(getHabitRoute, (c) => {
+  app.openapi(getHabitRoute, async (c) => {
     const user = c.get('user');
     const { habitId } = c.req.valid('param');
     const { days } = c.req.valid('query');
 
-    const habit = getOwnedHabit(db, user.id, habitId);
-    const bucket = getCheckinBucket(db, user.id, habitId);
+    const habit = await getOwnedHabit(db, user.id, habitId);
+    const bucket = await getCheckinBucket(db, user.id, habitId);
 
     return c.json(
       {
@@ -216,15 +215,15 @@ export function createHabitRoutes(db: AppDatabase) {
     );
   });
 
-  app.openapi(updateHabitRoute, (c) => {
+  app.openapi(updateHabitRoute, async (c) => {
     const user = c.get('user');
     const { habitId } = c.req.valid('param');
     const body = c.req.valid('json');
     const now = new Date().toISOString();
 
-    const habit = getOwnedHabit(db, user.id, habitId);
+    const habit = await getOwnedHabit(db, user.id, habitId);
     if (body.archived === false && habit.archivedAt !== null) {
-      assertCanCreateHabits(db, user, 1);
+      await assertCanCreateHabits(db, user, 1);
     }
 
     const nextStart = body.startDate !== undefined ? body.startDate : habit.startDate;
@@ -244,12 +243,12 @@ export function createHabitRoutes(db: AppDatabase) {
           throw badRequest('Habit stacking cannot form a cycle', 'INVALID_STACK');
         }
         visited.add(cursorId);
-        const parent = getOwnedHabit(db, user.id, cursorId);
+        const parent = await getOwnedHabit(db, user.id, cursorId);
         cursorId = parent.stackedAfterHabitId ?? null;
       }
     }
 
-    const updated = db
+    const [updated] = await db
       .update(habits)
       .set({
         ...(body.name !== undefined ? { name: body.name } : {}),
@@ -274,10 +273,9 @@ export function createHabitRoutes(db: AppDatabase) {
         updatedAt: now,
       })
       .where(eq(habits.id, habit.id))
-      .returning()
-      .get();
+      .returning();
 
-    const bucket = getCheckinBucket(db, user.id, habitId);
+    const bucket = await getCheckinBucket(db, user.id, habitId);
 
     return c.json(
       {
@@ -288,15 +286,15 @@ export function createHabitRoutes(db: AppDatabase) {
     );
   });
 
-  app.openapi(deleteHabitRoute, (c) => {
+  app.openapi(deleteHabitRoute, async (c) => {
     const user = c.get('user');
     const { habitId } = c.req.valid('param');
 
-    const result = db
+    const deleted = await db
       .delete(habits)
       .where(and(eq(habits.id, habitId), eq(habits.userId, user.id)))
-      .run();
-    if (result.changes === 0) {
+      .returning({ id: habits.id });
+    if (deleted.length === 0) {
       throw notFound('Habit not found', 'HABIT_NOT_FOUND');
     }
 

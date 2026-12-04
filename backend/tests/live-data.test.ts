@@ -44,7 +44,7 @@ describe('lookupLiveInfo', () => {
     });
     globalThis.fetch = fetchMock as unknown as typeof fetch;
 
-    const { db } = createTestApp();
+    const { db } = await createTestApp();
     const cache = createAiCache(db);
 
     const first = await lookupLiveInfo({ query: 'weather in Ndola', kind: 'weather', cache });
@@ -143,7 +143,7 @@ describe('lookupLiveInfo', () => {
       },
     };
 
-    const { app } = createTestApp({ ai: stubAi });
+    const { app } = await createTestApp({ ai: stubAi });
     const { token } = await registerTestUser(app);
 
     const res = await request(app, '/api/v1/ai/chat', {

@@ -94,12 +94,12 @@ export function createCheckinRoutes(db: AppDatabase) {
   const app = new OpenAPIHono<AppBindings>();
   app.use('*', createRequireAuth(db));
 
-  app.openapi(listCheckinsRoute, (c) => {
+  app.openapi(listCheckinsRoute, async (c) => {
     const user = c.get('user');
     const { habitId } = c.req.valid('param');
     const { from, to, limit, offset } = c.req.valid('query');
 
-    getOwnedHabit(db, user.id, habitId);
+    await getOwnedHabit(db, user.id, habitId);
 
     if (from && to && from > to) {
       throw badRequest('`from` must not be after `to`', 'INVALID_DATE_RANGE');
@@ -112,31 +112,32 @@ export function createCheckinRoutes(db: AppDatabase) {
       to ? lte(checkins.date, to) : undefined,
     ];
 
-    const rows = db
+    const rows = await db
       .select()
       .from(checkins)
       .where(and(...filters))
       .orderBy(desc(checkins.date))
       .limit(limit)
-      .offset(offset)
-      .all();
+      .offset(offset);
 
-    const [{ total }] = db
+    const [{ total }] = await db
       .select({ total: count() })
       .from(checkins)
-      .where(and(...filters))
-      .all();
+      .where(and(...filters));
 
-    return c.json({ checkins: rows.map(toCheckinResponse), total, limit, offset }, 200);
+    return c.json(
+      { checkins: rows.map(toCheckinResponse), total: Number(total), limit, offset },
+      200,
+    );
   });
 
-  app.openapi(upsertCheckinRoute, (c) => {
+  app.openapi(upsertCheckinRoute, async (c) => {
     const user = c.get('user');
     const { habitId, date } = c.req.valid('param');
     const body = c.req.valid('json') ?? {};
     const { note, progressValue, isMinimum, status } = body;
 
-    const habit = getOwnedHabit(db, user.id, habitId);
+    const habit = await getOwnedHabit(db, user.id, habitId);
 
     if (date > todayInTimezone(user.timezone)) {
       throw badRequest('Cannot check in for a future date', 'FUTURE_DATE');
@@ -150,18 +151,18 @@ export function createCheckinRoutes(db: AppDatabase) {
     }
 
     const now = new Date().toISOString();
-    const existing = db
+    const [existing] = await db
       .select()
       .from(checkins)
       .where(and(eq(checkins.habitId, habit.id), eq(checkins.date, date)))
-      .get();
+      .limit(1);
 
     if (resolvedStatus === 'frozen' && (!existing || existing.status !== 'frozen')) {
-      assertCanUseStreakFreeze(db, user, date);
+      await assertCanUseStreakFreeze(db, user, date);
     }
 
     if (existing) {
-      const updated = db
+      const [updated] = await db
         .update(checkins)
         .set({
           note: note === undefined ? existing.note : note,
@@ -175,8 +176,7 @@ export function createCheckinRoutes(db: AppDatabase) {
           updatedAt: now,
         })
         .where(eq(checkins.id, existing.id))
-        .returning()
-        .get();
+        .returning();
       return c.json(toCheckinResponse(updated), 200);
     }
 
@@ -197,24 +197,24 @@ export function createCheckinRoutes(db: AppDatabase) {
       createdAt: now,
       updatedAt: now,
     };
-    db.insert(checkins).values(created).run();
+    await db.insert(checkins).values(created);
 
     return c.json(toCheckinResponse(created), 201);
   });
 
-  app.openapi(deleteCheckinRoute, (c) => {
+  app.openapi(deleteCheckinRoute, async (c) => {
     const user = c.get('user');
     const { habitId, date } = c.req.valid('param');
 
-    getOwnedHabit(db, user.id, habitId);
+    await getOwnedHabit(db, user.id, habitId);
 
-    const result = db
+    const deleted = await db
       .delete(checkins)
       .where(
         and(eq(checkins.habitId, habitId), eq(checkins.userId, user.id), eq(checkins.date, date)),
       )
-      .run();
-    if (result.changes === 0) {
+      .returning({ id: checkins.id });
+    if (deleted.length === 0) {
       throw notFound('No check-in for that date', 'CHECKIN_NOT_FOUND');
     }
 

@@ -5,8 +5,8 @@ import { createTestApp, createTestHabit, registerTestUser, request, type TestApp
 describe('GET /api/v1/today', () => {
   let app: TestApp;
 
-  beforeEach(() => {
-    ({ app } = createTestApp());
+  beforeEach(async () => {
+    ({ app } = await createTestApp());
   });
 
   it('lists active habits with their status for the day', async () => {

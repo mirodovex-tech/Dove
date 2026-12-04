@@ -227,7 +227,7 @@ export function createAiRoutes({
         perDay: limits.perDay ?? plan.limits.aiDailyLimit,
       });
     }
-    costTracker?.assertUserWithinTokenBudget(user.id, user.subscriptionTier);
+    await costTracker?.assertUserWithinTokenBudget(user.id, user.subscriptionTier);
 
     inFlightUsers.add(user.id);
     try {
@@ -243,12 +243,12 @@ export function createAiRoutes({
     const { text } = c.req.valid('json');
     const cacheKey = text.trim().toLowerCase();
 
-    const cached = cache?.get<{ habits: ReturnType<typeof toHabitProposal>[]; notes: string | null }>(
+    const cached = await cache?.get<{ habits: ReturnType<typeof toHabitProposal>[]; notes: string | null }>(
       'parse_habits',
       cacheKey,
     );
     if (cached) {
-      costTracker?.recordUsage({
+      await costTracker?.recordUsage({
         userId: user.id,
         task: 'parse_habits',
         model: 'cache',
@@ -272,7 +272,7 @@ export function createAiRoutes({
     });
 
     const payload = { habits: result.habits.map(toHabitProposal), notes: result.notes };
-    cache?.set('parse_habits', cacheKey, payload, cacheTtlMs);
+    await cache?.set('parse_habits', cacheKey, payload, cacheTtlMs);
     return c.json(payload, 200);
   });
 
@@ -282,12 +282,12 @@ export function createAiRoutes({
     const { goal, count } = c.req.valid('json');
     const cacheKey = `${goal.trim().toLowerCase()}::${count}`;
 
-    const cached = cache?.get<{ suggestions: ReturnType<typeof toHabitProposal>[] }>(
+    const cached = await cache?.get<{ suggestions: ReturnType<typeof toHabitProposal>[] }>(
       'habit_suggestions',
       cacheKey,
     );
     if (cached) {
-      costTracker?.recordUsage({
+      await costTracker?.recordUsage({
         userId: user.id,
         task: 'habit_suggestions',
         model: 'cache',
@@ -316,7 +316,7 @@ export function createAiRoutes({
     });
 
     const payload = { suggestions: result.suggestions.slice(0, count).map(toHabitProposal) };
-    cache?.set('habit_suggestions', cacheKey, payload, cacheTtlMs);
+    await cache?.set('habit_suggestions', cacheKey, payload, cacheTtlMs);
     return c.json(payload, 200);
   });
 
@@ -324,7 +324,7 @@ export function createAiRoutes({
     const client = requireAi();
     const user = c.get('user');
     const { items } = c.req.valid('json');
-    assertCanCreateHabits(db, user, Math.min(items.length, 10));
+    await assertCanCreateHabits(db, user, Math.min(items.length, 10));
 
     const result = await client.generateObject({
       name: 'checklist_habits',
@@ -368,7 +368,7 @@ export function createAiRoutes({
     const now = new Date().toISOString();
     const today = todayInTimezone(user.timezone);
 
-    const rows = db.transaction(() => {
+    const rows = await db.transaction(async (tx) => {
       const inserted: HabitRow[] = [];
       for (const proposal of planned) {
         const parsed = createHabitSchema.safeParse({
@@ -403,7 +403,7 @@ export function createAiRoutes({
           createdAt: now,
           updatedAt: now,
         };
-        db.insert(habits).values(row).run();
+        await tx.insert(habits).values(row);
         inserted.push(row);
       }
       return inserted;

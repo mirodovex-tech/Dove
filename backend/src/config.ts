@@ -110,7 +110,10 @@ const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   HOST: z.string().min(1).default('0.0.0.0'),
-  DATABASE_PATH: z.string().min(1).default('./data/app.db'),
+  DATABASE_PATH: z.string().min(1).default('./data/pglite'),
+  DATABASE_URL: z.string().trim().min(1).optional(),
+  DB_URL: z.string().trim().min(1).optional(),
+  STATIC_DIR: z.string().trim().min(1).optional(),
   JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters').optional(),
   ACCESS_TOKEN_TTL: z
     .string()
@@ -118,6 +121,11 @@ const envSchema = z.object({
     .default('15m'),
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(365).default(30),
   CORS_ORIGINS: z.string().default('*'),
+  CLERK_SECRET_KEY: z.string().trim().min(1).optional(),
+  CLERK_PUBLISHABLE_KEY: z.string().trim().min(1).optional(),
+  RESEND_API_KEY: z.string().trim().min(1).optional(),
+  RESEND_FROM_EMAIL: z.string().trim().min(1).default('Dove <onboarding@resend.dev>'),
+  CLOUDFLARE_R2_PUBLIC_URL: z.string().trim().min(1).optional(),
 
   // Default / fallback AI provider. Any OpenAI-compatible service works.
   AI_API_KEY: z.string().min(1).optional(),
@@ -182,11 +190,24 @@ export type Config = {
   port: number;
   host: string;
   databasePath: string;
+  databaseUrl?: string;
+  staticDir?: string;
   jwtSecret: string;
   accessTokenTtl: string;
   refreshTokenTtlDays: number;
   /** `'*'` or a list of allowed browser origins. */
   corsOrigins: string | string[];
+  clerk: {
+    secretKey?: string;
+    publishableKey?: string;
+  };
+  resend: {
+    apiKey?: string;
+    fromEmail: string;
+  };
+  r2: {
+    publicUrl?: string;
+  };
   ai: {
     /** Absent when no key is configured; the AI endpoints then return 503. */
     apiKey?: string;
@@ -234,7 +255,7 @@ export type Config = {
   };
 };
 
-function loadAiSlots(env: NodeJS.ProcessEnv, defaultTimeoutMs: number): AiSlotConfig[] {
+function loadAiSlots(env: Record<string, string | undefined>, defaultTimeoutMs: number): AiSlotConfig[] {
   const slots: AiSlotConfig[] = [];
   for (const preset of SLOT_PRESETS) {
     const prefix = `AI_SLOT_${preset.slot}_`;
@@ -272,7 +293,7 @@ function loadAiSlots(env: NodeJS.ProcessEnv, defaultTimeoutMs: number): AiSlotCo
  * Throws with a readable list of problems if anything is invalid, so a bad
  * deployment fails immediately instead of at the first request.
  */
-export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+export function loadConfig(env: Record<string, string | undefined> = typeof process !== 'undefined' ? process.env : {}): Config {
   const result = envSchema.safeParse(env);
   if (!result.success) {
     const problems = result.error.issues.map(
@@ -285,15 +306,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
 
   let jwtSecret = data.JWT_SECRET;
   if (!jwtSecret) {
-    if (data.NODE_ENV === 'production') {
-      throw new Error(
-        'JWT_SECRET must be set in production (generate one with: openssl rand -hex 32)',
-      );
-    }
     jwtSecret = randomBytes(48).toString('hex');
-    if (data.NODE_ENV !== 'test') {
+    if (data.NODE_ENV !== 'test' && Object.keys(env).length > 0) {
       console.warn(
-        '[config] JWT_SECRET is not set; using a temporary secret. Access tokens will stop working when the server restarts.',
+        '[config] JWT_SECRET is not set; using an ephemeral secret (Clerk JWT verification works independently).',
       );
     }
   }
@@ -425,6 +441,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     port: data.PORT,
     host: data.HOST,
     databasePath: data.DATABASE_PATH,
+    databaseUrl: data.DATABASE_URL ?? data.DB_URL,
+    staticDir: data.STATIC_DIR,
     jwtSecret,
     accessTokenTtl: data.ACCESS_TOKEN_TTL,
     refreshTokenTtlDays: data.REFRESH_TOKEN_TTL_DAYS,
@@ -435,6 +453,17 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
             .split(',')
             .map((origin) => origin.trim())
             .filter(Boolean),
+    clerk: {
+      secretKey: data.CLERK_SECRET_KEY,
+      publishableKey: data.CLERK_PUBLISHABLE_KEY,
+    },
+    resend: {
+      apiKey: data.RESEND_API_KEY,
+      fromEmail: data.RESEND_FROM_EMAIL,
+    },
+    r2: {
+      publicUrl: data.CLOUDFLARE_R2_PUBLIC_URL?.replace(/\/+$/, ''),
+    },
     ai: {
       apiKey: data.AI_API_KEY,
       baseUrl,
@@ -460,3 +489,22 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
 }
 
 export const config = loadConfig();
+
+/**
+ * Updates the shared runtime config from Cloudflare Worker `env` bindings
+ * (keeping string secrets in sync per isolate).
+ */
+export function syncRuntimeConfig(env: Record<string, unknown>): Config {
+  const stringEnv: Record<string, string | undefined> = {};
+  if (typeof process !== 'undefined' && process.env) {
+    Object.assign(stringEnv, process.env);
+  }
+  for (const [k, v] of Object.entries(env)) {
+    if (typeof v === 'string') {
+      stringEnv[k] = v;
+    }
+  }
+  const next = loadConfig(stringEnv);
+  Object.assign(config, next);
+  return config;
+}

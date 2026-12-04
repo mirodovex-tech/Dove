@@ -78,7 +78,7 @@ function createMinimalAi(): AiClient {
 
 describe('subscriptions and tier enforcement', () => {
   it('lists all 3 Dove subscription plans publicly', async () => {
-    const { app } = createTestApp();
+    const { app } = await createTestApp();
     const res = await request(app, '/api/v1/subscriptions/plans');
 
     expect(res.status).toBe(200);
@@ -90,7 +90,7 @@ describe('subscriptions and tier enforcement', () => {
   });
 
   it('starts new users on Free and allows switching tiers', async () => {
-    const { app } = createTestApp();
+    const { app } = await createTestApp();
     const { token, user } = await registerTestUser(app);
     expect((user as { subscriptionTier?: string }).subscriptionTier).toBe('free');
 
@@ -117,7 +117,7 @@ describe('subscriptions and tier enforcement', () => {
   });
 
   it('caps Free accounts at 5 active habits and unlocks unlimited on Plus', async () => {
-    const { app } = createTestApp();
+    const { app } = await createTestApp();
     const { token } = await registerTestUser(app);
 
     for (let i = 1; i <= 5; i += 1) {
@@ -172,7 +172,7 @@ describe('subscriptions and tier enforcement', () => {
   });
 
   it('restricts 100-Customer Market Test to Business and enforces Free AI daily cap', async () => {
-    const { app } = createTestApp({ ai: createMinimalAi(), aiLimits: { perMinute: 50 } });
+    const { app } = await createTestApp({ ai: createMinimalAi(), aiLimits: { perMinute: 50 } });
     const { token } = await registerTestUser(app);
 
     const deniedFree = await request(app, '/api/v1/ai/customer-test', {
@@ -211,7 +211,7 @@ describe('subscriptions and tier enforcement', () => {
   });
 
   it('enforces the Free tier 10/day Dove AI chat limit', async () => {
-    const { app } = createTestApp({ ai: createMinimalAi(), aiLimits: { perMinute: 100 } });
+    const { app } = await createTestApp({ ai: createMinimalAi(), aiLimits: { perMinute: 100 } });
     const { token } = await registerTestUser(app);
 
     for (let i = 0; i < 10; i += 1) {
@@ -233,7 +233,7 @@ describe('subscriptions and tier enforcement', () => {
   });
 
   it('allocates voice limits, streak freezes, vacation mode, reschedules, and calendar sync across tiers', async () => {
-    const { app } = createTestApp({
+    const { app } = await createTestApp({
       ttsConfig: { provider: 'edge' },
       edgeSynthesizer: async () => Buffer.from([0xff, 0xf3, 0x64, 0xc4]),
     });

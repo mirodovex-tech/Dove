@@ -36,18 +36,21 @@ export type CoachReview = {
 };
 
 /** Gathers the user's active habits and stats, or null if they have none. */
-export function buildCoachInput(db: AppDatabase, user: AuthUser, days: number): CoachInput | null {
+export async function buildCoachInput(
+  db: AppDatabase,
+  user: AuthUser,
+  days: number,
+): Promise<CoachInput | null> {
   const today = todayInTimezone(user.timezone);
 
-  const rows = db
+  const rows = await db
     .select()
     .from(habits)
     .where(and(eq(habits.userId, user.id), isNull(habits.archivedAt)))
-    .orderBy(asc(habits.createdAt))
-    .all();
+    .orderBy(asc(habits.createdAt));
   if (rows.length === 0) return null;
 
-  const datesByHabit = getCheckinDatesByHabit(db, user.id);
+  const datesByHabit = await getCheckinDatesByHabit(db, user.id);
 
   return {
     period: { from: addDays(today, -(days - 1)), to: today },

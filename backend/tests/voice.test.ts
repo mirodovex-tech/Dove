@@ -16,7 +16,7 @@ import { createTestApp, registerTestUser, request } from './helpers.js';
 
 describe('Voice TTS routes & synthesis', () => {
   it('reports unconfigured status and returns 503 when no TTS key is set', async () => {
-    const { app } = createTestApp({ ttsConfig: { provider: null } });
+    const { app } = await createTestApp({ ttsConfig: { provider: null } });
     const session = await registerTestUser(app);
 
     const statusRes = await request(app, '/api/v1/voice/status', { token: session.token });
@@ -54,7 +54,7 @@ describe('Voice TTS routes & synthesis', () => {
       });
     };
 
-    const { app } = createTestApp({
+    const { app } = await createTestApp({
       ttsConfig: { provider: 'groq', apiKey: 'gsk_test_123', voice: 'autumn' },
       ttsFetch: mockFetch,
     });
@@ -117,7 +117,7 @@ describe('Voice TTS routes & synthesis', () => {
       });
     };
 
-    const { app } = createTestApp({
+    const { app } = await createTestApp({
       ttsConfig: { provider: 'speechma', apiKey: 'sm_test_key' },
       ttsFetch: mockFetch,
     });
@@ -155,7 +155,7 @@ describe('Voice TTS routes & synthesis', () => {
       );
     };
 
-    const { app } = createTestApp({
+    const { app } = await createTestApp({
       ttsConfig: { provider: 'gemini', apiKey: 'AIza_test_key' },
       ttsFetch: mockFetch,
     });
@@ -206,7 +206,7 @@ describe('Voice TTS routes & synthesis', () => {
       return new Response('Unexpected', { status: 500 });
     };
 
-    const { app } = createTestApp({
+    const { app } = await createTestApp({
       ttsConfig: { provider: 'voicebox', baseUrl: 'http://127.0.0.1:17493' },
       ttsFetch: mockFetch,
     });
@@ -249,7 +249,7 @@ describe('Voice TTS routes & synthesis', () => {
       return Buffer.from([0xff, 0xf3, 0x64, 0xc4]);
     };
 
-    const { app } = createTestApp({
+    const { app } = await createTestApp({
       ttsConfig: { provider: 'edge' },
       edgeSynthesizer: mockEdge,
     });
@@ -361,7 +361,7 @@ describe('Voice TTS routes & synthesis', () => {
       return new Response('Unexpected', { status: 500 });
     };
 
-    const { app } = createTestApp({
+    const { app } = await createTestApp({
       ttsConfig: {
         provider: 'edge',
         maleOverride: {
@@ -412,7 +412,7 @@ describe('Voice TTS routes & synthesis', () => {
 
   it('streams neural audio on POST /api/v1/voice/stream and caches subsequent stream requests', async () => {
     let edgeCalls = 0;
-    const { app } = createTestApp({
+    const { app } = await createTestApp({
       ttsConfig: { provider: 'edge' },
       edgeSynthesizer: async () => {
         edgeCalls += 1;

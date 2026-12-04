@@ -35,18 +35,22 @@ export async function createSession(
   userAgent?: string,
 ): Promise<TokenPair> {
   const { raw, hash } = generateRefreshToken();
-  db.insert(refreshTokens).values(newRefreshTokenRow(userId, hash, userAgent)).run();
+  await db.insert(refreshTokens).values(newRefreshTokenRow(userId, hash, userAgent));
 
   return { accessToken: await signAccessToken(userId), refreshToken: raw };
 }
 
 /** Looks up the session for a raw refresh token, revoked or not. */
-export function findSession(db: AppDatabase, rawToken: string): RefreshTokenRow | undefined {
-  return db
+export async function findSession(
+  db: AppDatabase,
+  rawToken: string,
+): Promise<RefreshTokenRow | undefined> {
+  const [row] = await db
     .select()
     .from(refreshTokens)
     .where(eq(refreshTokens.tokenHash, hashRefreshToken(rawToken)))
-    .get();
+    .limit(1);
+  return row;
 }
 
 /**
@@ -62,28 +66,28 @@ export async function rotateSession(
   const { raw, hash } = generateRefreshToken();
   const next = newRefreshTokenRow(session.userId, hash, userAgent);
 
-  db.transaction((tx) => {
-    tx.update(refreshTokens)
+  await db.transaction(async (tx) => {
+    await tx
+      .update(refreshTokens)
       .set({ revokedAt: new Date().toISOString(), replacedById: next.id })
-      .where(eq(refreshTokens.id, session.id))
-      .run();
-    tx.insert(refreshTokens).values(next).run();
+      .where(eq(refreshTokens.id, session.id));
+    await tx.insert(refreshTokens).values(next);
   });
 
   return { accessToken: await signAccessToken(session.userId), refreshToken: raw };
 }
 
-export function revokeSession(db: AppDatabase, sessionId: string): void {
-  db.update(refreshTokens)
+export async function revokeSession(db: AppDatabase, sessionId: string): Promise<void> {
+  await db
+    .update(refreshTokens)
     .set({ revokedAt: new Date().toISOString() })
-    .where(eq(refreshTokens.id, sessionId))
-    .run();
+    .where(eq(refreshTokens.id, sessionId));
 }
 
 /** Signs a user out everywhere by revoking all of their active sessions. */
-export function revokeAllSessions(db: AppDatabase, userId: string): void {
-  db.update(refreshTokens)
+export async function revokeAllSessions(db: AppDatabase, userId: string): Promise<void> {
+  await db
+    .update(refreshTokens)
     .set({ revokedAt: new Date().toISOString() })
-    .where(and(eq(refreshTokens.userId, userId), isNull(refreshTokens.revokedAt)))
-    .run();
+    .where(and(eq(refreshTokens.userId, userId), isNull(refreshTokens.revokedAt)));
 }

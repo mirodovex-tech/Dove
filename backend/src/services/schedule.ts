@@ -161,26 +161,24 @@ const SECTION_RANK: Record<TimeSection, number> = {
   anytime: 3,
 };
 
-export function buildDaySchedule(db: AppDatabase, user: AuthUser, date: string) {
+export async function buildDaySchedule(db: AppDatabase, user: AuthUser, date: string) {
   const today = todayInTimezone(user.timezone);
 
-  const activeHabits = db
+  const activeHabits = await db
     .select()
     .from(habits)
     .where(and(eq(habits.userId, user.id), isNull(habits.archivedAt)))
-    .orderBy(asc(habits.createdAt))
-    .all();
+    .orderBy(asc(habits.createdAt));
 
   const habitById = new Map(activeHabits.map((h) => [h.id, h]));
 
-  const dayCheckins = db
+  const dayCheckins = await db
     .select()
     .from(checkins)
-    .where(and(eq(checkins.userId, user.id), eq(checkins.date, date)))
-    .all();
+    .where(and(eq(checkins.userId, user.id), eq(checkins.date, date)));
   const checkinByHabit = new Map(dayCheckins.map((c) => [c.habitId, c]));
 
-  const overridesForDate = db
+  const overridesForDate = await db
     .select()
     .from(habitOverrides)
     .where(
@@ -188,8 +186,7 @@ export function buildDaySchedule(db: AppDatabase, user: AuthUser, date: string) 
         eq(habitOverrides.userId, user.id),
         or(eq(habitOverrides.originalDate, date), eq(habitOverrides.movedToDate, date)),
       ),
-    )
-    .all();
+    );
 
   const movedAwayHabitIds = new Set<string>();
   const movedIntoDate = new Map<string, HabitOverrideRow>();
@@ -202,12 +199,11 @@ export function buildDaySchedule(db: AppDatabase, user: AuthUser, date: string) 
     }
   }
 
-  const busyRows = db
+  const busyRows = await db
     .select()
     .from(calendarBusyBlocks)
     .where(and(eq(calendarBusyBlocks.userId, user.id), eq(calendarBusyBlocks.date, date)))
-    .orderBy(asc(calendarBusyBlocks.startTime))
-    .all();
+    .orderBy(asc(calendarBusyBlocks.startTime));
 
   const workWindows = getWorkWindowsForDate(user.workHoursJson, date);
 
@@ -455,21 +451,19 @@ export function buildDaySchedule(db: AppDatabase, user: AuthUser, date: string) 
   if (date === today) {
     const yesterday = addDays(today, -1);
     if (!isOnVacation(yesterday, user.vacationStart, user.vacationEnd)) {
-      const yCheckins = db
+      const yCheckins = await db
         .select({ habitId: checkins.habitId, status: checkins.status })
         .from(checkins)
-        .where(and(eq(checkins.userId, user.id), eq(checkins.date, yesterday)))
-        .all();
+        .where(and(eq(checkins.userId, user.id), eq(checkins.date, yesterday)));
       const yDone = new Set(
         yCheckins.filter((c) => c.status === 'completed' || c.status === 'frozen').map((c) => c.habitId),
       );
-      const yOverrides = db
+      const yOverrides = await db
         .select({ habitId: habitOverrides.habitId })
         .from(habitOverrides)
         .where(
           and(eq(habitOverrides.userId, user.id), eq(habitOverrides.originalDate, yesterday)),
-        )
-        .all();
+        );
       const yMoved = new Set(yOverrides.map((o) => o.habitId));
 
       const occupiedForToday = [
@@ -802,17 +796,16 @@ export function parseIcsEvents(
   return blocks;
 }
 
-export function getBusyBlocksInRange(
+export async function getBusyBlocksInRange(
   db: AppDatabase,
   userId: string,
   fromDate: string,
   toDate: string,
-): CalendarBusyBlockRow[] {
-  return db
+): Promise<CalendarBusyBlockRow[]> {
+  const rows = await db
     .select()
     .from(calendarBusyBlocks)
     .where(eq(calendarBusyBlocks.userId, userId))
-    .orderBy(asc(calendarBusyBlocks.date), asc(calendarBusyBlocks.startTime))
-    .all()
-    .filter((b) => b.date >= fromDate && b.date <= toDate);
+    .orderBy(asc(calendarBusyBlocks.date), asc(calendarBusyBlocks.startTime));
+  return rows.filter((b) => b.date >= fromDate && b.date <= toDate);
 }

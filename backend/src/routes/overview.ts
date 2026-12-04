@@ -60,7 +60,7 @@ export function createOverviewRoutes(db: AppDatabase) {
   const app = new OpenAPIHono<AppBindings>();
   app.use('*', createRequireAuth(db));
 
-  app.openapi(todayRoute, (c) => {
+  app.openapi(todayRoute, async (c) => {
     const user = c.get('user');
     const today = todayInTimezone(user.timezone);
     const date = c.req.valid('query').date ?? today;
@@ -69,7 +69,7 @@ export function createOverviewRoutes(db: AppDatabase) {
       throw badRequest('`date` cannot be in the future', 'FUTURE_DATE');
     }
 
-    const day = buildDaySchedule(db, user, date);
+    const day = await buildDaySchedule(db, user, date);
     return c.json(
       {
         date: day.date,
@@ -96,19 +96,20 @@ export function createOverviewRoutes(db: AppDatabase) {
     );
   });
 
-  app.openapi(rescheduleRoute, (c) => {
+  app.openapi(rescheduleRoute, async (c) => {
     const user = c.get('user');
-    assertCanReschedule(db, user);
+    await assertCanReschedule(db, user);
     const today = todayInTimezone(user.timezone);
     const body = c.req.valid('json');
     const now = new Date().toISOString();
     let movedCount = 0;
 
     if (body.mode === 'auto_missed') {
-      const day = buildDaySchedule(db, user, today);
-      db.transaction(() => {
+      const day = await buildDaySchedule(db, user, today);
+      await db.transaction(async (tx) => {
         for (const item of day.missedSuggestions) {
-          db.insert(habitOverrides)
+          await tx
+            .insert(habitOverrides)
             .values({
               id: randomUUID(),
               habitId: item.habitId,
@@ -124,8 +125,7 @@ export function createOverviewRoutes(db: AppDatabase) {
                 movedToDate: today,
                 startTime: item.suggestedStartTime,
               },
-            })
-            .run();
+            });
           movedCount += 1;
         }
       });
@@ -136,10 +136,11 @@ export function createOverviewRoutes(db: AppDatabase) {
           'INVALID_RESCHEDULE',
         );
       }
-      const habit = getOwnedHabit(db, user.id, body.habitId);
+      const habit = await getOwnedHabit(db, user.id, body.habitId);
       const startTime = body.startTime === undefined ? habit.startTime : body.startTime;
 
-      db.insert(habitOverrides)
+      await db
+        .insert(habitOverrides)
         .values({
           id: randomUUID(),
           habitId: habit.id,
@@ -155,12 +156,11 @@ export function createOverviewRoutes(db: AppDatabase) {
             movedToDate: body.movedToDate,
             startTime: startTime ?? null,
           },
-        })
-        .run();
+        });
       movedCount = 1;
     }
 
-    const updatedDay = buildDaySchedule(db, user, today);
+    const updatedDay = await buildDaySchedule(db, user, today);
     return c.json(
       {
         movedCount,

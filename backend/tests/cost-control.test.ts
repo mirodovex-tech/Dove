@@ -99,7 +99,7 @@ function fakeSlotClient(
 describe('AI Cost-Control Suite', () => {
   it('handles simple greetings, habit lists, and check-offs locally at $0 AI cost', async () => {
     const ai = createStubAi({ chat: [saysDove()] });
-    const { app } = createTestApp({ ai });
+    const { app } = await createTestApp({ ai });
     const { token } = await registerTestUser(app);
     await createTestHabit(app, token, { name: 'Read 20 pages' });
 
@@ -173,7 +173,7 @@ describe('AI Cost-Control Suite', () => {
         };
       },
     });
-    const { app } = createTestApp({ ai });
+    const { app } = await createTestApp({ ai });
     const { token } = await registerTestUser(app);
 
     // 1. Parse cache hit
@@ -255,7 +255,7 @@ describe('AI Cost-Control Suite', () => {
         return doveJson();
       },
     });
-    const { app } = createTestApp({ ai });
+    const { app } = await createTestApp({ ai });
     const { token } = await registerTestUser(app);
     await request(app, '/api/v1/subscriptions/select', {
       method: 'POST',
@@ -346,22 +346,22 @@ describe('AI Cost-Control Suite', () => {
   });
 
   it('tracks token usage, enforces daily token caps, and switches onboarding to templates at monthly USD cap', async () => {
-    const { db } = createTestApp({ ai: null });
+    const { db } = await createTestApp({ ai: null });
     const tracker = createCostTracker(db, {
       monthlyBudgetUsd: 1,
       userDailyTokenLimit: 1000,
     });
 
     expect(estimateCallMicroUsd('openai/gpt-4o-mini', 1000, 500)).toBe(450);
-    expect(tracker.isMonthlyBudgetDowngraded()).toBe(false);
+    expect(await tracker.isMonthlyBudgetDowngraded()).toBe(false);
 
-    const { app, db: userDb } = createTestApp({ ai: null });
+    const { app, db: userDb } = await createTestApp({ ai: null });
     const { user } = await registerTestUser(app);
     const userTracker = createCostTracker(userDb, {
       monthlyBudgetUsd: 1,
       userDailyTokenLimit: 1000,
     });
-    userTracker.recordUsage({
+    await userTracker.recordUsage({
       userId: user.id,
       task: 'dove_chat',
       model: 'openai/gpt-4o-mini',
@@ -369,13 +369,13 @@ describe('AI Cost-Control Suite', () => {
       promptTokens: 700,
       completionTokens: 300,
     });
-    expect(() => userTracker.assertUserWithinTokenBudget(user.id, 'free')).toThrow(
+    await expect(userTracker.assertUserWithinTokenBudget(user.id, 'free')).rejects.toThrow(
       /Daily token allowance/,
     );
-    expect(() => userTracker.assertUserWithinTokenBudget(user.id, 'plus')).not.toThrow();
+    await expect(userTracker.assertUserWithinTokenBudget(user.id, 'plus')).resolves.toBeUndefined();
 
     // Push monthly spend over $1.00 on `db`
-    tracker.recordUsage({
+    await tracker.recordUsage({
       userId: null,
       task: 'customer_test_summary',
       model: 'anthropic/claude-sonnet-5.5',
@@ -383,7 +383,7 @@ describe('AI Cost-Control Suite', () => {
       promptTokens: 200_000,
       completionTokens: 50_000,
     });
-    expect(tracker.isMonthlyBudgetDowngraded()).toBe(true);
+    expect(await tracker.isMonthlyBudgetDowngraded()).toBe(true);
 
     // When monthly budget is downgraded, onboarding uses curated templates without calling AI
     const ai = createStubAi();
@@ -414,7 +414,7 @@ describe('AI Cost-Control Suite', () => {
     expect(tpl.activities[0].description).toMatch(/\d+x\d+/);
 
     const cache = createAiCache(db);
-    cache.set('ns', 'expired', { ok: true }, -1000);
-    expect(cache.get('ns', 'expired')).toBeNull();
+    await cache.set('ns', 'expired', { ok: true }, -1000);
+    expect(await cache.get('ns', 'expired')).toBeNull();
   });
 });

@@ -1,3 +1,4 @@
+import type { R2Bucket } from '@cloudflare/workers-types';
 import type { WorkWindow } from './db/schema.js';
 import type { PrimaryModeId, SubscriptionTierId } from './lib/subscriptions.js';
 
@@ -30,8 +31,22 @@ export type AuthUser = {
   createdAt: string;
 };
 
-/** Variables that middleware can attach to a Hono request context. */
+export type WorkerBindings = {
+  DATABASE_URL?: string;
+  JWT_SECRET?: string;
+  CORS_ORIGINS?: string;
+  CLERK_SECRET_KEY?: string;
+  CLERK_PUBLISHABLE_KEY?: string;
+  RESEND_API_KEY?: string;
+  RESEND_FROM_EMAIL?: string;
+  CLOUDFLARE_R2_PUBLIC_URL?: string;
+  STORAGE?: R2Bucket;
+  [key: string]: unknown;
+};
+
+/** Variables and bindings attached to a Hono request context. */
 export type AppBindings = {
+  Bindings: WorkerBindings;
   Variables: {
     user: AuthUser;
   };

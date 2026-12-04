@@ -240,9 +240,9 @@ export async function runAssistant(options: {
   const today = todayInTimezone(user.timezone);
 
   // 1. $0 local handler for greetings, habit lists, and unambiguous check-offs.
-  const localReply = tryLocalAssistantReply({ db, user, message, history, today, intent });
+  const localReply = await tryLocalAssistantReply({ db, user, message, history, today, intent });
   if (localReply) {
-    costTracker?.recordUsage({
+    await costTracker?.recordUsage({
       userId: user.id,
       task: 'local_rule',
       model: 'local',
@@ -255,7 +255,7 @@ export async function runAssistant(options: {
   }
 
   const firstName = user.name.trim().split(/\s+/)[0] || null;
-  const checkInInput = intent === 'check_in' ? buildCoachInput(db, user, 14) : null;
+  const checkInInput = intent === 'check_in' ? await buildCoachInput(db, user, 14) : null;
 
   // 2. Check-in digest cache: reuse cached review if user's 14-day stats haven't changed.
   const checkInCacheKey =
@@ -264,9 +264,9 @@ export async function runAssistant(options: {
       : null;
 
   if (checkInCacheKey && cache) {
-    const cachedReply = cache.get<ModelDoveReply>('checkin_digest', checkInCacheKey);
+    const cachedReply = await cache.get<ModelDoveReply>('checkin_digest', checkInCacheKey);
     if (cachedReply) {
-      costTracker?.recordUsage({
+      await costTracker?.recordUsage({
         userId: user.id,
         task: 'dove_check_in',
         model: 'cache',
@@ -293,12 +293,11 @@ export async function runAssistant(options: {
   const activeHabits =
     intent === 'check_in'
       ? []
-      : db
+      : await db
           .select({ id: habits.id, name: habits.name })
           .from(habits)
           .where(and(eq(habits.userId, user.id), isNull(habits.archivedAt)))
-          .limit(10)
-          .all();
+          .limit(10);
 
   const hasHabits = intent === 'check_in' ? checkInInput !== null : activeHabits.length > 0;
 
@@ -327,7 +326,7 @@ export async function runAssistant(options: {
     | undefined;
   if (hasHabits) {
     try {
-      const report = tools.execute('get_consistency_report', { days: 7 }).data as {
+      const report = (await tools.execute('get_consistency_report', { days: 7 })).data as {
         consistencyScore7d?: number;
         todayCompleted?: number;
         todayTotal?: number;
@@ -391,7 +390,7 @@ export async function runAssistant(options: {
   const finish = async (rawReply: ModelDoveReply): Promise<AssistantReply> => {
     const normalized = normalizeDoveReply(rawReply);
     if (checkInCacheKey && cache) {
-      cache.set('checkin_digest', checkInCacheKey, normalized, CHECKIN_CACHE_TTL_MS);
+      await cache.set('checkin_digest', checkInCacheKey, normalized, CHECKIN_CACHE_TTL_MS);
     }
     const cards = await enrichDoveCards(normalized.cards, videoLookup);
     return {
@@ -537,26 +536,24 @@ export async function runAssistant(options: {
 
           const now = new Date().toISOString();
           const planId = randomUUID();
-          db.update(workoutPlans)
+          await db
+            .update(workoutPlans)
             .set({ active: false, updatedAt: now })
-            .where(and(eq(workoutPlans.userId, user.id), eq(workoutPlans.active, true)))
-            .run();
-          db.insert(workoutPlans)
-            .values({
-              id: planId,
-              userId: user.id,
-              title: drafted.title,
-              goal: parsedArgs.data.goal,
-              fitnessLevel: parsedArgs.data.fitnessLevel ?? 'beginner',
-              equipment: parsedArgs.data.equipment ?? 'bodyweight',
-              daysPerWeek: parsedArgs.data.daysPerWeek ?? 5,
-              scheduleJson: JSON.stringify(drafted.schedule),
-              coachNotes: drafted.coachNotes,
-              active: true,
-              createdAt: now,
-              updatedAt: now,
-            })
-            .run();
+            .where(and(eq(workoutPlans.userId, user.id), eq(workoutPlans.active, true)));
+          await db.insert(workoutPlans).values({
+            id: planId,
+            userId: user.id,
+            title: drafted.title,
+            goal: parsedArgs.data.goal,
+            fitnessLevel: parsedArgs.data.fitnessLevel ?? 'beginner',
+            equipment: parsedArgs.data.equipment ?? 'bodyweight',
+            daysPerWeek: parsedArgs.data.daysPerWeek ?? 5,
+            scheduleJson: JSON.stringify(drafted.schedule),
+            coachNotes: drafted.coachNotes,
+            active: true,
+            createdAt: now,
+            updatedAt: now,
+          });
 
           actions.push({
             tool: 'draft_workout_schedule',
@@ -584,7 +581,10 @@ export async function runAssistant(options: {
             })),
           });
         } else {
-          const outcome = tools.execute(call.function.name, parseArguments(call.function.arguments));
+          const outcome = await tools.execute(
+            call.function.name,
+            parseArguments(call.function.arguments),
+          );
           actions.push({ tool: call.function.name, summary: outcome.summary });
           content = JSON.stringify(outcome.data);
         }

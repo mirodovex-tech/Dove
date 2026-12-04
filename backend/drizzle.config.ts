@@ -1,15 +1,14 @@
 import { defineConfig } from 'drizzle-kit';
 
 /**
- * Used by `npm run db:generate` to turn `src/db/schema.ts` into SQL migration
- * files in `./drizzle`. Drizzle Kit never reads the app's `.env` file on its
- * own, so the path is passed through explicitly.
+ * Used by `npm run db:generate` and `npm run db:push` to sync `src/db/schema.ts`
+ * with Neon PostgreSQL (`DATABASE_URL`).
  */
 export default defineConfig({
-  dialect: 'sqlite',
+  dialect: 'postgresql',
   schema: './src/db/schema.ts',
-  out: './drizzle',
+  out: './drizzle-pg',
   dbCredentials: {
-    url: process.env.DATABASE_PATH ?? './data/app.db',
+    url: process.env.DATABASE_URL ?? 'postgresql://postgres:postgres@localhost:5432/dove',
   },
 });

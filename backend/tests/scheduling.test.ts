@@ -6,8 +6,8 @@ import { createTestApp, registerTestUser, request, type TestApp } from './helper
 describe('deep scheduling engine', () => {
   let app: TestApp;
 
-  beforeEach(() => {
-    ({ app } = createTestApp());
+  beforeEach(async () => {
+    ({ app } = await createTestApp());
   });
 
   it('supports every_n_days, monthly (with month-end clamping), and start/end sprint bounds', () => {

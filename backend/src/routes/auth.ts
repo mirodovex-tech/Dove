@@ -5,6 +5,7 @@ import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
 import { config } from '../config.js';
 import type { AppDatabase } from '../db/client.js';
 import { users, type UserRow } from '../db/schema.js';
+import { sendWelcomeEmail } from '../integrations/email/resend.js';
 import { AppError, badRequest, conflict, unauthorized } from '../lib/errors.js';
 import { DUMMY_PASSWORD_HASH, hashPassword, verifyPassword } from '../lib/password.js';
 import {
@@ -210,15 +211,27 @@ export function createAuthRoutes(
     maxAge: 60 * 60 * 24,
   };
 
+  app.get('/config', (c) => {
+    const clerkPublishableKey =
+      (typeof c.env?.CLERK_PUBLISHABLE_KEY === 'string' && c.env.CLERK_PUBLISHABLE_KEY) ||
+      config.clerk.publishableKey ||
+      null;
+    return c.json({
+      clerkEnabled: Boolean(clerkPublishableKey),
+      clerkPublishableKey,
+      legacyAuthEnabled: true,
+    });
+  });
+
   app.openapi(registerRoute, async (c) => {
     const body = c.req.valid('json');
     consumeAuthLimit(`register:${clientIpFor(c)}:${body.email.toLowerCase()}`);
 
-    const existing = db
+    const [existing] = await db
       .select({ id: users.id })
       .from(users)
       .where(eq(users.email, body.email))
-      .get();
+      .limit(1);
     if (existing) {
       throw conflict('An account with this email already exists', 'EMAIL_TAKEN');
     }
@@ -255,7 +268,11 @@ export function createAuthRoutes(
       createdAt: now,
       updatedAt: now,
     };
-    db.insert(users).values(user).run();
+    await db.insert(users).values(user);
+
+    if (config.resend.apiKey) {
+      void sendWelcomeEmail(user.email, user.name).catch(() => {});
+    }
 
     const tokens = await createSession(db, user.id, c.req.header('user-agent'));
     setCookie(c, ACCESS_TOKEN_COOKIE, tokens.accessToken, cookieOptions);
@@ -265,7 +282,7 @@ export function createAuthRoutes(
   app.openapi(loginRoute, async (c) => {
     const { email, password, primaryMode, useCases } = c.req.valid('json');
     consumeAuthLimit(`login:${clientIpFor(c)}:${email.toLowerCase()}`);
-    let user = db.select().from(users).where(eq(users.email, email)).get();
+    let [user] = await db.select().from(users).where(eq(users.email, email)).limit(1);
 
     // Hash even when there is no account, so an unknown email and a wrong
     // password take the same amount of time.
@@ -275,7 +292,7 @@ export function createAuthRoutes(
     }
 
     if (primaryMode !== undefined || useCases !== undefined) {
-      user = db
+      const [updated] = await db
         .update(users)
         .set({
           ...(primaryMode !== undefined ? { primaryMode: normalizeMode(primaryMode) } : {}),
@@ -283,8 +300,8 @@ export function createAuthRoutes(
           updatedAt: new Date().toISOString(),
         })
         .where(eq(users.id, user.id))
-        .returning()
-        .get();
+        .returning();
+      if (updated) user = updated;
     }
 
     const tokens = await createSession(db, user.id, c.req.header('user-agent'));
@@ -295,7 +312,7 @@ export function createAuthRoutes(
   app.openapi(refreshRoute, async (c) => {
     consumeAuthLimit(`refresh:${clientIpFor(c)}`);
     const { refreshToken } = c.req.valid('json');
-    const session = findSession(db, refreshToken);
+    const session = await findSession(db, refreshToken);
     if (!session) {
       throw unauthorized('Invalid refresh token', 'INVALID_REFRESH_TOKEN');
     }
@@ -303,7 +320,7 @@ export function createAuthRoutes(
     if (session.revokedAt) {
       // A rotated token being used again suggests it was stolen, so every
       // session for this user is ended.
-      revokeAllSessions(db, session.userId);
+      await revokeAllSessions(db, session.userId);
       throw unauthorized('Refresh token has been revoked', 'INVALID_REFRESH_TOKEN');
     }
 
@@ -316,11 +333,11 @@ export function createAuthRoutes(
     return c.json(tokens, 200);
   });
 
-  app.openapi(logoutRoute, (c) => {
+  app.openapi(logoutRoute, async (c) => {
     const { refreshToken } = c.req.valid('json');
-    const session = findSession(db, refreshToken);
+    const session = await findSession(db, refreshToken);
     if (session && !session.revokedAt) {
-      revokeSession(db, session.id);
+      await revokeSession(db, session.id);
     }
     deleteCookie(c, ACCESS_TOKEN_COOKIE, { path: '/' });
     return c.body(null, 204);
@@ -331,7 +348,7 @@ export function createAuthRoutes(
 
   app.openapi(meRoute, (c) => c.json({ user: c.get('user') }, 200));
 
-  app.openapi(updateMeRoute, (c) => {
+  app.openapi(updateMeRoute, async (c) => {
     const user = c.get('user');
     const body = c.req.valid('json');
 
@@ -346,7 +363,7 @@ export function createAuthRoutes(
       assertCanUseVacationMode(user);
     }
 
-    const updated = db
+    const [updated] = await db
       .update(users)
       .set({
         ...(body.name !== undefined ? { name: body.name } : {}),
@@ -366,8 +383,7 @@ export function createAuthRoutes(
         updatedAt: new Date().toISOString(),
       })
       .where(eq(users.id, user.id))
-      .returning()
-      .get();
+      .returning();
 
     return c.json({ user: toPublicUser(updated) }, 200);
   });
@@ -376,7 +392,7 @@ export function createAuthRoutes(
     const user = c.get('user');
     const { currentPassword, newPassword } = c.req.valid('json');
 
-    const row = db.select().from(users).where(eq(users.id, user.id)).get();
+    const [row] = await db.select().from(users).where(eq(users.id, user.id)).limit(1);
     if (!row?.passwordHash) {
       throw badRequest('This account has no password set', 'NO_PASSWORD_SET');
     }
@@ -384,12 +400,12 @@ export function createAuthRoutes(
       throw unauthorized('Current password is incorrect', 'INVALID_CREDENTIALS');
     }
 
-    db.update(users)
+    await db
+      .update(users)
       .set({ passwordHash: await hashPassword(newPassword), updatedAt: new Date().toISOString() })
-      .where(eq(users.id, user.id))
-      .run();
+      .where(eq(users.id, user.id));
 
-    revokeAllSessions(db, user.id);
+    await revokeAllSessions(db, user.id);
     return c.body(null, 204);
   });
 

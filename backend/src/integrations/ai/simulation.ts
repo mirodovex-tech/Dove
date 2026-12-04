@@ -287,9 +287,9 @@ export async function simulateMarketPersonas(options: {
   });
 
   if (cache) {
-    const cached = cache.get<MarketSimulationResult>('market_simulation', cacheKey);
+    const cached = await cache.get<MarketSimulationResult>('market_simulation', cacheKey);
     if (cached) {
-      costTracker?.recordUsage({
+      await costTracker?.recordUsage({
         userId,
         task: 'customer_test',
         model: 'cache',
@@ -369,7 +369,7 @@ export async function simulateMarketPersonas(options: {
   };
 
   if (cache) {
-    cache.set('market_simulation', cacheKey, result, CUSTOMER_TEST_CACHE_TTL_MS);
+    await cache.set('market_simulation', cacheKey, result, CUSTOMER_TEST_CACHE_TTL_MS);
   }
 
   return result;
@@ -405,9 +405,9 @@ export async function runCustomerTest(options: {
   });
 
   if (cache) {
-    const cached = cache.get<CustomerTestOutput>('customer_test', cacheKey);
+    const cached = await cache.get<CustomerTestOutput>('customer_test', cacheKey);
     if (cached) {
-      costTracker?.recordUsage({
+      await costTracker?.recordUsage({
         userId,
         task: 'customer_test',
         model: 'cache',
@@ -475,7 +475,7 @@ export async function runCustomerTest(options: {
   };
 
   if (cache) {
-    cache.set('customer_test', cacheKey, output, CUSTOMER_TEST_CACHE_TTL_MS);
+    await cache.set('customer_test', cacheKey, output, CUSTOMER_TEST_CACHE_TTL_MS);
   }
 
   return output;

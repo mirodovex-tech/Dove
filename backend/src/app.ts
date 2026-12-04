@@ -20,12 +20,16 @@ import { createDocsRoutes } from './routes/docs.js';
 import { createHabitRoutes } from './routes/habits.js';
 import { createOnboardingRoutes } from './routes/onboarding.js';
 import { createOverviewRoutes } from './routes/overview.js';
+import { createStorageRoutes } from './routes/storage.js';
 import { createSubscriptionRoutes } from './routes/subscriptions.js';
 import { createVoiceRoutes, createVoiceService } from './routes/voice.js';
 import { createWorkoutRoutes } from './routes/workouts.js';
 import type { AppBindings } from './types.js';
 import { prewarmEdgeConnection, type EdgeSynthesizeFn, type TtsConfig, type TtsFetch } from './integrations/voice/tts.js';
 import { getAwsConnectionStatus } from './integrations/aws/status.js';
+import { sendWelcomeEmail } from './integrations/email/resend.js';
+import { createRequireAuth } from './middleware/auth.js';
+import { sql } from 'drizzle-orm';
 
 export const API_VERSION = '0.1.0';
 
@@ -190,9 +194,10 @@ export function createApp({
   app.onError(errorHandler);
   app.notFound(notFoundHandler);
 
-  // Someone opening the root address in a browser probably wants the docs.
+  // Someone opening the root address in a browser wants the web UI when STATIC_DIR is set,
+  // or the interactive API docs in API-only mode.
   app.use('/', async (c, next) => {
-    if (c.req.method === 'GET' && c.req.header('accept')?.includes('text/html')) {
+    if (!config.staticDir && c.req.method === 'GET' && c.req.header('accept')?.includes('text/html')) {
       return c.redirect('/docs');
     }
     await next();
@@ -200,7 +205,14 @@ export function createApp({
 
   app.openapi(healthRoute, (c) =>
     c.json(
-      { status: 'ok' as const, uptimeSeconds: Math.round(process.uptime()), timestamp: new Date().toISOString() },
+      {
+        status: 'ok' as const,
+        uptimeSeconds:
+          typeof process !== 'undefined' && typeof process.uptime === 'function'
+            ? Math.round(process.uptime())
+            : 0,
+        timestamp: new Date().toISOString(),
+      },
       200,
     ),
   );
@@ -221,7 +233,78 @@ export function createApp({
     return c.json(status, 200);
   });
 
+  app.get('/api/v1/system/stack', async (c) => {
+    let dbConnected = false;
+    try {
+      await db.execute(sql`select 1`);
+      dbConnected = true;
+    } catch {
+      dbConnected = false;
+    }
+
+    const databaseUrl =
+      (typeof c.env?.DATABASE_URL === 'string' && c.env.DATABASE_URL) ||
+      (typeof c.env?.DB_URL === 'string' && c.env.DB_URL) ||
+      config.databaseUrl;
+    const isWorkers =
+      typeof (globalThis as { WebSocketPair?: unknown }).WebSocketPair !== 'undefined';
+    const isSevalla =
+      !isWorkers &&
+      Boolean(
+        (typeof process !== 'undefined' &&
+          (process.env.SEVALLA_APP_ID || process.env.K_SERVICE || process.env.DB_URL)) ||
+          config.staticDir,
+      );
+    const clerkConfigured = Boolean(
+      (typeof c.env?.CLERK_SECRET_KEY === 'string' && c.env.CLERK_SECRET_KEY) ||
+        config.clerk.secretKey,
+    );
+    const resendConfigured = Boolean(
+      (typeof c.env?.RESEND_API_KEY === 'string' && c.env.RESEND_API_KEY) || config.resend.apiKey,
+    );
+    const r2Configured = Boolean(c.env?.STORAGE);
+
+    return c.json({
+      hosting: {
+        provider: isWorkers ? 'cloudflare-workers' : isSevalla ? 'sevalla' : 'node',
+        runtime: isWorkers ? 'cloudflare-workers' : 'node',
+      },
+      database: {
+        provider: !databaseUrl
+          ? 'pglite-postgres'
+          : databaseUrl.includes('.neon.tech')
+            ? 'neon-postgres'
+            : 'sevalla-postgres',
+        connected: dbConnected,
+      },
+      auth: {
+        provider: clerkConfigured ? 'clerk+jwt' : 'jwt',
+        clerkConfigured,
+      },
+      email: {
+        provider: 'resend',
+        configured: resendConfigured,
+      },
+      storage: {
+        provider: 'cloudflare-r2',
+        configured: r2Configured,
+      },
+    });
+  });
+
+  app.post('/api/v1/system/test-email', createRequireAuth(db), async (c) => {
+    const user = c.get('user');
+    const apiKey =
+      (typeof c.env?.RESEND_API_KEY === 'string' && c.env.RESEND_API_KEY) || config.resend.apiKey;
+    const fromEmail =
+      (typeof c.env?.RESEND_FROM_EMAIL === 'string' && c.env.RESEND_FROM_EMAIL) ||
+      config.resend.fromEmail;
+    const result = await sendWelcomeEmail(user.email, user.name, { apiKey, fromEmail });
+    return c.json(result, result.sent ? 200 : 503);
+  });
+
   app.route('/api/v1/auth', createAuthRoutes(db));
+  app.route('/api/v1/storage', createStorageRoutes(db));
   app.route(
     '/api/v1/onboarding',
     createOnboardingRoutes({ db, ai: aiClient, costTracker }),

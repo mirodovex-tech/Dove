@@ -282,21 +282,21 @@ export function allocateIntelligentTier(input: {
   };
 }
 
-export function countActiveHabits(db: AppDatabase, userId: string): number {
-  const row = db
+export async function countActiveHabits(db: AppDatabase, userId: string): Promise<number> {
+  const [row] = await db
     .select({ total: count() })
     .from(habits)
     .where(and(eq(habits.userId, userId), isNull(habits.archivedAt)))
-    .get();
-  return row?.total ?? 0;
+    .limit(1);
+  return Number(row?.total ?? 0);
 }
 
-export function countMonthlyStreakFreezes(
+export async function countMonthlyStreakFreezes(
   db: AppDatabase,
   userId: string,
   monthPrefix: string,
-): number {
-  const row = db
+): Promise<number> {
+  const [row] = await db
     .select({ total: count() })
     .from(checkins)
     .where(
@@ -306,35 +306,39 @@ export function countMonthlyStreakFreezes(
         like(checkins.date, `${monthPrefix}%`),
       ),
     )
-    .get();
-  return row?.total ?? 0;
+    .limit(1);
+  return Number(row?.total ?? 0);
 }
 
-export function countWeeklyAutoReschedules(db: AppDatabase, userId: string): number {
+export async function countWeeklyAutoReschedules(db: AppDatabase, userId: string): Promise<number> {
   const sevenDaysAgo = new Date(Date.now() - 7 * 86_400_000).toISOString();
-  const row = db
+  const [row] = await db
     .select({ total: count() })
     .from(habitOverrides)
     .where(and(eq(habitOverrides.userId, userId), gte(habitOverrides.createdAt, sevenDaysAgo)))
-    .get();
-  return row?.total ?? 0;
+    .limit(1);
+  return Number(row?.total ?? 0);
 }
 
-export function countManualBusyBlocks(db: AppDatabase, userId: string): number {
-  const row = db
+export async function countManualBusyBlocks(db: AppDatabase, userId: string): Promise<number> {
+  const [row] = await db
     .select({ total: count() })
     .from(calendarBusyBlocks)
     .where(and(eq(calendarBusyBlocks.userId, userId), eq(calendarBusyBlocks.source, 'manual')))
-    .get();
-  return row?.total ?? 0;
+    .limit(1);
+  return Number(row?.total ?? 0);
 }
 
-export function assertCanCreateHabits(db: AppDatabase, user: AuthUser, addingCount = 1): void {
+export async function assertCanCreateHabits(
+  db: AppDatabase,
+  user: AuthUser,
+  addingCount = 1,
+): Promise<void> {
   const plan = getPlan(user.subscriptionTier);
   const max = plan.limits.maxActiveHabits;
   if (max === null) return;
 
-  const active = countActiveHabits(db, user.id);
+  const active = await countActiveHabits(db, user.id);
   if (active + addingCount > max) {
     const remaining = Math.max(0, max - active);
     const detail =
@@ -349,13 +353,17 @@ export function assertCanCreateHabits(db: AppDatabase, user: AuthUser, addingCou
   }
 }
 
-export function assertCanUseStreakFreeze(db: AppDatabase, user: AuthUser, date: string): void {
+export async function assertCanUseStreakFreeze(
+  db: AppDatabase,
+  user: AuthUser,
+  date: string,
+): Promise<void> {
   const plan = getPlan(user.subscriptionTier);
   const max = plan.limits.streakFreezesPerMonth;
   if (max === null) return;
 
   const monthPrefix = date.slice(0, 7);
-  const used = countMonthlyStreakFreezes(db, user.id, monthPrefix);
+  const used = await countMonthlyStreakFreezes(db, user.id, monthPrefix);
   if (used >= max) {
     throw new AppError(
       403,
@@ -365,12 +373,12 @@ export function assertCanUseStreakFreeze(db: AppDatabase, user: AuthUser, date: 
   }
 }
 
-export function assertCanReschedule(db: AppDatabase, user: AuthUser): void {
+export async function assertCanReschedule(db: AppDatabase, user: AuthUser): Promise<void> {
   const plan = getPlan(user.subscriptionTier);
   const max = plan.limits.autoReschedulesPerWeek;
   if (max === null) return;
 
-  const used = countWeeklyAutoReschedules(db, user.id);
+  const used = await countWeeklyAutoReschedules(db, user.id);
   if (used >= max) {
     throw new AppError(
       403,
@@ -380,12 +388,12 @@ export function assertCanReschedule(db: AppDatabase, user: AuthUser): void {
   }
 }
 
-export function assertCanCreateBusyBlock(db: AppDatabase, user: AuthUser): void {
+export async function assertCanCreateBusyBlock(db: AppDatabase, user: AuthUser): Promise<void> {
   const plan = getPlan(user.subscriptionTier);
   const max = plan.limits.maxManualBusyBlocks;
   if (max === null) return;
 
-  const used = countManualBusyBlocks(db, user.id);
+  const used = await countManualBusyBlocks(db, user.id);
   if (used >= max) {
     throw new AppError(
       403,

@@ -98,10 +98,28 @@ try {
 }
 
 let onSessionExpired: (() => void) | null = null;
+let externalTokenGetter: (() => Promise<string | null>) | null = null;
 
 /** Called when a refresh fails, so the app can send the user back to sign in. */
 export function setSessionExpiredHandler(handler: (() => void) | null): void {
   onSessionExpired = handler;
+}
+
+/** Registers an external auth token provider (such as Clerk's `getToken`). */
+export function setExternalTokenGetter(getter: (() => Promise<string | null>) | null): void {
+  externalTokenGetter = getter;
+}
+
+async function resolveAuthToken(): Promise<string | null> {
+  if (accessToken) return accessToken;
+  if (externalTokenGetter) {
+    try {
+      return await externalTokenGetter();
+    } catch {
+      return null;
+    }
+  }
+  return null;
 }
 
 export function hasSession(): boolean {
@@ -177,22 +195,24 @@ type RequestOptions = {
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const { method = 'GET', body, auth = true, signal } = options;
 
-  const send = () =>
-    fetch(`${getApiBaseUrl()}${path}`, {
+  const send = async () => {
+    const token = auth ? await resolveAuthToken() : null;
+    return fetch(`${getApiBaseUrl()}${path}`, {
       method,
       credentials: 'same-origin',
       headers: {
         ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-        ...(auth && accessToken
+        ...(token
           ? {
-              Authorization: `Bearer ${accessToken}`,
-              'X-Access-Token': accessToken,
+              Authorization: `Bearer ${token}`,
+              'X-Access-Token': token,
             }
           : {}),
       },
       body: body !== undefined ? JSON.stringify(body) : undefined,
       signal,
     });
+  };
 
   let response = await send();
 
@@ -224,22 +244,24 @@ async function requestResponse(
 ): Promise<Response> {
   const { method = 'POST', body, signal } = options;
 
-  const send = () =>
-    fetch(`${getApiBaseUrl()}${path}`, {
+  const send = async () => {
+    const token = await resolveAuthToken();
+    return fetch(`${getApiBaseUrl()}${path}`, {
       method,
       credentials: 'same-origin',
       headers: {
         ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-        ...(accessToken
+        ...(token
           ? {
-              Authorization: `Bearer ${accessToken}`,
-              'X-Access-Token': accessToken,
+              Authorization: `Bearer ${token}`,
+              'X-Access-Token': token,
             }
           : {}),
       },
       body: body !== undefined ? JSON.stringify(body) : undefined,
       signal,
     });
+  };
 
   let response = await send();
 
@@ -573,6 +595,26 @@ export const api = {
     isOfflineStandalone()
       ? Promise.resolve(offlineStore.completeWorkout(body))
       : request<CompleteWorkoutResponse>('/api/v1/workouts/complete', { method: 'POST', body }),
+
+  // Cloudflare R2 Cloud Storage & System Stack
+  systemStack: (signal?: AbortSignal) =>
+    request<{
+      hosting: { provider: string; runtime: string };
+      database: { provider: string; connected: boolean };
+      auth: { provider: string; clerkConfigured: boolean };
+      email: { provider: string; configured: boolean };
+      storage: { provider: string; configured: boolean };
+    }>('/api/v1/system/stack', { auth: false, signal }),
+
+  uploadMediaBase64: (body: {
+    base64: string;
+    contentType: string;
+    folder?: 'avatars' | 'media' | 'voice' | 'attachments';
+  }) =>
+    request<{ key: string; url: string; contentType: string; size: number }>(
+      '/api/v1/storage/upload',
+      { method: 'POST', body },
+    ),
 };
 
 /** Turns any thrown value into a message that is safe to show. */

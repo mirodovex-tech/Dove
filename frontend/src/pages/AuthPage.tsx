@@ -1,5 +1,6 @@
 import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
+import { SignInButton } from '@clerk/clerk-react';
 import {
   Briefcase,
   CalendarClock,
@@ -9,6 +10,7 @@ import {
   ChevronDown,
   Compass,
   Flame,
+  KeyRound,
   MessageCircleHeart,
   Ruler,
   Scale,
@@ -41,7 +43,7 @@ const HIGHLIGHTS = [
 ];
 
 export default function AuthPage() {
-  const { status, user, login, register } = useAuth();
+  const { status, user, clerkEnabled, login, register } = useAuth();
   const location = useLocation();
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [primaryMode, setPrimaryMode] = useState<PrimaryModeId>('coach');
@@ -213,6 +215,22 @@ export default function AuthPage() {
               </button>
             ))}
           </div>
+
+          {clerkEnabled && (
+            <div className="mt-4">
+              <SignInButton mode="modal">
+                <Button type="button" variant="secondary" className="w-full" disabled={busy}>
+                  <KeyRound className="h-4 w-4" aria-hidden />
+                  Continue with Clerk (Google / Email)
+                </Button>
+              </SignInButton>
+              <div className="mt-4 flex items-center gap-3">
+                <div className="h-px flex-1 bg-white/[0.08]" />
+                <span className="text-[11px] uppercase tracking-wider text-zinc-500">or email</span>
+                <div className="h-px flex-1 bg-white/[0.08]" />
+              </div>
+            </div>
+          )}
 
           <form onSubmit={submit} className="mt-5 space-y-4">
             {/* 4 Primary Dove Modes */}

@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import { createApp } from '../src/app.js';
 import { createDatabase, type AppDatabase } from '../src/db/client.js';
 import { runMigrations } from '../src/db/migrate.js';
@@ -7,11 +8,28 @@ import type { EdgeSynthesizeFn, TtsConfig, TtsFetch } from '../src/integrations/
 
 export type TestApp = ReturnType<typeof createApp>;
 
+let sharedDbPromise: Promise<AppDatabase> | null = null;
+
+async function getSharedTestDb(): Promise<AppDatabase> {
+  if (!sharedDbPromise) {
+    sharedDbPromise = (async () => {
+      const db = createDatabase(':memory:');
+      await runMigrations(db);
+      return db;
+    })();
+  }
+  const db = await sharedDbPromise;
+  await db.execute(
+    sql`TRUNCATE TABLE workout_logs, workout_plans, ai_cache, ai_usage_logs, calendar_busy_blocks, habit_overrides, checkins, habits, oauth_accounts, refresh_tokens, users CASCADE`,
+  );
+  return db;
+}
+
 /**
  * A fresh API backed by an isolated in-memory database. AI is off unless a
  * stand-in client is passed, so no test can ever call a real AI service.
  */
-export function createTestApp(
+export async function createTestApp(
   options: {
     ai?: AiClient | null;
     aiLimits?: { perMinute?: number; perDay?: number; simulationPerDay?: number };
@@ -20,12 +38,11 @@ export function createTestApp(
     ttsFetch?: TtsFetch;
     edgeSynthesizer?: EdgeSynthesizeFn;
   } = {},
-): {
+): Promise<{
   app: TestApp;
   db: AppDatabase;
-} {
-  const db = createDatabase(':memory:');
-  runMigrations(db);
+}> {
+  const db = await getSharedTestDb();
   return {
     app: createApp({
       db,

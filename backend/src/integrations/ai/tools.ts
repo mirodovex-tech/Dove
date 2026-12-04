@@ -36,14 +36,14 @@ type Tool = {
   name: string;
   description: string;
   parameters: z.ZodType;
-  run(args: unknown): ToolOutcome;
+  run(args: unknown): Promise<ToolOutcome> | ToolOutcome;
 };
 
 function defineTool<S extends z.ZodType>(tool: {
   name: string;
   description: string;
   parameters: S;
-  run(args: z.output<S>): ToolOutcome;
+  run(args: z.output<S>): Promise<ToolOutcome> | ToolOutcome;
 }): Tool {
   // `execute` validates arguments with `parameters` before calling `run`,
   // which is what makes this cast safe.
@@ -73,19 +73,19 @@ export function createAssistantTools(db: AppDatabase, user: AuthUser) {
   const today = todayInTimezone(user.timezone);
 
   /** Finds a habit by id, or by exact name if the model used the name. */
-  function resolveHabit(idOrName: string): HabitRow {
-    const byId = db
+  async function resolveHabit(idOrName: string): Promise<HabitRow> {
+    const [byId] = await db
       .select()
       .from(habits)
       .where(and(eq(habits.id, idOrName), eq(habits.userId, user.id)))
-      .get();
+      .limit(1);
     if (byId) return byId;
 
-    const byName = db
+    const [byName] = await db
       .select()
       .from(habits)
       .where(and(eq(habits.userId, user.id), sql`lower(${habits.name}) = ${idOrName.toLowerCase()}`))
-      .get();
+      .limit(1);
     if (byName) return byName;
 
     throw new ToolError(
@@ -107,16 +107,15 @@ export function createAssistantTools(db: AppDatabase, user: AuthUser) {
       parameters: z.object({
         includeArchived: z.boolean().describe('True to include archived habits as well.'),
       }),
-      run: ({ includeArchived }) => {
-        const rows = db
+      run: async ({ includeArchived }) => {
+        const rows = await db
           .select()
           .from(habits)
           .where(
             and(eq(habits.userId, user.id), includeArchived ? undefined : isNull(habits.archivedAt)),
           )
-          .orderBy(asc(habits.createdAt))
-          .all();
-        const datesByHabit = getCheckinDatesByHabit(db, user.id);
+          .orderBy(asc(habits.createdAt));
+        const datesByHabit = await getCheckinDatesByHabit(db, user.id);
 
         return {
           summary: `Listed ${rows.length} ${rows.length === 1 ? 'habit' : 'habits'}`,
@@ -154,9 +153,9 @@ export function createAssistantTools(db: AppDatabase, user: AuthUser) {
         schedule: modelScheduleSchema,
         reminderTime: timeArg.nullable().describe('24-hour time HH:MM, or null.'),
       }),
-      run: (args) => {
+      run: async (args) => {
         try {
-          assertCanCreateHabits(db, user, 1);
+          await assertCanCreateHabits(db, user, 1);
         } catch (error) {
           if (error instanceof AppError) {
             throw new ToolError(error.message);
@@ -201,7 +200,7 @@ export function createAssistantTools(db: AppDatabase, user: AuthUser) {
           createdAt: now,
           updatedAt: now,
         };
-        db.insert(habits).values(row).run();
+        await db.insert(habits).values(row);
 
         const schedule = describeSchedule(parsed.data.schedule);
         return {
@@ -223,21 +222,22 @@ export function createAssistantTools(db: AppDatabase, user: AuthUser) {
           .nullable()
           .describe('true to archive, false to restore, null to leave unchanged.'),
       }),
-      run: ({ habitId, name, schedule, archived }) => {
-        const habit = resolveHabit(habitId);
+      run: async ({ habitId, name, schedule, archived }) => {
+        const habit = await resolveHabit(habitId);
         const now = new Date().toISOString();
 
-        db.update(habits)
+        await db
+          .update(habits)
           .set({
             ...(name !== null ? { name: name.trim() } : {}),
             ...(schedule !== null ? toScheduleColumns(toModelSchedule(schedule)) : {}),
             ...(archived !== null ? { archivedAt: archived ? now : null } : {}),
             updatedAt: now,
           })
-          .where(eq(habits.id, habit.id))
-          .run();
+          .where(eq(habits.id, habit.id));
 
-        const updated = db.select().from(habits).where(eq(habits.id, habit.id)).get() ?? habit;
+        const [updatedRow] = await db.select().from(habits).where(eq(habits.id, habit.id)).limit(1);
+        const updated = updatedRow ?? habit;
         const scheduleText = describeSchedule(toSchedule(updated));
         return {
           summary: `Updated habit "${updated.name}"`,
@@ -258,9 +258,9 @@ export function createAssistantTools(db: AppDatabase, user: AuthUser) {
       parameters: z.object({
         habitId: z.string().describe("The habit's id from list_habits."),
       }),
-      run: ({ habitId }) => {
-        const habit = resolveHabit(habitId);
-        db.delete(habits).where(eq(habits.id, habit.id)).run();
+      run: async ({ habitId }) => {
+        const habit = await resolveHabit(habitId);
+        await db.delete(habits).where(eq(habits.id, habit.id));
         return { summary: `Deleted habit "${habit.name}"`, data: { id: habit.id, deleted: true } };
       },
     }),
@@ -272,15 +272,15 @@ export function createAssistantTools(db: AppDatabase, user: AuthUser) {
         habitId: z.string().describe("The habit's id from list_habits."),
         date: dateArg.nullable().describe('The date, YYYY-MM-DD. Null means today.'),
       }),
-      run: ({ habitId, date }) => {
-        const habit = resolveHabit(habitId);
+      run: async ({ habitId, date }) => {
+        const habit = await resolveHabit(habitId);
         const day = resolveDate(date);
 
-        const existing = db
+        const [existing] = await db
           .select({ id: checkins.id })
           .from(checkins)
           .where(and(eq(checkins.habitId, habit.id), eq(checkins.date, day)))
-          .get();
+          .limit(1);
         if (existing) {
           return {
             summary: `"${habit.name}" was already done on ${day}`,
@@ -289,20 +289,18 @@ export function createAssistantTools(db: AppDatabase, user: AuthUser) {
         }
 
         const now = new Date().toISOString();
-        db.insert(checkins)
-          .values({
-            id: randomUUID(),
-            habitId: habit.id,
-            userId: user.id,
-            date: day,
-            note: null,
-            progressValue: habit.targetValue ?? null,
-            isMinimum: false,
-            status: 'completed',
-            createdAt: now,
-            updatedAt: now,
-          })
-          .run();
+        await db.insert(checkins).values({
+          id: randomUUID(),
+          habitId: habit.id,
+          userId: user.id,
+          date: day,
+          note: null,
+          progressValue: habit.targetValue ?? null,
+          isMinimum: false,
+          status: 'completed',
+          createdAt: now,
+          updatedAt: now,
+        });
 
         return {
           summary: `Marked "${habit.name}" done on ${day}`,
@@ -320,10 +318,11 @@ export function createAssistantTools(db: AppDatabase, user: AuthUser) {
         movedToDate: dateArg.describe('Target date YYYY-MM-DD.'),
         startTime: timeArg.nullable().describe('Optional new HH:MM start time, or null.'),
       }),
-      run: ({ habitId, originalDate, movedToDate, startTime }) => {
-        const habit = resolveHabit(habitId);
+      run: async ({ habitId, originalDate, movedToDate, startTime }) => {
+        const habit = await resolveHabit(habitId);
         const now = new Date().toISOString();
-        db.insert(habitOverrides)
+        await db
+          .insert(habitOverrides)
           .values({
             id: randomUUID(),
             habitId: habit.id,
@@ -336,8 +335,7 @@ export function createAssistantTools(db: AppDatabase, user: AuthUser) {
           .onConflictDoUpdate({
             target: [habitOverrides.habitId, habitOverrides.originalDate],
             set: { movedToDate, startTime: startTime ?? habit.startTime ?? null },
-          })
-          .run();
+          });
         return {
           summary: `Moved "${habit.name}" from ${originalDate} to ${movedToDate}${startTime ? ` at ${startTime}` : ''}`,
           data: { habitId: habit.id, originalDate, movedToDate, startTime },
@@ -352,16 +350,15 @@ export function createAssistantTools(db: AppDatabase, user: AuthUser) {
       parameters: z.object({
         days: z.number().int().min(7).max(90).nullable().describe('Window in days (default 30), or null.'),
       }),
-      run: ({ days }) => {
+      run: async ({ days }) => {
         const windowDays = days ?? 30;
-        const rows = db
+        const rows = await db
           .select()
           .from(habits)
           .where(and(eq(habits.userId, user.id), isNull(habits.archivedAt)))
-          .orderBy(asc(habits.createdAt))
-          .all();
-        const datesByHabit = getCheckinDatesByHabit(db, user.id);
-        const daySchedule = buildDaySchedule(db, user, today);
+          .orderBy(asc(habits.createdAt));
+        const datesByHabit = await getCheckinDatesByHabit(db, user.id);
+        const daySchedule = await buildDaySchedule(db, user, today);
 
         if (rows.length === 0) {
           return {
@@ -428,53 +425,51 @@ export function createAssistantTools(db: AppDatabase, user: AuthUser) {
           .describe('Specific habit IDs or names to mark done, or null to mark ALL remaining due habits today.'),
         date: dateArg.nullable().describe('Target date YYYY-MM-DD, or null for today.'),
       }),
-      run: ({ habitIdsOrNames, date }) => {
+      run: async ({ habitIdsOrNames, date }) => {
         const day = resolveDate(date);
         const targetRows: HabitRow[] =
           habitIdsOrNames && habitIdsOrNames.length > 0
-            ? habitIdsOrNames.map((item) => resolveHabit(item))
-            : db
-                .select()
-                .from(habits)
-                .where(and(eq(habits.userId, user.id), isNull(habits.archivedAt)))
-                .all()
-                .filter((row) =>
-                  isScheduledOn(toSchedule(row), day, {
-                    startDate: row.startDate,
-                    endDate: row.endDate,
-                    anchorDate: row.startDate ?? row.createdAt.slice(0, 10),
-                  }),
-                );
+            ? await Promise.all(habitIdsOrNames.map((item) => resolveHabit(item)))
+            : (
+                await db
+                  .select()
+                  .from(habits)
+                  .where(and(eq(habits.userId, user.id), isNull(habits.archivedAt)))
+              ).filter((row) =>
+                isScheduledOn(toSchedule(row), day, {
+                  startDate: row.startDate,
+                  endDate: row.endDate,
+                  anchorDate: row.startDate ?? row.createdAt.slice(0, 10),
+                }),
+              );
 
         const now = new Date().toISOString();
         const completedNames: string[] = [];
         let alreadyDoneCount = 0;
 
-        db.transaction(() => {
+        await db.transaction(async (tx) => {
           for (const habit of targetRows) {
-            const existing = db
+            const [existing] = await tx
               .select({ id: checkins.id })
               .from(checkins)
               .where(and(eq(checkins.habitId, habit.id), eq(checkins.date, day)))
-              .get();
+              .limit(1);
             if (existing) {
               alreadyDoneCount += 1;
               continue;
             }
-            db.insert(checkins)
-              .values({
-                id: randomUUID(),
-                habitId: habit.id,
-                userId: user.id,
-                date: day,
-                note: null,
-                progressValue: habit.targetValue ?? null,
-                isMinimum: false,
-                status: 'completed',
-                createdAt: now,
-                updatedAt: now,
-              })
-              .run();
+            await tx.insert(checkins).values({
+              id: randomUUID(),
+              habitId: habit.id,
+              userId: user.id,
+              date: day,
+              note: null,
+              progressValue: habit.targetValue ?? null,
+              isMinimum: false,
+              status: 'completed',
+              createdAt: now,
+              updatedAt: now,
+            });
             completedNames.push(habit.name);
           }
         });
@@ -497,13 +492,13 @@ export function createAssistantTools(db: AppDatabase, user: AuthUser) {
         date: dateArg.nullable().describe('Target date YYYY-MM-DD (default today), or null.'),
         durationMinutes: z.number().int().min(5).max(240).nullable().describe('Desired duration in minutes (default 30).'),
       }),
-      run: ({ date, durationMinutes }) => {
+      run: async ({ date, durationMinutes }) => {
         const targetDate = date ?? today;
         if (targetDate < addDays(today, -1)) {
           throw new ToolError(`Choose today (${today}) or an upcoming date.`);
         }
         const duration = durationMinutes ?? 30;
-        const sched = buildDaySchedule(db, user, targetDate);
+        const sched = await buildDaySchedule(db, user, targetDate);
 
         const parseMin = (hhmm: string) => {
           const [h, m] = hhmm.split(':').map(Number);
@@ -568,16 +563,15 @@ export function createAssistantTools(db: AppDatabase, user: AuthUser) {
         habitIdOrName: z.string().min(1).describe("The habit's id or exact name."),
         limit: z.number().int().min(1).max(30).nullable().describe('How many recent check-ins to return (default 14).'),
       }),
-      run: ({ habitIdOrName, limit }) => {
-        const habit = resolveHabit(habitIdOrName);
-        const rows = db
+      run: async ({ habitIdOrName, limit }) => {
+        const habit = await resolveHabit(habitIdOrName);
+        const rows = await db
           .select()
           .from(checkins)
           .where(and(eq(checkins.habitId, habit.id), eq(checkins.userId, user.id)))
           .orderBy(desc(checkins.date))
-          .limit(limit ?? 14)
-          .all();
-        const allDates = getCheckinDatesByHabit(db, user.id).get(habit.id) ?? [];
+          .limit(limit ?? 14);
+        const allDates = (await getCheckinDatesByHabit(db, user.id)).get(habit.id) ?? [];
         const streaks = calculateStreaks(toSchedule(habit), allDates, today, user.weekStartsOn);
 
         return {
@@ -607,15 +601,15 @@ export function createAssistantTools(db: AppDatabase, user: AuthUser) {
         habitId: z.string().describe("The habit's id from list_habits."),
         date: dateArg.nullable().describe('The date, YYYY-MM-DD. Null means today.'),
       }),
-      run: ({ habitId, date }) => {
-        const habit = resolveHabit(habitId);
+      run: async ({ habitId, date }) => {
+        const habit = await resolveHabit(habitId);
         const day = resolveDate(date);
 
-        const result = db
+        const deleted = await db
           .delete(checkins)
           .where(and(eq(checkins.habitId, habit.id), eq(checkins.date, day)))
-          .run();
-        if (result.changes === 0) {
+          .returning({ id: checkins.id });
+        if (deleted.length === 0) {
           throw new ToolError(`"${habit.name}" has no check-in on ${day}.`);
         }
 
@@ -678,7 +672,7 @@ export function createAssistantTools(db: AppDatabase, user: AuthUser) {
     ),
 
     /** Validates the arguments and runs the tool. Throws ToolError on failure. */
-    execute(name: string, args: unknown): ToolOutcome {
+    async execute(name: string, args: unknown): Promise<ToolOutcome> {
       const tool = tools.find((candidate) => candidate.name === name);
       if (!tool) throw new ToolError(`There is no tool called "${name}".`);
 
@@ -686,7 +680,7 @@ export function createAssistantTools(db: AppDatabase, user: AuthUser) {
       if (!parsed.success) {
         throw new ToolError(`Invalid arguments for ${name}: ${formatIssues(parsed.error)}`);
       }
-      return tool.run(parsed.data);
+      return await tool.run(parsed.data);
     },
   };
 }

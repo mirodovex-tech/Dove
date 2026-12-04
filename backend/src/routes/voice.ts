@@ -164,7 +164,7 @@ export function createVoiceService({
     const cacheKey = `${provider ?? 'none'}|${voice}|${body.mood}|${body.rate.toFixed(2)}|${body.text}`;
 
     if (cache && provider && isTtsConfigured(effectiveConfig)) {
-      const hit = cache.get<CachedAudio>('tts', cacheKey);
+      const hit = await cache.get<CachedAudio>('tts', cacheKey);
       if (hit) {
         return {
           audio: Buffer.from(hit.base64, 'base64'),
@@ -191,7 +191,7 @@ export function createVoiceService({
         result.audio.length <= MAX_CACHED_AUDIO_BYTES
       ) {
         const ttlMs = config.ai.cacheTtlHours * 3_600_000;
-        cache.set<CachedAudio>(
+        await cache.set<CachedAudio>(
           'tts',
           cacheKey,
           {
@@ -239,7 +239,7 @@ export function createVoiceService({
     const cacheKey = `${provider ?? 'none'}|${voice}|${body.mood}|${body.rate.toFixed(2)}|${body.text}`;
 
     if (cache && provider && isTtsConfigured(effectiveConfig)) {
-      const hit = cache.get<CachedAudio>('tts', cacheKey);
+      const hit = await cache.get<CachedAudio>('tts', cacheKey);
       if (hit) {
         const audio = Buffer.from(hit.base64, 'base64');
         return {
@@ -281,7 +281,7 @@ export function createVoiceService({
             if (!oversized && totalBytes > 0) {
               const full = Buffer.concat(collected.map((c) => Buffer.from(c)));
               const ttlMs = config.ai.cacheTtlHours * 3_600_000;
-              cache.set<CachedAudio>(
+              await cache.set<CachedAudio>(
                 'tts',
                 cacheKey,
                 {

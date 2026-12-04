@@ -8,8 +8,8 @@ describe('habits', () => {
   let app: TestApp;
   let db: AppDatabase;
 
-  beforeEach(() => {
-    ({ app, db } = createTestApp());
+  beforeEach(async () => {
+    ({ app, db } = await createTestApp());
   });
 
   describe('POST /api/v1/habits', () => {
@@ -232,7 +232,7 @@ describe('habits', () => {
       const result = await request(app, `/api/v1/habits/${habit.id}`, { method: 'DELETE', token });
 
       expect(result.status).toBe(204);
-      expect(db.select().from(checkins).where(eq(checkins.habitId, habit.id)).all()).toEqual([]);
+      expect(await db.select().from(checkins).where(eq(checkins.habitId, habit.id))).toEqual([]);
     });
 
     it('returns 404 when deleting twice', async () => {

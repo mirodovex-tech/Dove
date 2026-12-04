@@ -114,23 +114,28 @@ export function buildStats(
 }
 
 /** Every check-in date for one habit (completed dates only, for backward-compatible callers). */
-export function getCheckinDates(db: AppDatabase, userId: string, habitId: string): string[] {
-  return db
+export async function getCheckinDates(
+  db: AppDatabase,
+  userId: string,
+  habitId: string,
+): Promise<string[]> {
+  const rows = await db
     .select({ date: checkins.date, status: checkins.status })
     .from(checkins)
-    .where(and(eq(checkins.userId, userId), eq(checkins.habitId, habitId)))
-    .all()
-    .filter((row) => row.status === 'completed')
-    .map((row) => row.date);
+    .where(and(eq(checkins.userId, userId), eq(checkins.habitId, habitId)));
+  return rows.filter((row) => row.status === 'completed').map((row) => row.date);
 }
 
 /** Completed + frozen check-in buckets for one habit. */
-export function getCheckinBucket(db: AppDatabase, userId: string, habitId: string): CheckinBucket {
-  const rows = db
+export async function getCheckinBucket(
+  db: AppDatabase,
+  userId: string,
+  habitId: string,
+): Promise<CheckinBucket> {
+  const rows = await db
     .select({ date: checkins.date, status: checkins.status })
     .from(checkins)
-    .where(and(eq(checkins.userId, userId), eq(checkins.habitId, habitId)))
-    .all();
+    .where(and(eq(checkins.userId, userId), eq(checkins.habitId, habitId)));
 
   const completedDates: string[] = [];
   const frozenDates = new Set<string>();
@@ -145,12 +150,14 @@ export function getCheckinBucket(db: AppDatabase, userId: string, habitId: strin
 }
 
 /** Check-in dates for all of a user's habits, grouped by habit id. */
-export function getCheckinDatesByHabit(db: AppDatabase, userId: string): Map<string, string[]> {
-  const rows = db
+export async function getCheckinDatesByHabit(
+  db: AppDatabase,
+  userId: string,
+): Promise<Map<string, string[]>> {
+  const rows = await db
     .select({ habitId: checkins.habitId, date: checkins.date, status: checkins.status })
     .from(checkins)
-    .where(eq(checkins.userId, userId))
-    .all();
+    .where(eq(checkins.userId, userId));
 
   const byHabit = new Map<string, string[]>();
   for (const row of rows) {
@@ -166,15 +173,14 @@ export function getCheckinDatesByHabit(db: AppDatabase, userId: string): Map<str
 }
 
 /** Completed + frozen buckets for all of a user's habits. */
-export function getCheckinBucketsByHabit(
+export async function getCheckinBucketsByHabit(
   db: AppDatabase,
   userId: string,
-): Map<string, CheckinBucket> {
-  const rows = db
+): Promise<Map<string, CheckinBucket>> {
+  const rows = await db
     .select({ habitId: checkins.habitId, date: checkins.date, status: checkins.status })
     .from(checkins)
-    .where(eq(checkins.userId, userId))
-    .all();
+    .where(eq(checkins.userId, userId));
 
   const byHabit = new Map<string, CheckinBucket>();
   for (const row of rows) {
@@ -196,12 +202,16 @@ export function getCheckinBucketsByHabit(
  * Fetches a habit that belongs to the user. A habit owned by someone else is
  * reported as "not found" so the API does not reveal that it exists.
  */
-export function getOwnedHabit(db: AppDatabase, userId: string, habitId: string): HabitRow {
-  const habit = db
+export async function getOwnedHabit(
+  db: AppDatabase,
+  userId: string,
+  habitId: string,
+): Promise<HabitRow> {
+  const [habit] = await db
     .select()
     .from(habits)
     .where(and(eq(habits.id, habitId), eq(habits.userId, userId)))
-    .get();
+    .limit(1);
 
   if (!habit) {
     throw notFound('Habit not found', 'HABIT_NOT_FOUND');

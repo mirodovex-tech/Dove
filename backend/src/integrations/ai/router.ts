@@ -98,7 +98,7 @@ export function createRoutedAiClient(
   slots: RoutedSlot[],
   options: {
     now?: () => number;
-    isBudgetDowngraded?: () => boolean;
+    isBudgetDowngraded?: () => Promise<boolean> | boolean;
   } = {},
 ): AiClient & {
   readonly slots: ReadonlyArray<Omit<RoutedSlot, 'client'>>;
@@ -113,10 +113,17 @@ export function createRoutedAiClient(
   const cooldownUntil = new Map<number, number>();
   const hasLowOrMedium = slots.some((s) => s.complexity === 'low' || s.complexity === 'medium');
 
-  const orderedSlots = (meta?: AiCallMeta): RoutedSlot[] => {
+  const orderedSlots = (meta?: AiCallMeta, downgraded?: boolean): RoutedSlot[] => {
     const complexity = meta?.complexity ?? 'medium';
     const tier = meta?.tier ?? 'free';
-    const cheapOnly = tier === 'free' || isBudgetDowngraded();
+    const syncDowngraded =
+      downgraded !== undefined
+        ? downgraded
+        : (() => {
+            const r = isBudgetDowngraded();
+            return typeof r === 'boolean' ? r : false;
+          })();
+    const cheapOnly = tier === 'free' || syncDowngraded;
     const lanes = laneOrderFor(complexity, tier, {
       cheapOnly,
       allowHighFallback: !hasLowOrMedium,
@@ -147,7 +154,8 @@ export function createRoutedAiClient(
     meta: AiCallMeta | undefined,
     runner: (slot: RoutedSlot) => Promise<T>,
   ): Promise<T> {
-    const candidates = orderedSlots(meta);
+    const downgraded = await isBudgetDowngraded();
+    const candidates = orderedSlots(meta, downgraded);
     let lastError: unknown;
 
     for (let idx = 0; idx < candidates.length; idx += 1) {

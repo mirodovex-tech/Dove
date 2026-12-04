@@ -1,27 +1,53 @@
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import Database from 'better-sqlite3';
-import { drizzle, type BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
+import { PGlite } from '@electric-sql/pglite';
+import { drizzle as drizzlePg } from 'drizzle-orm/node-postgres';
+import { drizzle as drizzlePglite } from 'drizzle-orm/pglite';
+import pg from 'pg';
+import { createNeonDatabase, type AppDatabase } from './neon.js';
 import * as schema from './schema.js';
 
-export type AppDatabase = BetterSQLite3Database<typeof schema> & { $client: Database.Database };
+export type { AppDatabase };
 
 /**
- * Opens the SQLite database, creating the file and its folder if needed.
- * Pass ':memory:' (in tests) for an isolated database that disappears on close.
+ * Opens the PostgreSQL database:
+ * - If `target` is a Neon URL (`*.neon.tech`), uses `@neondatabase/serverless`.
+ * - If `target` is any other PostgreSQL URL (`postgres://` or `postgresql://`, e.g. Sevalla Managed PostgreSQL),
+ *   uses standard `pg.Pool` + `drizzle-orm/node-postgres`.
+ * - Otherwise opens an embedded PGlite PostgreSQL instance (`:memory:` in tests, or local folder in dev).
  */
-export function createDatabase(path: string): AppDatabase {
-  if (path !== ':memory:') {
-    mkdirSync(dirname(resolve(path)), { recursive: true });
+export function createDatabase(target: string = ':memory:'): AppDatabase {
+  if (target.startsWith('postgres://') || target.startsWith('postgresql://')) {
+    if (target.includes('.neon.tech')) {
+      return createNeonDatabase(target);
+    }
+
+    const useSsl =
+      !target.includes('localhost') &&
+      !target.includes('127.0.0.1') &&
+      !target.includes('sslmode=disable');
+
+    const pool = new pg.Pool({
+      connectionString: target,
+      ...(useSsl ? { ssl: { rejectUnauthorized: false } } : {}),
+      max: 15,
+    });
+    const db = drizzlePg(pool, { schema }) as unknown as AppDatabase & { $pgPool?: pg.Pool };
+    db.$pgPool = pool;
+    db.close = () => pool.end();
+    return db;
   }
 
-  const sqlite = new Database(path);
-  // Readers no longer block the writer, which keeps the API responsive.
-  sqlite.pragma('journal_mode = WAL');
-  // SQLite ignores foreign keys unless this is switched on per connection.
-  sqlite.pragma('foreign_keys = ON');
-  // Wait for a lock to clear instead of failing immediately.
-  sqlite.pragma('busy_timeout = 5000');
+  let dataDir: string | undefined;
+  if (target !== ':memory:') {
+    const resolved = resolve(target);
+    mkdirSync(dirname(resolved), { recursive: true });
+    dataDir = resolved;
+  }
 
-  return drizzle(sqlite, { schema });
+  const pglite = new PGlite(dataDir);
+  const db = drizzlePglite(pglite, { schema }) as unknown as AppDatabase & { $pglite?: PGlite };
+  db.$pglite = pglite;
+  db.close = () => pglite.close();
+  return db;
 }

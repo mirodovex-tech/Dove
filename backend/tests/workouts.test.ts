@@ -4,8 +4,8 @@ import { createTestApp, registerTestUser, request, type TestApp } from './helper
 describe('workouts', () => {
   let app: TestApp;
 
-  beforeEach(() => {
-    ({ app } = createTestApp());
+  beforeEach(async () => {
+    ({ app } = await createTestApp());
   });
 
   it('serves the anatomical body-part guide and exercise encyclopedia', async () => {

@@ -1,17 +1,12 @@
-import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
 import { Hono } from 'hono';
 
 /**
  * Serves the interactive API docs at /docs.
  *
- * Swagger UI's files are served from this app rather than a CDN, so the docs
- * work offline and behind firewalls. They are read once, on first request.
+ * When running under Node with `swagger-ui-dist` on disk, serves local assets
+ * offline; in Cloudflare Workers (where `node_modules` isn't on disk), falls
+ * back to unpkg CDN assets cleanly.
  */
-
-const require = createRequire(import.meta.url);
-const assetsDir = dirname(require.resolve('swagger-ui-dist/package.json'));
 
 const ASSETS: Record<string, string> = {
   'swagger-ui.css': 'text/css; charset=utf-8',
@@ -21,18 +16,20 @@ const ASSETS: Record<string, string> = {
   'favicon-16x16.png': 'image/png',
 };
 
-const DOCS_HTML = `<!doctype html>
+function renderDocsHtml(localAssetsAvailable: boolean) {
+  const prefix = localAssetsAvailable ? '/docs/assets' : 'https://unpkg.com/swagger-ui-dist@5';
+  return `<!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Habit Tracker API</title>
-    <link rel="icon" type="image/png" href="/docs/assets/favicon-32x32.png" sizes="32x32" />
-    <link rel="stylesheet" href="/docs/assets/swagger-ui.css" />
+    <title>Dove API Docs</title>
+    <link rel="icon" type="image/png" href="${prefix}/favicon-32x32.png" sizes="32x32" />
+    <link rel="stylesheet" href="${prefix}/swagger-ui.css" />
   </head>
   <body>
     <div id="swagger-ui"></div>
-    <script src="/docs/assets/swagger-ui-bundle.js"></script>
+    <script src="${prefix}/swagger-ui-bundle.js"></script>
     <script>
       window.onload = () => {
         window.ui = SwaggerUIBundle({
@@ -46,24 +43,55 @@ const DOCS_HTML = `<!doctype html>
   </body>
 </html>
 `;
+}
+
+async function resolveAssetsDir(): Promise<string | null> {
+  try {
+    const [{ createRequire }, { dirname }] = await Promise.all([
+      import('node:module'),
+      import('node:path'),
+    ]);
+    const req = createRequire(import.meta.url);
+    return dirname(req.resolve('swagger-ui-dist/package.json'));
+  } catch {
+    return null;
+  }
+}
 
 export function createDocsRoutes() {
   const app = new Hono();
   const cache = new Map<string, Uint8Array<ArrayBuffer>>();
+  let resolvedDirPromise: Promise<string | null> | null = null;
 
-  app.get('/docs', (c) => c.html(DOCS_HTML));
+  const getAssetsDir = () => {
+    if (!resolvedDirPromise) resolvedDirPromise = resolveAssetsDir();
+    return resolvedDirPromise;
+  };
 
-  app.get('/docs/assets/:file', (c) => {
+  app.get('/docs', async (c) => {
+    const dir = await getAssetsDir();
+    return c.html(renderDocsHtml(Boolean(dir)));
+  });
+
+  app.get('/docs/assets/:file', async (c) => {
     const file = c.req.param('file');
     const contentType = ASSETS[file];
     if (!contentType) {
       return c.notFound();
     }
 
+    const dir = await getAssetsDir();
+    if (!dir) {
+      return c.redirect(`https://unpkg.com/swagger-ui-dist@5/${file}`);
+    }
+
     let body = cache.get(file);
     if (!body) {
-      // Copied into a plain Uint8Array, which is what Hono accepts as a body.
-      body = new Uint8Array(readFileSync(join(assetsDir, file)));
+      const [{ readFileSync }, { join }] = await Promise.all([
+        import('node:fs'),
+        import('node:path'),
+      ]);
+      body = new Uint8Array(readFileSync(join(dir, file)));
       cache.set(file, body);
     }
 

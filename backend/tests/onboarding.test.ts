@@ -47,7 +47,7 @@ function createOnboardingAi(): AiClient {
 
 describe('onboarding API', () => {
   it('marks newly registered users as onboardingCompleted: false and saves profile + AI schedule', async () => {
-    const { app } = createTestApp({ ai: createOnboardingAi() });
+    const { app } = await createTestApp({ ai: createOnboardingAi() });
     const { token, user } = await registerTestUser(app);
     expect((user as { onboardingCompleted?: boolean }).onboardingCompleted).toBe(false);
 
@@ -97,7 +97,7 @@ describe('onboarding API', () => {
         throw new AppError(502, 'AI_AUTH_ERROR', 'Rejected key');
       },
     };
-    const { app } = createTestApp({ ai: failingAi });
+    const { app } = await createTestApp({ ai: failingAi });
     const { token } = await registerTestUser(app);
 
     const res = await request(app, '/api/v1/onboarding', {
@@ -119,7 +119,7 @@ describe('onboarding API', () => {
   });
 
   it('respects remaining Free plan habit slots during onboarding', async () => {
-    const { app } = createTestApp({ ai: createOnboardingAi() });
+    const { app } = await createTestApp({ ai: createOnboardingAi() });
     const { token } = await registerTestUser(app);
     for (let i = 0; i < 4; i += 1) {
       await createTestHabit(app, token, { name: `Existing ${i}` });
@@ -142,7 +142,7 @@ describe('onboarding API', () => {
   });
 
   it('builds a real-life scheduled workout split with sets and reps when fitness is selected', async () => {
-    const { app } = createTestApp({ ai: null });
+    const { app } = await createTestApp({ ai: null });
     const { token } = await registerTestUser(app);
 
     const res = await request(app, '/api/v1/onboarding', {

@@ -68,14 +68,14 @@ export function createOnboardingRoutes({
 }: {
   db: AppDatabase;
   ai: AiClient | null;
-  costTracker?: { isMonthlyBudgetDowngraded(): boolean };
+  costTracker?: { isMonthlyBudgetDowngraded(): Promise<boolean> };
 }) {
   const app = new OpenAPIHono<AppBindings>();
   app.use('*', createRequireAuth(db));
 
-  app.openapi(getOnboardingRoute, (c) => {
+  app.openapi(getOnboardingRoute, async (c) => {
     const authUser = c.get('user');
-    const row = db.select().from(users).where(eq(users.id, authUser.id)).get();
+    const [row] = await db.select().from(users).where(eq(users.id, authUser.id)).limit(1);
 
     return c.json(
       {
@@ -131,7 +131,7 @@ export function createOnboardingRoutes({
           : ['Productivity & Habits'];
 
     const plan = getPlan(allocation.tier, resolvedMode);
-    const activeCount = countActiveHabits(db, authUser.id);
+    const activeCount = await countActiveHabits(db, authUser.id);
     const availableSlots =
       plan.limits.maxActiveHabits === null
         ? 5
@@ -151,14 +151,14 @@ export function createOnboardingRoutes({
       maxActivities: targetActivities,
       tier: allocation.tier,
       userId: authUser.id,
-      isBudgetDowngraded: costTracker?.isMonthlyBudgetDowngraded() ?? false,
+      isBudgetDowngraded: costTracker ? await costTracker.isMonthlyBudgetDowngraded() : false,
     });
 
     const now = new Date().toISOString();
     const today = todayInTimezone(authUser.timezone);
 
-    const { updatedUser, insertedHabits } = db.transaction(() => {
-      const updated = db
+    const { updatedUser, insertedHabits } = await db.transaction(async (tx) => {
+      const [updated] = await tx
         .update(users)
         .set({
           gender,
@@ -176,8 +176,7 @@ export function createOnboardingRoutes({
           updatedAt: now,
         })
         .where(eq(users.id, authUser.id))
-        .returning()
-        .get();
+        .returning();
 
       const inserted: HabitRow[] = [];
       for (const proposal of schedule.activities) {
@@ -213,7 +212,7 @@ export function createOnboardingRoutes({
           createdAt: now,
           updatedAt: now,
         };
-        db.insert(habits).values(row).run();
+        await tx.insert(habits).values(row);
         inserted.push(row);
       }
 

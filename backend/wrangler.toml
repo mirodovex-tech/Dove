@@ -1,0 +1,25 @@
+name = "dove-api"
+main = "src/worker.ts"
+compatibility_date = "2025-11-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+NODE_ENV = "production"
+CORS_ORIGINS = "*"
+RESEND_FROM_EMAIL = "Dove <onboarding@resend.dev>"
+
+# Uncomment and configure after creating your R2 bucket (`npx wrangler r2 bucket create dove-storage`):
+# [[r2_buckets]]
+# binding = "STORAGE"
+# bucket_name = "dove-storage"
+
+# Required secrets (set via `npx wrangler secret put <NAME>`):
+# - DATABASE_URL (Neon PostgreSQL pooled connection string)
+# - JWT_SECRET (32+ char random secret for fallback/calendar feed tokens)
+# - CLERK_SECRET_KEY
+# - CLERK_PUBLISHABLE_KEY
+# - RESEND_API_KEY
+# Optional AI / Voice / R2 secrets:
+# - CLOUDFLARE_R2_PUBLIC_URL
+# - AI_API_KEY (and/or AI_SLOT_1_API_KEY .. AI_SLOT_10_API_KEY)
+# - YOUTUBE_API_KEY

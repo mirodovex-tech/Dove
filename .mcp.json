@@ -1,5 +1,8 @@
 {
   "mcpServers": {
+    "sevalla": {
+      "url": "https://mcp.sevalla.com/mcp"
+    },
     "aws-mcp": {
       "command": "uvx",
       "timeout": 100000,

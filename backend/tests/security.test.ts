@@ -4,7 +4,7 @@ import { createTestApp, createTestHabit, registerTestUser, request } from './hel
 
 describe('Backend Security & Breach Penetration Tests', () => {
   it('sets hardened security headers and omits stale Agent OpenAPI tag', async () => {
-    const { app } = createTestApp();
+    const { app } = await createTestApp();
     const health = await request(app, '/health');
     expect(health.status).toBe(200);
     expect(health.headers.get('x-content-type-options')).toBe('nosniff');
@@ -17,7 +17,7 @@ describe('Backend Security & Breach Penetration Tests', () => {
   });
 
   it('blocks SQL injection payloads across auth, habits, and check-ins', async () => {
-    const { app } = createTestApp();
+    const { app } = await createTestApp();
     const sqliLogin = await request(app, '/api/v1/auth/login', {
       method: 'POST',
       body: { email: "admin@example.com' OR '1'='1", password: 'password123' },
@@ -48,7 +48,7 @@ describe('Backend Security & Breach Penetration Tests', () => {
   });
 
   it('resists prototype pollution payloads without mutating Object.prototype', async () => {
-    const { app } = createTestApp();
+    const { app } = await createTestApp();
     const { token } = await registerTestUser(app, { email: 'proto@example.com' });
 
     const rawProtoPayload =
@@ -66,7 +66,7 @@ describe('Backend Security & Breach Penetration Tests', () => {
   });
 
   it('enforces strict cross-user IDOR isolation on habits, check-ins, and busy blocks', async () => {
-    const { app } = createTestApp();
+    const { app } = await createTestApp();
     const userA = await registerTestUser(app, { email: 'owner-a@example.com' });
     const userB = await registerTestUser(app, { email: 'attacker-b@example.com' });
 
@@ -107,7 +107,7 @@ describe('Backend Security & Breach Penetration Tests', () => {
   });
 
   it('rejects tampered JWTs, alg:none JWTs, and revokes all sessions on refresh replay', async () => {
-    const { app } = createTestApp();
+    const { app } = await createTestApp();
     const user = await registerTestUser(app, { email: 'jwt-sec@example.com' });
 
     // Forged JWT signed with wrong secret
@@ -145,7 +145,7 @@ describe('Backend Security & Breach Penetration Tests', () => {
   });
 
   it('blocks SSRF vectors on .ics calendar sync (private CIDRs, metadata IPs, IPv6, numeric/hex IPs)', async () => {
-    const { app } = createTestApp();
+    const { app } = await createTestApp();
     const { token } = await registerTestUser(app, { email: 'ssrf@example.com' });
 
     const ssrfUrls = [
@@ -180,7 +180,7 @@ describe('Backend Security & Breach Penetration Tests', () => {
   });
 
   it('neutralizes CRLF injection in exported .ics calendar feeds', async () => {
-    const { app } = createTestApp();
+    const { app } = await createTestApp();
     const { token } = await registerTestUser(app, { email: 'crlf@example.com' });
     const me = await request(app, '/api/v1/auth/me', { token });
     const calendarFeedToken = (me.body as { user: { calendarFeedToken: string } }).user.calendarFeedToken;
@@ -201,7 +201,7 @@ describe('Backend Security & Breach Penetration Tests', () => {
   });
 
   it('blocks habit stacking cycles (self-stack and A -> B -> A)', async () => {
-    const { app } = createTestApp();
+    const { app } = await createTestApp();
     const { token } = await registerTestUser(app, { email: 'stack@example.com' });
 
     const habitA = await createTestHabit(app, token, { name: 'Habit A' });
@@ -226,7 +226,7 @@ describe('Backend Security & Breach Penetration Tests', () => {
   });
 
   it('rate-limits brute-force login attempts with 429 and Retry-After', async () => {
-    const { app } = createTestApp();
+    const { app } = await createTestApp();
     await registerTestUser(app, { email: 'victim@example.com', password: 'StrongPassword123!' });
 
     let blockedStatus = 0;
@@ -247,7 +247,7 @@ describe('Backend Security & Breach Penetration Tests', () => {
   });
 
   it('rejects oversized payloads above 100 KB', async () => {
-    const { app } = createTestApp();
+    const { app } = await createTestApp();
     const { token } = await registerTestUser(app, { email: 'bodylimit@example.com' });
     const huge = 'x'.repeat(120 * 1024);
 

@@ -105,7 +105,7 @@ describe('Mode-based onboarding, mandatory Business 100-AI personas & intelligen
   });
 
   it('persists primaryMode and 10-option useCases on register and allocates tier on onboarding', async () => {
-    const { app } = createTestApp({ ai: createStubOnboardingAi() });
+    const { app } = await createTestApp({ ai: createStubOnboardingAi() });
     const reg = await request(app, '/api/v1/auth/register', {
       method: 'POST',
       body: {
@@ -149,7 +149,7 @@ describe('Mode-based onboarding, mandatory Business 100-AI personas & intelligen
   });
 
   it('supports Chat-only mode allocating Free tier when user only wants a chatting friend', async () => {
-    const { app } = createTestApp({ ai: createStubOnboardingAi() });
+    const { app } = await createTestApp({ ai: createStubOnboardingAi() });
     const { token } = await registerTestUser(app, {
       email: 'chat-only@example.com',
       name: 'Mutale',

@@ -224,22 +224,20 @@ export function createCalendarRoutes(db: AppDatabase) {
       throw unauthorized('Missing or invalid calendar token');
     }
 
-    const user = db.select().from(users).where(eq(users.id, userId)).get();
+    const [user] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
     if (!user) {
       throw unauthorized('Account no longer exists');
     }
 
-    const activeHabits = db
+    const activeHabits = await db
       .select()
       .from(habits)
-      .where(and(eq(habits.userId, user.id), isNull(habits.archivedAt)))
-      .all();
+      .where(and(eq(habits.userId, user.id), isNull(habits.archivedAt)));
 
-    const overrides = db
+    const overrides = await db
       .select()
       .from(habitOverrides)
-      .where(eq(habitOverrides.userId, user.id))
-      .all();
+      .where(eq(habitOverrides.userId, user.id));
 
     const today = todayInTimezone(user.timezone);
     const ics = generateUserIcsFeed(
@@ -266,7 +264,7 @@ export function createCalendarRoutes(db: AppDatabase) {
   app.use('/busy/*', requireAuth);
   app.use('/sync-ics', requireAuth);
 
-  app.openapi(listBusyRoute, (c) => {
+  app.openapi(listBusyRoute, async (c) => {
     const user = c.get('user');
     const today = todayInTimezone(user.timezone);
     const from = c.req.valid('query').from ?? today;
@@ -274,7 +272,7 @@ export function createCalendarRoutes(db: AppDatabase) {
     if (from > to) {
       throw badRequest('`from` must not be after `to`', 'INVALID_DATE_RANGE');
     }
-    const rows = getBusyBlocksInRange(db, user.id, from, to);
+    const rows = await getBusyBlocksInRange(db, user.id, from, to);
     return c.json(
       {
         busyBlocks: rows.map((b) => ({
@@ -290,9 +288,9 @@ export function createCalendarRoutes(db: AppDatabase) {
     );
   });
 
-  app.openapi(createBusyRoute, (c) => {
+  app.openapi(createBusyRoute, async (c) => {
     const user = c.get('user');
-    assertCanCreateBusyBlock(db, user);
+    await assertCanCreateBusyBlock(db, user);
     const body = c.req.valid('json');
     if (body.endTime <= body.startTime) {
       throw badRequest('`endTime` must be after `startTime`', 'INVALID_TIME_RANGE');
@@ -309,7 +307,7 @@ export function createCalendarRoutes(db: AppDatabase) {
       externalUid: null,
       createdAt: now,
     };
-    db.insert(calendarBusyBlocks).values(row).run();
+    await db.insert(calendarBusyBlocks).values(row);
     return c.json(
       {
         id: row.id,
@@ -323,14 +321,14 @@ export function createCalendarRoutes(db: AppDatabase) {
     );
   });
 
-  app.openapi(deleteBusyRoute, (c) => {
+  app.openapi(deleteBusyRoute, async (c) => {
     const user = c.get('user');
     const { blockId } = c.req.valid('param');
-    const res = db
+    const deleted = await db
       .delete(calendarBusyBlocks)
       .where(and(eq(calendarBusyBlocks.id, blockId), eq(calendarBusyBlocks.userId, user.id)))
-      .run();
-    if (res.changes === 0) {
+      .returning({ id: calendarBusyBlocks.id });
+    if (deleted.length === 0) {
       throw notFound('Busy block not found', 'BUSY_BLOCK_NOT_FOUND');
     }
     return c.body(null, 204);
@@ -409,20 +407,20 @@ export function createCalendarRoutes(db: AppDatabase) {
     const parsed = parseIcsEvents(rawIcs, today, horizon, user.timezone);
     const now = new Date().toISOString();
 
-    db.transaction(() => {
+    await db.transaction(async (tx) => {
       if (body.icsUrl) {
-        db.update(users)
+        await tx
+          .update(users)
           .set({ calendarIcsUrl: body.icsUrl, updatedAt: now })
-          .where(eq(users.id, user.id))
-          .run();
+          .where(eq(users.id, user.id));
       }
-      db.delete(calendarBusyBlocks)
-        .where(and(eq(calendarBusyBlocks.userId, user.id), eq(calendarBusyBlocks.source, 'ics')))
-        .run();
+      await tx
+        .delete(calendarBusyBlocks)
+        .where(and(eq(calendarBusyBlocks.userId, user.id), eq(calendarBusyBlocks.source, 'ics')));
 
-      for (const item of parsed) {
-        db.insert(calendarBusyBlocks)
-          .values({
+      if (parsed.length > 0) {
+        await tx.insert(calendarBusyBlocks).values(
+          parsed.map((item) => ({
             id: randomUUID(),
             userId: user.id,
             title: item.title,
@@ -432,12 +430,12 @@ export function createCalendarRoutes(db: AppDatabase) {
             source: 'ics',
             externalUid: item.externalUid,
             createdAt: now,
-          })
-          .run();
+          })),
+        );
       }
     });
 
-    const blocks = getBusyBlocksInRange(db, user.id, today, horizon);
+    const blocks = await getBusyBlocksInRange(db, user.id, today, horizon);
     return c.json(
       {
         importedCount: parsed.length,

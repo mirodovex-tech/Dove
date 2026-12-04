@@ -2,12 +2,11 @@ import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
-import { createDatabase, type AppDatabase } from '../src/db/client.js';
-import { runMigrations } from '../src/db/migrate.js';
+import type { AppDatabase } from '../src/db/client.js';
 import { habits } from '../src/db/schema.js';
 import { createAiClient } from '../src/integrations/ai/client.js';
 import { todayInTimezone } from '../src/lib/dates.js';
-import { registerTestUser, request } from './helpers.js';
+import { registerTestUser, request, createTestApp } from './helpers.js';
 
 type Received = {
   url: string;
@@ -87,9 +86,7 @@ beforeAll(async () => {
     timeoutMs: 2000,
   });
 
-  db = createDatabase(':memory:');
-  runMigrations(db);
-  app = createApp({ db, ai });
+  ({ app, db } = await createTestApp({ ai }));
 });
 
 afterAll(async () => {
@@ -225,7 +222,7 @@ describe('end to end against a local AI stand-in', () => {
       { tool: 'log_checkin', summary: `Marked "Stretch" done on ${today}` },
     ]);
     expect(received).toHaveLength(2);
-    expect(db.select().from(habits).all()).toMatchObject([{ name: 'Stretch', icon: '🧘' }]);
+    expect(await db.select().from(habits)).toMatchObject([{ name: 'Stretch', icon: '🧘' }]);
   });
 
   it('hides a rejected key behind a 502', async () => {
@@ -256,9 +253,7 @@ describe('end to end against a local AI stand-in', () => {
       model: 'stub-model',
       timeoutMs: 100,
     });
-    const slowDb = createDatabase(':memory:');
-    runMigrations(slowDb);
-    const slowApp = createApp({ db: slowDb, ai: slowAi });
+    const { app: slowApp } = await createTestApp({ ai: slowAi });
     const { token } = await registerTestUser(slowApp, { email: 'slow@example.com' });
 
     const result = await request(slowApp, '/api/v1/ai/habits/from-text', {

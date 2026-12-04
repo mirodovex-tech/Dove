@@ -116,22 +116,21 @@ export function createWorkoutRoutes(db: AppDatabase, ai: AiClient | null) {
     );
   });
 
-  router.openapi(getPlanRoute, (c) => {
+  router.openapi(getPlanRoute, async (c) => {
     const user = c.get('user');
-    const activeRow = db
+    const [activeRow] = await db
       .select()
       .from(workoutPlans)
       .where(and(eq(workoutPlans.userId, user.id), eq(workoutPlans.active, true)))
       .orderBy(desc(workoutPlans.updatedAt))
-      .get();
+      .limit(1);
 
-    const logs = db
+    const logs = await db
       .select()
       .from(workoutLogs)
       .where(eq(workoutLogs.userId, user.id))
       .orderBy(desc(workoutLogs.completedAt))
-      .limit(14)
-      .all();
+      .limit(14);
 
     return c.json(
       {
@@ -184,11 +183,11 @@ export function createWorkoutRoutes(db: AppDatabase, ai: AiClient | null) {
     };
 
     if (body.savePlan) {
-      db.update(workoutPlans)
+      await db
+        .update(workoutPlans)
         .set({ active: false, updatedAt: now })
-        .where(and(eq(workoutPlans.userId, user.id), eq(workoutPlans.active, true)))
-        .run();
-      db.insert(workoutPlans).values(row).run();
+        .where(and(eq(workoutPlans.userId, user.id), eq(workoutPlans.active, true)));
+      await db.insert(workoutPlans).values(row);
     }
 
     let habitCreated = false;
@@ -202,24 +201,22 @@ export function createWorkoutRoutes(db: AppDatabase, ai: AiClient | null) {
           ? { type: 'daily' }
           : { type: 'specific_days', daysOfWeek: activeDays },
       );
-      db.insert(habits)
-        .values({
-          id: randomUUID(),
-          userId: user.id,
-          name: 'Guided Daily Workout',
-          description: `${drafted.title}. Open Workouts or press Start Workout for voice-coached countdown & rep tracking.`,
-          color: '#5E6AD2',
-          icon: '💪',
-          ...scheduleCols,
-          startTime: user.wakeTime ? '07:30' : '08:00',
-          durationMinutes: 25,
-          timeOfDay: 'morning',
-          energyLevel: 'deep',
-          minimumLabel: '10-minute mobility & core',
-          createdAt: now,
-          updatedAt: now,
-        })
-        .run();
+      await db.insert(habits).values({
+        id: randomUUID(),
+        userId: user.id,
+        name: 'Guided Daily Workout',
+        description: `${drafted.title}. Open Workouts or press Start Workout for voice-coached countdown & rep tracking.`,
+        color: '#5E6AD2',
+        icon: '💪',
+        ...scheduleCols,
+        startTime: user.wakeTime ? '07:30' : '08:00',
+        durationMinutes: 25,
+        timeOfDay: 'morning',
+        energyLevel: 'deep',
+        minimumLabel: '10-minute mobility & core',
+        createdAt: now,
+        updatedAt: now,
+      });
       habitCreated = true;
     }
 
@@ -233,7 +230,7 @@ export function createWorkoutRoutes(db: AppDatabase, ai: AiClient | null) {
     );
   });
 
-  router.openapi(completeWorkoutRoute, (c) => {
+  router.openapi(completeWorkoutRoute, async (c) => {
     const user = c.get('user');
     const body = c.req.valid('json');
     const now = new Date().toISOString();
@@ -249,7 +246,7 @@ export function createWorkoutRoutes(db: AppDatabase, ai: AiClient | null) {
       xpEarned,
       completedAt: now,
     };
-    db.insert(workoutLogs).values(entry).run();
+    await db.insert(workoutLogs).values(entry);
     return c.json({ log: entry, xpEarned }, 200);
   });
 

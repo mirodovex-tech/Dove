@@ -461,7 +461,7 @@ export async function lookupLiveInfo(options: {
   const cacheKey = `${resolvedKind}:${query.toLowerCase()}`;
 
   if (options.cache) {
-    const cached = options.cache.get<LiveLookupResult>('live_info', cacheKey);
+    const cached = await options.cache.get<LiveLookupResult>('live_info', cacheKey);
     if (cached) return cached;
   }
 
@@ -512,7 +512,7 @@ export async function lookupLiveInfo(options: {
           : resolvedKind === 'crypto'
             ? CRYPTO_CACHE_TTL_MS
             : FACTS_CACHE_TTL_MS;
-    options.cache.set('live_info', cacheKey, result, ttl);
+    await options.cache.set('live_info', cacheKey, result, ttl);
   }
 
   return result;

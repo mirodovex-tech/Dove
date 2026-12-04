@@ -77,24 +77,36 @@ export function createSubscriptionRoutes(db: AppDatabase) {
   app.use('/', requireAuth);
   app.use('/select', requireAuth);
 
-  const buildUsage = (userId: string, tier: string, timezone: string, primaryMode?: string | null) => {
+  const buildUsage = async (
+    userId: string,
+    tier: string,
+    timezone: string,
+    primaryMode?: string | null,
+  ) => {
     const plan = getPlan(tier, primaryMode);
     const monthPrefix = todayInTimezone(timezone).slice(0, 7);
+    const [activeHabits, streakFreezesUsedThisMonth, autoReschedulesUsedThisWeek, manualBusyBlocks] =
+      await Promise.all([
+        countActiveHabits(db, userId),
+        countMonthlyStreakFreezes(db, userId, monthPrefix),
+        countWeeklyAutoReschedules(db, userId),
+        countManualBusyBlocks(db, userId),
+      ]);
     return {
       plan,
       usage: {
-        activeHabits: countActiveHabits(db, userId),
+        activeHabits,
         maxActiveHabits: plan.limits.maxActiveHabits,
         aiDailyLimit: plan.limits.aiDailyLimit,
         customerTestDailyLimit: plan.limits.customerTestDailyLimit,
       },
       allowances: {
         voiceDailyLimit: plan.limits.voiceDailyLimit,
-        streakFreezesUsedThisMonth: countMonthlyStreakFreezes(db, userId, monthPrefix),
+        streakFreezesUsedThisMonth,
         streakFreezesPerMonth: plan.limits.streakFreezesPerMonth,
-        autoReschedulesUsedThisWeek: countWeeklyAutoReschedules(db, userId),
+        autoReschedulesUsedThisWeek,
         autoReschedulesPerWeek: plan.limits.autoReschedulesPerWeek,
-        manualBusyBlocks: countManualBusyBlocks(db, userId),
+        manualBusyBlocks,
         maxManualBusyBlocks: plan.limits.maxManualBusyBlocks,
         calendarSyncDailyLimit: plan.limits.calendarSyncDailyLimit,
         capabilities: plan.capabilities,
@@ -102,10 +114,15 @@ export function createSubscriptionRoutes(db: AppDatabase) {
     };
   };
 
-  app.openapi(currentRoute, (c) => {
+  app.openapi(currentRoute, async (c) => {
     const user = c.get('user');
     const currentTier = normalizeTier(user.subscriptionTier);
-    const { plan, usage, allowances } = buildUsage(user.id, currentTier, user.timezone, user.primaryMode);
+    const { plan, usage, allowances } = await buildUsage(
+      user.id,
+      currentTier,
+      user.timezone,
+      user.primaryMode,
+    );
 
     return c.json(
       {
@@ -119,12 +136,12 @@ export function createSubscriptionRoutes(db: AppDatabase) {
     );
   });
 
-  app.openapi(selectRoute, (c) => {
+  app.openapi(selectRoute, async (c) => {
     const user = c.get('user');
     const { tier } = c.req.valid('json');
     const now = new Date().toISOString();
 
-    const updated = db
+    const [updated] = await db
       .update(users)
       .set({
         subscriptionTier: tier,
@@ -132,10 +149,14 @@ export function createSubscriptionRoutes(db: AppDatabase) {
         updatedAt: now,
       })
       .where(eq(users.id, user.id))
-      .returning()
-      .get();
+      .returning();
 
-    const { plan, usage, allowances } = buildUsage(updated.id, tier, updated.timezone, updated.primaryMode);
+    const { plan, usage, allowances } = await buildUsage(
+      updated.id,
+      tier,
+      updated.timezone,
+      updated.primaryMode,
+    );
     return c.json(
       {
         user: toPublicUser(updated),

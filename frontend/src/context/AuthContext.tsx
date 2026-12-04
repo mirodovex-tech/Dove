@@ -4,15 +4,27 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
-import { api, hasSession, setSession, setSessionExpiredHandler } from '../lib/api';
+import { useAuth as useClerkAuth } from '@clerk/clerk-react';
+import {
+  api,
+  hasSession,
+  setExternalTokenGetter,
+  setSession,
+  setSessionExpiredHandler,
+} from '../lib/api';
 import { browserTimezone } from '../lib/dates';
 import { resetAiStatus } from '../lib/hooks';
 import type { PrimaryModeId, User } from '../lib/types';
 
 export type AuthStatus = 'loading' | 'authenticated' | 'anonymous';
+
+export const CLERK_ENABLED = Boolean(
+  ((import.meta.env.VITE_CLERK_PUBLISHABLE_KEY as string | undefined) ?? '').trim(),
+);
 
 type OptionalProfileExtras = {
   avatarId?: string | null;
@@ -25,6 +37,7 @@ type OptionalProfileExtras = {
 type AuthValue = {
   status: AuthStatus;
   user: User | null;
+  clerkEnabled: boolean;
   login: (email: string, password: string, extras?: OptionalProfileExtras) => Promise<void>;
   register: (input: {
     email: string;
@@ -37,23 +50,49 @@ type AuthValue = {
 
 const AuthContext = createContext<AuthValue | null>(null);
 
+function ClerkSessionBridge({
+  onClerkSignedIn,
+  onClerkSignedOut,
+  signOutRef,
+}: {
+  onClerkSignedIn: () => void;
+  onClerkSignedOut: () => void;
+  signOutRef: { current: (() => Promise<void>) | null };
+}) {
+  const { isLoaded, isSignedIn, getToken, signOut } = useClerkAuth();
+
+  useEffect(() => {
+    signOutRef.current = async () => {
+      await signOut();
+    };
+    return () => {
+      signOutRef.current = null;
+    };
+  }, [signOut, signOutRef]);
+
+  useEffect(() => {
+    setExternalTokenGetter(isSignedIn ? () => getToken() : null);
+    return () => setExternalTokenGetter(null);
+  }, [isSignedIn, getToken]);
+
+  useEffect(() => {
+    if (!isLoaded) return;
+    if (isSignedIn) {
+      onClerkSignedIn();
+    } else if (!hasSession()) {
+      onClerkSignedOut();
+    }
+  }, [isLoaded, isSignedIn, onClerkSignedIn, onClerkSignedOut]);
+
+  return null;
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthStatus>('loading');
   const [user, setUser] = useState<User | null>(null);
+  const clerkSignOutRef = useRef<(() => Promise<void>) | null>(null);
 
-  // On first load, resume the session if tokens are stored.
-  useEffect(() => {
-    setSessionExpiredHandler(() => {
-      resetAiStatus();
-      setUser(null);
-      setStatus('anonymous');
-    });
-
-    if (!hasSession()) {
-      setStatus('anonymous');
-      return () => setSessionExpiredHandler(null);
-    }
-
+  const loadCurrentUser = useCallback(() => {
     const controller = new AbortController();
     api
       .me(controller.signal)
@@ -67,11 +106,37 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setStatus('anonymous');
         }
       });
+    return () => controller.abort();
+  }, []);
 
+  // On first load, resume the session if local tokens are stored.
+  useEffect(() => {
+    setSessionExpiredHandler(() => {
+      resetAiStatus();
+      setUser(null);
+      setStatus('anonymous');
+    });
+
+    if (!hasSession()) {
+      if (!CLERK_ENABLED) {
+        setStatus('anonymous');
+      }
+      return () => setSessionExpiredHandler(null);
+    }
+
+    const abort = loadCurrentUser();
     return () => {
-      controller.abort();
+      abort();
       setSessionExpiredHandler(null);
     };
+  }, [loadCurrentUser]);
+
+  const handleClerkSignedIn = useCallback(() => {
+    loadCurrentUser();
+  }, [loadCurrentUser]);
+
+  const handleClerkSignedOut = useCallback(() => {
+    setStatus('anonymous');
   }, []);
 
   const login = useCallback(async (email: string, password: string, extras?: OptionalProfileExtras) => {
@@ -120,6 +185,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       // The local session is cleared either way.
     }
+    if (clerkSignOutRef.current) {
+      try {
+        await clerkSignOutRef.current();
+      } catch {
+        // ignore Clerk signOut errors
+      }
+    }
     setSession(null);
     resetAiStatus();
     setUser(null);
@@ -129,11 +201,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const updateUser = useCallback((next: User) => setUser(next), []);
 
   const value = useMemo(
-    () => ({ status, user, login, register, logout, updateUser }),
+    () => ({
+      status,
+      user,
+      clerkEnabled: CLERK_ENABLED,
+      login,
+      register,
+      logout,
+      updateUser,
+    }),
     [status, user, login, register, logout, updateUser],
   );
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={value}>
+      {CLERK_ENABLED && (
+        <ClerkSessionBridge
+          onClerkSignedIn={handleClerkSignedIn}
+          onClerkSignedOut={handleClerkSignedOut}
+          signOutRef={clerkSignOutRef}
+        />
+      )}
+      {children}
+    </AuthContext.Provider>
+  );
 }
 
 export function useAuth(): AuthValue {

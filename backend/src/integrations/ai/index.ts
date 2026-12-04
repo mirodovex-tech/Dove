@@ -38,7 +38,7 @@ export function createConfiguredAiClient(
   slots: AiSlotConfig[] = config.ai.slots,
   options: {
     onUsage?: (report: AiUsageReport & { slotName: string }) => void;
-    isBudgetDowngraded?: () => boolean;
+    isBudgetDowngraded?: () => Promise<boolean> | boolean;
   } = {},
 ): AiClient | null {
   if (slots.length === 0) return null;

@@ -100,7 +100,7 @@ const modelHabit = (overrides: Record<string, unknown> = {}) => ({
 
 describe('GET /api/v1/ai/status', () => {
   it('reports the model when AI is configured', async () => {
-    const { app } = createTestApp({ ai: createStubAi() });
+    const { app } = await createTestApp({ ai: createStubAi() });
     const { token } = await registerTestUser(app);
 
     const result = await request(app, '/api/v1/ai/status', { token });
@@ -110,7 +110,7 @@ describe('GET /api/v1/ai/status', () => {
   });
 
   it('reports videoSearch when a video lookup is provided', async () => {
-    const { app } = createTestApp({
+    const { app } = await createTestApp({
       ai: createStubAi(),
       videoLookup: async (query) => ({
         title: query,
@@ -129,7 +129,7 @@ describe('GET /api/v1/ai/status', () => {
   });
 
   it('reports when AI is not configured', async () => {
-    const { app } = createTestApp();
+    const { app } = await createTestApp();
     const { token } = await registerTestUser(app);
 
     const result = await request(app, '/api/v1/ai/status', { token });
@@ -138,7 +138,7 @@ describe('GET /api/v1/ai/status', () => {
   });
 
   it('requires authentication', async () => {
-    const { app } = createTestApp();
+    const { app } = await createTestApp();
 
     const result = await request(app, '/api/v1/ai/status');
 
@@ -154,7 +154,7 @@ describe('when no AI service is configured', () => {
     ['/api/v1/ai/chat', { message: 'Hello' }],
     ['/api/v1/ai/customer-test', { pitch: 'Fresh roasted coffee delivered every Monday.' }],
   ])('POST %s answers 503', async (path, body) => {
-    const { app } = createTestApp();
+    const { app } = await createTestApp();
     const { token } = await registerTestUser(app);
 
     const result = await request(app, path, { method: 'POST', token, body });
@@ -180,7 +180,7 @@ describe('POST /api/v1/ai/habits/from-text', () => {
         ],
       }),
     });
-    const { app } = createTestApp({ ai });
+    const { app } = await createTestApp({ ai });
     const { token } = await registerTestUser(app);
 
     const result = await request(app, '/api/v1/ai/habits/from-text', {
@@ -212,7 +212,7 @@ describe('POST /api/v1/ai/habits/from-text', () => {
   });
 
   it('rejects empty text', async () => {
-    const { app } = createTestApp({ ai: createStubAi() });
+    const { app } = await createTestApp({ ai: createStubAi() });
     const { token } = await registerTestUser(app);
 
     const result = await request(app, '/api/v1/ai/habits/from-text', {
@@ -235,7 +235,7 @@ describe('POST /api/v1/ai/habits/from-text', () => {
         );
       },
     });
-    const { app } = createTestApp({ ai });
+    const { app } = await createTestApp({ ai });
     const { token } = await registerTestUser(app);
 
     const result = await request(app, '/api/v1/ai/habits/from-text', {
@@ -260,7 +260,7 @@ describe('POST /api/v1/ai/habits/suggestions', () => {
 
   it('returns four suggestions by default and respects count', async () => {
     const ai = createStubAi({ generateObject: () => ({ suggestions: sixSuggestions() }) });
-    const { app } = createTestApp({ ai });
+    const { app } = await createTestApp({ ai });
     const { token } = await registerTestUser(app);
 
     const defaultResult = await request(app, '/api/v1/ai/habits/suggestions', {
@@ -303,7 +303,7 @@ describe('POST /api/v1/ai/habits/from-checklist', () => {
         ],
       }),
     });
-    const { app, db } = createTestApp({ ai });
+    const { app, db } = await createTestApp({ ai });
     const { token } = await registerTestUser(app);
 
     const result = await request(app, '/api/v1/ai/habits/from-checklist', {
@@ -319,11 +319,11 @@ describe('POST /api/v1/ai/habits/from-checklist', () => {
       schedule: { type: 'daily' },
       stats: { currentStreak: 0, completedToday: false },
     });
-    expect(db.select().from(habits).all()).toHaveLength(2);
+    expect(await db.select().from(habits)).toHaveLength(2);
   });
 
   it('rejects an empty checklist', async () => {
-    const { app } = createTestApp({ ai: createStubAi() });
+    const { app } = await createTestApp({ ai: createStubAi() });
     const { token } = await registerTestUser(app);
 
     const result = await request(app, '/api/v1/ai/habits/from-checklist', {
@@ -372,7 +372,7 @@ describe('POST /api/v1/ai/chat (Dove)', () => {
         }),
       ],
     });
-    const { app } = createTestApp({ ai });
+    const { app } = await createTestApp({ ai });
     const { token, user } = await registerTestUser(app, { name: 'Alice Example' });
 
     const result = await request(app, '/api/v1/ai/chat', {
@@ -431,7 +431,7 @@ describe('POST /api/v1/ai/chat (Dove)', () => {
         }),
       ],
     });
-    const { app } = createTestApp({
+    const { app } = await createTestApp({
       ai,
       videoLookup: async () => ({
         title: 'Latte Art Basics',
@@ -488,7 +488,7 @@ describe('POST /api/v1/ai/chat (Dove)', () => {
         }),
       ],
     });
-    const { app, db } = createTestApp({ ai });
+    const { app, db } = await createTestApp({ ai });
     const { token } = await registerTestUser(app);
 
     const result = await request(app, '/api/v1/ai/chat', {
@@ -502,7 +502,7 @@ describe('POST /api/v1/ai/chat (Dove)', () => {
     expect(result.body.actions).toEqual([
       { tool: 'create_habit', summary: 'Created habit "Morning run" (Mon, Wed, Fri)' },
     ]);
-    expect(db.select().from(habits).all()).toMatchObject([
+    expect(await db.select().from(habits)).toMatchObject([
       { name: 'Morning run', scheduleType: 'specific_days', daysOfWeek: [1, 3, 5], icon: '🏃' },
     ]);
   });
@@ -512,7 +512,7 @@ describe('POST /api/v1/ai/chat (Dove)', () => {
       chat: [saysRaw('Sure, you are doing great today!')],
       generateObject: () => doveJson({ bubble_mood: 'focused' }),
     });
-    const { app } = createTestApp({ ai });
+    const { app } = await createTestApp({ ai });
     const { token } = await registerTestUser(app);
 
     const result = await request(app, '/api/v1/ai/chat', {
@@ -529,7 +529,7 @@ describe('POST /api/v1/ai/chat (Dove)', () => {
 
   it('includes 14-day stats when intent is check_in without leaking account details', async () => {
     const ai = createStubAi({ chat: [saysDove()] });
-    const { app } = createTestApp({ ai });
+    const { app } = await createTestApp({ ai });
     const { token, user } = await registerTestUser(app);
     const read = await createTestHabit(app, token, { name: 'Read 20 pages' });
     await request(app, `/api/v1/habits/${read.id}/checkins/${today}`, {
@@ -561,7 +561,7 @@ describe('POST /api/v1/ai/chat (Dove)', () => {
         saysDove(),
       ],
     });
-    const { app, db } = createTestApp({ ai });
+    const { app, db } = await createTestApp({ ai });
     const { token } = await registerTestUser(app);
     await createTestHabit(app, token, { name: 'Read' });
 
@@ -571,7 +571,7 @@ describe('POST /api/v1/ai/chat (Dove)', () => {
       body: { message: 'I read today' },
     });
     expect(logged.body.actions[0].summary).toBe(`Marked "Read" done on ${today}`);
-    expect(db.select().from(checkins).all()).toHaveLength(1);
+    expect(await db.select().from(checkins)).toHaveLength(1);
 
     const undone = await request(app, '/api/v1/ai/chat', {
       method: 'POST',
@@ -579,7 +579,7 @@ describe('POST /api/v1/ai/chat (Dove)', () => {
       body: { message: 'Actually no I did not' },
     });
     expect(undone.body.actions[0].summary).toBe(`Removed the check-in for "Read" on ${today}`);
-    expect(db.select().from(checkins).all()).toHaveLength(0);
+    expect(await db.select().from(checkins)).toHaveLength(0);
   });
 
   it('reports a failed tool back to the model instead of failing the request', async () => {
@@ -594,7 +594,7 @@ describe('POST /api/v1/ai/chat (Dove)', () => {
         return saysDove();
       },
     });
-    const { app, db } = createTestApp({ ai });
+    const { app, db } = await createTestApp({ ai });
     const { token } = await registerTestUser(app);
     await createTestHabit(app, token, { name: 'Read' });
 
@@ -606,7 +606,7 @@ describe('POST /api/v1/ai/chat (Dove)', () => {
 
     expect(result.status).toBe(200);
     expect(result.body.actions).toEqual([]);
-    expect(db.select().from(checkins).all()).toHaveLength(0);
+    expect(await db.select().from(checkins)).toHaveLength(0);
   });
 
   it("cannot touch another user's habits", async () => {
@@ -620,7 +620,7 @@ describe('POST /api/v1/ai/chat (Dove)', () => {
         return saysDove();
       },
     });
-    const { app, db } = createTestApp({ ai });
+    const { app, db } = await createTestApp({ ai });
     const alice = await registerTestUser(app, { email: 'alice@example.com' });
     const bob = await registerTestUser(app, { email: 'bob@example.com' });
     const aliceHabit = await createTestHabit(app, alice.token, { name: 'Alice private habit' });
@@ -634,7 +634,7 @@ describe('POST /api/v1/ai/chat (Dove)', () => {
 
     expect(result.status).toBe(200);
     expect(result.body.actions).toEqual([]);
-    expect(db.select().from(habits).where(eq(habits.id, aliceHabit.id)).all()).toHaveLength(1);
+    expect(await db.select().from(habits).where(eq(habits.id, aliceHabit.id))).toHaveLength(1);
   });
 
   it('makes the model wrap up with structured Dove cards if it hits the tool limit', async () => {
@@ -643,7 +643,7 @@ describe('POST /api/v1/ai/chat (Dove)', () => {
         calls(toolCall(`call_${options.messages.length}`, 'list_habits', { includeArchived: false })),
       generateObject: () => doveJson({ bubble_mood: 'focused' }),
     });
-    const { app } = createTestApp({ ai });
+    const { app } = await createTestApp({ ai });
     const { token } = await registerTestUser(app);
 
     const result = await request(app, '/api/v1/ai/chat', {
@@ -712,7 +712,7 @@ describe('POST /api/v1/ai/customer-test', () => {
         });
       },
     });
-    const { app } = createTestApp({ ai });
+    const { app } = await createTestApp({ ai });
     const { token } = await registerTestUser(app);
     await request(app, '/api/v1/subscriptions/select', {
       method: 'POST',
@@ -766,7 +766,7 @@ describe('POST /api/v1/ai/customer-test', () => {
         return doveJson();
       },
     });
-    const { app } = createTestApp({ ai, aiLimits: { perMinute: 50, perDay: 50, simulationPerDay: 1 } });
+    const { app } = await createTestApp({ ai, aiLimits: { perMinute: 50, perDay: 50, simulationPerDay: 1 } });
     const { token } = await registerTestUser(app);
     await request(app, '/api/v1/subscriptions/select', {
       method: 'POST',
@@ -802,7 +802,7 @@ describe('POST /api/v1/ai/customer-test', () => {
 describe('AI rate limits', () => {
   it('limits requests per minute and returns Retry-After', async () => {
     const ai = createStubAi({ generateObject: () => ({ notes: null, habits: [] }) });
-    const { app } = createTestApp({ ai, aiLimits: { perMinute: 2, perDay: 100 } });
+    const { app } = await createTestApp({ ai, aiLimits: { perMinute: 2, perDay: 100 } });
     const { token } = await registerTestUser(app);
     const call = () =>
       request(app, '/api/v1/ai/habits/from-text', {
@@ -822,7 +822,7 @@ describe('AI rate limits', () => {
 
   it('enforces a daily limit', async () => {
     const ai = createStubAi({ generateObject: () => ({ notes: null, habits: [] }) });
-    const { app } = createTestApp({ ai, aiLimits: { perMinute: 100, perDay: 1 } });
+    const { app } = await createTestApp({ ai, aiLimits: { perMinute: 100, perDay: 1 } });
     const { token } = await registerTestUser(app);
     const call = () =>
       request(app, '/api/v1/ai/habits/from-text', {
@@ -837,7 +837,7 @@ describe('AI rate limits', () => {
 
   it('does not count the free status check', async () => {
     const ai = createStubAi();
-    const { app } = createTestApp({ ai, aiLimits: { perMinute: 1, perDay: 100 } });
+    const { app } = await createTestApp({ ai, aiLimits: { perMinute: 1, perDay: 100 } });
     const { token } = await registerTestUser(app);
 
     for (let attempt = 0; attempt < 3; attempt += 1) {
@@ -909,7 +909,7 @@ describe('Conversational in-chat 100-person market test', () => {
       },
     });
 
-    const { app } = createTestApp({ ai, aiLimits: { perMinute: 50, perDay: 100 } });
+    const { app } = await createTestApp({ ai, aiLimits: { perMinute: 50, perDay: 100 } });
     const { token } = await registerTestUser(app);
 
     const turn1 = await request(app, '/api/v1/ai/chat', {
