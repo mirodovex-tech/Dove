@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useToast } from '../context/ToastContext';
 import { useVoice } from '../context/VoiceContext';
+import { useWakeWord } from '../context/WakeWordContext';
 import { api, errorMessage } from '../lib/api';
 import { triggerHaptic } from '../lib/gamification';
 import type { WorkoutDay, WorkoutExercise } from '../lib/types';
@@ -122,10 +123,16 @@ export function WorkoutPlayer({
   );
 
   // Voice Command ("Done" / "Next" / "Finished")
+  const wake = useWakeWord();
   const recognitionSupported = useMemo(() => getSpeechRecognitionCtor() !== null, []);
   const [micEnabled, setMicEnabled] = useState(() => getSpeechRecognitionCtor() !== null);
   const [heardPhrase, setHeardPhrase] = useState<string | null>(null);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+
+  useEffect(() => {
+    wake.pauseWakeListener(micEnabled);
+    return () => wake.pauseWakeListener(false);
+  }, [micEnabled, wake]);
 
   const spokenFiveSecRef = useRef<string | null>(null);
   const spokenHalfwayRef = useRef<string | null>(null);

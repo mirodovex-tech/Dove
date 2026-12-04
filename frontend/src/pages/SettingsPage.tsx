@@ -9,13 +9,17 @@ import {
   Cpu,
   Download,
   ExternalLink,
+  HardDrive,
   Heart,
   LogOut,
   MessageCircleHeart,
+  Mic,
   Moon,
   Plane,
   Plus,
+  Radio,
   RefreshCw,
+  ShieldCheck,
   Sparkles,
   Square,
   Sun,
@@ -29,6 +33,7 @@ import { useData } from '../context/DataContext';
 import { useTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
 import { useVoice } from '../context/VoiceContext';
+import { useWakeWord } from '../context/WakeWordContext';
 import { ApiError, api, errorMessage, getApiBaseUrl, setApiBaseUrl } from '../lib/api';
 import { WEEKDAYS, browserTimezone, orderedWeekdays, todayIn } from '../lib/dates';
 import { computeLevel, computeTopStreak, computeTotalXp } from '../lib/gamification';
@@ -44,6 +49,7 @@ export default function SettingsPage() {
   const { theme, setTheme } = useTheme();
   const toast = useToast();
   const voice = useVoice();
+  const wake = useWakeWord();
   const entitlements = getTierEntitlements(user.subscriptionTier, user.primaryMode);
   const thinking = getThinkingPowerInfo(user.subscriptionTier);
 
@@ -293,6 +299,7 @@ export default function SettingsPage() {
           { href: '#appearance', label: 'Appearance' },
           { href: '#profile', label: 'Profile' },
           { href: '#schedule', label: 'Schedule & Calendar' },
+          { href: '#permissions', label: 'Permissions & Wake' },
           { href: '#voice', label: 'Voice' },
           { href: '#account', label: 'Security & Plan' },
           { href: '#about', label: 'About' },
@@ -1026,6 +1033,178 @@ export default function SettingsPage() {
         <Link to="/onboarding" className="btn btn-secondary">
           Update profile &amp; goals
         </Link>
+      </section>
+
+      <section id="permissions" className="card-tactile p-4 sm:p-5 space-y-4 scroll-mt-6">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-emerald-400/30 bg-emerald-500/15 text-emerald-300">
+              <ShieldCheck className="h-5 w-5" aria-hidden />
+            </span>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-sm font-semibold text-white">
+                  Storage, Microphone &amp; Background Wake-Word (&ldquo;Dove&rdquo;)
+                </h2>
+                <Badge tone={wake.wakeWordEnabled ? 'emerald' : 'neutral'}>
+                  {wake.permissions.serviceRunning
+                    ? 'Background Service Active'
+                    : wake.listening
+                      ? 'Listening for "Dove"'
+                      : wake.wakeWordEnabled
+                        ? 'Wake Enabled'
+                        : 'Wake Off'}
+                </Badge>
+              </div>
+              <p className="mt-0.5 text-xs text-zinc-400">
+                Allow storage &amp; microphone permissions and keep Dove listening in the background
+                so saying &ldquo;Dove&rdquo; opens the assistant bubble automatically.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-white/[0.03] p-3">
+            <div className="flex items-center gap-2.5">
+              <HardDrive className="h-4 w-4 text-sky-400" aria-hidden />
+              <div>
+                <p className="text-xs font-semibold text-white">Storage Access</p>
+                <p className="text-[11px] text-zinc-400">
+                  {wake.permissions.storage === 'granted'
+                    ? 'Granted (persistent storage)'
+                    : 'Allow photos, files & offline data'}
+                </p>
+              </div>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant={wake.permissions.storage === 'granted' ? 'secondary' : 'primary'}
+              onClick={async () => {
+                const status = await wake.requestStoragePermission();
+                toast.show(
+                  status === 'granted'
+                    ? 'Storage permission granted'
+                    : 'Storage prompt completed',
+                  status === 'granted' ? 'success' : 'info',
+                );
+              }}
+            >
+              {wake.permissions.storage === 'granted' ? 'Granted' : 'Allow Storage'}
+            </Button>
+          </div>
+
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-white/[0.03] p-3">
+            <div className="flex items-center gap-2.5">
+              <Mic className="h-4 w-4 text-emerald-400" aria-hidden />
+              <div>
+                <p className="text-xs font-semibold text-white">Microphone Access</p>
+                <p className="text-[11px] text-zinc-400">
+                  {wake.permissions.microphone === 'granted'
+                    ? 'Granted (voice & wake-word ready)'
+                    : wake.permissions.microphone === 'denied'
+                      ? 'Blocked in browser/OS settings'
+                      : 'Required for voice & saying "Dove"'}
+                </p>
+              </div>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant={wake.permissions.microphone === 'granted' ? 'secondary' : 'primary'}
+              onClick={async () => {
+                const status = await wake.requestMicrophonePermission();
+                toast.show(
+                  status === 'granted'
+                    ? 'Microphone permission granted'
+                    : 'Please allow microphone access in your browser/device settings',
+                  status === 'granted' ? 'success' : 'error',
+                );
+              }}
+            >
+              {wake.permissions.microphone === 'granted' ? 'Granted' : 'Allow Mic'}
+            </Button>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-white/[0.03] p-3.5">
+          <div className="flex items-start gap-2.5">
+            <Radio
+              className={cx(
+                'mt-0.5 h-4 w-4 shrink-0',
+                wake.wakeWordEnabled ? 'animate-pulse text-emerald-400' : 'text-zinc-400',
+              )}
+              aria-hidden
+            />
+            <div>
+              <p className="text-xs font-semibold text-white">
+                Background Work &amp; &ldquo;Say Dove&rdquo; Bubble Trigger
+              </p>
+              <p className="mt-0.5 text-[11px] text-zinc-400">
+                When enabled, Dove stays active in the background and opens the floating Dove bubble
+                the moment you say &ldquo;Dove&rdquo;.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              onClick={() => {
+                wake.openBubble('Dove');
+                toast.show('Dove bubble opened!', 'success');
+              }}
+            >
+              Test Bubble
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={wake.wakeWordEnabled ? 'primary' : 'secondary'}
+              onClick={async () => {
+                const next = !wake.wakeWordEnabled;
+                await wake.setWakeWordEnabled(next);
+                toast.show(
+                  next
+                    ? 'Background wake-word active — say "Dove" anytime!'
+                    : 'Background wake-word paused',
+                  'info',
+                );
+              }}
+            >
+              {wake.wakeWordEnabled ? 'Enabled (On)' : 'Enable Background Wake'}
+            </Button>
+          </div>
+        </div>
+
+        {wake.permissions.nativeAndroid && (
+          <div className="flex flex-wrap items-center gap-2 border-t border-white/[0.08] pt-3">
+            <span className="text-[11px] font-medium text-zinc-400">Android System Access:</span>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              onClick={() => void wake.openOverlaySettings()}
+            >
+              {wake.permissions.overlay === 'granted'
+                ? 'Overlay Bubble Allowed'
+                : 'Allow Bubble Over Apps'}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              onClick={() => void wake.openBatterySettings()}
+            >
+              {wake.permissions.batteryUnrestricted
+                ? 'Background Battery Unrestricted'
+                : 'Allow Background Battery'}
+            </Button>
+          </div>
+        )}
       </section>
 
       <section id="voice" className="card p-4 sm:p-5 space-y-4 scroll-mt-6">

@@ -22,6 +22,7 @@ import { Alert, Badge, Button, ErrorAlert, PageHeader, StreakXpPill, cx } from '
 import { useUser } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { useVoice } from '../context/VoiceContext';
+import { useWakeWord } from '../context/WakeWordContext';
 import { ApiError, api } from '../lib/api';
 import { toDate } from '../lib/dates';
 import { computeLevel, computeTopStreak, computeTotalXp } from '../lib/gamification';
@@ -156,6 +157,7 @@ export default function ChatPage() {
   const navigate = useNavigate();
   const { invalidate } = useData();
   const voice = useVoice();
+  const wake = useWakeWord();
   const ai = useAiStatus();
   const aiReady = ai.data?.configured === true;
   const primaryMode = user.primaryMode ?? 'coach';
@@ -206,6 +208,11 @@ export default function ChatPage() {
   const autoTriggeredRef = useRef(false);
 
   const speechInputSupported = getSpeechRecognitionCtor() !== null;
+
+  useEffect(() => {
+    wake.pauseWakeListener(listening);
+    return () => wake.pauseWakeListener(false);
+  }, [listening, wake]);
 
   const setAutoSendVoice = (next: boolean) => {
     setAutoSendVoiceState(next);

@@ -7,6 +7,7 @@ import { DataProvider } from './context/DataContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { ToastProvider } from './context/ToastContext';
 import { VoiceProvider } from './context/VoiceContext';
+import { WakeWordProvider } from './context/WakeWordContext';
 import AuthPage from './pages/AuthPage';
 import ChatPage from './pages/ChatPage';
 import CoachPage from './pages/CoachPage';
@@ -230,7 +231,9 @@ export default function App() {
         <AuthProvider>
           <ToastProvider>
             <VoiceProvider>
-              <AppRoutes />
+              <WakeWordProvider>
+                <AppRoutes />
+              </WakeWordProvider>
             </VoiceProvider>
           </ToastProvider>
         </AuthProvider>

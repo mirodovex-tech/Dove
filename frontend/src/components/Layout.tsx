@@ -232,9 +232,10 @@ export default function Layout() {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-6">
+        <main className="mx-auto w-full max-w-3xl px-4 py-6 pb-24 sm:px-6">
           <Outlet />
         </main>
+        <FloatingDoveWidget />
       </div>
     );
   }

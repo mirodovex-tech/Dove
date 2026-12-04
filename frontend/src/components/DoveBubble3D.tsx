@@ -11,7 +11,9 @@ import {
   ArrowRight,
   Flame,
   GripHorizontal,
+  HardDrive,
   Mic,
+  Radio,
   RotateCcw,
   Sparkles,
   Volume2,
@@ -21,6 +23,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useVoice } from '../context/VoiceContext';
+import { useWakeWord } from '../context/WakeWordContext';
 import { getTierEntitlements } from '../lib/subscriptions';
 import { DoveMark } from './Layout';
 import { Badge, TierBadge, cx } from './ui';
@@ -340,12 +343,14 @@ function readStoredBubblePosition(): { pos: BubblePoint; customized: boolean } {
  * Movable Floating 3D Dove Orb launcher — drag anywhere on screen, tap to open quick menu.
  */
 export function FloatingDoveWidget() {
-  const [open, setOpen] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [{ pos, customized }, setBubbleState] = useState(() => readStoredBubblePosition());
   const { user } = useAuth();
   const voice = useVoice();
-  const entitlements = getTierEntitlements(user?.subscriptionTier);
+  const wake = useWakeWord();
+  const open = wake.bubbleOpen;
+  const setOpen = wake.setBubbleOpen;
+  const entitlements = getTierEntitlements(user?.subscriptionTier, user?.primaryMode);
 
   const dragRef = useRef<{
     active: boolean;
@@ -430,7 +435,7 @@ export function FloatingDoveWidget() {
       setDragging(false);
       persistPosition({ x: state.latestX, y: state.latestY }, true);
     } else {
-      setOpen((current) => !current);
+      setOpen(!open);
     }
   };
 
@@ -465,7 +470,7 @@ export function FloatingDoveWidget() {
               </div>
               <p className="mt-0.5 flex items-center gap-1.5 text-xs text-zinc-400">
                 <GripHorizontal className="h-3 w-3 text-zinc-500" aria-hidden />
-                Drag bubble anywhere · Double-click to reset
+                Drag bubble anywhere · Say &ldquo;Dove&rdquo; anytime
               </p>
             </div>
             <button
@@ -478,7 +483,56 @@ export function FloatingDoveWidget() {
             </button>
           </div>
 
+          {wake.justWoke && (
+            <div className="mt-2.5 flex items-center gap-2 rounded-xl border border-emerald-400/40 bg-emerald-500/15 px-3 py-2 text-xs font-medium text-emerald-200">
+              <Radio className="h-3.5 w-3.5 shrink-0 animate-pulse text-emerald-400" aria-hidden />
+              <span>Heard &ldquo;{wake.lastTranscript ?? 'Dove'}&rdquo; — bubble ready!</span>
+            </div>
+          )}
+
           <div className="mt-3 space-y-1.5">
+            <button
+              type="button"
+              onClick={() => void wake.setWakeWordEnabled(!wake.wakeWordEnabled)}
+              className="flex w-full items-center justify-between rounded-xl border border-white/[0.1] bg-white/[0.04] px-3 py-2 text-xs font-medium text-zinc-100 transition hover:border-white/25 hover:bg-white/[0.08]"
+            >
+              <span className="inline-flex items-center gap-2">
+                <Radio
+                  className={cx(
+                    'h-3.5 w-3.5',
+                    wake.wakeWordEnabled
+                      ? 'animate-pulse text-emerald-400'
+                      : 'text-zinc-400',
+                  )}
+                  aria-hidden
+                />
+                <span>Wake word &ldquo;Dove&rdquo;</span>
+              </span>
+              <Badge tone={wake.wakeWordEnabled ? 'emerald' : 'neutral'}>
+                {wake.permissions.serviceRunning
+                  ? 'Background On'
+                  : wake.listening
+                    ? 'Listening'
+                    : wake.wakeWordEnabled
+                      ? 'Active'
+                      : 'Off'}
+              </Badge>
+            </button>
+
+            {(wake.permissions.microphone !== 'granted' ||
+              wake.permissions.storage !== 'granted') && (
+              <button
+                type="button"
+                onClick={() => void wake.requestAllPermissions()}
+                className="flex w-full items-center justify-between rounded-xl border border-amber-400/35 bg-amber-500/10 px-3 py-2 text-xs font-medium text-amber-200 transition hover:bg-amber-500/20"
+              >
+                <span className="inline-flex items-center gap-2">
+                  <HardDrive className="h-3.5 w-3.5 text-amber-300" aria-hidden />
+                  <span>Allow Mic &amp; Storage access</span>
+                </span>
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+              </button>
+            )}
             <Link
               to="/chat?mic=1"
               onClick={() => setOpen(false)}
@@ -590,8 +644,8 @@ export function FloatingDoveWidget() {
       >
         <DoveOrb3D
           size="sm"
-          mood={open ? 'focused' : 'encouraging'}
-          speaking={voice.isSpeaking}
+          mood={wake.justWoke ? 'celebratory' : open ? 'focused' : 'encouraging'}
+          speaking={voice.isSpeaking || wake.justWoke}
           dragging={dragging}
         />
       </button>
