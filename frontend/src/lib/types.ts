@@ -99,6 +99,48 @@ export type User = {
   createdAt: string;
 };
 
+export type DreamClarificationAnswer = {
+  questionId: string;
+  question: string;
+  answer: string;
+};
+
+export type DreamAnalysisRequest = {
+  dreamsText: string;
+  gender?: string;
+  age?: number;
+  educationLevel?: string;
+  interestedSkills?: string[];
+  primaryMode?: PrimaryModeId;
+  useCases?: string[];
+  country?: string;
+  language?: string;
+  clarifications?: DreamClarificationAnswer[];
+};
+
+export type DreamAnalysisQuestion = {
+  id: string;
+  question: string;
+  whyItMatters: string;
+  quickOptions: string[];
+  placeholder: string;
+};
+
+export type DreamAnalysisResponse = {
+  specificityScore: number;
+  isSpecific: boolean;
+  clarityVerdict: 'needs_clarity' | 'mostly_clear' | 'crystal_clear';
+  strengths: string[];
+  missingDimensions: string[];
+  critiqueSummary: string;
+  warmPraise: string;
+  scheduleTransitionLine: string;
+  spokenScript: string;
+  followUpQuestions: DreamAnalysisQuestion[];
+  refinedDreamPreview: string;
+  analyzedBy: 'ai' | 'heuristic';
+};
+
 export type OnboardingRequest = {
   gender?: string;
   age?: number;
@@ -107,6 +149,7 @@ export type OnboardingRequest = {
   dreamsText: string;
   primaryMode?: PrimaryModeId;
   useCases?: string[];
+  clarifications?: DreamClarificationAnswer[];
 };
 
 export type OnboardingProfile = {

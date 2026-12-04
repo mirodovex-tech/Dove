@@ -57,18 +57,18 @@ export type MarketSimulationResult = {
 };
 
 const FIRST_NAMES = [
-  'Chanda', 'Mutale', 'Thandiwe', 'Bwalya', 'Mwamba', 'Natasha', 'Kelvin', 'Grace', 'Daniel', 'Esther',
-  'David', 'Sarah', 'Joseph', 'Miriam', 'Samuel', 'Hannah', 'Benjamin', 'Lydia', 'Patrick', 'Faith',
-  'Amina', 'Kofi', 'Zainab', 'Tunde', 'Wanjiku', 'Brian', 'Priya', 'Arjun', 'Mei', 'Kenji',
-  'Sofia', 'Mateo', 'Clara', 'Lucas', 'Elena', 'Noah', 'Maya', 'Liam', 'Olivia', 'Tariq',
-  'Nadia', 'Hassan', 'Rachel', 'Isaac', 'Chloe', 'Ethan', 'Fatima', 'Yusuf', 'Zoe', 'Victor',
+  'Liam', 'Emma', 'Noah', 'Olivia', 'Mateo', 'Sofia', 'Kenji', 'Mei', 'Arjun', 'Priya',
+  'Lucas', 'Clara', 'Daniel', 'Hannah', 'Benjamin', 'Lydia', 'Patrick', 'Faith', 'Samuel', 'Miriam',
+  'Amina', 'Kofi', 'Zainab', 'Tunde', 'Wanjiku', 'Brian', 'Elena', 'Marcus', 'Chloe', 'Ethan',
+  'Tariq', 'Nadia', 'Hassan', 'Rachel', 'Isaac', 'Fatima', 'Yusuf', 'Zoe', 'Victor', 'Grace',
+  'Gabriel', 'Camila', 'Hugo', 'Amara', 'Soren', 'Freya', 'Rohan', 'Ananya', 'Diego', 'Lucia',
 ];
 
 const LAST_NAMES = [
-  'Banda', 'Phiri', 'Mwila', 'Mulenga', 'Zulu', 'Chisanga', 'Tembo', 'Kabwe', 'Ngoma', 'Sinkala',
-  'Mumba', 'Kaluba', 'Sichone', 'Lungu', 'Mwanza', 'Chilufya', 'Okafor', 'Mensah', 'Kamau', 'Ndlovu',
-  'Patel', 'Sharma', 'Tanaka', 'Kim', 'Garcia', 'Silva', 'Miller', 'Brooks', 'Al-Mansoor', 'Khoury',
-  'Rossi', 'Weber', 'Dubois', 'Bennett', 'Hughes', 'Novak', 'Kowalski', 'Chen', 'Lim', 'Santos',
+  'Miller', 'Brooks', 'Garcia', 'Silva', 'Tanaka', 'Kim', 'Patel', 'Sharma', 'Chen', 'Lim',
+  'Rossi', 'Weber', 'Dubois', 'Bennett', 'Hughes', 'Novak', 'Kowalski', 'Santos', 'Al-Mansoor', 'Khoury',
+  'Okafor', 'Mensah', 'Kamau', 'Ndlovu', 'Adeyemi', 'Diallo', 'Haddad', 'Farouk', 'Nakamura', 'Park',
+  'Lindqvist', 'Jensen', 'Moreau', 'Costa', 'Fernandez', 'Wright', 'Campbell', 'Murphy', 'Nguyen', 'Tran',
 ];
 
 const ROLES = [
@@ -97,26 +97,26 @@ const ROLES = [
 const INCOMES = ['Low', 'Modest', 'Middle', 'Upper-middle', 'High'] as const;
 
 const LOCATIONS = [
-  'Ndola, Zambia',
-  'Lusaka, Zambia',
-  'Kitwe, Zambia',
-  'Livingstone, Zambia',
-  'Solwezi, Zambia',
-  'Nairobi, Kenya',
-  'Kampala, Uganda',
-  'Johannesburg, South Africa',
-  'Cape Town, South Africa',
-  'Lagos, Nigeria',
-  'Accra, Ghana',
-  'Kigali, Rwanda',
+  'New York, USA',
+  'San Francisco, USA',
+  'Austin, USA',
   'London, UK',
   'Toronto, Canada',
-  'Austin, USA',
+  'Berlin, Germany',
+  'Paris, France',
+  'Tokyo, Japan',
+  'Seoul, South Korea',
   'Singapore',
   'Dubai, UAE',
+  'Sydney, Australia',
+  'São Paulo, Brazil',
+  'Nairobi, Kenya',
+  'Johannesburg, South Africa',
+  'Lagos, Nigeria',
+  'Accra, Ghana',
   'Bangalore, India',
   'Melbourne, Australia',
-  'Berlin, Germany',
+  'Madrid, Spain',
 ];
 
 const CONTEXTS = [

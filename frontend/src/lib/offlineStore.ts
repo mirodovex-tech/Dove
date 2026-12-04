@@ -14,6 +14,9 @@ import type {
   CurrentSubscriptionResponse,
   DraftWorkoutRequest,
   DraftWorkoutResponse,
+  DreamAnalysisQuestion,
+  DreamAnalysisRequest,
+  DreamAnalysisResponse,
   HabitWithStats,
   OnboardingProfile,
   OnboardingRequest,
@@ -107,7 +110,7 @@ const PLANS: SubscriptionPlan[] = [
   {
     id: 'business',
     name: 'Business',
-    tagline: 'Full 100-AI-customer Market Test & cross-app automation.',
+    tagline: 'Full 100-customer Market Test & cross-app automation.',
     priceMonthly: 24,
     priceLabel: '$24 / mo',
     description: 'Full entrepreneurial suite with unlimited Market Tests & workflows.',
@@ -128,7 +131,7 @@ const PLANS: SubscriptionPlan[] = [
       vacationMode: true,
       customerTest: true,
     },
-    features: ['100-AI-Customer Market Test', 'Priority cross-app workflows', 'All Plus features'],
+    features: ['100-Customer Market Test', 'Priority cross-app workflows', 'All Plus features'],
   },
 ];
 
@@ -483,8 +486,8 @@ export const offlineStore = {
         gender: 'Prefer not to say',
         age: 26,
         educationLevel: "Bachelor's Degree",
-        interestedSkills: ['Software & AI', 'Health & Fitness'],
-        dreamsText: 'Build extraordinary daily discipline and launch an AI product.',
+        interestedSkills: ['Software & Tech', 'Health & Fitness'],
+        dreamsText: 'Build extraordinary daily discipline and launch a new product.',
       }),
     };
     saveState(nextState);
@@ -509,6 +512,107 @@ export const offlineStore = {
     state.user = { ...state.user, ...patch };
     saveState(state);
     return { user: state.user };
+  },
+
+  analyzeDream(body: DreamAnalysisRequest): DreamAnalysisResponse {
+    const state = loadState();
+    const firstName = state.user?.name?.trim().split(/\s+/)[0] || null;
+    const raw = body.dreamsText.trim();
+    const lower = raw.toLowerCase();
+    const clarifications = body.clarifications ?? [];
+    const words = raw.split(/\s+/).filter(Boolean);
+    const vague =
+      /\b(be great|be successful|get rich|make money|be better|be happy|change my life|be the best|succeed)\b/i.test(
+        lower,
+      );
+    const hasDomain =
+      /\b(app|saas|software|ai|code|business|company|startup|brand|fitness|muscle|weight|run|design|write|book|invest|career|job)\b/i.test(
+        lower,
+      );
+    const hasMetric = /(\d+|\$|%|kg|lbs|users|clients|sales|hours|mins)/i.test(lower);
+    let score = 28 + (words.length >= 6 ? 12 : 0) + (hasDomain ? 20 : 0) + (hasMetric ? 18 : 0);
+    if (vague && !hasMetric) score -= 18;
+    score += Math.min(40, clarifications.length * 15);
+    score = Math.max(15, Math.min(98, score));
+
+    const missing: string[] = [];
+    if (!hasDomain && !clarifications.some((c) => c.questionId === 'exact_target')) {
+      missing.push('Exact domain or tangible outcome');
+    }
+    if (!hasMetric && !clarifications.some((c) => c.questionId === 'milestone_90d')) {
+      missing.push('Measurable 90-day milestone');
+    }
+    if (!clarifications.some((c) => c.questionId === 'daily_budget')) {
+      missing.push('Daily time budget & preferred clock window');
+    }
+
+    const followUpQuestions: DreamAnalysisQuestion[] = [];
+    if (!hasDomain && !clarifications.some((c) => c.questionId === 'exact_target')) {
+      followUpQuestions.push({
+        id: 'exact_target',
+        question: 'What exact outcome does that look like for you first?',
+        whyItMatters: 'Turns a broad wish into concrete daily execution blocks.',
+        quickOptions: [
+          'Launch a profitable business or side project',
+          'Master a high-value technical or creative skill',
+          'Transform my fitness & physical strength',
+          'Advance my career or academic standing',
+        ],
+        placeholder: 'e.g. Build a SaaS tool reaching my first 10 customers',
+      });
+    }
+    if (!hasMetric && !clarifications.some((c) => c.questionId === 'milestone_90d')) {
+      followUpQuestions.push({
+        id: 'milestone_90d',
+        question: 'What measurable milestone in 90 days proves you are winning?',
+        whyItMatters: 'Lets Dove pace your weekly intensity accurately.',
+        quickOptions: [
+          'Ship 1 complete project or portfolio piece',
+          'Land my first 5 paying customers or clients',
+          'Complete 36 structured training sessions',
+        ],
+        placeholder: 'e.g. Ship MVP and get 20 user signups',
+      });
+    }
+    if (!clarifications.some((c) => c.questionId === 'daily_budget')) {
+      followUpQuestions.push({
+        id: 'daily_budget',
+        question: 'How many minutes per day—and at what time—can you protect?',
+        whyItMatters: 'Calibrates exact calendar times and realistic durations.',
+        quickOptions: [
+          '30 mins in the morning',
+          '45–60 mins in the evening',
+          '90+ mins split morning & evening',
+        ],
+        placeholder: 'e.g. 45 mins at 7:00 AM',
+      });
+    }
+
+    const isSpecific = score >= 70 && missing.length <= 1;
+    const prefix = firstName ? `${firstName}, ` : '';
+    const warmPraise = isSpecific
+      ? `${prefix}that is a truly inspiring, focused dream—defining the details like that shows real commitment.`
+      : `${prefix}I love the ambition and heart behind your dream—aiming high takes real courage.`;
+    const scheduleTransitionLine = "Okay, I'll get you right on schedule for your dreams.";
+    return {
+      specificityScore: score,
+      isSpecific,
+      clarityVerdict: score >= 80 ? 'crystal_clear' : score >= 62 ? 'mostly_clear' : 'needs_clarity',
+      strengths: ['Clear personal drive and commitment to daily progress.'],
+      missingDimensions: missing,
+      critiqueSummary: isSpecific
+        ? `Your dream is clear and schedulable (${score}/100).`
+        : `Great ambition (${score}/100), and narrowing down the exact outcome and daily schedule window will make your plan far more personal.`,
+      warmPraise,
+      scheduleTransitionLine,
+      spokenScript: `${warmPraise} ${scheduleTransitionLine}`,
+      followUpQuestions,
+      refinedDreamPreview:
+        clarifications.length > 0
+          ? `${raw} — ${clarifications.map((c) => c.answer).join(' · ')}`
+          : raw,
+      analyzedBy: 'heuristic',
+    };
   },
 
   completeOnboarding(body: OnboardingRequest): OnboardingResponse {
@@ -940,7 +1044,7 @@ export const offlineStore = {
     }
 
     const replyBody =
-      'Running in Offline Device Mode. I can check off habits, create habits, complete all remaining tasks, or analyze your consistency locally. Connect your live server URL in Settings for cloud AI & live web search.';
+      'Running in Offline Device Mode. I can check off habits, create habits, complete all remaining tasks, or analyze your consistency locally. Connect your live server URL in Settings for cloud Dove & live web search.';
 
     return {
       bubble_mood: 'encouraging',

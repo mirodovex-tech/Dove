@@ -171,7 +171,7 @@ function extractLocationFromWeatherQuery(query: string): string {
     .replace(/[?!.,]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
-  return cleaned || 'Ndola';
+  return cleaned || 'New York';
 }
 
 async function lookupWeather(query: string): Promise<LiveLookupResult> {
@@ -271,8 +271,8 @@ function extractCurrencyPair(query: string): { amount: number; base: string; tar
     found.length > 1
       ? found.slice(1)
       : base === 'USD'
-        ? ['ZMW', 'EUR', 'GBP', 'ZAR', 'KES']
-        : ['USD', 'ZMW', 'EUR'];
+        ? ['EUR', 'GBP', 'JPY', 'CAD', 'AUD']
+        : ['USD', 'EUR', 'GBP'];
 
   return { amount: Number.isFinite(amount) && amount > 0 ? amount : 1, base, targets };
 }

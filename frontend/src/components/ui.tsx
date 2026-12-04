@@ -2,6 +2,7 @@ import { Check, CircleAlert, Flame, Info, LoaderCircle, Sparkles, X, type Lucide
 import { useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import type { ApiError } from '../lib/api';
+import { RingLoader } from './RingLoader';
 
 /** Joins class names, skipping anything falsy. */
 export function cx(...classes: (string | false | null | undefined)[]): string {
@@ -37,8 +38,8 @@ export function Button({
 
 export function Spinner({ label = 'Loading' }: { label?: string }) {
   return (
-    <div className="flex items-center justify-center py-12 text-zinc-500" role="status">
-      <LoaderCircle className="h-6 w-6 animate-spin" aria-hidden />
+    <div className="flex flex-col items-center justify-center gap-3 py-12 text-zinc-400" role="status">
+      <RingLoader label={label} className="scale-75" />
       <span className="sr-only">{label}</span>
     </div>
   );
@@ -57,11 +58,11 @@ type Tone = 'error' | 'warning' | 'info';
 
 const ALERT_STYLES: Record<Tone, string> = {
   error:
-    'border-red-500/30 bg-red-500/10 text-red-700 dark:border-red-500/25 dark:text-red-200',
+    'border-zinc-900/25 bg-zinc-100 text-zinc-950 dark:border-red-500/25 dark:bg-red-500/10 dark:text-red-200',
   warning:
-    'border-amber-500/30 bg-amber-500/10 text-amber-800 dark:border-amber-500/25 dark:text-amber-200',
+    'border-zinc-300 bg-zinc-100 text-zinc-900 dark:border-amber-500/25 dark:bg-amber-500/10 dark:text-amber-200',
   info:
-    'border-sky-500/25 bg-sky-500/[0.08] text-sky-800 dark:border-sky-500/20 dark:text-sky-100',
+    'border-zinc-200 bg-zinc-50 text-zinc-800 dark:border-sky-500/20 dark:bg-sky-500/[0.08] dark:text-sky-100',
 };
 
 export function Alert({
@@ -139,8 +140,8 @@ export function PageHeader({
   return (
     <header className="mb-6 flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-white">{title}</h1>
-        {subtitle && <p className="mt-1 text-sm text-zinc-400">{subtitle}</p>}
+        <h1 className="text-2xl font-semibold tracking-tight text-zinc-950 dark:text-white">{title}</h1>
+        {subtitle && <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">{subtitle}</p>}
       </div>
       {actions && <div className="flex items-center gap-2">{actions}</div>}
     </header>
@@ -160,21 +161,21 @@ export function EmptyState({
 }) {
   return (
     <div className="card flex flex-col items-center px-6 py-12 text-center">
-      <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.05] text-zinc-400">
+      <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-zinc-200 bg-zinc-50 text-zinc-600 dark:border-white/10 dark:bg-white/[0.05] dark:text-zinc-400">
         <Icon className="h-6 w-6" aria-hidden />
       </div>
-      <h2 className="text-base font-semibold text-white">{title}</h2>
-      <p className="mt-1 max-w-sm text-sm text-zinc-400">{description}</p>
+      <h2 className="text-base font-semibold text-zinc-950 dark:text-white">{title}</h2>
+      <p className="mt-1 max-w-sm text-sm text-zinc-600 dark:text-zinc-400">{description}</p>
       {action && <div className="mt-5">{action}</div>}
     </div>
   );
 }
 
 const RING_TONES = {
-  monochrome: 'stroke-zinc-100',
-  indigo: 'stroke-[#6E7BF2]',
-  emerald: 'stroke-emerald-400',
-  amber: 'stroke-amber-400',
+  monochrome: 'stroke-[#151717] dark:stroke-zinc-100',
+  indigo: 'stroke-[#151717] dark:stroke-[#6E7BF2]',
+  emerald: 'stroke-[#151717] dark:stroke-emerald-400',
+  amber: 'stroke-zinc-600 dark:stroke-amber-400',
 } as const;
 
 /** A circular progress indicator. `value` is between 0 and 1. */
@@ -282,23 +283,23 @@ export function CheckButton({
       aria-pressed={checked}
       aria-label={label}
       className={cx(
-        'relative flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition-all duration-150 active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E7BF2] focus-visible:ring-offset-2 focus-visible:ring-offset-[#050507] disabled:opacity-50',
+        'relative flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition-all duration-150 active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-2 focus-visible:ring-offset-white disabled:opacity-50 dark:focus-visible:ring-[#6E7BF2] dark:focus-visible:ring-offset-[#050507]',
         checked
-          ? 'check-pop border-emerald-400/80 bg-emerald-500 text-zinc-950 shadow-[0_0_14px_-3px_rgba(16,185,129,0.6)]'
-          : 'border-white/[0.2] bg-white/[0.02] text-transparent hover:border-white/45 hover:bg-white/[0.06] hover:text-zinc-300',
+          ? 'check-pop border-[#151717] bg-[#151717] text-white shadow-sm dark:border-white dark:bg-white dark:text-zinc-950'
+          : 'border-zinc-300 bg-zinc-50 text-transparent hover:border-zinc-500 hover:bg-zinc-100 hover:text-zinc-500 dark:border-white/[0.2] dark:bg-white/[0.02] dark:hover:border-white/45 dark:hover:bg-white/[0.06] dark:hover:text-zinc-300',
       )}
     >
       {celebrating && (
         <>
           <span
-            className="sparkle-ring pointer-events-none absolute inset-0 rounded-lg border border-emerald-400/80"
+            className="sparkle-ring pointer-events-none absolute inset-0 rounded-lg border border-zinc-900/70 dark:border-white/80"
             aria-hidden
           />
           <span
-            className="xp-float-up pointer-events-none -top-5 left-1/2 -translate-x-1/2 rounded-full border border-emerald-400/50 bg-emerald-500/95 px-1.5 py-0.5 text-[10px] font-bold whitespace-nowrap text-zinc-950 shadow-sm"
+            className="xp-float-up pointer-events-none -top-5 left-1/2 -translate-x-1/2 rounded-full border border-zinc-800 bg-[#151717] px-1.5 py-0.5 text-[10px] font-bold whitespace-nowrap text-white shadow-sm dark:border-white/30 dark:bg-white dark:text-zinc-950"
             aria-hidden
           >
-            +2 XP
+            Done
           </span>
         </>
       )}
@@ -321,16 +322,16 @@ export function StreakXpPill({
 }) {
   const currentLevelXp = Math.max(0, Math.round(xp)) % 100;
   return (
-    <div className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.14] bg-[#101016] px-2.5 py-1 text-xs font-medium shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
-      <span className="inline-flex items-center gap-1 text-amber-300">
+    <div className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs font-medium text-zinc-800 dark:border-white/[0.14] dark:bg-[#101016] dark:text-zinc-200">
+      <span className="inline-flex items-center gap-1 text-zinc-900 dark:text-zinc-100">
         <Flame
-          className={cx('h-3.5 w-3.5 fill-amber-400/90 text-amber-400', streak > 0 && 'flame-flicker')}
+          className={cx('h-3.5 w-3.5 text-zinc-900 dark:text-zinc-100', streak > 0 && 'flame-flicker')}
           aria-hidden
         />
         <span className="font-semibold tabular-nums">{streak}</span>
       </span>
-      <span className="h-3 w-px bg-white/[0.14]" aria-hidden />
-      <span className="inline-flex items-center gap-1 text-[#99a3ff]">
+      <span className="h-3 w-px bg-zinc-300 dark:bg-white/[0.14]" aria-hidden />
+      <span className="inline-flex items-center gap-1 text-zinc-700 dark:text-zinc-300">
         <Sparkles className="h-3 w-3" aria-hidden />
         <span className="font-semibold tabular-nums">
           {compact ? `Lv.${level}` : `Lv.${level} · ${currentLevelXp}/100 XP`}
@@ -412,11 +413,15 @@ export function Modal({
 export type BadgeTone = 'neutral' | 'sky' | 'emerald' | 'amber' | 'violet';
 
 const BADGE_TONES: Record<BadgeTone, string> = {
-  neutral: 'border-white/10 bg-white/[0.05] text-zinc-300',
-  sky: 'border-sky-500/30 bg-sky-500/15 text-sky-300',
-  emerald: 'border-emerald-500/30 bg-emerald-500/15 text-emerald-300',
-  amber: 'border-amber-500/30 bg-amber-500/15 text-amber-300',
-  violet: 'border-violet-500/30 bg-violet-500/15 text-violet-300',
+  neutral:
+    'border-zinc-200 bg-zinc-100 text-zinc-700 dark:border-white/10 dark:bg-white/[0.06] dark:text-zinc-300',
+  sky: 'border-zinc-300 bg-zinc-100 text-zinc-900 dark:border-white/20 dark:bg-white/10 dark:text-zinc-100',
+  emerald:
+    'border-zinc-900 bg-[#151717] text-white dark:border-white/30 dark:bg-white dark:text-zinc-950',
+  amber:
+    'border-zinc-300 bg-zinc-100 text-zinc-800 dark:border-white/15 dark:bg-white/[0.08] dark:text-zinc-200',
+  violet:
+    'border-zinc-300 bg-zinc-100 text-zinc-800 dark:border-white/15 dark:bg-white/[0.08] dark:text-zinc-200',
 };
 
 export function Badge({

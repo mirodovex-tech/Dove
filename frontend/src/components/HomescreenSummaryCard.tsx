@@ -44,7 +44,7 @@ export function HomescreenSummaryCard({
       {/* Hero Summary Wallet-Style Card */}
       <section
         aria-label="Daily momentum summary"
-        className="rounded-[24px] border border-white/[0.08] bg-[#16161a] p-5 shadow-[0_18px_44px_-16px_rgba(0,0,0,0.75)]"
+        className="rounded-[24px] border border-zinc-200 bg-white p-5 shadow-xs dark:border-white/[0.08] dark:bg-[#16161a] dark:shadow-[0_18px_44px_-16px_rgba(0,0,0,0.75)]"
       >
         <div className="flex items-start justify-between gap-3">
           <div>
@@ -58,7 +58,7 @@ export function HomescreenSummaryCard({
               type="button"
               onClick={onEditClick}
               aria-label="Quick edit today"
-              className="flex h-8 w-8 items-center justify-center rounded-full text-[#3b82f6] transition hover:bg-white/[0.06]"
+              className="flex h-8 w-8 items-center justify-center rounded-full text-zinc-700 transition hover:bg-zinc-100 dark:text-[#3b82f6] dark:hover:bg-white/[0.06]"
             >
               <Pencil className="h-4 w-4" aria-hidden />
             </button>
@@ -66,7 +66,7 @@ export function HomescreenSummaryCard({
             <Link
               to="/habits"
               aria-label="Manage habits"
-              className="flex h-8 w-8 items-center justify-center rounded-full text-[#3b82f6] transition hover:bg-white/[0.06]"
+              className="flex h-8 w-8 items-center justify-center rounded-full text-zinc-700 transition hover:bg-zinc-100 dark:text-[#3b82f6] dark:hover:bg-white/[0.06]"
             >
               <Pencil className="h-4 w-4" aria-hidden />
             </Link>
@@ -117,10 +117,10 @@ export function HomescreenSummaryCard({
             <span className="h-1.5 w-1.5 rounded-full bg-white" />
             <span className="h-1.5 w-1.5 rounded-full bg-zinc-700" />
           </div>
-          <div className="flex items-center gap-3 text-xs font-semibold text-[#3b82f6]">
+          <div className="flex items-center gap-3 text-xs font-semibold text-zinc-700 dark:text-[#3b82f6]">
             <Link
               to="/habits"
-              className={cx('inline-flex items-center gap-1 transition hover:text-blue-400')}
+              className={cx('inline-flex items-center gap-1 transition hover:text-zinc-950 dark:hover:text-blue-400')}
             >
               <ListChecks className="h-3.5 w-3.5" aria-hidden />
               Edit

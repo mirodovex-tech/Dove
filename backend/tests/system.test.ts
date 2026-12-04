@@ -57,6 +57,7 @@ describe('system routes', () => {
       '/api/v1/habits/{habitId}/checkins',
       '/api/v1/habits/{habitId}/checkins/{date}',
       '/api/v1/onboarding',
+      '/api/v1/onboarding/analyze-dream',
       '/api/v1/subscriptions',
       '/api/v1/subscriptions/plans',
       '/api/v1/subscriptions/select',

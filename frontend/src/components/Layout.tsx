@@ -1,4 +1,4 @@
-import { useState, useId } from 'react';
+import { useState } from 'react';
 import {
   Briefcase,
   CalendarCheck,
@@ -41,7 +41,7 @@ function getNavForMode(mode: PrimaryModeId) {
   }
   if (mode === 'business') {
     return [
-      { to: '/', label: 'Business AI', icon: Briefcase, end: true },
+      { to: '/', label: 'Business Dove', icon: Briefcase, end: true },
       { to: '/today', label: 'Today', icon: CalendarCheck, end: false },
       { to: '/habits', label: 'Habits', icon: ListChecks, end: false },
       { to: '/workouts', label: 'Workouts', icon: Dumbbell, end: false },
@@ -73,44 +73,26 @@ const ACCOUNT_NAV = [
  */
 export function DoveMark({
   className = 'h-6 w-6',
-  fill = '#ffffff',
+  fill = 'currentColor',
 }: {
   className?: string;
   fill?: string;
 }) {
-  const uid = useId();
-  const maskId = `${uid}-dove-mask`;
   return (
     <svg viewBox="24 21 56 58" className={className} aria-hidden>
-      <defs>
-        <mask id={maskId}>
-          <rect x="0" y="0" width="100" height="100" fill="black" />
-          <path
-            d="M28.5 24.5 H51.2 C66.2 24.5 76.8 35.2 76.8 50.0 C76.8 64.8 66.2 75.5 51.2 75.5 H28.5 Z"
-            fill="white"
-          />
-          <path
-            d="M39.6 63.8 C38.5 50.5 47.0 39.2 63.8 35.2 C61.8 49.0 53.5 58.6 39.6 63.8 Z"
-            fill="black"
-          />
-          <path
-            d="M40.6 62.6 Q49.5 49.0 62.8 36.2"
-            fill="none"
-            stroke="white"
-            strokeWidth="1.55"
-            strokeLinecap="round"
-          />
-          <path
-            d="M44.2 64.4 C51.6 60.4 58.2 54.6 63.6 48.2 L69.6 46.8 C66.2 56.4 57.6 62.6 44.2 64.4 Z"
-            fill="black"
-          />
-          <path
-            d="M46.8 66.8 C53.4 64.6 59.0 61.8 62.6 58.6 L66.4 58.6 C62.8 64.4 55.8 67.2 46.8 66.8 Z"
-            fill="black"
-          />
-        </mask>
-      </defs>
-      <rect x="0" y="0" width="100" height="100" fill={fill} mask={`url(#${maskId})`} />
+      <path
+        fill={fill}
+        fillRule="evenodd"
+        clipRule="evenodd"
+        d="M28.5 24.5 H51.2 C66.2 24.5 76.8 35.2 76.8 50.0 C76.8 64.8 66.2 75.5 51.2 75.5 H28.5 Z M39.6 63.8 C38.5 50.5 47.0 39.2 63.8 35.2 C61.8 49.0 53.5 58.6 39.6 63.8 Z M44.2 64.4 C51.6 60.4 58.2 54.6 63.6 48.2 L69.6 46.8 C66.2 56.4 57.6 62.6 44.2 64.4 Z M46.8 66.8 C53.4 64.6 59.0 61.8 62.6 58.6 L66.4 58.6 C62.8 64.4 55.8 67.2 46.8 66.8 Z"
+      />
+      <path
+        d="M40.6 62.6 Q49.5 49.0 62.8 36.2"
+        fill="none"
+        stroke={fill}
+        strokeWidth="1.55"
+        strokeLinecap="round"
+      />
     </svg>
   );
 }
@@ -119,38 +101,8 @@ export function DoveMark({
  * Official Dove App Icon: black rounded squircle framing the white "D" + 3-feather mark.
  */
 export function Logo({ className = 'h-8 w-8' }: { className?: string }) {
-  const uid = useId();
-  const maskId = `${uid}-logo-mask`;
   return (
     <svg viewBox="0 0 100 100" className={className} aria-hidden>
-      <defs>
-        <mask id={maskId}>
-          <rect x="0" y="0" width="100" height="100" fill="black" />
-          <path
-            d="M28.5 24.5 H51.2 C66.2 24.5 76.8 35.2 76.8 50.0 C76.8 64.8 66.2 75.5 51.2 75.5 H28.5 Z"
-            fill="white"
-          />
-          <path
-            d="M39.6 63.8 C38.5 50.5 47.0 39.2 63.8 35.2 C61.8 49.0 53.5 58.6 39.6 63.8 Z"
-            fill="black"
-          />
-          <path
-            d="M40.6 62.6 Q49.5 49.0 62.8 36.2"
-            fill="none"
-            stroke="white"
-            strokeWidth="1.55"
-            strokeLinecap="round"
-          />
-          <path
-            d="M44.2 64.4 C51.6 60.4 58.2 54.6 63.6 48.2 L69.6 46.8 C66.2 56.4 57.6 62.6 44.2 64.4 Z"
-            fill="black"
-          />
-          <path
-            d="M46.8 66.8 C53.4 64.6 59.0 61.8 62.6 58.6 L66.4 58.6 C62.8 64.4 55.8 67.2 46.8 66.8 Z"
-            fill="black"
-          />
-        </mask>
-      </defs>
       <rect
         x="2"
         y="2"
@@ -161,7 +113,29 @@ export function Logo({ className = 'h-8 w-8' }: { className?: string }) {
         stroke="rgba(255,255,255,0.18)"
         strokeWidth="2.5"
       />
-      <rect x="0" y="0" width="100" height="100" fill="#ffffff" mask={`url(#${maskId})`} />
+      <path
+        d="M28.5 24.5 H51.2 C66.2 24.5 76.8 35.2 76.8 50.0 C76.8 64.8 66.2 75.5 51.2 75.5 H28.5 Z"
+        fill="#ffffff"
+      />
+      <path
+        d="M39.6 63.8 C38.5 50.5 47.0 39.2 63.8 35.2 C61.8 49.0 53.5 58.6 39.6 63.8 Z"
+        fill="#000000"
+      />
+      <path
+        d="M40.6 62.6 Q49.5 49.0 62.8 36.2"
+        fill="none"
+        stroke="#ffffff"
+        strokeWidth="1.55"
+        strokeLinecap="round"
+      />
+      <path
+        d="M44.2 64.4 C51.6 60.4 58.2 54.6 63.6 48.2 L69.6 46.8 C66.2 56.4 57.6 62.6 44.2 64.4 Z"
+        fill="#000000"
+      />
+      <path
+        d="M46.8 66.8 C53.4 64.6 59.0 61.8 62.6 58.6 L66.4 58.6 C62.8 64.4 55.8 67.2 46.8 66.8 Z"
+        fill="#000000"
+      />
     </svg>
   );
 }
@@ -184,27 +158,27 @@ export default function Layout() {
   const topStreak = computeTopStreak(habitList, completedTodayCount);
   const levelInfo = computeLevel(computeTotalXp(habitList, completedTodayCount, habitList.length));
 
-  // Mode 1: "To Chat" — clean, distraction-free Dove chat screen only
+  // Mode 1: "To Chat" — clean, distraction-free Dove screen
   if (primaryMode === 'chat') {
     return (
-      <div className="min-h-screen bg-[#f6f7fb] text-slate-900 dark:bg-[#050507] dark:text-zinc-100">
-        <header className="sticky top-0 z-20 border-b border-slate-200/90 bg-white/95 backdrop-blur dark:border-white/[0.08] dark:bg-[#08080b]/95">
+      <div className="min-h-screen bg-[#fafafa] text-zinc-900 dark:bg-[#050507] dark:text-zinc-100">
+        <header className="sticky top-0 z-20 border-b border-zinc-200 bg-white/95 backdrop-blur dark:border-white/[0.08] dark:bg-[#08080b]/95">
           <div className="mx-auto flex h-14 max-w-3xl items-center justify-between px-4 sm:px-6">
             <Link to="/" className="flex items-center gap-2.5">
               <Logo className="h-7 w-7" />
               <div className="leading-tight">
-                <span className="text-base font-bold tracking-tight text-slate-950 dark:text-white">
+                <span className="text-base font-bold tracking-tight text-zinc-950 dark:text-white">
                   Dove
                 </span>
-                <span className="ml-2 rounded-full border border-[#5E6AD2]/35 bg-[#5E6AD2]/10 px-2 py-0.5 text-[10px] font-semibold text-[#5E6AD2] dark:text-[#99a3ff]">
+                <span className="ml-2 rounded-full border border-zinc-300 bg-zinc-100 px-2 py-0.5 text-[10px] font-semibold text-zinc-800 dark:border-white/20 dark:bg-white/10 dark:text-zinc-200">
                   Chat Friend
                 </span>
               </div>
             </Link>
 
             <div className="flex items-center gap-2">
-              <span className="hidden items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-zinc-400 sm:inline-flex">
-                <Cpu className="h-3 w-3 text-emerald-400" aria-hidden />
+              <span className="hidden items-center gap-1 rounded-full border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-[11px] font-medium text-zinc-600 sm:inline-flex dark:border-white/10 dark:bg-white/[0.04] dark:text-zinc-400">
+                <Cpu className="h-3 w-3 text-zinc-700 dark:text-zinc-300" aria-hidden />
                 {thinking.shortLabel}
               </span>
               <TierBadge tier={user.subscriptionTier} />
@@ -212,7 +186,7 @@ export default function Layout() {
                 type="button"
                 onClick={toggleTheme}
                 aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-700 transition hover:bg-slate-100 dark:border-white/[0.14] dark:bg-white/[0.04] dark:text-zinc-200"
+                className="flex h-8 w-8 items-center justify-center rounded-lg border border-zinc-200 bg-zinc-50 text-zinc-700 transition hover:bg-zinc-100 dark:border-white/[0.14] dark:bg-white/[0.04] dark:text-zinc-200"
               >
                 {theme === 'light' ? (
                   <Moon className="h-4 w-4" aria-hidden />
@@ -224,7 +198,7 @@ export default function Layout() {
                 to="/settings"
                 aria-label="Settings and mode switch"
                 title="Settings & switch Dove mode"
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-700 transition hover:bg-slate-100 dark:border-white/[0.14] dark:bg-white/[0.04] dark:text-zinc-200"
+                className="flex h-8 w-8 items-center justify-center rounded-lg border border-zinc-200 bg-zinc-50 text-zinc-700 transition hover:bg-zinc-100 dark:border-white/[0.14] dark:bg-white/[0.04] dark:text-zinc-200"
               >
                 <Settings className="h-4 w-4" aria-hidden />
               </Link>
@@ -241,13 +215,13 @@ export default function Layout() {
   }
 
   return (
-    <div className="min-h-screen bg-[#f6f7fb] text-slate-900 dark:bg-[#050507] dark:text-zinc-100">
+    <div className="min-h-screen bg-[#fafafa] text-zinc-900 dark:bg-[#050507] dark:text-zinc-100">
       {/* Sidebar, on wide screens (right-docked Copilot-style panel) */}
-      <aside className="fixed inset-y-0 right-0 z-20 hidden w-64 flex-col border-l border-slate-200/90 bg-white dark:border-white/[0.08] dark:bg-[#08080b] md:flex">
+      <aside className="fixed inset-y-0 right-0 z-20 hidden w-64 flex-col border-l border-zinc-200 bg-white dark:border-white/[0.08] dark:bg-[#08080b] md:flex">
         <div className="flex h-16 items-center justify-between px-5">
           <Link to="/" className="flex items-center gap-3">
             <Logo />
-            <span className="text-lg font-bold tracking-tight text-slate-950 dark:text-white">Dove</span>
+            <span className="text-lg font-bold tracking-tight text-zinc-950 dark:text-white">Dove</span>
           </Link>
           <div className="flex items-center gap-1.5">
             <button
@@ -255,7 +229,7 @@ export default function Layout() {
               onClick={toggleTheme}
               aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
               title={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
-              className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-600 transition hover:bg-slate-100 hover:text-slate-950 dark:border-white/[0.14] dark:bg-white/[0.04] dark:text-zinc-300 dark:hover:text-white"
+              className="flex h-7 w-7 items-center justify-center rounded-lg border border-zinc-200 bg-zinc-50 text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-950 dark:border-white/[0.14] dark:bg-white/[0.04] dark:text-zinc-300 dark:hover:text-white"
             >
               {theme === 'light' ? <Moon className="h-3.5 w-3.5" aria-hidden /> : <Sun className="h-3.5 w-3.5" aria-hidden />}
             </button>
@@ -264,9 +238,9 @@ export default function Layout() {
         </div>
 
         <div className="px-4 pb-2">
-          <div className="flex items-center justify-between rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 text-[11px]">
-            <span className="font-semibold text-[#99a3ff]">{modeMeta.shortLabel}</span>
-            <span className="text-zinc-400">{thinking.shortLabel}</span>
+          <div className="flex items-center justify-between rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-[11px] dark:border-white/[0.08] dark:bg-white/[0.03]">
+            <span className="font-semibold text-zinc-900 dark:text-zinc-100">{modeMeta.shortLabel}</span>
+            <span className="text-zinc-500 dark:text-zinc-400">{thinking.shortLabel}</span>
           </div>
         </div>
 
@@ -295,8 +269,8 @@ export default function Layout() {
                     cx(
                       'flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition',
                       isActive
-                        ? 'bg-white/[0.09] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.07)]'
-                        : 'text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100',
+                        ? 'bg-zinc-100 text-zinc-950 dark:bg-white/[0.09] dark:text-white'
+                        : 'text-zinc-600 hover:bg-zinc-50 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-white/[0.04] dark:hover:text-zinc-100',
                     )
                   }
                 >
@@ -321,8 +295,8 @@ export default function Layout() {
                     cx(
                       'flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition',
                       isActive
-                        ? 'bg-white/[0.09] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.07)]'
-                        : 'text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100',
+                        ? 'bg-zinc-100 text-zinc-950 dark:bg-white/[0.09] dark:text-white'
+                        : 'text-zinc-600 hover:bg-zinc-50 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-white/[0.04] dark:hover:text-zinc-100',
                     )
                   }
                 >
@@ -335,14 +309,14 @@ export default function Layout() {
           </div>
         </nav>
 
-        <div className="border-t border-white/[0.08] p-4">
+        <div className="border-t border-zinc-200 p-4 dark:border-white/[0.08]">
           <Link
             to="/settings#profile"
-            className="flex items-center gap-3 rounded-xl p-1 -m-1 transition hover:bg-white/[0.04]"
+            className="flex items-center gap-3 rounded-xl p-1 -m-1 transition hover:bg-zinc-50 dark:hover:bg-white/[0.04]"
           >
             <ProfileAvatar name={user.name} avatarId={user.avatarId} size="sm" animated />
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium text-zinc-100">{user.name}</p>
+              <p className="truncate text-sm font-medium text-zinc-950 dark:text-zinc-100">{user.name}</p>
               <p className="truncate text-xs text-zinc-500">{user.email}</p>
             </div>
           </Link>
@@ -350,11 +324,11 @@ export default function Layout() {
       </aside>
 
       {/* Minimal Executive Top Header on small screens */}
-      <header className="sticky top-0 z-20 border-b border-slate-200/90 bg-white/95 backdrop-blur dark:border-white/[0.11] dark:bg-[#060609]/95 md:hidden">
+      <header className="sticky top-0 z-20 border-b border-zinc-200 bg-white/95 backdrop-blur dark:border-white/[0.11] dark:bg-[#060609]/95 md:hidden">
         <div className="flex h-14 items-center justify-between px-4">
           <Link to="/" className="flex items-center gap-2.5" onClick={() => setMenuOpen(false)}>
             <Logo className="h-6 w-6" />
-            <span className="text-base font-bold tracking-[-0.03em] text-slate-950 dark:text-white">Dove</span>
+            <span className="text-base font-bold tracking-[-0.03em] text-zinc-950 dark:text-white">Dove</span>
           </Link>
 
           <div className="flex items-center gap-2">
@@ -363,14 +337,14 @@ export default function Layout() {
               onClick={toggleTheme}
               aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
               title={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
-              className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-700 transition hover:bg-slate-100 dark:border-white/[0.14] dark:bg-white/[0.04] dark:text-zinc-200 dark:hover:text-white"
+              className="flex h-8 w-8 items-center justify-center rounded-lg border border-zinc-200 bg-zinc-50 text-zinc-700 transition hover:bg-zinc-100 dark:border-white/[0.14] dark:bg-white/[0.04] dark:text-zinc-200 dark:hover:text-white"
             >
               {theme === 'light' ? <Moon className="h-4 w-4" aria-hidden /> : <Sun className="h-4 w-4" aria-hidden />}
             </button>
             <Link
               to="/habits/new"
               onClick={() => setMenuOpen(false)}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-900 transition hover:bg-slate-100 dark:border-white/[0.14] dark:bg-white/[0.04] dark:text-zinc-100 dark:hover:border-white/25 dark:hover:bg-white/[0.08]"
+              className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-xs font-semibold text-zinc-900 transition hover:bg-zinc-100 dark:border-white/[0.14] dark:bg-white/[0.04] dark:text-zinc-100 dark:hover:border-white/25 dark:hover:bg-white/[0.08]"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden />
               New
@@ -380,7 +354,7 @@ export default function Layout() {
               onClick={() => setMenuOpen((v) => !v)}
               aria-expanded={menuOpen}
               aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-              className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-700 transition hover:bg-slate-100 dark:border-white/[0.14] dark:bg-white/[0.04] dark:text-zinc-200 dark:hover:border-white/25 dark:hover:text-white"
+              className="flex h-8 w-8 items-center justify-center rounded-lg border border-zinc-200 bg-zinc-50 text-zinc-700 transition hover:bg-zinc-100 dark:border-white/[0.14] dark:bg-white/[0.04] dark:text-zinc-200 dark:hover:border-white/25 dark:hover:text-white"
             >
               {menuOpen ? <X className="h-4 w-4" aria-hidden /> : <Menu className="h-4 w-4" aria-hidden />}
             </button>
@@ -388,12 +362,12 @@ export default function Layout() {
         </div>
 
         {menuOpen && (
-          <div className="dove-pop-in border-t border-white/[0.1] bg-[#08080c] px-4 py-3 space-y-2">
-            <div className="flex items-center justify-between border-b border-white/[0.08] pb-2.5">
+          <div className="dove-pop-in border-t border-zinc-200 bg-white px-4 py-3 space-y-2 dark:border-white/[0.1] dark:bg-[#08080c]">
+            <div className="flex items-center justify-between border-b border-zinc-200 pb-2.5 dark:border-white/[0.08]">
               <div className="flex items-center gap-2.5">
                 <ProfileAvatar name={user.name} avatarId={user.avatarId} size="xs" />
                 <div className="min-w-0">
-                  <p className="truncate text-xs font-bold text-white">{user.name}</p>
+                  <p className="truncate text-xs font-bold text-zinc-950 dark:text-white">{user.name}</p>
                   <p className="truncate text-[11px] text-zinc-500">{user.email}</p>
                 </div>
               </div>
@@ -410,8 +384,8 @@ export default function Layout() {
                     cx(
                       'flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition',
                       isActive
-                        ? 'border-[#5E6AD2]/50 bg-[#5E6AD2]/15 text-white'
-                        : 'border-white/[0.08] bg-white/[0.02] text-zinc-300 hover:bg-white/[0.06]',
+                        ? 'border-zinc-900 bg-zinc-100 text-zinc-950 dark:border-white/30 dark:bg-white/10 dark:text-white'
+                        : 'border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100 dark:border-white/[0.08] dark:bg-white/[0.02] dark:text-zinc-300 dark:hover:bg-white/[0.06]',
                     )
                   }
                 >
@@ -433,11 +407,11 @@ export default function Layout() {
       {/* Movable Floating 3D Dove AI Bubble (available on all screens including main Today screen) */}
       <FloatingDoveWidget />
 
-      {/* Floating Pill Bottom Navigation + Blue + FAB on small screens (1.webp style) */}
+      {/* Floating Pill Bottom Navigation + Monochrome + FAB on small screens */}
       <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex items-center gap-2.5 px-4 pb-[calc(0.85rem+env(safe-area-inset-bottom))] md:hidden">
         <nav
           aria-label="Primary navigation"
-          className="pointer-events-auto flex flex-1 items-center justify-between rounded-[28px] border border-slate-200/90 bg-white/95 p-1.5 shadow-[0_14px_34px_rgba(15,23,42,0.12)] backdrop-blur-xl dark:border-white/[0.1] dark:bg-[#17171c]/92 dark:shadow-[0_16px_38px_rgba(0,0,0,0.72)]"
+          className="pointer-events-auto flex flex-1 items-center justify-between rounded-[28px] border border-zinc-200 bg-white/95 p-1.5 shadow-[0_14px_34px_rgba(0,0,0,0.08)] backdrop-blur-xl dark:border-white/[0.1] dark:bg-[#17171c]/92 dark:shadow-[0_16px_38px_rgba(0,0,0,0.72)]"
         >
           {mobileNav.map((item) => (
             <NavLink
@@ -448,8 +422,8 @@ export default function Layout() {
                 cx(
                   'flex items-center justify-center gap-1.5 rounded-full px-3 py-2 text-[11px] font-semibold transition-all',
                   isActive
-                    ? 'bg-[#1d75ff] text-white shadow-[0_4px_14px_rgba(29,117,255,0.45)]'
-                    : 'text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-100',
+                    ? 'bg-[#151717] text-white shadow-sm dark:bg-white dark:text-zinc-950'
+                    : 'text-zinc-500 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-100',
                 )
               }
             >
@@ -466,7 +440,7 @@ export default function Layout() {
           to="/habits/new"
           aria-label="New habit"
           title="New habit"
-          className="pointer-events-auto flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#1d75ff] text-white shadow-[0_10px_24px_rgba(29,117,255,0.48)] transition hover:bg-[#1464e6] active:scale-95"
+          className="pointer-events-auto flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#151717] text-white shadow-[0_10px_24px_rgba(0,0,0,0.22)] transition hover:bg-zinc-800 active:scale-95 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
         >
           <Plus className="h-5 w-5" strokeWidth={2.4} aria-hidden />
         </Link>

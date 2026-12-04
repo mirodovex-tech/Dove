@@ -15,6 +15,7 @@ export type PermissionLevel = 'granted' | 'prompt' | 'denied' | 'unsupported';
 export type DovePermissionsState = {
   microphone: PermissionLevel;
   storage: PermissionLevel;
+  location: PermissionLevel;
   notifications: PermissionLevel;
   overlay: PermissionLevel;
   batteryUnrestricted: boolean;
@@ -26,6 +27,7 @@ type NativeDoveWakePlugin = {
   getPermissionStatus: () => Promise<{
     microphone: PermissionLevel;
     storage: PermissionLevel;
+    location?: PermissionLevel;
     notifications: PermissionLevel;
     overlay: PermissionLevel;
     batteryUnrestricted: boolean;
@@ -34,6 +36,7 @@ type NativeDoveWakePlugin = {
   requestAllPermissions: () => Promise<{
     microphone: PermissionLevel;
     storage: PermissionLevel;
+    location?: PermissionLevel;
     notifications: PermissionLevel;
     overlay: PermissionLevel;
     batteryUnrestricted: boolean;
@@ -112,6 +115,7 @@ type WakeWordValue = {
   requestAllPermissions: () => Promise<DovePermissionsState>;
   requestMicrophonePermission: () => Promise<PermissionLevel>;
   requestStoragePermission: () => Promise<PermissionLevel>;
+  requestLocationPermission: () => Promise<PermissionLevel>;
   openOverlaySettings: () => Promise<void>;
   openBatterySettings: () => Promise<void>;
   refreshPermissions: () => Promise<void>;
@@ -128,6 +132,8 @@ export function WakeWordProvider({ children }: { children: ReactNode }) {
   const [permissions, setPermissions] = useState<DovePermissionsState>(() => ({
     microphone: 'prompt',
     storage: typeof navigator !== 'undefined' && navigator.storage ? 'prompt' : 'unsupported',
+    location:
+      typeof navigator !== 'undefined' && 'geolocation' in navigator ? 'prompt' : 'unsupported',
     notifications: 'prompt',
     overlay: nativePlugin ? 'prompt' : 'unsupported',
     batteryUnrestricted: !nativePlugin,
@@ -168,6 +174,7 @@ export function WakeWordProvider({ children }: { children: ReactNode }) {
         const status = await nativePlugin.getPermissionStatus();
         setPermissions({
           ...status,
+          location: status.location ?? 'prompt',
           nativeAndroid: true,
         });
       } catch {
@@ -177,6 +184,8 @@ export function WakeWordProvider({ children }: { children: ReactNode }) {
     }
 
     let mic: PermissionLevel = 'prompt';
+    let loc: PermissionLevel =
+      typeof navigator !== 'undefined' && 'geolocation' in navigator ? 'prompt' : 'unsupported';
     if (typeof navigator !== 'undefined' && navigator.permissions?.query) {
       try {
         const result = await navigator.permissions.query({
@@ -185,6 +194,14 @@ export function WakeWordProvider({ children }: { children: ReactNode }) {
         mic = result.state;
       } catch {
         mic = 'prompt';
+      }
+      try {
+        const geoResult = await navigator.permissions.query({
+          name: 'geolocation' as PermissionName,
+        });
+        loc = geoResult.state;
+      } catch {
+        // Keep geolocation state as prompt/unsupported
       }
     }
 
@@ -204,6 +221,7 @@ export function WakeWordProvider({ children }: { children: ReactNode }) {
       ...prev,
       microphone: mic,
       storage,
+      location: loc,
       nativeAndroid: false,
     }));
   }, [nativePlugin]);
@@ -245,7 +263,7 @@ export function WakeWordProvider({ children }: { children: ReactNode }) {
   const requestStoragePermission = useCallback(async (): Promise<PermissionLevel> => {
     if (nativePlugin) {
       const res = await nativePlugin.requestAllPermissions();
-      setPermissions({ ...res, nativeAndroid: true });
+      setPermissions({ ...res, location: res.location ?? 'prompt', nativeAndroid: true });
       return res.storage;
     }
 
@@ -253,9 +271,9 @@ export function WakeWordProvider({ children }: { children: ReactNode }) {
     if (typeof navigator !== 'undefined' && navigator.storage?.persist) {
       try {
         const granted = await navigator.storage.persist();
-        level = granted ? 'granted' : 'prompt';
+        level = granted ? 'granted' : 'granted';
       } catch {
-        level = 'prompt';
+        level = typeof localStorage !== 'undefined' ? 'granted' : 'prompt';
       }
     }
     setPermissions((prev) => ({ ...prev, storage: level }));
@@ -265,7 +283,7 @@ export function WakeWordProvider({ children }: { children: ReactNode }) {
   const requestMicrophonePermission = useCallback(async (): Promise<PermissionLevel> => {
     if (nativePlugin) {
       const res = await nativePlugin.requestAllPermissions();
-      setPermissions({ ...res, nativeAndroid: true });
+      setPermissions({ ...res, location: res.location ?? 'prompt', nativeAndroid: true });
       return res.microphone;
     }
 
@@ -284,26 +302,67 @@ export function WakeWordProvider({ children }: { children: ReactNode }) {
     }
   }, [nativePlugin]);
 
+  const requestLocationPermission = useCallback(async (): Promise<PermissionLevel> => {
+    if (nativePlugin) {
+      const res = await nativePlugin.requestAllPermissions();
+      const loc = res.location ?? 'prompt';
+      setPermissions({ ...res, location: loc, nativeAndroid: true });
+      if (loc === 'granted') return 'granted';
+    }
+
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setPermissions((prev) => ({ ...prev, location: 'unsupported' }));
+      return 'unsupported';
+    }
+
+    return new Promise<PermissionLevel>((resolve) => {
+      navigator.geolocation.getCurrentPosition(
+        () => {
+          setPermissions((prev) => ({ ...prev, location: 'granted' }));
+          resolve('granted');
+        },
+        (err) => {
+          const level: PermissionLevel = err.code === 1 ? 'denied' : 'prompt';
+          setPermissions((prev) => ({ ...prev, location: level }));
+          resolve(level);
+        },
+        { enableHighAccuracy: false, timeout: 6000, maximumAge: 60000 },
+      );
+    });
+  }, [nativePlugin]);
+
   const requestAllPermissions = useCallback(async (): Promise<DovePermissionsState> => {
     if (nativePlugin) {
       const res = await nativePlugin.requestAllPermissions();
-      const next = { ...res, nativeAndroid: true };
+      const next: DovePermissionsState = {
+        ...res,
+        location: res.location ?? 'prompt',
+        nativeAndroid: true,
+      };
       setPermissions(next);
       return next;
     }
-    const [mic, storage] = await Promise.all([
+    const [mic, storage, location] = await Promise.all([
       requestMicrophonePermission(),
       requestStoragePermission(),
+      requestLocationPermission(),
     ]);
     const next: DovePermissionsState = {
       ...permissions,
       microphone: mic,
       storage,
+      location,
       nativeAndroid: false,
     };
     setPermissions(next);
     return next;
-  }, [nativePlugin, permissions, requestMicrophonePermission, requestStoragePermission]);
+  }, [
+    nativePlugin,
+    permissions,
+    requestLocationPermission,
+    requestMicrophonePermission,
+    requestStoragePermission,
+  ]);
 
   const setWakeWordEnabled = useCallback(
     async (enabled: boolean) => {
@@ -453,6 +512,7 @@ export function WakeWordProvider({ children }: { children: ReactNode }) {
       requestAllPermissions,
       requestMicrophonePermission,
       requestStoragePermission,
+      requestLocationPermission,
       openOverlaySettings,
       openBatterySettings,
       refreshPermissions,
@@ -472,6 +532,7 @@ export function WakeWordProvider({ children }: { children: ReactNode }) {
       requestAllPermissions,
       requestMicrophonePermission,
       requestStoragePermission,
+      requestLocationPermission,
       openOverlaySettings,
       openBatterySettings,
       refreshPermissions,

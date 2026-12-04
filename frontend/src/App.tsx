@@ -52,25 +52,13 @@ function RequireAuth() {
   return <Outlet />;
 }
 
-/** Mode-adaptive landing view for "/" */
+/** Home always opens directly to the user's daily Activities feed. */
 function ModeHomeView() {
-  const { user } = useAuth();
-  const mode = user?.primaryMode ?? 'coach';
-  if (mode === 'chat' || mode === 'business') {
-    return <ChatPage />;
-  }
-  if (mode === 'coach') {
-    return <CoachPage />;
-  }
   return <TodayPage />;
 }
 
-/** In Chat-only mode, non-chat workspace routes gently stay inside the chat experience. */
+/** Allow habits/activity management across all modes. */
 function NonChatOnlyGuard({ children }: { children: ReactNode }) {
-  const { user } = useAuth();
-  if (user?.primaryMode === 'chat') {
-    return <Navigate to="/" replace />;
-  }
   return <>{children}</>;
 }
 

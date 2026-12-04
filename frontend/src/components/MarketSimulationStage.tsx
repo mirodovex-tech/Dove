@@ -14,18 +14,18 @@ export type SimulatedPersonaSeed = {
 };
 
 const FIRST_NAMES = [
-  'Chanda', 'Mutale', 'Thandiwe', 'Bwalya', 'Mwamba', 'Natasha', 'Kelvin', 'Grace', 'Daniel', 'Esther',
-  'David', 'Sarah', 'Joseph', 'Miriam', 'Samuel', 'Hannah', 'Benjamin', 'Lydia', 'Patrick', 'Faith',
-  'Amina', 'Kofi', 'Zainab', 'Tunde', 'Wanjiku', 'Brian', 'Priya', 'Arjun', 'Mei', 'Kenji',
-  'Sofia', 'Mateo', 'Clara', 'Lucas', 'Elena', 'Noah', 'Maya', 'Liam', 'Olivia', 'Tariq',
-  'Nadia', 'Hassan', 'Rachel', 'Isaac', 'Chloe', 'Ethan', 'Fatima', 'Yusuf', 'Zoe', 'Victor',
+  'Liam', 'Emma', 'Noah', 'Olivia', 'Mateo', 'Sofia', 'Kenji', 'Mei', 'Arjun', 'Priya',
+  'Lucas', 'Clara', 'Daniel', 'Hannah', 'Benjamin', 'Lydia', 'Patrick', 'Faith', 'Samuel', 'Miriam',
+  'Amina', 'Kofi', 'Zainab', 'Tunde', 'Wanjiku', 'Brian', 'Elena', 'Marcus', 'Chloe', 'Ethan',
+  'Tariq', 'Nadia', 'Hassan', 'Rachel', 'Isaac', 'Fatima', 'Yusuf', 'Zoe', 'Victor', 'Grace',
+  'Gabriel', 'Camila', 'Hugo', 'Amara', 'Soren', 'Freya', 'Rohan', 'Ananya', 'Diego', 'Lucia',
 ];
 
 const LAST_NAMES = [
-  'Banda', 'Phiri', 'Mwila', 'Mulenga', 'Zulu', 'Chisanga', 'Tembo', 'Kabwe', 'Ngoma', 'Sinkala',
-  'Mumba', 'Kaluba', 'Sichone', 'Lungu', 'Mwanza', 'Chilufya', 'Okafor', 'Mensah', 'Kamau', 'Ndlovu',
-  'Patel', 'Sharma', 'Tanaka', 'Kim', 'Garcia', 'Silva', 'Miller', 'Brooks', 'Al-Mansoor', 'Khoury',
-  'Rossi', 'Weber', 'Dubois', 'Bennett', 'Hughes', 'Novak', 'Kowalski', 'Chen', 'Lim', 'Santos',
+  'Miller', 'Brooks', 'Garcia', 'Silva', 'Tanaka', 'Kim', 'Patel', 'Sharma', 'Chen', 'Lim',
+  'Rossi', 'Weber', 'Dubois', 'Bennett', 'Hughes', 'Novak', 'Kowalski', 'Santos', 'Al-Mansoor', 'Khoury',
+  'Okafor', 'Mensah', 'Kamau', 'Ndlovu', 'Adeyemi', 'Diallo', 'Haddad', 'Farouk', 'Nakamura', 'Park',
+  'Lindqvist', 'Jensen', 'Moreau', 'Costa', 'Fernandez', 'Wright', 'Campbell', 'Murphy', 'Nguyen', 'Tran',
 ];
 
 const ROLES = [
@@ -54,23 +54,23 @@ const ROLES = [
 const INCOMES: readonly IncomeClass[] = ['Low', 'Modest', 'Middle', 'Upper-middle', 'High'];
 
 const LOCATIONS = [
-  'Ndola, Zambia',
-  'Lusaka, Zambia',
-  'Kitwe, Zambia',
-  'Livingstone, Zambia',
-  'Solwezi, Zambia',
-  'Nairobi, Kenya',
-  'Kampala, Uganda',
-  'Johannesburg, South Africa',
-  'Cape Town, South Africa',
-  'Lagos, Nigeria',
-  'Accra, Ghana',
-  'Kigali, Rwanda',
+  'New York, USA',
+  'San Francisco, USA',
+  'Austin, USA',
   'London, UK',
   'Toronto, Canada',
-  'Austin, USA',
+  'Berlin, Germany',
+  'Paris, France',
+  'Tokyo, Japan',
+  'Seoul, South Korea',
   'Singapore',
   'Dubai, UAE',
+  'Sydney, Australia',
+  'São Paulo, Brazil',
+  'Nairobi, Kenya',
+  'Johannesburg, South Africa',
+  'Lagos, Nigeria',
+  'Accra, Ghana',
   'Bangalore, India',
   'Melbourne, Australia',
   'Berlin, Germany',
@@ -235,8 +235,8 @@ export function MarketSimulationStage({
           <div>
             <p className="text-sm font-semibold text-white">
               {isPitching
-                ? 'Step 2 · Pitching Idea to All 100 AI Customers'
-                : 'Step 1 · Building 100 AI Customer Personas'}
+                ? 'Step 2 · Pitching Idea to All 100 Dove Customers'
+                : 'Step 1 · Building 100 Dove Customer Personas'}
             </p>
             <p className="text-xs text-zinc-400">
               {isPitching
@@ -339,7 +339,7 @@ export function MarketSimulationStage({
 
           {/* 10x10 Cohort Matrix */}
           <div className="pt-1">
-            <div className="grid grid-cols-10 gap-1" aria-label="100 AI customer nodes">
+            <div className="grid grid-cols-10 gap-1" aria-label="100 Dove customer nodes">
               {SIMULATED_PERSONA_PANEL.map((person, idx) => {
                 const isBuilt = idx < builtCount;
                 const isPitched = idx < pitchedCount;
@@ -363,7 +363,7 @@ export function MarketSimulationStage({
               })}
             </div>
             <div className="mt-2 flex items-center justify-between text-[10px] text-zinc-500">
-              <span>Each block = 1 AI customer</span>
+              <span>Each block = 1 Dove customer</span>
               <span>{isPitching ? 'Green = Pitched & scored' : 'Colored = Built by class'}</span>
             </div>
           </div>

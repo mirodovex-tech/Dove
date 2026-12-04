@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
 import type { AppDatabase } from '../db/client.js';
 import { habits, users, type HabitRow } from '../db/schema.js';
-import { generateDreamSchedule } from '../integrations/ai/onboarding.js';
+import { analyzeDreamSpecificity, generateDreamSchedule } from '../integrations/ai/onboarding.js';
 import type { AiClient } from '../integrations/ai/types.js';
 import { todayInTimezone } from '../lib/dates.js';
 import {
@@ -18,6 +18,8 @@ import { createRequireAuth } from '../middleware/auth.js';
 import { commonErrors, jsonContent } from '../openapi.js';
 import { createHabitSchema } from '../schemas/habits.js';
 import {
+  dreamAnalysisRequestSchema,
+  dreamAnalysisResponseSchema,
   onboardingProfileSchema,
   onboardingRequestSchema,
   onboardingResponseSchema,
@@ -61,6 +63,24 @@ const completeOnboardingRoute = createRoute({
   },
 });
 
+const analyzeDreamRoute = createRoute({
+  method: 'post',
+  path: '/analyze-dream',
+  tags: TAGS,
+  summary: 'Critically analyze dream specificity and generate clarifying questions',
+  description:
+    'Evaluates whether the stated dream is specific and schedulable, returns warm voice praise + schedule transition script, and generates clarifying questions.',
+  security: [{ bearerAuth: [] }],
+  request: { body: { required: true, ...jsonContent(dreamAnalysisRequestSchema) } },
+  responses: {
+    200: {
+      description: 'Dream specificity critique, voice script, and clarifying questions',
+      ...jsonContent(dreamAnalysisResponseSchema),
+    },
+    ...commonErrors,
+  },
+});
+
 export function createOnboardingRoutes({
   db,
   ai,
@@ -92,6 +112,27 @@ export function createOnboardingRoutes({
       },
       200,
     );
+  });
+
+  app.openapi(analyzeDreamRoute, async (c) => {
+    const authUser = c.get('user');
+    const body = c.req.valid('json');
+    const firstName = authUser.name.trim().split(/\s+/)[0] || null;
+    const analysis = await analyzeDreamSpecificity({
+      ai,
+      firstName,
+      dreamsText: body.dreamsText,
+      gender: body.gender,
+      age: body.age,
+      educationLevel: body.educationLevel,
+      interestedSkills: body.interestedSkills,
+      country: body.country,
+      language: body.language,
+      clarifications: body.clarifications,
+      tier: normalizeTier(authUser.subscriptionTier),
+      userId: authUser.id,
+    });
+    return c.json(analysis, 200);
   });
 
   app.openapi(completeOnboardingRoute, async (c) => {
@@ -138,6 +179,11 @@ export function createOnboardingRoutes({
         : Math.max(0, plan.limits.maxActiveHabits - activeCount);
     const targetActivities = Math.min(5, availableSlots);
 
+    const enrichedDreamText =
+      body.clarifications && body.clarifications.length > 0
+        ? `${body.dreamsText} (${body.clarifications.map((q) => `${q.question} -> ${q.answer}`).join('; ')})`
+        : body.dreamsText;
+
     const schedule = await generateDreamSchedule({
       ai,
       profile: {
@@ -146,7 +192,8 @@ export function createOnboardingRoutes({
         age,
         educationLevel,
         interestedSkills,
-        dreamsText: body.dreamsText,
+        dreamsText: enrichedDreamText,
+        clarifications: body.clarifications,
       },
       maxActivities: targetActivities,
       tier: allocation.tier,
@@ -165,7 +212,7 @@ export function createOnboardingRoutes({
           age,
           educationLevel,
           interestedSkills,
-          dreamsText: body.dreamsText,
+          dreamsText: enrichedDreamText,
           primaryMode: resolvedMode,
           useCasesJson: resolvedUseCases,
           subscriptionTier: allocation.tier,

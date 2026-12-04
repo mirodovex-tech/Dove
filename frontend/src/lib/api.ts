@@ -19,6 +19,8 @@ import type {
   EnergyLevel,
   HabitProposal,
   HabitWithStats,
+  DreamAnalysisRequest,
+  DreamAnalysisResponse,
   OnboardingProfile,
   OnboardingRequest,
   OnboardingResponse,
@@ -525,6 +527,13 @@ export const api = {
     isOfflineStandalone()
       ? Promise.resolve(offlineStore.getOnboarding())
       : request<OnboardingProfile>('/api/v1/onboarding', { signal }),
+  analyzeDream: (body: DreamAnalysisRequest) =>
+    isOfflineStandalone()
+      ? Promise.resolve(offlineStore.analyzeDream(body))
+      : request<DreamAnalysisResponse>('/api/v1/onboarding/analyze-dream', {
+          method: 'POST',
+          body,
+        }),
   completeOnboarding: (body: OnboardingRequest) =>
     isOfflineStandalone()
       ? Promise.resolve(offlineStore.completeOnboarding(body))

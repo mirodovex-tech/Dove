@@ -119,7 +119,7 @@ export function WorkoutPlayer({
   const [savingCompletion, setSavingCompletion] = useState(false);
   const [savedXp, setSavedXp] = useState<number | null>(null);
   const [lastCoachLine, setLastCoachLine] = useState<string>(
-    'Get ready! Your AI coach will guide every move.',
+    'Get ready! Your Dove coach will guide every move.',
   );
 
   // Voice Command ("Done" / "Next" / "Finished")
@@ -499,7 +499,7 @@ export function WorkoutPlayer({
               setVoiceCoachEnabled(next);
               if (!next) voice.stop();
             }}
-            aria-label={voiceCoachEnabled ? 'Mute AI voice coach' : 'Enable AI voice coach'}
+            aria-label={voiceCoachEnabled ? 'Mute Dove voice coach' : 'Enable Dove voice coach'}
             className={cx(
               'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition',
               voiceCoachEnabled
@@ -556,7 +556,7 @@ export function WorkoutPlayer({
             </div>
             <div className="h-2 w-full overflow-hidden rounded-full bg-white/[0.08]">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-[#5E6AD2] to-emerald-400 transition-all duration-300"
+                className="h-full rounded-full bg-[#151717] transition-all duration-300 dark:bg-gradient-to-r dark:from-[#5E6AD2] dark:to-emerald-400"
                 style={{
                   width: `${Math.round((doneSetsCount / Math.max(1, totalSetsCount)) * 100)}%`,
                 }}

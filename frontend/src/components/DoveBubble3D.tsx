@@ -1,8 +1,13 @@
+/*
+ * From Uiverse.io by dexter-st - https://uiverse.io/dexter-st/bright-lizard-8
+ * MIT License, Copyright (c) dexter-st
+ */
 import {
   useCallback,
   useEffect,
   useRef,
   useState,
+  type FormEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react';
@@ -10,11 +15,10 @@ import { Link } from 'react-router-dom';
 import {
   ArrowRight,
   Flame,
-  GripHorizontal,
-  HardDrive,
+  Maximize2,
   Mic,
-  Radio,
-  RotateCcw,
+  MicOff,
+  Send,
   Sparkles,
   Volume2,
   VolumeX,
@@ -22,43 +26,33 @@ import {
   Zap,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useData } from '../context/DataContext';
 import { useVoice } from '../context/VoiceContext';
 import { useWakeWord } from '../context/WakeWordContext';
-import { getTierEntitlements } from '../lib/subscriptions';
+import { api, errorMessage } from '../lib/api';
+import type { ChatTurn } from '../lib/types';
 import { DoveMark } from './Layout';
-import { Badge, TierBadge, cx } from './ui';
+import { cx } from './ui';
 
 type OrbSize = 'sm' | 'md' | 'lg';
 type OrbMood = 'encouraging' | 'focused' | 'celebratory';
 
 const SIZE_CLASSES: Record<OrbSize, string> = {
-  sm: 'h-12 w-12',
-  md: 'h-20 w-20',
-  lg: 'h-28 w-28',
-};
-
-const MARK_SIZE_CLASSES: Record<OrbSize, string> = {
-  sm: 'h-6 w-6',
-  md: 'h-10 w-10',
-  lg: 'h-14 w-14',
-};
-
-const MOOD_GLOW: Record<OrbMood, string> = {
-  encouraging: 'bg-white/15',
-  focused: 'bg-zinc-200/18',
-  celebratory: 'bg-white/22',
+  sm: 'h-14 w-14 text-[11px] tracking-wide',
+  md: 'h-24 w-24 text-sm tracking-wide',
+  lg: 'h-36 w-36 text-base tracking-wider',
 };
 
 /**
- * Monochrome Obsidian-Glass 3D AI Bubble built directly around the official Dove "D + 3-feather" emblem.
+ * Monochrome Black & White Rotating AI Bubble (dexter-st/bright-lizard-8).
  */
 export function DoveOrb3D({
   size = 'md',
-  mood = 'encouraging',
   speaking = false,
   dragging = false,
   onClick,
   label,
+  text,
   className,
 }: {
   size?: OrbSize;
@@ -67,91 +61,33 @@ export function DoveOrb3D({
   dragging?: boolean;
   onClick?: () => void;
   label?: string;
+  text?: string;
   className?: string;
 }) {
-  const [tilt, setTilt] = useState({ rx: 0, ry: 0 });
-  const moodClass =
-    mood === 'celebratory'
-      ? 'dove-orb-celebratory'
-      : mood === 'focused'
-        ? 'dove-orb-focused'
-        : 'dove-orb-encouraging';
-
-  const handleTilt = (event: ReactPointerEvent<HTMLSpanElement>) => {
-    if (dragging) return;
-    const rect = event.currentTarget.getBoundingClientRect();
-    const nx = (event.clientX - rect.left) / rect.width - 0.5;
-    const ny = (event.clientY - rect.top) / rect.height - 0.5;
-    setTilt({
-      rx: Math.round(-ny * 18 * 10) / 10,
-      ry: Math.round(nx * 18 * 10) / 10,
-    });
-  };
-
-  const resetTilt = () => {
-    if (tilt.rx !== 0 || tilt.ry !== 0) setTilt({ rx: 0, ry: 0 });
-  };
+  const displayWord = text ?? 'Dove';
+  const letters = Array.from(displayWord);
 
   const orb = (
     <span
-      onPointerMove={handleTilt}
-      onPointerLeave={resetTilt}
-      className={cx('dove-orb-stage relative inline-flex items-center justify-center', className)}
-    >
-      <span
-        className={cx(
-          'dove-orb-aura pointer-events-none absolute -inset-3 rounded-full blur-2xl transition-all duration-300',
-          MOOD_GLOW[mood],
-          (speaking || dragging) && 'opacity-100 scale-125',
-        )}
-        aria-hidden
-      />
-      <span className="dove-orb-orbit-secondary" aria-hidden />
-      {speaking && (
-        <>
-          <span className="dove-orb-speak-ring" aria-hidden />
-          <span className="dove-orb-speak-ring dove-orb-speak-ring-delayed" aria-hidden />
-        </>
+      className={cx(
+        'uiverse-lizard-wrapper transition-transform duration-200',
+        SIZE_CLASSES[size],
+        size === 'lg' && 'is-lg',
+        speaking && 'is-speaking',
+        dragging && 'scale-105',
+        className,
       )}
-      <span
-        style={{
-          transform: dragging
-            ? 'scale(1.1) translateY(-2px)'
-            : tilt.rx !== 0 || tilt.ry !== 0
-              ? `rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg) scale(1.05)`
-              : undefined,
-        }}
-        className={cx(
-          'dove-orb-3d relative flex items-center justify-center overflow-hidden border transition-transform duration-200',
-          !dragging && tilt.rx === 0 && tilt.ry === 0 && 'dove-orb-float',
-          speaking || dragging ? 'border-white/60' : 'border-white/25',
-          SIZE_CLASSES[size],
-          moodClass,
-        )}
-      >
-        <span className="dove-orb-orbit" aria-hidden />
-        <span className="dove-orb-specular" aria-hidden />
-        <span className="dove-orb-rim" aria-hidden />
-        <DoveMark
-          className={cx(
-            'relative z-10 transition-transform duration-300 drop-shadow-[0_3px_12px_rgba(255,255,255,0.35)]',
-            speaking && 'scale-105',
-            MARK_SIZE_CLASSES[size],
-          )}
-          fill="#ffffff"
-        />
-        {speaking && (
-          <span
-            className="pointer-events-none absolute right-2 bottom-1.5 left-2 z-20 flex items-end justify-center gap-0.5"
-            aria-hidden
-          >
-            <span className="dove-eq-bar" style={{ animationDelay: '0ms' }} />
-            <span className="dove-eq-bar" style={{ animationDelay: '140ms' }} />
-            <span className="dove-eq-bar" style={{ animationDelay: '280ms' }} />
-            <span className="dove-eq-bar" style={{ animationDelay: '90ms' }} />
-          </span>
-        )}
-      </span>
+    >
+      {letters.map((char, index) => (
+        <span
+          key={`${char}-${index}`}
+          className="uiverse-lizard-letter"
+          style={{ animationDelay: `${index * 0.1}s` }}
+        >
+          {char === ' ' ? '\u00A0' : char}
+        </span>
+      ))}
+      <span className="uiverse-lizard-loader" aria-hidden />
     </span>
   );
 
@@ -162,7 +98,7 @@ export function DoveOrb3D({
       type="button"
       onClick={onClick}
       aria-label={label ?? 'Talk to Dove'}
-      className="group relative inline-flex items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#050507]"
+      className="group relative inline-flex items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-2 dark:focus-visible:ring-white"
     >
       {orb}
     </button>
@@ -290,7 +226,7 @@ export function DoveHeroBubble({
 }
 
 const STORAGE_BUBBLE_POS = 'dove_floating_pos_v1';
-const BUBBLE_SIZE = 48;
+const BUBBLE_SIZE = 56;
 const EDGE_MARGIN = 16;
 
 type BubblePoint = { x: number; y: number };
@@ -339,18 +275,178 @@ function readStoredBubblePosition(): { pos: BubblePoint; customized: boolean } {
   return { pos: defaultBubblePosition(), customized: false };
 }
 
+type BubbleChatMsg = { role: 'user' | 'assistant'; text: string };
+
+type BubbleSpeechRecognition = {
+  continuous: boolean;
+  interimResults: boolean;
+  lang: string;
+  onresult: ((event: { results: ArrayLike<{ 0: { transcript: string } }> }) => void) | null;
+  onerror: (() => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+};
+
+function getBubbleSpeechCtor(): (new () => BubbleSpeechRecognition) | null {
+  if (typeof window === 'undefined') return null;
+  const w = window as unknown as {
+    SpeechRecognition?: new () => BubbleSpeechRecognition;
+    webkitSpeechRecognition?: new () => BubbleSpeechRecognition;
+  };
+  return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
+}
+
+type CharacterPersona = {
+  id: string;
+  label: string;
+  subtitle: string;
+  greeting: string;
+  quickPrompts: string[];
+};
+
+function getTimeGreeting(): 'Good morning' | 'Good afternoon' | 'Good evening' {
+  const h = new Date().getHours();
+  if (h < 12) return 'Good morning';
+  if (h < 17) return 'Good afternoon';
+  return 'Good evening';
+}
+
+function buildCharacterGreeting(
+  mode: string | undefined,
+  firstName: string,
+  useCases: string[] | undefined,
+): { active: CharacterPersona; extras: CharacterPersona[] } {
+  const timeWord = getTimeGreeting();
+  const personasById: Record<string, CharacterPersona> = {
+    coach: {
+      id: 'coach',
+      label: 'Coach',
+      subtitle: 'Personal Coach',
+      greeting:
+        timeWord === 'Good morning'
+          ? `Rise and lock in, ${firstName}! Coach here — what needs to get done today?`
+          : timeWord === 'Good afternoon'
+            ? `Hey ${firstName}, Coach checking in! Halfway through the day — what's on the board to get done right now?`
+            : `Evening check-in, ${firstName}! Coach here — what do we still need to finish strong before you wrap up?`,
+      quickPrompts: [
+        "What should I knock out first?",
+        "Keep me accountable today",
+        "Push me through a quick workout",
+      ],
+    },
+    business: {
+      id: 'business',
+      label: 'Business',
+      subtitle: 'Business Strategist',
+      greeting: `${timeWord}, Boss! Sharp focus today — what are the actions of the day?`,
+      quickPrompts: [
+        "Set today's top 3 revenue moves",
+        "Run 100-customer market test",
+        "Check my biggest business bottleneck",
+      ],
+    },
+    secretary: {
+      id: 'secretary',
+      label: 'Secretary',
+      subtitle: 'Personal Secretary',
+      greeting: `${timeWord}, ${firstName}. I've got your schedule open in front of me — what should we organize, prioritize, or clear first today?`,
+      quickPrompts: [
+        "Organize today's time blocks",
+        "Add a task to my schedule",
+        "Check for any schedule conflicts",
+      ],
+    },
+    chat: {
+      id: 'chat',
+      label: 'Friend',
+      subtitle: 'Chat Friend',
+      greeting: `Hey ${firstName}! Good to hear from you — how's your day treating you, and what's on your mind?`,
+      quickPrompts: [
+        "Talk through my day",
+        "Brainstorm an idea together",
+        "Just catching up",
+      ],
+    },
+    fitness_workouts: {
+      id: 'fitness_workouts',
+      label: 'Trainer',
+      subtitle: 'Fitness Coach',
+      greeting: `Let's move, ${firstName}! Trainer mode on — what muscle group or workout are we hitting today?`,
+      quickPrompts: ["Give me today's sets & reps", "20-minute bodyweight session", "Recovery & stretch plan"],
+    },
+    education: {
+      id: 'education',
+      label: 'Tutor',
+      subtitle: 'Study Mentor',
+      greeting: `Ready to sharpen up, ${firstName}? What topic or skill are we locking in today?`,
+      quickPrompts: ["Run a 25m active-recall sprint", "Break down a tough concept", "Quiz me on what I learned"],
+    },
+    finance_hustle: {
+      id: 'finance_hustle',
+      label: 'Finance',
+      subtitle: 'Wealth & Hustle',
+      greeting: `Eyes on the numbers, ${firstName} — what financial goal or side-hustle move are we making today?`,
+      quickPrompts: ["Review today's money move", "Side-hustle action plan", "Budget & savings check"],
+    },
+  };
+
+  const primaryKey = mode && personasById[mode] ? mode : 'coach';
+  const active = personasById[primaryKey];
+  const extras: CharacterPersona[] = [];
+  for (const uc of useCases ?? []) {
+    const mapped =
+      uc === 'personal_coach'
+        ? 'coach'
+        : uc === 'business_market'
+          ? 'business'
+          : uc === 'personal_secretary'
+            ? 'secretary'
+            : uc === 'chat_friend'
+              ? 'chat'
+              : uc;
+    const p = personasById[mapped];
+    if (p && p.id !== active.id && !extras.some((e) => e.id === p.id)) {
+      extras.push(p);
+    }
+  }
+  return { active, extras: extras.slice(0, 3) };
+}
+
 /**
- * Movable Floating 3D Dove Orb launcher — drag anywhere on screen, tap to open quick menu.
+ * Movable Floating 3D Dove Orb launcher — drag anywhere on screen, tap to open the chat frame directly.
  */
 export function FloatingDoveWidget() {
   const [dragging, setDragging] = useState(false);
-  const [{ pos, customized }, setBubbleState] = useState(() => readStoredBubblePosition());
+  const [{ pos }, setBubbleState] = useState(() => readStoredBubblePosition());
   const { user } = useAuth();
+  const { invalidate } = useData();
   const voice = useVoice();
   const wake = useWakeWord();
   const open = wake.bubbleOpen;
   const setOpen = wake.setBubbleOpen;
-  const entitlements = getTierEntitlements(user?.subscriptionTier, user?.primaryMode);
+
+  const firstName = user?.name?.trim().split(/\s+/)[0] || 'there';
+  const characterGreeting = buildCharacterGreeting(
+    user?.primaryMode,
+    firstName,
+    user?.useCases,
+  );
+  const [selectedPersonaId, setSelectedPersonaId] = useState<string | null>(null);
+  const activePersona =
+    [characterGreeting.active, ...characterGreeting.extras].find(
+      (p) => p.id === selectedPersonaId,
+    ) ?? characterGreeting.active;
+
+  const [messages, setMessages] = useState<BubbleChatMsg[]>([]);
+  const [history, setHistory] = useState<ChatTurn[]>([]);
+  const [input, setInput] = useState('');
+  const [sending, setSending] = useState(false);
+  const [listening, setListening] = useState(false);
+  const endRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const recognitionRef = useRef<BubbleSpeechRecognition | null>(null);
+  const greetedRef = useRef(false);
 
   const dragRef = useRef<{
     active: boolean;
@@ -373,6 +469,30 @@ export function FloatingDoveWidget() {
     };
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  useEffect(() => {
+    if (open) {
+      if (messages.length === 0 && !greetedRef.current) {
+        greetedRef.current = true;
+        setMessages([{ role: 'assistant', text: activePersona.greeting }]);
+        if (voice.supported) {
+          voice.speakText(`bubble-greet-${activePersona.id}`, activePersona.greeting);
+        }
+      }
+      endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+      window.setTimeout(() => inputRef.current?.focus(), 60);
+    }
+  }, [open, messages.length, sending, activePersona, voice]);
+
+  useEffect(() => {
+    return () => {
+      try {
+        recognitionRef.current?.stop();
+      } catch {
+        // ignore
+      }
+    };
   }, []);
 
   const persistPosition = useCallback((next: BubblePoint, nextCustomized: boolean) => {
@@ -439,10 +559,101 @@ export function FloatingDoveWidget() {
     }
   };
 
+  const sendMessage = async (text: string) => {
+    const trimmed = text.trim();
+    if (!trimmed || sending) return;
+    if (listening) {
+      try {
+        recognitionRef.current?.stop();
+      } catch {
+        // ignore
+      }
+      setListening(false);
+    }
+
+    setMessages((prev) => [...prev, { role: 'user', text: trimmed }]);
+    setInput('');
+    setSending(true);
+    try {
+      const res = await api.chat(trimmed, history.slice(-16), 'chat', 'auto');
+      const replyText =
+        res.cards
+          .map((c) => (c.title && c.body ? `${c.title}: ${c.body}` : c.body || c.title))
+          .filter(Boolean)
+          .join('\n\n') || 'Done!';
+      setMessages((prev) => [...prev, { role: 'assistant', text: replyText }]);
+      setHistory(res.history);
+      if (res.actions.length > 0) invalidate();
+    } catch (err) {
+      setMessages((prev) => [
+        ...prev,
+        { role: 'assistant', text: errorMessage(err) },
+      ]);
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const toggleMic = () => {
+    if (listening) {
+      try {
+        recognitionRef.current?.stop();
+      } catch {
+        // ignore
+      }
+      setListening(false);
+      return;
+    }
+
+    const Ctor = getBubbleSpeechCtor();
+    if (!Ctor || sending) return;
+
+    const recognition = new Ctor();
+    recognition.continuous = false;
+    recognition.interimResults = true;
+    recognition.lang = 'en-US';
+    const base = input.trim();
+
+    recognition.onresult = (event) => {
+      let transcript = '';
+      for (let i = 0; i < event.results.length; i += 1) {
+        transcript += event.results[i]?.[0]?.transcript ?? '';
+      }
+      const combined = (base ? `${base} ${transcript.trim()}` : transcript.trim()).slice(0, 2000);
+      setInput(combined);
+    };
+    recognition.onerror = () => setListening(false);
+    recognition.onend = () => {
+      setListening(false);
+      recognitionRef.current = null;
+    };
+    recognitionRef.current = recognition;
+    setListening(true);
+    try {
+      recognition.start();
+    } catch {
+      setListening(false);
+    }
+  };
+
+  const handleSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    void sendMessage(input);
+  };
+
   const vw = typeof window !== 'undefined' ? window.innerWidth : 1024;
   const vh = typeof window !== 'undefined' ? window.innerHeight : 768;
   const openBelow = pos.y < vh * 0.45;
   const alignLeft = pos.x < vw * 0.45;
+
+  const switchCharacter = (persona: CharacterPersona) => {
+    setSelectedPersonaId(persona.id);
+    setMessages([{ role: 'assistant', text: persona.greeting }]);
+    setHistory([]);
+    if (voice.supported) {
+      voice.speakText(`bubble-greet-${persona.id}-${Date.now()}`, persona.greeting);
+    }
+  };
 
   return (
     <div
@@ -455,175 +666,157 @@ export function FloatingDoveWidget() {
       {open && (
         <div
           role="dialog"
-          aria-label="Dove quick menu"
+          aria-label="Dove Chat"
           className={cx(
-            'dove-pop-in absolute w-80 max-w-[calc(100vw-2rem)] rounded-2xl border border-white/[0.12] bg-[#0c0c10]/95 p-4 text-zinc-100 shadow-[0_24px_60px_-12px_rgba(0,0,0,0.95)] backdrop-blur-xl',
-            openBelow ? 'top-14' : 'bottom-14',
+            'dove-pop-in absolute flex h-[26rem] max-h-[calc(100vh-7rem)] w-80 max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-[22px] border border-zinc-200 bg-white/95 text-zinc-900 shadow-[0_24px_60px_-12px_rgba(0,0,0,0.22)] backdrop-blur-xl sm:w-96 dark:border-white/[0.12] dark:bg-[#111116]/96 dark:text-zinc-100 dark:shadow-[0_24px_60px_-12px_rgba(0,0,0,0.95)]',
+            openBelow ? 'top-16' : 'bottom-16',
             alignLeft ? 'left-0' : 'right-0',
           )}
         >
-          <div className="flex items-start justify-between gap-2 border-b border-white/[0.08] pb-3">
-            <div>
-              <div className="flex items-center gap-2">
-                <p className="text-sm font-semibold text-white">Dove Assistant</p>
-                {user && <TierBadge tier={user.subscriptionTier} />}
+          {/* Minimal Chatting Frame Header */}
+          <div className="flex items-center justify-between border-b border-zinc-200 px-4 py-3 dark:border-white/[0.08]">
+            <div className="flex items-center gap-2">
+              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#151717] text-white dark:border dark:border-white/15 dark:bg-black">
+                <DoveMark className="h-4 w-4" fill="#ffffff" />
+              </span>
+              <div>
+                <p className="text-sm font-semibold leading-tight text-zinc-950 dark:text-white">
+                  Dove
+                </p>
+                <p className="text-[10px] font-medium text-zinc-500 dark:text-zinc-400">
+                  {activePersona.subtitle}
+                </p>
               </div>
-              <p className="mt-0.5 flex items-center gap-1.5 text-xs text-zinc-400">
-                <GripHorizontal className="h-3 w-3 text-zinc-500" aria-hidden />
-                Drag bubble anywhere · Say &ldquo;Dove&rdquo; anytime
-              </p>
             </div>
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              className="rounded-lg p-1 text-zinc-400 transition hover:bg-white/[0.08] hover:text-white"
-              aria-label="Close Dove quick menu"
-            >
-              <X className="h-4 w-4" aria-hidden />
-            </button>
+            <div className="flex items-center gap-1">
+              <Link
+                to="/chat"
+                onClick={() => setOpen(false)}
+                className="rounded-lg p-1.5 text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-white/[0.08] dark:hover:text-white"
+                aria-label="Expand full chat"
+                title="Expand full chat"
+              >
+                <Maximize2 className="h-3.5 w-3.5" aria-hidden />
+              </Link>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                className="rounded-lg p-1.5 text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-white/[0.08] dark:hover:text-white"
+                aria-label="Close chat"
+              >
+                <X className="h-4 w-4" aria-hidden />
+              </button>
+            </div>
           </div>
 
-          {wake.justWoke && (
-            <div className="mt-2.5 flex items-center gap-2 rounded-xl border border-emerald-400/40 bg-emerald-500/15 px-3 py-2 text-xs font-medium text-emerald-200">
-              <Radio className="h-3.5 w-3.5 shrink-0 animate-pulse text-emerald-400" aria-hidden />
-              <span>Heard &ldquo;{wake.lastTranscript ?? 'Dove'}&rdquo; — bubble ready!</span>
+          {/* Chosen Characters Quick Switcher (when user selected multiple characters) */}
+          {characterGreeting.extras.length > 0 && (
+            <div className="flex items-center gap-1.5 overflow-x-auto border-b border-zinc-200/70 bg-zinc-50/70 px-3 py-1.5 dark:border-white/[0.06] dark:bg-white/[0.02]">
+              {[characterGreeting.active, ...characterGreeting.extras].map((p) => {
+                const isSel = p.id === activePersona.id;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => switchCharacter(p)}
+                    className={cx(
+                      'shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition',
+                      isSel
+                        ? 'border-[#151717] bg-zinc-200/80 text-zinc-950 dark:border-white/40 dark:bg-white/15 dark:text-white'
+                        : 'border-zinc-200 bg-white text-zinc-600 hover:border-zinc-400 dark:border-white/10 dark:bg-transparent dark:text-zinc-400',
+                    )}
+                  >
+                    {p.label}
+                  </button>
+                );
+              })}
             </div>
           )}
 
-          <div className="mt-3 space-y-1.5">
-            <button
-              type="button"
-              onClick={() => void wake.setWakeWordEnabled(!wake.wakeWordEnabled)}
-              className="flex w-full items-center justify-between rounded-xl border border-white/[0.1] bg-white/[0.04] px-3 py-2 text-xs font-medium text-zinc-100 transition hover:border-white/25 hover:bg-white/[0.08]"
-            >
-              <span className="inline-flex items-center gap-2">
-                <Radio
-                  className={cx(
-                    'h-3.5 w-3.5',
-                    wake.wakeWordEnabled
-                      ? 'animate-pulse text-emerald-400'
-                      : 'text-zinc-400',
-                  )}
-                  aria-hidden
-                />
-                <span>Wake word &ldquo;Dove&rdquo;</span>
-              </span>
-              <Badge tone={wake.wakeWordEnabled ? 'emerald' : 'neutral'}>
-                {wake.permissions.serviceRunning
-                  ? 'Background On'
-                  : wake.listening
-                    ? 'Listening'
-                    : wake.wakeWordEnabled
-                      ? 'Active'
-                      : 'Off'}
-              </Badge>
-            </button>
-
-            {(wake.permissions.microphone !== 'granted' ||
-              wake.permissions.storage !== 'granted') && (
-              <button
-                type="button"
-                onClick={() => void wake.requestAllPermissions()}
-                className="flex w-full items-center justify-between rounded-xl border border-amber-400/35 bg-amber-500/10 px-3 py-2 text-xs font-medium text-amber-200 transition hover:bg-amber-500/20"
+          {/* Chat Messages */}
+          <div className="flex-1 space-y-3 overflow-y-auto px-3.5 py-3">
+            {messages.map((msg, idx) => (
+              <div
+                key={idx}
+                className={cx('flex', msg.role === 'user' ? 'justify-end' : 'justify-start')}
               >
-                <span className="inline-flex items-center gap-2">
-                  <HardDrive className="h-3.5 w-3.5 text-amber-300" aria-hidden />
-                  <span>Allow Mic &amp; Storage access</span>
-                </span>
-                <ArrowRight className="h-3.5 w-3.5" aria-hidden />
-              </button>
-            )}
-            <Link
-              to="/chat?mic=1"
-              onClick={() => setOpen(false)}
-              className="flex items-center justify-between rounded-xl border border-white/15 bg-white/[0.06] px-3 py-2 text-xs font-medium text-white transition hover:border-white/25 hover:bg-white/[0.1]"
-            >
-              <span className="inline-flex items-center gap-2">
-                <Mic className="h-3.5 w-3.5 text-zinc-200" aria-hidden />
-                <span>Talk to Dove</span>
-                <Badge tone="neutral">
-                  {entitlements.capabilities.handsFreeAutoSend ? 'Hands-free' : 'Voice'}
-                </Badge>
-              </span>
-              <ArrowRight className="h-3.5 w-3.5 text-zinc-300" aria-hidden />
-            </Link>
-            <Link
-              to="/chat"
-              onClick={() => setOpen(false)}
-              className="flex items-center justify-between rounded-xl border border-white/[0.08] bg-white/[0.04] px-3 py-2 text-xs font-medium text-zinc-100 transition hover:border-white/20 hover:bg-white/[0.08]"
-            >
-              <span>Open Dove Chat</span>
-              <ArrowRight className="h-3.5 w-3.5 text-white" aria-hidden />
-            </Link>
-            <Link
-              to="/chat?intent=check_in"
-              onClick={() => setOpen(false)}
-              className="flex items-center justify-between rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-xs font-medium text-zinc-200 transition hover:border-white/15 hover:bg-white/[0.07]"
-            >
-              <span>Review habit progress</span>
-              <ArrowRight className="h-3.5 w-3.5 text-zinc-400" aria-hidden />
-            </Link>
-            {voice.supported && (
-              <div className="space-y-1.5 border-t border-white/[0.08] pt-2.5">
-                <button
-                  type="button"
-                  onClick={() => voice.setAutoSpeak(!voice.autoSpeak)}
-                  className="flex w-full items-center justify-between rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-xs font-medium text-zinc-200 transition hover:border-white/15 hover:bg-white/[0.07]"
+                <div
+                  className={cx(
+                    'max-w-[85%] rounded-2xl px-3.5 py-2 text-[13px] leading-relaxed whitespace-pre-wrap',
+                    msg.role === 'user'
+                      ? 'bg-[#151717] text-white dark:bg-white dark:text-zinc-950'
+                      : 'border border-zinc-200 bg-zinc-100 text-zinc-900 dark:border-white/[0.08] dark:bg-[#1a1a20] dark:text-zinc-100',
+                  )}
                 >
-                  <span className="inline-flex items-center gap-1.5">
-                    {voice.autoSpeak ? (
-                      <Volume2 className="h-3.5 w-3.5 text-emerald-400" aria-hidden />
-                    ) : (
-                      <VolumeX className="h-3.5 w-3.5 text-zinc-400" aria-hidden />
-                    )}
-                    Auto-speak replies
-                  </span>
-                  <Badge tone={voice.autoSpeak ? 'emerald' : 'neutral'}>
-                    {voice.autoSpeak ? 'On' : 'Off'}
-                  </Badge>
-                </button>
-                <div className="flex items-center justify-between rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 text-xs">
-                  <span className="font-medium text-zinc-300">App voice</span>
-                  <div className="inline-flex rounded-lg border border-white/10 bg-[#050507] p-0.5">
-                    <button
-                      type="button"
-                      onClick={() => voice.setVoiceGender('female')}
-                      className={cx(
-                        'rounded-md px-2 py-0.5 text-[11px] font-medium transition',
-                        voice.voiceGender === 'female'
-                          ? 'bg-slate-900 text-white dark:bg-white dark:text-zinc-950'
-                          : 'text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-200',
-                      )}
-                    >
-                      Ava
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => voice.setVoiceGender('male')}
-                      className={cx(
-                        'rounded-md px-2 py-0.5 text-[11px] font-medium transition',
-                        voice.voiceGender === 'male'
-                          ? 'bg-slate-900 text-white dark:bg-white dark:text-zinc-950'
-                          : 'text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-200',
-                      )}
-                    >
-                      Andrew
-                    </button>
-                  </div>
+                  {msg.text}
+                </div>
+              </div>
+            ))}
+
+            {/* Quick action prompts right after Dove's character greeting */}
+            {messages.length === 1 && !sending && (
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                {activePersona.quickPrompts.map((prompt) => (
+                  <button
+                    key={prompt}
+                    type="button"
+                    onClick={() => void sendMessage(prompt)}
+                    className="rounded-xl border border-zinc-200 bg-white px-2.5 py-1.5 text-left text-[11px] font-medium text-zinc-700 transition hover:border-zinc-400 hover:bg-zinc-50 hover:text-zinc-950 dark:border-white/15 dark:bg-white/[0.04] dark:text-zinc-300 dark:hover:bg-white/[0.08]"
+                  >
+                    {prompt}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {sending && (
+              <div className="flex justify-start">
+                <div className="rounded-2xl border border-zinc-200 bg-zinc-100 px-3.5 py-2 text-xs text-zinc-500 dark:border-white/[0.08] dark:bg-[#1a1a20] dark:text-zinc-400">
+                  Thinking…
                 </div>
               </div>
             )}
-            {customized && (
-              <button
-                type="button"
-                onClick={resetPosition}
-                className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.02] px-3 py-1.5 text-[11px] font-medium text-zinc-400 transition hover:border-white/15 hover:text-zinc-200"
-              >
-                <RotateCcw className="h-3 w-3" aria-hidden />
-                Reset bubble position
-              </button>
-            )}
+            <div ref={endRef} />
           </div>
+
+          {/* Clean Input Box with Mic Icon + Send Icon */}
+          <form
+            onSubmit={handleSubmit}
+            className="flex items-center gap-1.5 border-t border-zinc-200 bg-zinc-50 p-2 dark:border-white/[0.08] dark:bg-[#16161b]"
+          >
+            <button
+              type="button"
+              onClick={toggleMic}
+              disabled={sending}
+              aria-label={listening ? 'Stop microphone' : 'Microphone'}
+              className={cx(
+                'flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition',
+                listening
+                  ? 'animate-pulse bg-[#151717] text-white dark:bg-white dark:text-zinc-950'
+                  : 'text-zinc-500 hover:bg-zinc-200/70 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-white/[0.08] dark:hover:text-white',
+              )}
+            >
+              {listening ? <MicOff className="h-4 w-4" aria-hidden /> : <Mic className="h-4 w-4" aria-hidden />}
+            </button>
+            <input
+              ref={inputRef}
+              type="text"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder={listening ? 'Listening…' : 'Message Dove…'}
+              maxLength={2000}
+              disabled={sending}
+              className="min-w-0 flex-1 bg-transparent px-1.5 py-1.5 text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-none dark:text-white dark:placeholder:text-zinc-500"
+            />
+            <button
+              type="submit"
+              disabled={sending || !input.trim()}
+              aria-label="Send message"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#151717] text-white transition hover:bg-zinc-800 disabled:opacity-40 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
+            >
+              <Send className="h-4 w-4" aria-hidden />
+            </button>
+          </form>
         </div>
       )}
 
@@ -635,8 +828,8 @@ export function FloatingDoveWidget() {
         onPointerCancel={finishDrag}
         onDoubleClick={resetPosition}
         style={{ touchAction: 'none' }}
-        aria-label={open ? 'Close Dove quick menu' : 'Open or drag Dove quick menu'}
-        title="Click to open · Drag to move · Double-click to reset"
+        aria-label={open ? 'Close Dove chat' : 'Open Dove chat'}
+        title="Click to chat · Drag to move · Double-click to reset"
         className={cx(
           'group relative inline-flex select-none items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#050507]',
           dragging ? 'cursor-grabbing' : 'cursor-grab',

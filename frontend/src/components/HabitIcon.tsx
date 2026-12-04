@@ -1,4 +1,5 @@
 import {
+  Activity,
   BookOpen,
   Brain,
   Briefcase,
@@ -11,9 +12,11 @@ import {
   Flame,
   Footprints,
   Heart,
+  Lightbulb,
   Moon,
   Music,
   PenLine,
+  Rocket,
   Shield,
   Sparkles,
   Sun,
@@ -45,7 +48,48 @@ const ICON_MAP: Record<string, LucideIcon> = {
   music: Music,
   penline: PenLine,
   shield: Shield,
+  lightbulb: Lightbulb,
+  rocket: Rocket,
+  activity: Activity,
+  '🏋️': Dumbbell,
+  '🏋': Dumbbell,
+  '💪': Dumbbell,
+  '🦵': Activity,
+  '🧘': Sparkles,
+  '🎯': Target,
+  '🚀': Rocket,
+  '💡': Lightbulb,
+  '📝': PenLine,
+  '🔥': Flame,
+  '⚡': Zap,
+  '💻': Code2,
+  '💼': Briefcase,
+  '📚': BookOpen,
+  '🧠': Brain,
+  '❤️': Heart,
+  '☕': Coffee,
+  '💧': Droplets,
+  '👟': Footprints,
+  '🎵': Music,
+  '☀️': Sun,
+  '🌙': Moon,
+  '⏰': Clock,
 };
+
+function inferIconFromName(name: string): LucideIcon | null {
+  const lower = name.toLowerCase();
+  if (/\b(workout|gym|push|pull|leg|squat|strength|lift|fitness|train)\b/.test(lower)) return Dumbbell;
+  if (/\b(run|walk|jog|cardio|step|zone 2)\b/.test(lower)) return Footprints;
+  if (/\b(stretch|mobility|recover|yoga|meditat|breath)\b/.test(lower)) return Sparkles;
+  if (/\b(code|software|ai|app|build|dev)\b/.test(lower)) return Code2;
+  if (/\b(business|sales|client|outreach|revenue|market)\b/.test(lower)) return Briefcase;
+  if (/\b(read|study|learn|review|book)\b/.test(lower)) return BookOpen;
+  if (/\b(write|journal|note|plan|log)\b/.test(lower)) return PenLine;
+  if (/\b(water|hydrat)\b/.test(lower)) return Droplets;
+  if (/\b(sleep|night|evening)\b/.test(lower)) return Moon;
+  if (/\b(morning|wake)\b/.test(lower)) return Sun;
+  return null;
+}
 
 export function HabitIcon({
   icon,
@@ -70,22 +114,17 @@ export function HabitIcon({
   }[size];
 
   const trimmed = icon?.trim() ?? '';
-  const IconComp = trimmed ? ICON_MAP[trimmed.toLowerCase().replace(/[-_\s]/g, '')] : undefined;
-  const isAsciiWord = /^[a-z0-9_-]{3,}$/i.test(trimmed);
+  const normalized = trimmed.toLowerCase().replace(/[\ufe0f\u200d]/g, '').replace(/[-_\s]/g, '');
+  const IconComp =
+    (trimmed ? ICON_MAP[trimmed] ?? ICON_MAP[normalized] : undefined) ?? inferIconFromName(name);
   const letter = name.trim().charAt(0).toUpperCase() || '•';
 
   return (
     <span
-      className={`flex shrink-0 items-center justify-center border border-white/[0.12] bg-white/[0.04] font-semibold text-zinc-200 ${sizes}`}
+      className={`flex shrink-0 items-center justify-center border border-zinc-200 bg-zinc-100 font-semibold text-zinc-900 dark:border-white/[0.12] dark:bg-white/[0.06] dark:text-zinc-100 ${sizes}`}
       aria-hidden
     >
-      {IconComp ? (
-        <IconComp className={iconSize} />
-      ) : trimmed && !isAsciiWord ? (
-        trimmed
-      ) : (
-        letter
-      )}
+      {IconComp ? <IconComp className={iconSize} /> : letter}
     </span>
   );
 }

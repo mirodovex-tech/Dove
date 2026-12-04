@@ -158,7 +158,7 @@ export default function WorkoutsPage() {
     <div className="space-y-5">
       <PageHeader
         title="Workouts & Body Coach"
-        subtitle="AI-studied exercises by body part, custom daily schedules, and voice-coached countdowns."
+        subtitle="Dove-studied exercises by body part, custom daily schedules, and voice-coached countdowns."
         actions={
           selectedDay && !selectedDay.isRestDay ? (
             <Button
@@ -181,7 +181,7 @@ export default function WorkoutsPage() {
       <div className="grid grid-cols-3 gap-1 rounded-xl border border-white/[0.1] bg-white/[0.03] p-1">
         {[
           { id: 'schedule' as const, label: 'Daily Schedule', icon: Calendar },
-          { id: 'draft' as const, label: 'AI Draft Plan', icon: Sparkles },
+          { id: 'draft' as const, label: 'Dove Draft Plan', icon: Sparkles },
           { id: 'study' as const, label: 'Body & Exercises', icon: BookOpen },
         ].map((item) => {
           const Icon = item.icon;
@@ -565,7 +565,7 @@ export default function WorkoutsPage() {
               type="checkbox"
               checked={createDailyHabit}
               onChange={(e) => setCreateDailyHabit(e.target.checked)}
-              className="h-4 w-4 rounded border-white/20 bg-transparent accent-[#5E6AD2]"
+              className="h-4 w-4 rounded border-zinc-300 bg-transparent accent-zinc-900 dark:border-white/20 dark:accent-[#5E6AD2]"
             />
             Also add a “Guided Daily Workout” block to my Today habits (+2 XP when ticked)
           </label>

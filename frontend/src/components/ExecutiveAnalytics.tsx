@@ -139,7 +139,7 @@ export function ExecutiveProfileCard({
           className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-white/[0.08]"
         >
           <div
-            className="h-full rounded-full bg-gradient-to-r from-[#5E6AD2] via-indigo-400 to-emerald-400 transition-all duration-300"
+            className="h-full rounded-full bg-[#151717] transition-all duration-300 dark:bg-gradient-to-r dark:from-[#5E6AD2] dark:via-indigo-400 dark:to-emerald-400"
             style={{ width: `${xpPct}%` }}
           />
         </div>
@@ -211,7 +211,7 @@ export function AiInsightsChartPanel({
 
   return (
     <section
-      aria-label="AI Insights and analytics"
+      aria-label="Dove Insights and analytics"
       className="rounded-2xl border border-white/[0.16] bg-[#08090d] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_16px_32px_-18px_rgba(0,0,0,0.95)]"
     >
       {/* Panel Header */}
@@ -221,7 +221,7 @@ export function AiInsightsChartPanel({
             <TrendingUp className="h-3.5 w-3.5" aria-hidden />
           </span>
           <span className="whitespace-nowrap text-[11px] font-bold tracking-[0.1em] text-zinc-200 uppercase">
-            AI Insights
+            Dove Insights
           </span>
           <span className="whitespace-nowrap rounded border border-white/[0.14] bg-white/[0.04] px-1.5 py-0.5 text-[9.5px] font-semibold tracking-wider text-zinc-300 uppercase">
             {statusLabel}
@@ -233,7 +233,7 @@ export function AiInsightsChartPanel({
             <button
               type="button"
               onClick={toggleSpeak}
-              aria-label={isSpeaking ? 'Stop AI brief' : 'Listen to AI brief'}
+              aria-label={isSpeaking ? 'Stop Dove brief' : 'Listen to Dove brief'}
               className={cx(
                 'flex h-7 w-7 items-center justify-center rounded-lg border transition',
                 isSpeaking
@@ -280,14 +280,14 @@ export function AiInsightsChartPanel({
 
         <svg
           viewBox={`0 0 ${W} ${H}`}
-          className="h-24 w-full overflow-visible"
+          className="h-24 w-full overflow-visible text-zinc-900 dark:text-[#6E7BF2]"
           role="img"
           aria-label="7-day habit completion line graph"
         >
           <defs>
             <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#6E7BF2" stopOpacity="0.28" />
-              <stop offset="100%" stopColor="#6E7BF2" stopOpacity="0.0" />
+              <stop offset="0%" stopColor="currentColor" stopOpacity="0.22" />
+              <stop offset="100%" stopColor="currentColor" stopOpacity="0.0" />
             </linearGradient>
           </defs>
 
@@ -329,7 +329,7 @@ export function AiInsightsChartPanel({
           {coords.length > 1 && (
             <polyline
               fill="none"
-              stroke="#5E6AD2"
+              stroke="currentColor"
               strokeWidth="2.2"
               strokeLinejoin="miter"
               strokeLinecap="square"
@@ -351,8 +351,8 @@ export function AiInsightsChartPanel({
                   cx={x}
                   cy={y}
                   r={isSel ? 4.4 : 2.8}
-                  fill={isSel ? '#ffffff' : '#5E6AD2'}
-                  stroke={isSel ? '#5E6AD2' : '#ffffff'}
+                  fill={isSel ? '#ffffff' : 'currentColor'}
+                  stroke={isSel ? 'currentColor' : '#ffffff'}
                   strokeWidth={isSel ? 2.2 : 1.2}
                 />
               </g>

@@ -1,64 +1,44 @@
-import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+/*
+ * From Uiverse.io by JohnnyCSilva - https://uiverse.io/JohnnyCSilva/bad-cheetah-74
+ * MIT License, Copyright (c) JohnnyCSilva (João Silva)
+ */
+import { useEffect, useState, type FormEvent } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { SignInButton } from '@clerk/clerk-react';
-import {
-  Briefcase,
-  CalendarClock,
-  Camera,
-  Check,
-  CheckCircle2,
-  ChevronDown,
-  Compass,
-  Flame,
-  KeyRound,
-  MessageCircleHeart,
-  Ruler,
-  Scale,
-  Sparkles,
-  X,
-} from 'lucide-react';
-import { DoveOrb3D } from '../components/DoveBubble3D';
+import { Eye, EyeOff } from 'lucide-react';
 import { Logo } from '../components/Layout';
-import { ProfileAvatar, compressImageFileToDataUrl } from '../components/ProfileAvatar';
-import { TypingLoader } from '../components/TypingLoader';
-import { Button, cx, ErrorAlert } from '../components/ui';
+import { RingLoader } from '../components/RingLoader';
+import { ErrorAlert } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { ApiError } from '../lib/api';
-import { PRIMARY_MODE_OPTIONS } from '../lib/modes';
-import type { PrimaryModeId } from '../lib/types';
-
-const MODE_ICONS: Record<PrimaryModeId, typeof MessageCircleHeart> = {
-  chat: MessageCircleHeart,
-  coach: Sparkles,
-  business: Briefcase,
-  secretary: CalendarClock,
-};
 
 const DEMO = { email: 'demo@example.com', password: 'Demo1234!' };
-
-const HIGHLIGHTS = [
-  { icon: Flame, text: 'Streaks calibrated to your weekly schedule' },
-  { icon: Compass, text: 'Guided onboarding and daily routines built from your goals' },
-  { icon: CheckCircle2, text: 'One tap to check in, on any device' },
-];
+const REMEMBERED_EMAIL_KEY = 'dove.rememberedEmail';
 
 export default function AuthPage() {
   const { status, user, clerkEnabled, login, register } = useAuth();
   const location = useLocation();
   const [mode, setMode] = useState<'login' | 'register'>('login');
-  const [primaryMode, setPrimaryMode] = useState<PrimaryModeId>('coach');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [showOptionalMetrics, setShowOptionalMetrics] = useState(false);
-  const [avatarId, setAvatarId] = useState<string | null>(null);
-  const [bodyWeightKg, setBodyWeightKg] = useState('');
-  const [heightCm, setHeightCm] = useState('');
-  const [photoError, setPhotoError] = useState<string | null>(null);
-  const [processingPhoto, setProcessingPhoto] = useState(false);
-  const photoInputRef = useRef<HTMLInputElement | null>(null);
+  const [rememberMe, setRememberMe] = useState(true);
+  const [showPassword, setShowPassword] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(REMEMBERED_EMAIL_KEY);
+      if (saved) {
+        setEmail(saved);
+        setRememberMe(true);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
 
   if (status === 'authenticated') {
     if (user && !user.onboardingCompleted) {
@@ -68,9 +48,22 @@ export default function AuthPage() {
     return <Navigate to={from && from !== '/login' ? from : '/'} replace />;
   }
 
+  const persistRememberedEmail = (nextEmail: string) => {
+    try {
+      if (rememberMe && nextEmail.trim()) {
+        window.localStorage.setItem(REMEMBERED_EMAIL_KEY, nextEmail.trim());
+      } else {
+        window.localStorage.removeItem(REMEMBERED_EMAIL_KEY);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  };
+
   const run = async (action: () => Promise<void>) => {
     setBusy(true);
     setError(null);
+    setNotice(null);
     try {
       await action();
     } catch (caught) {
@@ -90,394 +83,334 @@ export default function AuthPage() {
     }
   };
 
-  const parseOptionalNumber = (raw: string): number | undefined => {
-    const trimmed = raw.trim();
-    if (!trimmed) return undefined;
-    const parsed = Number(trimmed);
-    return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
-  };
-
-  const handlePhotoChange = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file) return;
-    if (!file.type.startsWith('image/')) {
-      setPhotoError('Please choose a PNG, JPEG, or WebP image.');
-      return;
-    }
-    setPhotoError(null);
-    setProcessingPhoto(true);
-    try {
-      const dataUrl = await compressImageFileToDataUrl(file);
-      setAvatarId(dataUrl);
-    } catch (err) {
-      setPhotoError(err instanceof Error ? err.message : 'Could not process image.');
-    } finally {
-      setProcessingPhoto(false);
-    }
-  };
-
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const parsedWeight = parseOptionalNumber(bodyWeightKg);
-    const parsedHeight = parseOptionalNumber(heightCm);
-    const extras = {
-      primaryMode,
-      ...(avatarId ? { avatarId } : {}),
-      ...(parsedWeight !== undefined ? { bodyWeightKg: parsedWeight } : {}),
-      ...(parsedHeight !== undefined ? { heightCm: parsedHeight } : {}),
-    };
+    persistRememberedEmail(email);
     void run(() =>
       mode === 'login'
-        ? login(email, password, extras)
-        : register({ email, password, name, ...extras }),
+        ? login(email, password, { primaryMode: 'coach' })
+        : register({ email, password, name, primaryMode: 'coach' }),
     );
   };
 
   const switchMode = (next: 'login' | 'register') => {
     setMode(next);
     setError(null);
+    setNotice(null);
+  };
+
+  const fillDemoAndSignIn = () => {
+    setMode('login');
+    setEmail(DEMO.email);
+    setPassword(DEMO.password);
+    persistRememberedEmail(DEMO.email);
+    void run(() => login(DEMO.email, DEMO.password, { primaryMode: 'coach' }));
   };
 
   return (
-    <div className="flex min-h-screen bg-[#050507] text-zinc-100">
-      <div className="relative hidden w-1/2 flex-col justify-between overflow-hidden border-r border-white/[0.08] bg-gradient-to-br from-[#0b0c12] via-[#070709] to-[#040406] p-12 text-white lg:flex">
-        <div
-          className="pointer-events-none absolute -top-24 -left-24 h-96 w-96 rounded-full bg-sky-500/[0.08] blur-3xl"
-          aria-hidden
-        />
-        <div
-          className="pointer-events-none absolute -right-24 -bottom-24 h-96 w-96 rounded-full bg-indigo-500/[0.07] blur-3xl"
-          aria-hidden
-        />
-
-        <div className="relative flex items-center gap-3">
-          <Logo className="h-8 w-8" />
-          <span className="text-lg font-semibold tracking-tight text-white">Dove</span>
-        </div>
-
-        <div className="relative max-w-md space-y-6">
-          <DoveOrb3D size="md" mood="encouraging" />
-          <div>
-            <h1 className="text-4xl font-semibold tracking-tight text-white">
-              Small steps, every day.
-            </h1>
-            <p className="mt-4 text-zinc-400">
-              Check in, keep your streaks, learn new skills, and test business ideas with Dove —
-              your personal goal companion and business assistant.
-            </p>
-          </div>
-          <ul className="space-y-3 text-sm text-zinc-300">
-            {HIGHLIGHTS.map((item) => (
-              <li key={item.text} className="flex items-center gap-3">
-                <item.icon className="h-4 w-4 shrink-0 text-amber-400" aria-hidden />
-                {item.text}
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        <p className="relative text-xs text-zinc-500">
-          Free, Plus, and Business plans available inside.
-        </p>
+    <div className="flex min-h-screen flex-col items-center justify-center bg-[#f4f4f5] px-4 py-8 text-zinc-900 dark:bg-[#050507] dark:text-zinc-100">
+      {/* Subtle brand wordmark */}
+      <div className="mb-6 flex items-center gap-2.5">
+        <Logo className="h-9 w-9 shadow-sm" />
+        <span className="text-lg font-semibold tracking-tight text-[#151717] dark:text-white">Dove</span>
       </div>
 
-      <div className="flex flex-1 items-center justify-center px-4 py-12">
-        <div className="w-full max-w-sm">
-          <div className="mb-8 flex items-center gap-2.5 lg:hidden">
-            <Logo />
-            <span className="text-base font-semibold text-white">Dove</span>
-          </div>
-
-          <h2 className="text-2xl font-semibold tracking-tight text-white">
-            {mode === 'login' ? 'Welcome back' : 'Create your account'}
-          </h2>
-          <p className="mt-1 text-sm text-zinc-400">
-            {mode === 'login'
-              ? 'Choose how you want to use Dove today and sign in.'
-              : 'Pick your Dove mode — then customize your 10 focus options and dream.'}
-          </p>
-
-          <div className="mt-5 grid grid-cols-2 gap-1 rounded-xl border border-white/[0.08] bg-white/[0.04] p-1">
-            {(['login', 'register'] as const).map((value) => (
-              <button
-                key={value}
-                type="button"
-                onClick={() => switchMode(value)}
-                className={cx(
-                  'rounded-lg py-2 text-sm font-medium transition',
-                  mode === value
-                    ? 'bg-white text-zinc-950 shadow-sm'
-                    : 'text-zinc-400 hover:text-zinc-100',
-                )}
-              >
-                {value === 'login' ? 'Sign in' : 'Create account'}
-              </button>
-            ))}
-          </div>
-
-          {clerkEnabled && (
-            <div className="mt-4">
-              <SignInButton mode="modal">
-                <Button type="button" variant="secondary" className="w-full" disabled={busy}>
-                  <KeyRound className="h-4 w-4" aria-hidden />
-                  Continue with Clerk (Google / Email)
-                </Button>
-              </SignInButton>
-              <div className="mt-4 flex items-center gap-3">
-                <div className="h-px flex-1 bg-white/[0.08]" />
-                <span className="text-[11px] uppercase tracking-wider text-zinc-500">or email</span>
-                <div className="h-px flex-1 bg-white/[0.08]" />
-              </div>
+      <form className="uiverse-cheetah-form" onSubmit={submit}>
+        {mode === 'register' && (
+          <>
+            <div className="uiverse-cheetah-label-col">
+              <label htmlFor="auth-name">Name</label>
             </div>
+            <div className="uiverse-cheetah-input-wrap">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="#151717"
+                strokeWidth="1.75"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden
+              >
+                <circle cx="12" cy="8" r="4" />
+                <path d="M20 21a8 8 0 0 0-16 0" />
+              </svg>
+              <input
+                id="auth-name"
+                type="text"
+                className="uiverse-cheetah-input"
+                placeholder="Enter your Name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                required
+                autoComplete="name"
+                disabled={busy}
+              />
+            </div>
+          </>
+        )}
+
+        <div className="uiverse-cheetah-label-col">
+          <label htmlFor="auth-email">Email</label>
+        </div>
+        <div className="uiverse-cheetah-input-wrap">
+          <svg
+            height="20"
+            viewBox="0 0 32 32"
+            width="20"
+            xmlns="http://www.w3.org/2000/svg"
+            aria-hidden
+          >
+            <g id="Layer_3" data-name="Layer 3">
+              <path d="m30.853 13.87a15 15 0 0 0 -29.729 4.082 15.1 15.1 0 0 0 12.876 12.918 15.6 15.6 0 0 0 2.016.13 14.85 14.85 0 0 0 7.715-2.145 1 1 0 1 0 -1.031-1.711 13.007 13.007 0 1 1 5.458-6.529 2.149 2.149 0 0 1 -4.158-.759v-10.856a1 1 0 0 0 -2 0v1.726a8 8 0 1 0 .2 10.325 4.135 4.135 0 0 0 7.83.274 15.2 15.2 0 0 0 .823-7.455zm-14.853 8.13a6 6 0 1 1 6-6 6.006 6.006 0 0 1 -6 6z" />
+            </g>
+          </svg>
+          <input
+            id="auth-email"
+            type="email"
+            className="uiverse-cheetah-input"
+            placeholder="Enter your Email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+            autoComplete="email"
+            disabled={busy}
+          />
+        </div>
+
+        <div className="uiverse-cheetah-label-col">
+          <label htmlFor="auth-password">Password</label>
+        </div>
+        <div className="uiverse-cheetah-input-wrap">
+          <svg
+            height="20"
+            viewBox="-64 0 512 512"
+            width="20"
+            xmlns="http://www.w3.org/2000/svg"
+            aria-hidden
+          >
+            <path d="m336 512h-288c-26.453125 0-48-21.523438-48-48v-224c0-26.476562 21.546875-48 48-48h288c26.453125 0 48 21.523438 48 48v224c0 26.476562-21.546875 48-48 48zm-288-288c-8.8125 0-16 7.167969-16 16v224c0 8.832031 7.1875 16 16 16h288c8.8125 0 16-7.167969 16-16v-224c0-8.832031-7.1875-16-16-16zm0 0" />
+            <path d="m304 224c-8.832031 0-16-7.167969-16-16v-80c0-52.929688-43.070312-96-96-96s-96 43.070312-96 96v80c0 8.832031-7.167969 16-16 16s-16-7.167969-16-16v-80c0-70.59375 57.40625-128 128-128s128 57.40625 128 128v80c0 8.832031-7.167969 16-16 16zm0 0" />
+          </svg>
+          <input
+            id="auth-password"
+            type={showPassword ? 'text' : 'password'}
+            className="uiverse-cheetah-input"
+            placeholder={mode === 'register' ? 'Create a Password (8+ chars)' : 'Enter your Password'}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+            minLength={mode === 'register' ? 8 : undefined}
+            autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+            disabled={busy}
+          />
+          <button
+            type="button"
+            onClick={() => setShowPassword((prev) => !prev)}
+            className="ml-2 shrink-0 rounded-md p-1 text-zinc-400 transition hover:text-zinc-700"
+            aria-label={showPassword ? 'Hide password' : 'Show password'}
+          >
+            {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+          </button>
+        </div>
+
+        <div className="uiverse-cheetah-row mt-1">
+          <div className="uiverse-cheetah-remember">
+            <input
+              id="remember-me"
+              type="checkbox"
+              checked={rememberMe}
+              onChange={(e) => setRememberMe(e.target.checked)}
+              className="h-4 w-4 accent-[#151717]"
+            />
+            <label htmlFor="remember-me">Remember me</label>
+          </div>
+          {mode === 'login' ? (
+            <button
+              type="button"
+              className="uiverse-cheetah-span"
+              onClick={() =>
+                setNotice(
+                  'Use your email & password, Google sign-in, or Try Demo Account below to enter right away.',
+                )
+              }
+            >
+              Forgot password?
+            </button>
+          ) : (
+            <span className="text-xs text-zinc-400">Min 8 characters</span>
+          )}
+        </div>
+
+        {error && (
+          <div className="mt-1">
+            <ErrorAlert error={error} />
+          </div>
+        )}
+
+        {notice && !error && (
+          <div className="mt-1 rounded-[10px] border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-700">
+            {notice}
+          </div>
+        )}
+
+        {busy ? (
+          <div className="flex flex-col items-center justify-center py-3">
+            <RingLoader label={mode === 'login' ? 'Signing in' : 'Creating account'} className="scale-75" />
+          </div>
+        ) : (
+          <button type="submit" className="uiverse-cheetah-submit">
+            {mode === 'login' ? 'Sign In' : 'Sign Up'}
+          </button>
+        )}
+
+        <p className="uiverse-cheetah-p">
+          {mode === 'login' ? "Don't have an account?" : 'Already have an account?'}
+          <button
+            type="button"
+            className="uiverse-cheetah-span"
+            onClick={() => switchMode(mode === 'login' ? 'register' : 'login')}
+            disabled={busy}
+          >
+            {mode === 'login' ? 'Sign Up' : 'Sign In'}
+          </button>
+        </p>
+
+        <p className="uiverse-cheetah-p">Or With</p>
+
+        <div className="uiverse-cheetah-row">
+          {clerkEnabled ? (
+            <SignInButton mode="modal">
+              <button type="button" className="uiverse-cheetah-btn" disabled={busy}>
+                <svg
+                  version="1.1"
+                  width="20"
+                  id="Layer_1"
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 512 512"
+                  aria-hidden
+                >
+                  <path
+                    style={{ fill: '#FBBB00' }}
+                    d="M113.47,309.408L95.648,375.94l-65.139,1.378C11.042,341.211,0,299.9,0,256 c0-42.451,10.324-82.483,28.624-117.732h0.014l57.992,10.632l25.404,57.644c-5.317,15.501-8.215,32.141-8.215,49.456 C103.821,274.792,107.225,292.797,113.47,309.408z"
+                  />
+                  <path
+                    style={{ fill: '#518EF8' }}
+                    d="M507.527,208.176C510.467,223.662,512,239.655,512,256c0,18.328-1.927,36.206-5.598,53.451 c-12.462,58.683-45.025,109.925-90.134,146.187l-0.014-0.014l-73.044-3.727l-10.338-64.535 c29.932-17.554,53.324-45.025,65.646-77.911h-136.89V208.176h138.887L507.527,208.176L507.527,208.176z"
+                  />
+                  <path
+                    style={{ fill: '#28B446' }}
+                    d="M416.253,455.624l0.014,0.014C372.396,490.901,316.666,512,256,512 c-97.491,0-182.252-54.491-225.491-134.681l82.961-67.91c21.619,57.698,77.278,98.771,142.53,98.771 c28.047,0,54.323-7.582,76.87-20.818L416.253,455.624z"
+                  />
+                  <path
+                    style={{ fill: '#F14336' }}
+                    d="M419.404,58.936l-82.933,67.896c-23.335-14.586-50.919-23.012-80.471-23.012 c-66.729,0-123.429,42.957-143.965,102.724l-83.397-68.276h-0.014C71.23,56.123,157.06,0,256,0 C318.115,0,375.068,22.126,419.404,58.936z"
+                  />
+                </svg>
+                Google
+              </button>
+            </SignInButton>
+          ) : (
+            <button
+              type="button"
+              className="uiverse-cheetah-btn"
+              disabled={busy}
+              onClick={() =>
+                setNotice('Google sign-in uses Clerk SSO when enabled, or sign in with email & password above.')
+              }
+            >
+              <svg
+                version="1.1"
+                width="20"
+                id="Layer_1"
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 512 512"
+                aria-hidden
+              >
+                <path
+                  style={{ fill: '#FBBB00' }}
+                  d="M113.47,309.408L95.648,375.94l-65.139,1.378C11.042,341.211,0,299.9,0,256 c0-42.451,10.324-82.483,28.624-117.732h0.014l57.992,10.632l25.404,57.644c-5.317,15.501-8.215,32.141-8.215,49.456 C103.821,274.792,107.225,292.797,113.47,309.408z"
+                />
+                <path
+                  style={{ fill: '#518EF8' }}
+                  d="M507.527,208.176C510.467,223.662,512,239.655,512,256c0,18.328-1.927,36.206-5.598,53.451 c-12.462,58.683-45.025,109.925-90.134,146.187l-0.014-0.014l-73.044-3.727l-10.338-64.535 c29.932-17.554,53.324-45.025,65.646-77.911h-136.89V208.176h138.887L507.527,208.176L507.527,208.176z"
+                />
+                <path
+                  style={{ fill: '#28B446' }}
+                  d="M416.253,455.624l0.014,0.014C372.396,490.901,316.666,512,256,512 c-97.491,0-182.252-54.491-225.491-134.681l82.961-67.91c21.619,57.698,77.278,98.771,142.53,98.771 c28.047,0,54.323-7.582,76.87-20.818L416.253,455.624z"
+                />
+                <path
+                  style={{ fill: '#F14336' }}
+                  d="M419.404,58.936l-82.933,67.896c-23.335-14.586-50.919-23.012-80.471-23.012 c-66.729,0-123.429,42.957-143.965,102.724l-83.397-68.276h-0.014C71.23,56.123,157.06,0,256,0 C318.115,0,375.068,22.126,419.404,58.936z"
+                />
+              </svg>
+              Google
+            </button>
           )}
 
-          <form onSubmit={submit} className="mt-5 space-y-4">
-            {/* 4 Primary Dove Modes */}
-            <div>
-              <p className="label">What will you use Dove for?</p>
-              <div className="grid grid-cols-2 gap-2">
-                {PRIMARY_MODE_OPTIONS.map((option) => {
-                  const Icon = MODE_ICONS[option.id];
-                  const selected = primaryMode === option.id;
-                  return (
-                    <button
-                      key={option.id}
-                      type="button"
-                      onClick={() => setPrimaryMode(option.id)}
-                      aria-pressed={selected}
-                      className={cx(
-                        'relative flex flex-col items-start gap-1 rounded-xl border p-2.5 text-left transition',
-                        selected
-                          ? 'border-white bg-white text-zinc-950 shadow-sm'
-                          : 'border-white/[0.1] bg-white/[0.03] text-zinc-200 hover:border-white/25 hover:bg-white/[0.06]',
-                      )}
-                    >
-                      <div className="flex w-full items-center justify-between gap-1">
-                        <Icon
-                          className={cx(
-                            'h-4 w-4 shrink-0',
-                            selected ? 'text-zinc-950' : 'text-[#99a3ff]',
-                          )}
-                          aria-hidden
-                        />
-                        {selected && <Check className="h-3.5 w-3.5 shrink-0" aria-hidden />}
-                      </div>
-                      <span className="text-xs font-semibold leading-tight">{option.title}</span>
-                      <span
-                        className={cx(
-                          'text-[10px] leading-snug',
-                          selected ? 'text-zinc-700' : 'text-zinc-400',
-                        )}
-                      >
-                        {option.id === 'business'
-                          ? '100 AI Persons always on'
-                          : option.shortLabel}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-            {mode === 'register' && (
-              <div>
-                <label className="label" htmlFor="auth-name">
-                  Name
-                </label>
-                <input
-                  id="auth-name"
-                  className="input"
-                  value={name}
-                  onChange={(event) => setName(event.target.value)}
-                  autoComplete="name"
-                  placeholder="Alex"
-                  required
-                />
-              </div>
-            )}
-
-            <div>
-              <label className="label" htmlFor="auth-email">
-                Email
-              </label>
-              <input
-                id="auth-email"
-                type="email"
-                className="input"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                autoComplete="email"
-                placeholder="you@example.com"
-                required
-              />
-            </div>
-
-            <div>
-              <label className="label" htmlFor="auth-password">
-                Password
-              </label>
-              <input
-                id="auth-password"
-                type="password"
-                className="input"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-                placeholder={mode === 'register' ? 'At least 8 characters' : ''}
-                minLength={mode === 'register' ? 8 : 1}
-                required
-              />
-            </div>
-
-            {/* Optional Profile Photo, Body Weight & Height */}
-            <div className="rounded-xl border border-white/[0.1] bg-white/[0.02]">
-              <button
-                type="button"
-                onClick={() => setShowOptionalMetrics((v) => !v)}
-                aria-expanded={showOptionalMetrics}
-                className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left text-xs font-medium text-zinc-300 transition hover:text-white"
-              >
-                <span className="flex items-center gap-2">
-                  <Camera className="h-3.5 w-3.5 text-[#99a3ff]" aria-hidden />
-                  <span>Optional: photo, body weight &amp; height</span>
-                  {(avatarId || bodyWeightKg.trim() || heightCm.trim()) && (
-                    <span className="rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">
-                      Added
-                    </span>
-                  )}
-                </span>
-                <ChevronDown
-                  className={cx(
-                    'h-4 w-4 text-zinc-400 transition-transform',
-                    showOptionalMetrics && 'rotate-180',
-                  )}
+          {clerkEnabled ? (
+            <SignInButton mode="modal">
+              <button type="button" className="uiverse-cheetah-btn" disabled={busy}>
+                <svg
+                  version="1.1"
+                  height="20"
+                  width="20"
+                  id="Capa_1"
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 22.773 22.773"
                   aria-hidden
-                />
+                >
+                  <g>
+                    <g>
+                      <path d="M15.769,0c0.053,0,0.106,0,0.162,0c0.13,1.606-0.483,2.806-1.228,3.675c-0.731,0.863-1.732,1.7-3.351,1.573 c-0.108-1.583,0.506-2.694,1.25-3.561C13.292,0.879,14.557,0.16,15.769,0z" />
+                      <path d="M20.67,16.716c0,0.016,0,0.03,0,0.045c-0.455,1.378-1.104,2.559-1.896,3.655c-0.723,0.995-1.609,2.334-3.191,2.334 c-1.367,0-2.275-0.879-3.676-0.903c-1.482-0.024-2.297,0.735-3.652,0.926c-0.155,0-0.31,0-0.462,0 c-0.995-0.144-1.798-0.932-2.383-1.642c-1.725-2.098-3.058-4.808-3.306-8.276c0-0.34,0-0.679,0-1.019 c0.105-2.482,1.311-4.5,2.914-5.478c0.846-0.52,2.009-0.963,3.304-0.765c0.555,0.086,1.122,0.276,1.619,0.464 c0.471,0.181,1.06,0.502,1.618,0.485c0.378-0.011,0.754-0.208,1.135-0.347c1.116-0.403,2.21-0.865,3.652-0.648 c1.733,0.262,2.963,1.032,3.723,2.22c-1.466,0.933-2.625,2.339-2.427,4.74C17.818,14.688,19.086,15.964,20.67,16.716z" />
+                    </g>
+                  </g>
+                </svg>
+                Apple
               </button>
-
-              {showOptionalMetrics && (
-                <div className="space-y-3 border-t border-white/[0.08] px-3.5 py-3">
-                  <div className="flex items-center gap-3">
-                    <ProfileAvatar
-                      name={name.trim() || email.trim() || 'Dove'}
-                      avatarId={avatarId}
-                      size="md"
-                    />
-                    <div className="flex flex-1 flex-wrap items-center gap-2">
-                      <input
-                        ref={photoInputRef}
-                        type="file"
-                        accept="image/png,image/jpeg,image/webp,image/gif"
-                        onChange={handlePhotoChange}
-                        className="hidden"
-                      />
-                      <button
-                        type="button"
-                        disabled={busy || processingPhoto}
-                        onClick={() => photoInputRef.current?.click()}
-                        className="btn btn-secondary btn-sm"
-                      >
-                        <Camera className="h-3.5 w-3.5" aria-hidden />
-                        {processingPhoto
-                          ? 'Processing…'
-                          : avatarId
-                            ? 'Change photo'
-                            : 'Add photo (optional)'}
-                      </button>
-                      {avatarId && (
-                        <button
-                          type="button"
-                          onClick={() => setAvatarId(null)}
-                          className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-zinc-400 transition hover:text-white"
-                          aria-label="Remove photo"
-                        >
-                          <X className="h-3.5 w-3.5" aria-hidden />
-                          Clear
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                  {photoError && (
-                    <p className="text-xs text-rose-400" role="alert">
-                      {photoError}
-                    </p>
-                  )}
-
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="label flex items-center gap-1" htmlFor="auth-weight">
-                        <Scale className="h-3 w-3 text-zinc-400" aria-hidden />
-                        Weight (kg)
-                      </label>
-                      <input
-                        id="auth-weight"
-                        type="number"
-                        step="0.1"
-                        min={20}
-                        max={500}
-                        className="input"
-                        value={bodyWeightKg}
-                        onChange={(event) => setBodyWeightKg(event.target.value)}
-                        placeholder="Optional, e.g. 72"
-                      />
-                    </div>
-                    <div>
-                      <label className="label flex items-center gap-1" htmlFor="auth-height">
-                        <Ruler className="h-3 w-3 text-zinc-400" aria-hidden />
-                        Height (cm)
-                      </label>
-                      <input
-                        id="auth-height"
-                        type="number"
-                        step="0.5"
-                        min={50}
-                        max={300}
-                        className="input"
-                        value={heightCm}
-                        onChange={(event) => setHeightCm(event.target.value)}
-                        placeholder="Optional, e.g. 176"
-                      />
-                    </div>
-                  </div>
-                  <p className="text-[11px] text-zinc-500">
-                    Completely optional — leave blank to skip or update anytime in Settings.
-                  </p>
-                </div>
-              )}
-            </div>
-
-            <ErrorAlert error={error} />
-
-            <Button type="submit" className="w-full" disabled={busy}>
-              {mode === 'login' ? 'Sign in' : 'Create account'}
-            </Button>
-
-            {busy && (
-              <div className="flex flex-col items-center gap-2 rounded-2xl border border-white/[0.08] bg-[#0c0c10] py-4 text-center">
-                <TypingLoader label={mode === 'login' ? 'Signing in' : 'Creating your account'} />
-                <p className="text-xs font-medium text-zinc-400">
-                  {mode === 'login' ? 'Signing you in…' : 'Creating your Dove account…'}
-                </p>
-              </div>
-            )}
-          </form>
-
-          <div className="mt-6 border-t border-white/[0.08] pt-5">
-            <Button
+            </SignInButton>
+          ) : (
+            <button
               type="button"
-              variant="secondary"
-              className="w-full"
+              className="uiverse-cheetah-btn"
               disabled={busy}
-              onClick={() => void run(() => login(DEMO.email, DEMO.password, { primaryMode }))}
+              onClick={() =>
+                setNotice('Apple sign-in uses Clerk SSO when enabled, or sign in with email & password above.')
+              }
             >
-              Try the demo account
-            </Button>
-            <p className="mt-2 text-center text-xs text-zinc-500">
-              90 days of sample habits and check-ins.
-            </p>
-          </div>
+              <svg
+                version="1.1"
+                height="20"
+                width="20"
+                id="Capa_1"
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 22.773 22.773"
+                aria-hidden
+              >
+                <g>
+                  <g>
+                    <path d="M15.769,0c0.053,0,0.106,0,0.162,0c0.13,1.606-0.483,2.806-1.228,3.675c-0.731,0.863-1.732,1.7-3.351,1.573 c-0.108-1.583,0.506-2.694,1.25-3.561C13.292,0.879,14.557,0.16,15.769,0z" />
+                    <path d="M20.67,16.716c0,0.016,0,0.03,0,0.045c-0.455,1.378-1.104,2.559-1.896,3.655c-0.723,0.995-1.609,2.334-3.191,2.334 c-1.367,0-2.275-0.879-3.676-0.903c-1.482-0.024-2.297,0.735-3.652,0.926c-0.155,0-0.31,0-0.462,0 c-0.995-0.144-1.798-0.932-2.383-1.642c-1.725-2.098-3.058-4.808-3.306-8.276c0-0.34,0-0.679,0-1.019 c0.105-2.482,1.311-4.5,2.914-5.478c0.846-0.52,2.009-0.963,3.304-0.765c0.555,0.086,1.122,0.276,1.619,0.464 c0.471,0.181,1.06,0.502,1.618,0.485c0.378-0.011,0.754-0.208,1.135-0.347c1.116-0.403,2.21-0.865,3.652-0.648 c1.733,0.262,2.963,1.032,3.723,2.22c-1.466,0.933-2.625,2.339-2.427,4.74C17.818,14.688,19.086,15.964,20.67,16.716z" />
+                  </g>
+                </g>
+              </svg>
+              Apple
+            </button>
+          )}
         </div>
-      </div>
+      </form>
+
+      <button
+        type="button"
+        onClick={fillDemoAndSignIn}
+        disabled={busy}
+        className="mt-5 text-xs font-medium text-zinc-500 underline-offset-4 transition hover:text-zinc-900 hover:underline disabled:opacity-50 dark:text-zinc-400 dark:hover:text-white"
+      >
+        Try Demo Account
+      </button>
     </div>
   );
 }

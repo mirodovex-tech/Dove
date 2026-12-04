@@ -1,3 +1,7 @@
+/*
+ * From Uiverse.io by dorian_8749 - https://uiverse.io/dorian_8749/grumpy-impala-60
+ * MIT License, Copyright (c) KokonutUI - https://kokonutui.com/
+ */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -8,32 +12,52 @@ import {
   Check,
   CheckCircle2,
   Cpu,
-  Crown,
-  Loader2,
+  Globe,
+  HardDrive,
+  MapPin,
   MessageCircleHeart,
   Mic,
   MicOff,
+  Plus,
+  Search,
+  ShieldCheck,
   Sparkles,
-  Square,
-  Users,
   Volume2,
 } from 'lucide-react';
-import { DoveOrb3D } from '../components/DoveBubble3D';
+import { CountryFlag } from '../components/CountryFlag';
 import { HabitIcon } from '../components/HabitIcon';
-import { TypingLoader } from '../components/TypingLoader';
-import { Alert, Badge, Button, ErrorAlert, TierBadge, cx } from '../components/ui';
+import { Logo } from '../components/Layout';
+import { RingLoader } from '../components/RingLoader';
+import { TierPlansShowcase, type BillingCycle } from '../components/TierPlansShowcase';
+import { Alert, Button, ErrorAlert, cx } from '../components/ui';
 import { useAuth, useUser } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { useVoice } from '../context/VoiceContext';
+import { useWakeWord, type PermissionLevel } from '../context/WakeWordContext';
 import { ApiError, api } from '../lib/api';
+import {
+  COUNTRIES,
+  LANGUAGES,
+  getSavedUserLocale,
+  saveUserLocale,
+  type CountryOption,
+  type UserLocale,
+} from '../lib/countries';
 import { describeSchedule } from '../lib/dates';
 import {
   PRIMARY_MODE_OPTIONS,
   PURPOSE_OPTIONS,
+  allocateTierClient,
   getModeOption,
   getThinkingPowerInfo,
 } from '../lib/modes';
-import type { OnboardingResponse, PrimaryModeId } from '../lib/types';
+import type {
+  DreamAnalysisResponse,
+  DreamClarificationAnswer,
+  OnboardingResponse,
+  PrimaryModeId,
+  SubscriptionTierId,
+} from '../lib/types';
 
 type SpeechRecognitionEventLike = {
   resultIndex: number;
@@ -75,32 +99,118 @@ const DEFAULT_USE_CASE_BY_MODE: Record<PrimaryModeId, string[]> = {
   secretary: ['personal_secretary', 'career_productivity'],
 };
 
-type OnboardingStage = 'options' | 'building' | 'dream';
+const GENDER_OPTIONS = ['Woman', 'Man', 'Non-binary', 'Prefer not to say'];
+
+const AGE_PRESETS = [
+  { label: '18–24', value: 21 },
+  { label: '25–34', value: 29 },
+  { label: '35–44', value: 39 },
+  { label: '45–54', value: 49 },
+  { label: '55+', value: 58 },
+];
+
+const EDUCATION_OPTIONS = [
+  'High School',
+  'Vocational / Diploma',
+  "Bachelor's Degree",
+  "Master's / Doctorate",
+  'Self-Taught / Lifelong Learner',
+];
+
+const SKILL_OPTIONS = [
+  'Software & Tech',
+  'Business & Sales',
+  'Digital Marketing',
+  'Graphic Design',
+  'Financial Literacy',
+  'Public Speaking',
+  'Writing & Content',
+  'Productivity & Habits',
+  'Health & Fitness',
+  'Languages',
+];
+
+const TOTAL_QUESTIONS = 5;
+
+type OnboardingStage =
+  | 'locale'
+  | 'questions'
+  | 'building'
+  | 'tiers'
+  | 'permissions'
+  | 'dream'
+  | 'dream-review';
 
 export default function OnboardingPage() {
   const user = useUser();
   const { updateUser } = useAuth();
   const toast = useToast();
   const voice = useVoice();
+  const wake = useWakeWord();
   const navigate = useNavigate();
 
-  const initialMode: PrimaryModeId = user.primaryMode ?? 'coach';
-  const [stage, setStage] = useState<OnboardingStage>('options');
-  const [primaryMode, setPrimaryMode] = useState<PrimaryModeId>(initialMode);
+  const [requestingPermissions, setRequestingPermissions] = useState(false);
+
+  const savedLocale = useMemo(() => getSavedUserLocale(user.id), [user.id]);
+  const [stage, setStage] = useState<OnboardingStage>(savedLocale ? 'questions' : 'locale');
+
+  // Step 0: Country & Preferred Language
+  const [countrySearch, setCountrySearch] = useState('');
+  const [selectedCountry, setSelectedCountry] = useState<CountryOption>(() => {
+    if (savedLocale) {
+      return (
+        COUNTRIES.find((c) => c.code === savedLocale.countryCode) ??
+        COUNTRIES.find((c) => c.code === 'US') ??
+        COUNTRIES[0]
+      );
+    }
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    return (
+      COUNTRIES.find((c) => c.timezone === tz) ??
+      COUNTRIES.find((c) => c.code === 'US') ??
+      COUNTRIES[0]
+    );
+  });
+  const [selectedLangCode, setSelectedLangCode] = useState<string>(
+    () => savedLocale?.languageCode ?? selectedCountry.languages[0] ?? 'en-US',
+  );
+  const [savingLocale, setSavingLocale] = useState(false);
+
+  // Step 1: The 5 Questions
+  const [questionStep, setQuestionStep] = useState(1);
+  const [primaryMode, setPrimaryMode] = useState<PrimaryModeId>(user.primaryMode ?? 'coach');
   const [selectedUseCases, setSelectedUseCases] = useState<string[]>(() =>
     user.useCases && user.useCases.length > 0
       ? user.useCases
-      : DEFAULT_USE_CASE_BY_MODE[initialMode],
+      : DEFAULT_USE_CASE_BY_MODE[user.primaryMode ?? 'coach'],
   );
+  const [gender, setGender] = useState('');
+  const [customGender, setCustomGender] = useState('');
+  const [age, setAge] = useState<string>('');
+  const [educationLevel, setEducationLevel] = useState('');
+  const [selectedSkills, setSelectedSkills] = useState<string[]>([]);
+  const [customSkill, setCustomSkill] = useState('');
 
+  // Step 2: Building animation (black, white & grey)
   const [buildProgress, setBuildProgress] = useState(0);
+
+  // Step 3: Tiers selection
+  const [chosenTier, setChosenTier] = useState<SubscriptionTierId>(
+    user.subscriptionTier ?? 'free',
+  );
+  const [busyTier, setBusyTier] = useState<SubscriptionTierId | null>(null);
+
+  // Step 4: Dream input (grumpy-impala-60) & Critical Review
   const [dreamsText, setDreamsText] = useState('');
   const [interimTranscript, setInterimTranscript] = useState('');
-
   const [listening, setListening] = useState(false);
   const [voiceError, setVoiceError] = useState<string | null>(null);
-  const speechSupported = getSpeechRecognitionCtor() !== null;
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const dreamSpokenRef = useRef(false);
+
+  const [analyzingDream, setAnalyzingDream] = useState(false);
+  const [dreamAnalysis, setDreamAnalysis] = useState<DreamAnalysisResponse | null>(null);
+  const [clarificationAnswers, setClarificationAnswers] = useState<Record<string, string>>({});
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
@@ -116,61 +226,193 @@ export default function OnboardingPage() {
     };
   }, []);
 
+  const firstName = user.name.trim().split(/\s+/)[0] || user.name;
+  const effectiveGender = gender === 'Other' ? customGender.trim() : gender;
+  const parsedAge = Number(age);
   const modeOption = getModeOption(primaryMode);
 
-  const buildSteps = useMemo(() => {
-    const pickedLabels = PURPOSE_OPTIONS.filter((o) => selectedUseCases.includes(o.id)).map(
-      (o) => o.label,
+  const filteredCountries = useMemo(() => {
+    const q = countrySearch.trim().toLowerCase();
+    if (!q) return COUNTRIES;
+    return COUNTRIES.filter(
+      (c) => c.name.toLowerCase().includes(q) || c.code.toLowerCase().includes(q),
     );
-    const focusSummary =
-      pickedLabels.length > 0 ? pickedLabels.slice(0, 3).join(', ') : modeOption.title;
+  }, [countrySearch]);
 
+  const orderedLanguages = useMemo(() => {
+    const preferredSet = new Set(selectedCountry.languages);
+    const local = LANGUAGES.filter((l) => preferredSet.has(l.code));
+    const rest = LANGUAGES.filter((l) => !preferredSet.has(l.code));
+    return [...local, ...rest];
+  }, [selectedCountry]);
+
+  const recommendedAllocation = useMemo(
+    () =>
+      allocateTierClient({
+        primaryMode,
+        useCases: selectedUseCases,
+        dreamsText,
+      }),
+    [primaryMode, selectedUseCases, dreamsText],
+  );
+
+  const buildSteps = useMemo(() => {
+    const skillsPreview =
+      selectedSkills.length > 0 ? selectedSkills.slice(0, 3).join(', ') : modeOption.title;
     return [
-      `Setting primary interface to "${modeOption.title}" mode`,
-      primaryMode === 'chat'
-        ? 'Stripping away distractions for a pure Dove chatting friend canvas'
-        : primaryMode === 'business'
-          ? 'Activating mandatory 100 AI Persons Market Test engine'
-          : primaryMode === 'secretary'
-            ? 'Calibrating schedule conflicts, calendar sync & daily task blocks'
-            : 'Preparing Personal Coach workspace with Daily Advice engine',
-      `Tailoring modules for ${focusSummary}`,
-      'Preparing intelligent tier & thinking-power calibration…',
+      `Calibrating "${modeOption.title}" workspace for ${selectedCountry.name}`,
+      `Personalizing guidance profile (${effectiveGender || 'Standard'}, ${educationLevel || 'Custom'})`,
+      `Configuring daily modules for ${skillsPreview}`,
+      'Preparing your Monthly & Annual Dove plans…',
     ];
-  }, [modeOption.title, primaryMode, selectedUseCases]);
+  }, [
+    educationLevel,
+    effectiveGender,
+    modeOption.title,
+    selectedCountry.name,
+    selectedSkills,
+  ]);
 
-  // Animate the "Building your app" loading screen and advance cleanly to Dream prompt
+  // Animate the black/white/grey RingLoader building screen and advance to Tiers
   useEffect(() => {
     if (stage !== 'building') return;
-    setBuildProgress(12);
+    setBuildProgress(14);
     const timers = [
-      window.setTimeout(() => setBuildProgress(38), 550),
-      window.setTimeout(() => setBuildProgress(68), 1150),
-      window.setTimeout(() => setBuildProgress(94), 1750),
+      window.setTimeout(() => setBuildProgress(42), 550),
+      window.setTimeout(() => setBuildProgress(72), 1150),
+      window.setTimeout(() => setBuildProgress(96), 1750),
       window.setTimeout(() => {
         setBuildProgress(100);
-        setStage('dream');
+        setStage('tiers');
       }, 2400),
     ];
     return () => timers.forEach((t) => window.clearTimeout(t));
   }, [stage]);
 
-  const firstName = user.name.trim().split(/\s+/)[0] || user.name;
+  // Dove speaks "What is your dream?" as soon as the Dream stage appears
+  useEffect(() => {
+    if (stage !== 'dream') {
+      dreamSpokenRef.current = false;
+      return;
+    }
+    if (dreamSpokenRef.current) return;
+    dreamSpokenRef.current = true;
+    voice.speakText('onboarding-dream-prompt', 'What is your dream?');
+  }, [stage, voice]);
 
-  const toggleUseCase = (id: string) => {
-    setSelectedUseCases((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
-    );
+  const handleSelectCountry = (country: CountryOption) => {
+    setSelectedCountry(country);
+    if (!country.languages.includes(selectedLangCode)) {
+      setSelectedLangCode(country.languages[0] ?? 'en-US');
+    }
+  };
+
+  const confirmLocale = async () => {
+    const langObj =
+      LANGUAGES.find((l) => l.code === selectedLangCode) ?? LANGUAGES[0];
+    const nextLocale: UserLocale = {
+      countryCode: selectedCountry.code,
+      countryName: selectedCountry.name,
+      flag: selectedCountry.flag,
+      timezone: selectedCountry.timezone,
+      languageCode: langObj.code,
+      languageName: langObj.name,
+    };
+    saveUserLocale(nextLocale, user.id);
+    setSavingLocale(true);
+    try {
+      const res = await api.updateProfile({ timezone: selectedCountry.timezone });
+      updateUser(res.user);
+    } catch {
+      // Non-blocking: local preference is saved even if offline
+    } finally {
+      setSavingLocale(false);
+      setStage('questions');
+    }
   };
 
   const handleModeSwitch = (nextMode: PrimaryModeId) => {
     setPrimaryMode(nextMode);
-    setSelectedUseCases((prev) => {
-      const defaults = DEFAULT_USE_CASE_BY_MODE[nextMode];
-      const merged = new Set(prev);
-      defaults.forEach((id) => merged.add(id));
-      return Array.from(merged).slice(0, 10);
-    });
+    setSelectedUseCases(DEFAULT_USE_CASE_BY_MODE[nextMode]);
+  };
+
+  const toggleSkill = (skill: string) => {
+    setSelectedSkills((prev) =>
+      prev.includes(skill)
+        ? prev.filter((item) => item !== skill)
+        : prev.length >= 12
+          ? prev
+          : [...prev, skill],
+    );
+  };
+
+  const addCustomSkill = () => {
+    const trimmed = customSkill.trim();
+    if (!trimmed) return;
+    if (!selectedSkills.includes(trimmed) && selectedSkills.length < 12) {
+      setSelectedSkills((prev) => [...prev, trimmed]);
+    }
+    setCustomSkill('');
+  };
+
+  const canAdvanceQuestion = (): boolean => {
+    if (questionStep === 1) return Boolean(primaryMode);
+    if (questionStep === 2) return effectiveGender.length > 0;
+    if (questionStep === 3) return Number.isInteger(parsedAge) && parsedAge >= 10 && parsedAge <= 120;
+    if (questionStep === 4) return educationLevel.trim().length > 0;
+    if (questionStep === 5) return selectedSkills.length > 0;
+    return false;
+  };
+
+  const nextQuestion = () => {
+    if (!canAdvanceQuestion()) return;
+    if (questionStep < TOTAL_QUESTIONS) {
+      setQuestionStep((s) => s + 1);
+    } else {
+      setStage('building');
+    }
+  };
+
+  const prevQuestion = () => {
+    if (questionStep > 1) {
+      setQuestionStep((s) => s - 1);
+    } else {
+      setStage('locale');
+    }
+  };
+
+  const handleSelectTier = async (tier: SubscriptionTierId, _billing: BillingCycle) => {
+    setBusyTier(tier);
+    setChosenTier(tier);
+    try {
+      const updated = await api.selectSubscription(tier);
+      updateUser(updated.user);
+    } catch {
+      // Allow continuing smoothly even if network glitches
+    } finally {
+      setBusyTier(null);
+      setStage('permissions');
+    }
+  };
+
+  const handleAllowAllPermissions = async () => {
+    setRequestingPermissions(true);
+    try {
+      const resultStatus = await wake.requestAllPermissions();
+      if (resultStatus.location !== 'granted') {
+        await wake.requestLocationPermission();
+      }
+      setStage('dream');
+    } finally {
+      setRequestingPermissions(false);
+    }
+  };
+
+  const permissionBadgeLabel = (level: PermissionLevel) => {
+    if (level === 'granted') return 'Allowed';
+    if (level === 'denied') return 'Blocked';
+    if (level === 'unsupported') return 'Unavailable';
+    return 'Needed';
   };
 
   const toggleVoice = () => {
@@ -189,16 +431,17 @@ export default function OnboardingPage() {
     const Ctor = getSpeechRecognitionCtor();
     if (!Ctor) {
       setVoiceError(
-        'Voice input is not supported in this browser. Type or edit your dream below.',
+        'Speech recognition is unavailable in this browser. Type your dream in the box below.',
       );
       return;
     }
 
     try {
+      voice.stop();
       const recognition = new Ctor();
       recognition.continuous = true;
       recognition.interimResults = true;
-      recognition.lang = 'en-US';
+      recognition.lang = selectedLangCode || 'en-US';
 
       recognition.onresult = (event) => {
         let finalChunk = '';
@@ -224,9 +467,9 @@ export default function OnboardingPage() {
         setListening(false);
         setInterimTranscript('');
         if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
-          setVoiceError('Microphone access was blocked. Allow mic permission or type your dream below.');
+          setVoiceError('Microphone permission was blocked. Allow mic access or type below.');
         } else if (event.error && event.error !== 'aborted') {
-          setVoiceError('Could not capture voice cleanly. You can keep speaking or edit below.');
+          setVoiceError('Could not capture voice cleanly. Keep speaking or edit below.');
         }
       };
 
@@ -240,12 +483,24 @@ export default function OnboardingPage() {
       setListening(true);
     } catch {
       setListening(false);
-      setVoiceError('Could not start voice recognition. Please type your dream below.');
+      setVoiceError('Could not start speech input. Type your dream below.');
     }
   };
 
-  const submitDreamAndAllocateTier = async () => {
-    if (submitting || dreamsText.trim().length < 5) return;
+  const buildClarificationsPayload = (): DreamClarificationAnswer[] => {
+    if (!dreamAnalysis) return [];
+    const list: DreamClarificationAnswer[] = [];
+    for (const q of dreamAnalysis.followUpQuestions) {
+      const answer = (clarificationAnswers[q.id] ?? '').trim();
+      if (answer) {
+        list.push({ questionId: q.id, question: q.question, answer });
+      }
+    }
+    return list;
+  };
+
+  const analyzeDreamInput = async (customClarifications?: DreamClarificationAnswer[]) => {
+    if (analyzingDream || dreamsText.trim().length < 5) return;
     if (listening) {
       try {
         recognitionRef.current?.stop();
@@ -255,26 +510,78 @@ export default function OnboardingPage() {
       setListening(false);
     }
 
+    setAnalyzingDream(true);
+    setError(null);
+    try {
+      const derivedUseCases = new Set(selectedUseCases);
+      PURPOSE_OPTIONS.forEach((opt) => {
+        if (selectedSkills.includes(opt.skillHint)) {
+          derivedUseCases.add(opt.id);
+        }
+      });
+
+      const analysis = await api.analyzeDream({
+        dreamsText: dreamsText.trim(),
+        gender: effectiveGender || undefined,
+        age: Number.isInteger(parsedAge) ? parsedAge : undefined,
+        educationLevel: educationLevel.trim() || undefined,
+        interestedSkills: selectedSkills.length > 0 ? selectedSkills : ['Productivity & Habits'],
+        primaryMode,
+        useCases: Array.from(derivedUseCases).slice(0, 10),
+        country: selectedCountry.name,
+        language:
+          LANGUAGES.find((l) => l.code === selectedLangCode)?.name ?? selectedLangCode,
+        clarifications: customClarifications,
+      });
+
+      setDreamAnalysis(analysis);
+      setStage('dream-review');
+
+      if (voice.supported) {
+        const spokenLine = analysis.isSpecific || (customClarifications?.length ?? 0) > 0
+          ? analysis.spokenScript
+          : `${analysis.warmPraise} ${analysis.critiqueSummary} ${analysis.scheduleTransitionLine}`;
+        voice.speakText(`dream-review-${Date.now()}`, spokenLine);
+      }
+    } catch (caught) {
+      setError(caught as ApiError);
+    } finally {
+      setAnalyzingDream(false);
+    }
+  };
+
+  const submitDream = async () => {
+    await analyzeDreamInput();
+  };
+
+  const finalizeSchedule = async () => {
+    if (submitting || dreamsText.trim().length < 5) return;
     setSubmitting(true);
     setError(null);
     try {
-      const skills = PURPOSE_OPTIONS.filter((o) => selectedUseCases.includes(o.id)).map(
-        (o) => o.skillHint,
-      );
-      const data = await api.completeOnboarding({
-        primaryMode,
-        useCases: selectedUseCases,
-        interestedSkills: skills.length > 0 ? skills : ['Productivity & Habits'],
-        dreamsText: dreamsText.trim(),
+      const derivedUseCases = new Set(selectedUseCases);
+      PURPOSE_OPTIONS.forEach((opt) => {
+        if (selectedSkills.includes(opt.skillHint)) {
+          derivedUseCases.add(opt.id);
+        }
       });
-      updateUser(data.user);
+
+      const clarifications = buildClarificationsPayload();
+      const data = await api.completeOnboarding({
+        gender: effectiveGender || undefined,
+        age: Number.isInteger(parsedAge) ? parsedAge : undefined,
+        educationLevel: educationLevel.trim() || undefined,
+        primaryMode,
+        useCases: Array.from(derivedUseCases).slice(0, 10),
+        interestedSkills: selectedSkills.length > 0 ? selectedSkills : ['Productivity & Habits'],
+        dreamsText: dreamsText.trim(),
+        clarifications: clarifications.length > 0 ? clarifications : undefined,
+      });
+      updateUser({ ...data.user, subscriptionTier: chosenTier || data.user.subscriptionTier });
       setResult(data);
-      toast.show(`Allocated ${data.allocatedTier.toUpperCase()} tier for your Dove app!`, 'success');
-      if (voice.autoSpeak) {
-        voice.speakText(
-          'onboarding-plan',
-          `Welcome to Dove, ${firstName}. Based on your goals and dream, we allocated the ${data.allocatedTier} tier with ${data.thinkingPower}. ${data.strategyNote}`,
-        );
+      toast.show('Your Dove workspace is ready!', 'success');
+      if (voice.autoSpeak && data.strategyNote) {
+        voice.speakText('onboarding-plan', `Welcome to Dove, ${firstName}. ${data.strategyNote}`);
       }
     } catch (caught) {
       setError(caught as ApiError);
@@ -284,113 +591,65 @@ export default function OnboardingPage() {
   };
 
   if (result) {
-    const isSpeakingPlan = voice.speakingId === 'onboarding-plan';
-    const power = getThinkingPowerInfo(result.allocatedTier);
+    const finalTier = chosenTier || result.allocatedTier;
+    const power = getThinkingPowerInfo(finalTier);
     const chosenMode = getModeOption(result.user.primaryMode);
 
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#050507] px-4 py-10 text-zinc-100">
+      <div className="flex min-h-screen items-center justify-center bg-[#fafafa] px-4 py-10 text-zinc-900 dark:bg-[#050507] dark:text-zinc-100">
         <div className="w-full max-w-xl space-y-6">
           <div className="flex flex-col items-center text-center">
-            <DoveOrb3D size="lg" mood="celebratory" speaking={isSpeakingPlan} />
-            <span className="mt-4 chip border border-emerald-500/25 bg-emerald-500/15 text-emerald-300">
-              <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />
-              Your tailored Dove app is ready
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#151717] text-white shadow-lg dark:border dark:border-white/15 dark:bg-white dark:text-black">
+              <CheckCircle2 className="h-6 w-6" aria-hidden />
+            </div>
+            <span className="mt-4 inline-flex items-center gap-2 rounded-full border border-zinc-200 bg-white px-3 py-1 text-xs font-medium text-zinc-700 shadow-xs dark:border-white/15 dark:bg-white/[0.06] dark:text-zinc-200">
+              <CountryFlag code={selectedCountry.code} name={selectedCountry.name} />
+              <span>{selectedCountry.name} · Dove Ready</span>
             </span>
-            <h1 className="mt-3 text-2xl font-semibold tracking-tight text-white sm:text-3xl">
-              Allocated for you, {firstName}
+            <h1 className="mt-3 text-2xl font-semibold tracking-tight text-zinc-950 dark:text-white sm:text-3xl">
+              Your workspace is ready, {firstName}
             </h1>
-            <p className="mt-2 max-w-md text-sm leading-relaxed text-zinc-400">
+            <p className="mt-2 max-w-md text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
               {result.strategyNote}
             </p>
-            {voice.supported && (
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                className="mt-3"
-                onClick={() =>
-                  isSpeakingPlan
-                    ? voice.stop()
-                    : voice.speakText(
-                        'onboarding-plan',
-                        `Welcome to Dove, ${firstName}. We allocated the ${result.allocatedTier} tier. ${result.tierAllocationReason}`,
-                      )
-                }
-              >
-                {isSpeakingPlan ? (
-                  <>
-                    <Square className="h-3.5 w-3.5 fill-current" aria-hidden />
-                    Stop speaking
-                  </>
-                ) : (
-                  <>
-                    <Volume2 className="h-4 w-4" aria-hidden />
-                    Listen to Dove
-                  </>
-                )}
-              </Button>
-            )}
           </div>
 
-          {/* Intelligent Tier Allocation Card */}
-          <div className="card-tactile space-y-4 p-5">
+          <div className="space-y-4 rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-white/12 dark:bg-[#0b0b0f]">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#5E6AD2]/20 text-[#99a3ff]">
-                  <Crown className="h-5 w-5" aria-hidden />
-                </span>
-                <div>
-                  <p className="text-[11px] font-semibold tracking-wider text-zinc-400 uppercase">
-                    Intelligent Tier Allocation
-                  </p>
-                  <div className="mt-0.5 flex items-center gap-2">
-                    <span className="text-base font-bold text-white capitalize">
-                      {result.allocatedTier === 'free' ? 'Starter (Free)' : result.allocatedTier} Plan
-                    </span>
-                    <TierBadge tier={result.allocatedTier} />
-                  </div>
-                </div>
+              <div>
+                <p className="text-[11px] font-semibold tracking-wider text-zinc-500 uppercase dark:text-zinc-400">
+                  Active Plan &amp; Mode
+                </p>
+                <p className="mt-0.5 text-base font-bold text-zinc-950 capitalize dark:text-white">
+                  {finalTier === 'free' ? 'Free · Starter' : `${finalTier} Plan`} · {chosenMode.title}
+                </p>
               </div>
-
-              <div className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs">
-                <Cpu className="h-3.5 w-3.5 text-emerald-400" aria-hidden />
-                <span className="font-semibold text-white">{power.shortLabel}</span>
+              <div className="flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-zinc-100 px-3 py-1.5 text-xs text-zinc-800 dark:border-white/12 dark:bg-white/[0.05] dark:text-zinc-200">
+                <Cpu className="h-3.5 w-3.5 text-zinc-900 dark:text-white" aria-hidden />
+                <span className="font-semibold">{power.shortLabel}</span>
               </div>
             </div>
-
-            <p className="text-sm leading-relaxed text-zinc-300">{result.tierAllocationReason}</p>
-
-            <div className="flex flex-wrap items-center gap-2 border-t border-white/[0.08] pt-3">
-              <Badge tone="neutral">Mode: {chosenMode.title}</Badge>
-              <Badge tone="emerald">{power.label}</Badge>
-              {result.user.primaryMode === 'business' && (
-                <Badge tone="amber">
-                  <Users className="mr-1 h-3 w-3" aria-hidden />
-                  100 AI Persons Market Test Active
-                </Badge>
-              )}
-            </div>
+            <p className="text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">{result.tierAllocationReason}</p>
           </div>
 
           {result.user.primaryMode !== 'chat' && result.habits.length > 0 && (
-            <div className="card divide-y divide-white/[0.06] overflow-hidden">
-              <div className="bg-white/[0.03] px-4 py-3 text-xs font-semibold tracking-wide text-zinc-400 uppercase">
+            <div className="divide-y divide-zinc-200 overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm dark:divide-white/[0.08] dark:border-white/12 dark:bg-[#0b0b0f]">
+              <div className="bg-zinc-50 px-4 py-3 text-xs font-semibold tracking-wide text-zinc-500 uppercase dark:bg-white/[0.03] dark:text-zinc-400">
                 Tailored daily structure ({result.habits.length})
               </div>
-              <ul className="divide-y divide-white/[0.06]">
+              <ul className="divide-y divide-zinc-200 dark:divide-white/[0.06]">
                 {result.habits.map((habit) => (
                   <li key={habit.id} className="flex items-start gap-3 p-4">
                     <HabitIcon icon={habit.icon} color={habit.color} name={habit.name} />
                     <div className="min-w-0 flex-1">
-                      <p className="font-medium text-white">{habit.name}</p>
-                      <p className="text-xs text-zinc-400">
+                      <p className="font-medium text-zinc-950 dark:text-white">{habit.name}</p>
+                      <p className="text-xs text-zinc-500 dark:text-zinc-400">
                         {describeSchedule(habit.schedule, user.weekStartsOn)}
                         {habit.startTime ? ` · ${habit.startTime}` : ''}
                         {habit.durationMinutes ? ` (${habit.durationMinutes} min)` : ''}
                       </p>
                       {habit.description && (
-                        <p className="mt-1.5 text-sm leading-relaxed text-zinc-300">
+                        <p className="mt-1.5 text-sm leading-relaxed text-zinc-700 dark:text-zinc-300">
                           {habit.description}
                         </p>
                       )}
@@ -401,20 +660,8 @@ export default function OnboardingPage() {
             </div>
           )}
 
-          {result.warning && (
-            <Alert tone="info" title="Starter setup ready">
-              Dove tailored your workspace from your selected mode, options, and dream.
-            </Alert>
-          )}
-
           <Button className="w-full" onClick={() => navigate('/', { replace: true })}>
-            {result.user.primaryMode === 'chat'
-              ? 'Open Dove Chat'
-              : result.user.primaryMode === 'coach'
-                ? 'Open Personal Coach & Daily Advice'
-                : result.user.primaryMode === 'business'
-                  ? 'Open Business Studio (100 AI Persons)'
-                  : 'Open Personal Secretary Workspace'}
+            Enter Dove
             <ArrowRight className="h-4 w-4" aria-hidden />
           </Button>
         </div>
@@ -422,46 +669,186 @@ export default function OnboardingPage() {
     );
   }
 
-  const stageStepNum = stage === 'options' ? 1 : stage === 'building' ? 2 : 3;
-
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#050507] px-4 py-10 text-zinc-100">
-      <div className="w-full max-w-2xl space-y-6">
+    <div className="flex min-h-screen flex-col items-center justify-center bg-[#fafafa] px-4 py-10 text-zinc-900 dark:bg-[#050507] dark:text-zinc-100">
+      <div className={cx('w-full space-y-6', stage === 'tiers' ? 'max-w-5xl' : 'max-w-2xl')}>
+        {/* Monochrome Header Indicator */}
         <div className="flex flex-col items-center text-center">
-          <DoveOrb3D
-            size="md"
-            mood={stage === 'building' || submitting ? 'celebratory' : stage === 'dream' ? 'focused' : 'encouraging'}
-          />
-          <p className="mt-4 text-xs font-semibold tracking-wide text-[#99a3ff] uppercase">
-            {stage === 'options'
-              ? 'Step 1 of 3 · Personalize Dove'
-              : stage === 'building'
-                ? 'Step 2 of 3 · Building Your App'
-                : 'Step 3 of 3 · Share Your Dream'}
-          </p>
-          <div className="mt-2 h-2 w-56 overflow-hidden rounded-full bg-white/10">
-            <div
-              className="xp-shimmer relative h-full rounded-full bg-gradient-to-r from-[#5E6AD2] to-emerald-400 transition-all duration-500"
-              style={{ width: `${(stageStepNum / 3) * 100}%` }}
-            />
+          <div className="flex items-center gap-2.5">
+            <Logo className="h-8 w-8 shadow-sm" />
+            <span className="text-base font-semibold tracking-tight text-zinc-950 dark:text-white">Dove</span>
           </div>
+          <p className="mt-3 text-xs font-semibold tracking-widest text-zinc-500 uppercase dark:text-zinc-400">
+            {stage === 'locale' && 'Country & Language'}
+            {stage === 'questions' && `Question ${questionStep} of ${TOTAL_QUESTIONS}`}
+            {stage === 'building' && 'Building Your Workspace'}
+            {stage === 'tiers' && 'Choose Your Plan'}
+            {stage === 'permissions' && 'Device Permissions'}
+            {stage === 'dream' && 'Your Dream'}
+            {stage === 'dream-review' && 'Dream Review'}
+          </p>
+          {stage === 'questions' && (
+            <div className="mt-2 h-1.5 w-48 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
+              <div
+                className="h-full rounded-full bg-[#151717] transition-all duration-300 dark:bg-white"
+                style={{ width: `${(questionStep / TOTAL_QUESTIONS) * 100}%` }}
+              />
+            </div>
+          )}
         </div>
 
-        <section className="card-tactile p-6 shadow-[0_24px_60px_-16px_rgba(0,0,0,0.95)] sm:p-7">
-          {stage === 'options' && (
-            <div className="space-y-6">
-              <div>
-                <h1 className="text-xl font-semibold text-white sm:text-2xl">
-                  Welcome, {firstName}. Let&apos;s tailor Dove to you.
-                </h1>
-                <p className="mt-1 text-sm text-zinc-400">
-                  Confirm your primary mode and tick all options below that apply to your goals.
-                </p>
+        {/* STAGE 0: Country (searchable with flags) & Preferred Language */}
+        {stage === 'locale' && (
+          <section className="space-y-5 rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm sm:p-7 dark:border-white/12 dark:bg-[#0b0b0f] dark:shadow-2xl">
+            <div>
+              <h1 className="text-xl font-semibold text-zinc-950 dark:text-white sm:text-2xl">
+                Where are you joining from, {firstName}?
+              </h1>
+              <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+                Search for your country and choose your preferred language.
+              </p>
+            </div>
+
+            {/* Searchable Country Input */}
+            <div className="space-y-2.5">
+              <label htmlFor="country-search" className="text-xs font-semibold tracking-wider text-zinc-700 uppercase dark:text-zinc-300">
+                Country
+              </label>
+              <div className="relative flex items-center rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 focus-within:border-zinc-900 focus-within:bg-white dark:border-white/15 dark:bg-black dark:focus-within:border-white/40">
+                <Search className="h-4 w-4 shrink-0 text-zinc-400" aria-hidden />
+                <input
+                  id="country-search"
+                  type="text"
+                  value={countrySearch}
+                  onChange={(e) => setCountrySearch(e.target.value)}
+                  placeholder="Search country (e.g. United States, United Kingdom, Japan)..."
+                  className="ml-2.5 w-full bg-transparent text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-none dark:text-white dark:placeholder:text-zinc-500"
+                />
+                {countrySearch && (
+                  <button
+                    type="button"
+                    onClick={() => setCountrySearch('')}
+                    className="text-xs text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white"
+                  >
+                    Clear
+                  </button>
+                )}
               </div>
 
-              {/* Confirm 4 Primary Modes */}
-              <div>
-                <p className="label">Your primary Dove mode</p>
+              {/* Matching countries list with flags */}
+              <div className="max-h-52 divide-y divide-zinc-100 overflow-y-auto rounded-xl border border-zinc-200 bg-white dark:divide-white/[0.06] dark:border-white/10 dark:bg-black/70">
+                {filteredCountries.length === 0 ? (
+                  <p className="px-4 py-6 text-center text-xs text-zinc-500">
+                    No country matched &ldquo;{countrySearch}&rdquo;. Try another spelling.
+                  </p>
+                ) : (
+                  filteredCountries.map((country) => {
+                    const active = selectedCountry.code === country.code;
+                    return (
+                      <button
+                        key={country.code}
+                        type="button"
+                        onClick={() => handleSelectCountry(country)}
+                        className={cx(
+                          'flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left text-sm transition',
+                          active
+                            ? 'border-l-4 border-l-[#151717] bg-zinc-100 font-semibold text-zinc-950 dark:border-l-white dark:bg-white/10 dark:text-white'
+                            : 'text-zinc-800 hover:bg-zinc-50 dark:text-zinc-200 dark:hover:bg-white/[0.06]',
+                        )}
+                      >
+                        <span className="flex min-w-0 items-center gap-3">
+                          <CountryFlag
+                            code={country.code}
+                            name={country.name}
+                            className="h-4 w-6"
+                          />
+                          <span className="truncate">{country.name}</span>
+                        </span>
+                        {active && <Check className="h-4 w-4 shrink-0 text-[#151717] dark:text-white" aria-hidden />}
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+
+            {/* Preferred Language selector */}
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between">
+                <label className="flex items-center gap-1.5 text-xs font-semibold tracking-wider text-zinc-700 uppercase dark:text-zinc-300">
+                  <Globe className="h-3.5 w-3.5 text-zinc-500 dark:text-zinc-400" aria-hidden />
+                  Preferred Language
+                </label>
+                <span className="inline-flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-300">
+                  <CountryFlag code={selectedCountry.code} name={selectedCountry.name} className="h-3.5 w-5" />
+                  <span>{selectedCountry.name}</span>
+                </span>
+              </div>
+
+              <div className="grid max-h-44 grid-cols-1 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
+                {orderedLanguages.map((lang) => {
+                  const active = selectedLangCode === lang.code;
+                  const isLocal = selectedCountry.languages.includes(lang.code);
+                  return (
+                    <button
+                      key={lang.code}
+                      type="button"
+                      onClick={() => setSelectedLangCode(lang.code)}
+                      className={cx(
+                        'flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-left text-sm transition',
+                        active
+                          ? 'border-[#151717] bg-zinc-100 font-semibold text-zinc-950 ring-1 ring-[#151717]/15 dark:border-white dark:bg-white/10 dark:text-white dark:ring-white/20'
+                          : 'border-zinc-200 bg-white text-zinc-800 hover:border-zinc-400 hover:bg-zinc-50 dark:border-white/10 dark:bg-black/50 dark:text-zinc-200 dark:hover:border-white/30 dark:hover:bg-white/[0.05]',
+                      )}
+                    >
+                      <span className="min-w-0 truncate">
+                        {lang.name}
+                        {lang.nativeName && lang.nativeName !== lang.name && (
+                          <span
+                            className={cx(
+                              'ml-1.5 text-xs',
+                              active ? 'text-zinc-600 dark:text-zinc-300' : 'text-zinc-500',
+                            )}
+                          >
+                            ({lang.nativeName})
+                          </span>
+                        )}
+                      </span>
+                      {active ? (
+                        <Check className="h-4 w-4 shrink-0 text-[#151717] dark:text-white" aria-hidden />
+                      ) : isLocal ? (
+                        <span className="rounded bg-zinc-200 px-1.5 py-0.5 text-[10px] text-zinc-700 dark:bg-white/10 dark:text-zinc-300">
+                          Local
+                        </span>
+                      ) : null}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end pt-2">
+              <Button type="button" loading={savingLocale} onClick={() => void confirmLocale()}>
+                Select &amp; Continue
+                <ArrowRight className="h-4 w-4" aria-hidden />
+              </Button>
+            </div>
+          </section>
+        )}
+
+        {/* STAGE 1: The 5 Questions (Monochrome Light Mode: White, Black & Grey) */}
+        {stage === 'questions' && (
+          <section className="space-y-6 rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm sm:p-7 dark:border-white/12 dark:bg-[#0b0b0f] dark:shadow-2xl">
+            {questionStep === 1 && (
+              <div className="space-y-4">
+                <div>
+                  <h1 className="text-xl font-semibold text-zinc-950 dark:text-white sm:text-2xl">
+                    1. How will you primarily use Dove?
+                  </h1>
+                  <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+                    Pick the mode that fits your main focus right now.
+                  </p>
+                </div>
                 <div className="grid gap-2.5 sm:grid-cols-2">
                   {PRIMARY_MODE_OPTIONS.map((option) => {
                     const Icon = MODE_ICONS[option.id];
@@ -472,28 +859,28 @@ export default function OnboardingPage() {
                         type="button"
                         onClick={() => handleModeSwitch(option.id)}
                         className={cx(
-                          'flex items-start gap-3 rounded-xl border p-3 text-left transition',
+                          'flex items-start gap-3 rounded-xl border p-3.5 text-left transition',
                           active
-                            ? 'border-white bg-white text-zinc-950'
-                            : 'border-white/10 bg-white/[0.03] text-zinc-200 hover:border-white/25 hover:bg-white/[0.06]',
+                            ? 'border-[#151717] bg-zinc-100 text-zinc-950 ring-1 ring-[#151717]/15 dark:border-white dark:bg-white/10 dark:text-white dark:ring-white/20'
+                            : 'border-zinc-200 bg-white text-zinc-800 hover:border-zinc-400 hover:bg-zinc-50 dark:border-white/12 dark:bg-black/50 dark:text-zinc-200 dark:hover:border-white/30 dark:hover:bg-white/[0.05]',
                         )}
                       >
                         <Icon
                           className={cx(
                             'mt-0.5 h-4 w-4 shrink-0',
-                            active ? 'text-zinc-950' : 'text-[#99a3ff]',
+                            active ? 'text-[#151717] dark:text-white' : 'text-zinc-500 dark:text-zinc-400',
                           )}
                           aria-hidden
                         />
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-sm font-semibold">{option.title}</span>
-                            {active && <Check className="h-4 w-4 shrink-0" aria-hidden />}
+                            {active && <Check className="h-4 w-4 shrink-0 text-[#151717] dark:text-white" aria-hidden />}
                           </div>
                           <p
                             className={cx(
                               'mt-0.5 text-xs',
-                              active ? 'text-zinc-700' : 'text-zinc-400',
+                              active ? 'text-zinc-700 dark:text-zinc-300' : 'text-zinc-500 dark:text-zinc-400',
                             )}
                           >
                             {option.tagline}
@@ -504,98 +891,235 @@ export default function OnboardingPage() {
                   })}
                 </div>
               </div>
+            )}
 
-              {/* 10 Checkable Purpose Options */}
-              <div>
-                <div className="mb-2 flex items-center justify-between gap-2">
-                  <p className="label mb-0">
-                    What will you use Dove for? (Tick all that apply — 10 options)
+            {questionStep === 2 && (
+              <div className="space-y-4">
+                <div>
+                  <h1 className="text-xl font-semibold text-zinc-950 dark:text-white sm:text-2xl">
+                    2. How do you identify?
+                  </h1>
+                  <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+                    Helps Dove personalize tone, routines, and fitness guidance.
                   </p>
-                  <span className="text-xs font-semibold text-emerald-400">
-                    {selectedUseCases.length} / 10 ticked
-                  </span>
                 </div>
-
                 <div className="grid gap-2.5 sm:grid-cols-2">
-                  {PURPOSE_OPTIONS.map((opt) => {
-                    const checked = selectedUseCases.includes(opt.id);
+                  {[...GENDER_OPTIONS, 'Other'].map((option) => {
+                    const active = gender === option;
                     return (
                       <button
-                        key={opt.id}
+                        key={option}
                         type="button"
-                        role="checkbox"
-                        aria-checked={checked}
-                        onClick={() => toggleUseCase(opt.id)}
+                        onClick={() => setGender(option)}
                         className={cx(
-                          'flex items-start gap-3 rounded-xl border p-3 text-left transition',
-                          checked
-                            ? 'border-emerald-400/50 bg-emerald-500/10 text-white'
-                            : 'border-white/[0.09] bg-white/[0.02] text-zinc-300 hover:border-white/25 hover:bg-white/[0.05]',
+                          'flex items-center justify-between rounded-xl border px-4 py-3 text-sm font-medium transition',
+                          active
+                            ? 'border-[#151717] bg-zinc-100 font-semibold text-zinc-950 ring-1 ring-[#151717]/15 dark:border-white dark:bg-white/10 dark:text-white dark:ring-white/20'
+                            : 'border-zinc-200 bg-white text-zinc-800 hover:border-zinc-400 hover:bg-zinc-50 dark:border-white/12 dark:bg-black/50 dark:text-zinc-200 dark:hover:border-white/30 dark:hover:bg-white/[0.05]',
                         )}
                       >
-                        <span
-                          className={cx(
-                            'mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition',
-                            checked
-                              ? 'border-emerald-400 bg-emerald-400 text-zinc-950'
-                              : 'border-white/25 bg-black/40',
-                          )}
-                        >
-                          {checked && <Check className="h-3.5 w-3.5 stroke-[3]" aria-hidden />}
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-sm font-medium leading-tight">{opt.label}</span>
-                          </div>
-                          <p className="mt-0.5 text-xs text-zinc-400">{opt.description}</p>
-                        </div>
+                        <span>{option}</span>
+                        {active && <Check className="h-4 w-4 text-[#151717] dark:text-white" aria-hidden />}
+                      </button>
+                    );
+                  })}
+                </div>
+                {gender === 'Other' && (
+                  <input
+                    type="text"
+                    value={customGender}
+                    onChange={(e) => setCustomGender(e.target.value)}
+                    placeholder="Enter how you identify"
+                    className="w-full rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none dark:border-white/15 dark:bg-black dark:text-white dark:placeholder:text-zinc-500 dark:focus:border-white/40"
+                  />
+                )}
+              </div>
+            )}
+
+            {questionStep === 3 && (
+              <div className="space-y-4">
+                <div>
+                  <h1 className="text-xl font-semibold text-zinc-950 dark:text-white sm:text-2xl">
+                    3. How old are you?
+                  </h1>
+                  <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+                    Choose an age bracket or enter your exact age.
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {AGE_PRESETS.map((preset) => {
+                    const active = Number(age) === preset.value;
+                    return (
+                      <button
+                        key={preset.label}
+                        type="button"
+                        onClick={() => setAge(String(preset.value))}
+                        className={cx(
+                          'rounded-xl border px-4 py-2.5 text-sm font-medium transition',
+                          active
+                            ? 'border-[#151717] bg-zinc-100 font-semibold text-zinc-950 ring-1 ring-[#151717]/15 dark:border-white dark:bg-white/10 dark:text-white dark:ring-white/20'
+                            : 'border-zinc-200 bg-white text-zinc-800 hover:border-zinc-400 hover:bg-zinc-50 dark:border-white/12 dark:bg-black/50 dark:text-zinc-200 dark:hover:border-white/30 dark:hover:bg-white/[0.05]',
+                        )}
+                      >
+                        {preset.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div>
+                  <label htmlFor="onboarding-age" className="mb-1.5 block text-xs font-medium text-zinc-600 dark:text-zinc-400">
+                    Or enter exact age (10–120)
+                  </label>
+                  <input
+                    id="onboarding-age"
+                    type="number"
+                    min={10}
+                    max={120}
+                    value={age}
+                    onChange={(e) => setAge(e.target.value)}
+                    placeholder="e.g. 26"
+                    className="w-full rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none dark:border-white/15 dark:bg-black dark:text-white dark:placeholder:text-zinc-500 dark:focus:border-white/40"
+                  />
+                </div>
+              </div>
+            )}
+
+            {questionStep === 4 && (
+              <div className="space-y-4">
+                <div>
+                  <h1 className="text-xl font-semibold text-zinc-950 dark:text-white sm:text-2xl">
+                    4. What is your education level?
+                  </h1>
+                  <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+                    Tailors explanation depth, study habits, and coaching vocabulary.
+                  </p>
+                </div>
+                <div className="grid gap-2.5">
+                  {EDUCATION_OPTIONS.map((option) => {
+                    const active = educationLevel === option;
+                    return (
+                      <button
+                        key={option}
+                        type="button"
+                        onClick={() => setEducationLevel(option)}
+                        className={cx(
+                          'flex items-center justify-between rounded-xl border px-4 py-3 text-left text-sm font-medium transition',
+                          active
+                            ? 'border-[#151717] bg-zinc-100 font-semibold text-zinc-950 ring-1 ring-[#151717]/15 dark:border-white dark:bg-white/10 dark:text-white dark:ring-white/20'
+                            : 'border-zinc-200 bg-white text-zinc-800 hover:border-zinc-400 hover:bg-zinc-50 dark:border-white/12 dark:bg-black/50 dark:text-zinc-200 dark:hover:border-white/30 dark:hover:bg-white/[0.05]',
+                        )}
+                      >
+                        <span>{option}</span>
+                        {active && <Check className="h-4 w-4 text-[#151717] dark:text-white" aria-hidden />}
                       </button>
                     );
                   })}
                 </div>
               </div>
+            )}
 
-              <div className="flex items-center justify-between gap-3 pt-2">
-                <p className="text-xs text-zinc-500">
-                  Pick at least 1 option so Dove can configure your workspace.
-                </p>
-                <Button
-                  type="button"
-                  disabled={selectedUseCases.length === 0}
-                  onClick={() => setStage('building')}
-                >
-                  Build My Dove App
-                  <ArrowRight className="h-4 w-4" aria-hidden />
-                </Button>
+            {questionStep === 5 && (
+              <div className="space-y-4">
+                <div>
+                  <h1 className="text-xl font-semibold text-zinc-950 dark:text-white sm:text-2xl">
+                    5. Which skills do you want to master?
+                  </h1>
+                  <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+                    Pick at least one skill or focus area ({selectedSkills.length}/12 selected).
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {SKILL_OPTIONS.map((skill) => {
+                    const active = selectedSkills.includes(skill);
+                    return (
+                      <button
+                        key={skill}
+                        type="button"
+                        onClick={() => toggleSkill(skill)}
+                        className={cx(
+                          'inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold transition',
+                          active
+                            ? 'border-[#151717] bg-zinc-100 text-zinc-950 ring-1 ring-[#151717]/15 dark:border-white dark:bg-white/10 dark:text-white dark:ring-white/20'
+                            : 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-400 hover:text-zinc-950 dark:border-white/15 dark:bg-black/50 dark:text-zinc-300 dark:hover:border-white/35 dark:hover:text-white',
+                        )}
+                      >
+                        {active && <Check className="h-3.5 w-3.5 text-[#151717] dark:text-white" aria-hidden />}
+                        {skill}
+                      </button>
+                    );
+                  })}
+                  {selectedSkills
+                    .filter((s) => !SKILL_OPTIONS.includes(s))
+                    .map((custom) => (
+                      <button
+                        key={custom}
+                        type="button"
+                        onClick={() => toggleSkill(custom)}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-[#151717] bg-zinc-100 px-3.5 py-2 text-xs font-semibold text-zinc-950 ring-1 ring-[#151717]/15 dark:border-white dark:bg-white/10 dark:text-white dark:ring-white/20"
+                      >
+                        <Check className="h-3.5 w-3.5 text-[#151717] dark:text-white" aria-hidden />
+                        {custom}
+                      </button>
+                    ))}
+                </div>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={customSkill}
+                    onChange={(e) => setCustomSkill(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        addCustomSkill();
+                      }
+                    }}
+                    placeholder="Add another skill..."
+                    className="flex-1 rounded-xl border border-zinc-200 bg-white px-3.5 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none dark:border-white/15 dark:bg-black dark:text-white dark:placeholder:text-zinc-500 dark:focus:border-white/40"
+                  />
+                  <Button type="button" variant="secondary" size="sm" onClick={addCustomSkill}>
+                    <Plus className="h-4 w-4" aria-hidden />
+                    Add
+                  </Button>
+                </div>
               </div>
+            )}
+
+            <div className="flex items-center justify-between gap-3 border-t border-zinc-200 pt-4 dark:border-white/[0.08]">
+              <Button type="button" variant="secondary" onClick={prevQuestion}>
+                <ArrowLeft className="h-4 w-4" aria-hidden />
+                Back
+              </Button>
+              <Button type="button" disabled={!canAdvanceQuestion()} onClick={nextQuestion}>
+                {questionStep === TOTAL_QUESTIONS ? 'Build My App' : 'Continue'}
+                <ArrowRight className="h-4 w-4" aria-hidden />
+              </Button>
             </div>
-          )}
+          </section>
+        )}
 
-          {stage === 'building' && (
-            <div className="flex flex-col items-center space-y-6 py-6 text-center">
-              <div className="flex items-center gap-2 text-sm font-semibold text-[#99a3ff]">
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-                Tailoring Dove to your needs…
-              </div>
+        {/* STAGE 2: Black, White & Grey Building Animation */}
+        {stage === 'building' && (
+          <section className="rounded-2xl border border-zinc-200 bg-white p-7 shadow-sm dark:border-white/12 dark:bg-[#0b0b0f] dark:shadow-2xl">
+            <div className="flex flex-col items-center space-y-6 py-4 text-center">
+              <RingLoader label="Building your personalized Dove app" />
 
               <div>
-                <h2 className="text-xl font-semibold text-white sm:text-2xl">
+                <h2 className="text-xl font-semibold text-zinc-950 dark:text-white sm:text-2xl">
                   Building your custom {modeOption.title} experience
                 </h2>
-                <p className="mt-1 max-w-md text-sm text-zinc-400">
-                  Configuring your layout, AI reasoning pipelines, and {selectedUseCases.length}{' '}
-                  selected modules.
+                <p className="mt-1 max-w-md text-sm text-zinc-600 dark:text-zinc-400">
+                  Calibrating Dove in black, white &amp; precision monochrome for your goals.
                 </p>
               </div>
 
-              <div className="w-full max-w-md space-y-2.5">
-                <div className="h-2.5 w-full overflow-hidden rounded-full bg-white/10">
+              <div className="w-full max-w-md space-y-2">
+                <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
                   <div
-                    className="xp-shimmer h-full rounded-full bg-gradient-to-r from-[#5E6AD2] via-sky-400 to-emerald-400 transition-all duration-500"
+                    className="h-full rounded-full bg-gradient-to-r from-zinc-500 via-zinc-900 to-zinc-700 transition-all duration-500 dark:from-zinc-400 dark:via-white dark:to-zinc-300"
                     style={{ width: `${buildProgress}%` }}
                   />
                 </div>
-                <p className="text-xs font-medium text-zinc-400">{buildProgress}% configured</p>
+                <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">{buildProgress}% configured</p>
               </div>
 
               <ul className="w-full max-w-md space-y-2 text-left">
@@ -608,128 +1132,559 @@ export default function OnboardingPage() {
                       className={cx(
                         'flex items-center gap-3 rounded-xl border px-3.5 py-2.5 text-xs transition',
                         done
-                          ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200'
-                          : 'border-white/[0.08] bg-white/[0.02] text-zinc-400',
+                          ? 'border-zinc-300 bg-zinc-100 text-zinc-950 dark:border-white/25 dark:bg-white/[0.08] dark:text-white'
+                          : 'border-zinc-200 bg-zinc-50/70 text-zinc-400 dark:border-white/[0.07] dark:bg-black/40 dark:text-zinc-500',
                       )}
                     >
-                      {done ? (
-                        <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" aria-hidden />
-                      ) : (
-                        <Loader2 className="h-4 w-4 shrink-0 animate-spin text-zinc-500" aria-hidden />
-                      )}
+                      <span
+                        className={cx(
+                          'flex h-4 w-4 shrink-0 items-center justify-center rounded-full border',
+                          done
+                            ? 'border-[#151717] bg-[#151717] text-white dark:border-white dark:bg-white dark:text-black'
+                            : 'border-zinc-300 bg-transparent dark:border-zinc-700',
+                        )}
+                      >
+                        {done && <Check className="h-3 w-3 stroke-[3]" aria-hidden />}
+                      </span>
                       <span>{stepText}</span>
                     </li>
                   );
                 })}
               </ul>
             </div>
-          )}
+          </section>
+        )}
 
-          {stage === 'dream' && (
-            <div className="space-y-5">
-              {submitting ? (
-                <div className="flex flex-col items-center space-y-4 py-8 text-center">
-                  <TypingLoader label="Allocating your tier & building your workspace" />
-                  <h2 className="text-lg font-semibold text-white">
-                    Analyzing your dream & allocating the ideal Dove tier…
-                  </h2>
-                  <p className="max-w-sm text-sm text-zinc-400">
-                    Matching your mode ({modeOption.title}), {selectedUseCases.length} options, and
-                    dream to the right AI thinking power and plan.
-                  </p>
-                </div>
-              ) : (
-                <>
-                  <div>
-                    <h1 className="text-xl font-semibold text-white sm:text-2xl">
-                      One final step: What is your dream?
-                    </h1>
-                    <p className="mt-1 text-sm text-zinc-400">
-                      Tell Dove what you truly want to achieve. Dove uses your mode, options, and
-                      dream to intelligently allocate your subscription tier and thinking power.
-                    </p>
-                  </div>
+        {/* STAGE 3: Spotlight-Elevated Monthly & Annual Tiers in Black, White & Grey */}
+        {stage === 'tiers' && (
+          <section className="space-y-8">
+            <TierPlansShowcase
+              currentTier={chosenTier}
+              recommendedTier={recommendedAllocation.tier}
+              busyTier={busyTier}
+              subtitle={`Based on your 5 answers, ${recommendedAllocation.tier.charAt(0).toUpperCase() + recommendedAllocation.tier.slice(1)} is recommended.`}
+              onSelectTier={(tier, billing) => void handleSelectTier(tier, billing)}
+            />
 
-                  {/* Voice-to-Text control */}
+            <div className="flex justify-center">
+              <button
+                type="button"
+                onClick={() => {
+                  setQuestionStep(TOTAL_QUESTIONS);
+                  setStage('questions');
+                }}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-500 transition hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
+                Edit my 5 answers
+              </button>
+            </div>
+          </section>
+        )}
+
+        {/* STAGE 3.5: Device Permissions (Microphone, Storage & Location) before Dream */}
+        {stage === 'permissions' && (
+          <section className="space-y-6 rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm sm:p-7 dark:border-white/12 dark:bg-[#0b0b0f] dark:shadow-2xl">
+            <div className="flex items-start gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-zinc-200 bg-zinc-50 text-[#151717] dark:border-white/15 dark:bg-white/10 dark:text-white">
+                <ShieldCheck className="h-5 w-5" aria-hidden />
+              </div>
+              <div>
+                <h1 className="text-xl font-semibold text-zinc-950 dark:text-white sm:text-2xl">
+                  Enable permissions
+                </h1>
+                <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+                  Allow microphone, storage, and location so Dove can hear your dream, save offline
+                  progress, and tailor local context.
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              {(
+                [
+                  {
+                    id: 'microphone',
+                    title: 'Microphone',
+                    description: 'Speak your dream aloud and use voice conversations with Dove.',
+                    icon: Mic,
+                    status: wake.permissions.microphone,
+                    onAllow: () => void wake.requestMicrophonePermission(),
+                  },
+                  {
+                    id: 'storage',
+                    title: 'Storage',
+                    description: 'Save your routines, profile media, and offline sync queue reliably.',
+                    icon: HardDrive,
+                    status: wake.permissions.storage,
+                    onAllow: () => void wake.requestStoragePermission(),
+                  },
+                  {
+                    id: 'location',
+                    title: 'Location',
+                    description: 'Improve local weather, timezone accuracy, and daily timing.',
+                    icon: MapPin,
+                    status: wake.permissions.location,
+                    onAllow: () => void wake.requestLocationPermission(),
+                  },
+                ] as const
+              ).map((perm) => {
+                const Icon = perm.icon;
+                const granted = perm.status === 'granted';
+                return (
                   <div
+                    key={perm.id}
                     className={cx(
-                      'flex flex-col items-center justify-center rounded-2xl border p-5 text-center transition',
-                      listening
-                        ? 'border-sky-400/50 bg-sky-500/10'
-                        : 'border-white/[0.08] bg-white/[0.03]',
+                      'flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4 transition sm:flex-nowrap',
+                      granted
+                        ? 'border-[#151717] bg-zinc-50 dark:border-white/30 dark:bg-white/[0.06]'
+                        : 'border-zinc-200 bg-white dark:border-white/12 dark:bg-black/40',
                     )}
                   >
+                    <div className="flex min-w-0 items-start gap-3">
+                      <span
+                        className={cx(
+                          'mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border',
+                          granted
+                            ? 'border-zinc-400 bg-zinc-200 text-zinc-950 dark:border-white/40 dark:bg-white/20 dark:text-white'
+                            : 'border-zinc-200 bg-zinc-50 text-zinc-700 dark:border-white/15 dark:bg-white/[0.04] dark:text-zinc-300',
+                        )}
+                      >
+                        <Icon className="h-4 w-4" aria-hidden />
+                      </span>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <p className="text-sm font-semibold text-zinc-950 dark:text-white">
+                            {perm.title}
+                          </p>
+                          <span
+                            className={cx(
+                              'rounded-full px-2 py-0.5 text-[10px] font-semibold',
+                              granted
+                                ? 'bg-zinc-200 text-zinc-950 dark:bg-white/20 dark:text-white'
+                                : 'bg-zinc-100 text-zinc-600 dark:bg-white/10 dark:text-zinc-400',
+                            )}
+                          >
+                            {permissionBadgeLabel(perm.status)}
+                          </span>
+                        </div>
+                        <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+                          {perm.description}
+                        </p>
+                      </div>
+                    </div>
+
                     <button
                       type="button"
-                      onClick={toggleVoice}
-                      aria-label={listening ? 'Stop voice recording' : 'Speak your dream'}
+                      disabled={granted || requestingPermissions}
+                      onClick={perm.onAllow}
                       className={cx(
-                        'relative flex h-16 w-16 items-center justify-center rounded-full shadow-lg transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#0c0c10]',
-                        listening
-                          ? 'bg-sky-500 text-zinc-950 ring-8 ring-sky-500/25 animate-pulse'
-                          : 'bg-white text-zinc-950 hover:bg-zinc-200',
+                        'shrink-0 rounded-lg border px-3 py-1.5 text-xs font-semibold transition',
+                        granted
+                          ? 'border-zinc-200 bg-zinc-100 text-zinc-500 cursor-default dark:border-white/10 dark:bg-white/[0.05] dark:text-zinc-400'
+                          : 'border-zinc-300 bg-white text-zinc-900 hover:border-[#151717] hover:bg-zinc-50 dark:border-white/20 dark:bg-white/10 dark:text-white dark:hover:bg-white/15',
                       )}
                     >
-                      {listening ? (
-                        <MicOff className="h-7 w-7" aria-hidden />
-                      ) : (
-                        <Mic className="h-7 w-7" aria-hidden />
-                      )}
+                      {granted ? 'Allowed' : 'Allow'}
                     </button>
-                    <p className="mt-3 text-sm font-medium text-white">
-                      {listening
-                        ? 'Listening… speak your dream clearly (tap to stop)'
-                        : speechSupported
-                          ? 'Tap microphone to speak your dream'
-                          : 'Voice-to-text unavailable here — type your dream below'}
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-200 pt-4 dark:border-white/[0.08]">
+              <Button type="button" variant="secondary" onClick={() => setStage('tiers')}>
+                <ArrowLeft className="h-4 w-4" aria-hidden />
+                Back
+              </Button>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={requestingPermissions}
+                  onClick={() => setStage('dream')}
+                >
+                  Continue
+                </Button>
+                <Button
+                  type="button"
+                  loading={requestingPermissions}
+                  onClick={() => void handleAllowAllPermissions()}
+                >
+                  Allow All &amp; Continue
+                  <ArrowRight className="h-4 w-4" aria-hidden />
+                </Button>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* STAGE 4: Dream Input (dorian_8749/grumpy-impala-60) — Dove speaks "What is your dream?" */}
+        {stage === 'dream' && (
+          <section className="space-y-5 rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm sm:p-7 dark:border-white/12 dark:bg-[#0b0b0f] dark:shadow-2xl">
+            {analyzingDream || submitting ? (
+              <div className="flex flex-col items-center space-y-4 py-8 text-center">
+                <RingLoader
+                  label={
+                    analyzingDream
+                      ? 'Critically analyzing your dream'
+                      : 'Creating your personalized schedule'
+                  }
+                />
+                <h2 className="text-lg font-semibold text-zinc-950 dark:text-white">
+                  {analyzingDream
+                    ? 'Dove is analyzing your dream…'
+                    : 'Crafting your Dove workspace…'}
+                </h2>
+                <p className="max-w-sm text-sm text-zinc-600 dark:text-zinc-400">
+                  {analyzingDream
+                    ? 'Checking specificity, milestones, and scheduling clarity.'
+                    : `Turning your dream into daily action tailored for ${selectedCountry.name}.`}
+                </p>
+              </div>
+            ) : (
+              <>
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <h1 className="text-xl font-semibold text-zinc-950 dark:text-white sm:text-2xl">
+                      What is your dream?
+                    </h1>
+                    <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+                      Tap the microphone icon to speak your dream to Dove, or type it below.
                     </p>
-                    {interimTranscript && (
-                      <p className="mt-1 text-xs italic text-sky-300">“{interimTranscript}”</p>
+                  </div>
+                  {voice.supported && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        voice.speakText('onboarding-dream-prompt', 'What is your dream?')
+                      }
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-xs font-medium text-zinc-700 transition hover:border-zinc-400 hover:text-zinc-950 dark:border-white/15 dark:bg-black dark:text-zinc-300 dark:hover:border-white/30 dark:hover:text-white"
+                      aria-label="Replay Dove prompt"
+                    >
+                      <Volume2 className="h-3.5 w-3.5" aria-hidden />
+                      Replay
+                    </button>
+                  )}
+                </div>
+
+                {/* Uiverse.io by dorian_8749 - grumpy-impala-60 with ONLY the speech icon + send arrow */}
+                <div className="min-w-full">
+                  <div className="relative">
+                    <div className="relative flex flex-col rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-white/10 dark:bg-black">
+                      <div className="overflow-y-auto">
+                        <textarea
+                          rows={3}
+                          style={{ overflow: 'hidden', outline: 'none' }}
+                          className="min-h-[108px] w-full resize-none border-none bg-transparent px-4 py-3 align-top leading-normal text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus-visible:ring-0 focus-visible:ring-offset-0 dark:text-white dark:placeholder:text-white/50"
+                          placeholder={
+                            listening
+                              ? 'Listening… speak your dream now'
+                              : 'Speak or write your dream...'
+                          }
+                          value={dreamsText}
+                          onChange={(e) => setDreamsText(e.target.value)}
+                          maxLength={2000}
+                        />
+                      </div>
+
+                      {interimTranscript && (
+                        <p className="px-4 pb-1 text-xs italic text-zinc-500 dark:text-zinc-400">
+                          “{interimTranscript}”
+                        </p>
+                      )}
+
+                      <div className="h-14">
+                        <div className="absolute right-3 bottom-3 left-3 flex items-center justify-between">
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={toggleVoice}
+                              aria-label={listening ? 'Stop speaking' : 'Speak your dream'}
+                              className={cx(
+                                'rounded-lg border p-2 transition-colors',
+                                listening
+                                  ? 'animate-pulse border-[#151717] bg-[#151717] text-white dark:border-white dark:bg-white dark:text-black'
+                                  : 'border-zinc-200 bg-zinc-50 text-zinc-600 hover:border-zinc-400 hover:text-zinc-950 dark:border-white/15 dark:bg-transparent dark:text-white/65 dark:hover:border-white/30 dark:hover:text-white',
+                              )}
+                            >
+                              {listening ? (
+                                <MicOff className="h-4 w-4" aria-hidden />
+                              ) : (
+                                <Mic className="h-4 w-4" aria-hidden />
+                              )}
+                            </button>
+                            {listening && (
+                              <span className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                                Listening…
+                              </span>
+                            )}
+                          </div>
+
+                          <button
+                            type="button"
+                            disabled={dreamsText.trim().length < 5 || submitting}
+                            onClick={() => void submitDream()}
+                            aria-label="Send dream"
+                            className="p-2 text-[#151717] transition-colors hover:text-zinc-600 disabled:cursor-not-allowed disabled:opacity-35 dark:text-white dark:hover:text-zinc-300"
+                          >
+                            <svg
+                              className="h-6 w-6"
+                              strokeLinejoin="round"
+                              strokeLinecap="round"
+                              strokeWidth="2"
+                              stroke="currentColor"
+                              fill="none"
+                              viewBox="0 0 24 24"
+                              height="24"
+                              width="24"
+                              xmlns="http://www.w3.org/2000/svg"
+                              aria-hidden
+                            >
+                              <circle r="10" cy="12" cx="12" />
+                              <path d="m16 12-4-4-4 4" />
+                              <path d="M12 16V8" />
+                            </svg>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {voiceError && <Alert tone="info">{voiceError}</Alert>}
+                <ErrorAlert error={error} />
+
+                <div className="flex items-center justify-between pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setStage('permissions')}
+                    className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-500 transition hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white"
+                  >
+                    <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
+                    Back to permissions
+                  </button>
+                  <span className="text-[11px] text-zinc-500">
+                    {dreamsText.trim().length < 5
+                      ? 'Speak or type at least 5 characters to launch'
+                      : 'Press the send arrow for Dove to review your dream'}
+                  </span>
+                </div>
+              </>
+            )}
+          </section>
+        )}
+
+        {/* STAGE 5: Dove Voice Praise, Critical Specificity Analysis & Clarifying Questions */}
+        {stage === 'dream-review' && dreamAnalysis && (
+          <section className="space-y-5 rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm sm:p-7 dark:border-white/12 dark:bg-[#0b0b0f] dark:shadow-2xl">
+            {analyzingDream || submitting ? (
+              <div className="flex flex-col items-center space-y-4 py-8 text-center">
+                <RingLoader
+                  label={
+                    analyzingDream
+                      ? 'Refining your dream analysis'
+                      : 'Building your personalized schedule'
+                  }
+                />
+                <h2 className="text-lg font-semibold text-zinc-950 dark:text-white">
+                  {analyzingDream
+                    ? 'Updating your dream clarity…'
+                    : 'Getting you right on schedule…'}
+                </h2>
+                <p className="max-w-sm text-sm text-zinc-600 dark:text-zinc-400">
+                  {analyzingDream
+                    ? 'Weaving your answers into a sharper target.'
+                    : `Drafting tailored daily blocks for ${selectedCountry.name}.`}
+                </p>
+              </div>
+            ) : (
+              <>
+                {/* Dove's Voice Message */}
+                <div className="rounded-2xl border border-zinc-200 bg-zinc-50 p-4 dark:border-white/12 dark:bg-white/[0.04]">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-start gap-3">
+                      <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-zinc-200 bg-white text-zinc-900 dark:border-white/15 dark:bg-white/10 dark:text-white">
+                        <Volume2 className="h-4 w-4" aria-hidden />
+                      </span>
+                      <div className="space-y-1.5">
+                        <p className="text-[11px] font-semibold tracking-wider text-zinc-500 uppercase dark:text-zinc-400">
+                          Dove Speaks
+                        </p>
+                        <p className="text-sm leading-relaxed font-medium text-zinc-900 dark:text-zinc-100">
+                          “{dreamAnalysis.warmPraise}”
+                        </p>
+                        <p className="text-sm font-semibold text-zinc-950 dark:text-white">
+                          “{dreamAnalysis.scheduleTransitionLine}”
+                        </p>
+                      </div>
+                    </div>
+                    {voice.supported && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          voice.speakText(
+                            `dream-review-replay-${Date.now()}`,
+                            dreamAnalysis.spokenScript,
+                          )
+                        }
+                        className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 transition hover:border-zinc-400 hover:text-zinc-950 dark:border-white/15 dark:bg-black dark:text-zinc-300"
+                      >
+                        <Volume2 className="h-3.5 w-3.5" aria-hidden />
+                        Listen
+                      </button>
                     )}
                   </div>
+                </div>
 
-                  {voiceError && <Alert tone="info">{voiceError}</Alert>}
+                {/* Critical Specificity Analysis */}
+                <div className="space-y-3 rounded-xl border border-zinc-200 bg-white p-4 dark:border-white/12 dark:bg-black/40">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Sparkles className="h-4 w-4 text-zinc-700 dark:text-zinc-300" aria-hidden />
+                      <h2 className="text-sm font-semibold text-zinc-950 dark:text-white">
+                        Dream Specificity Check
+                      </h2>
+                    </div>
+                    <span className="rounded-full border border-zinc-200 bg-zinc-100 px-2.5 py-0.5 text-xs font-semibold text-zinc-900 dark:border-white/15 dark:bg-white/10 dark:text-white">
+                      {dreamAnalysis.specificityScore}/100 ·{' '}
+                      {dreamAnalysis.clarityVerdict === 'crystal_clear'
+                        ? 'Crystal Clear'
+                        : dreamAnalysis.clarityVerdict === 'mostly_clear'
+                          ? 'Mostly Clear'
+                          : 'Needs Clarity'}
+                    </span>
+                  </div>
 
-                  <div>
-                    <label htmlFor="onboarding-dream" className="label">
-                      Your dream & goal
-                    </label>
-                    <textarea
-                      id="onboarding-dream"
-                      className="input min-h-28 resize-y"
-                      value={dreamsText}
-                      onChange={(e) => setDreamsText(e.target.value)}
-                      placeholder="Example: I dream of launching my own skincare brand and validating it with real customers, while staying fit and organized every day."
-                      maxLength={2000}
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-100 dark:bg-white/10">
+                    <div
+                      className="h-full rounded-full bg-[#151717] transition-all duration-500 dark:bg-white"
+                      style={{ width: `${dreamAnalysis.specificityScore}%` }}
                     />
                   </div>
 
-                  <ErrorAlert error={error} />
+                  <p className="text-sm leading-relaxed text-zinc-700 dark:text-zinc-300">
+                    {dreamAnalysis.critiqueSummary}
+                  </p>
 
-                  <div className="flex items-center justify-between gap-3 pt-2">
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      onClick={() => setStage('options')}
-                    >
-                      <ArrowLeft className="h-4 w-4" aria-hidden />
-                      Edit options
-                    </Button>
+                  {dreamAnalysis.missingDimensions.length > 0 && (
+                    <div className="space-y-1.5 rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2.5 dark:border-white/10 dark:bg-white/[0.03]">
+                      <p className="text-[11px] font-semibold tracking-wider text-zinc-500 uppercase dark:text-zinc-400">
+                        What will make your schedule sharper
+                      </p>
+                      <ul className="space-y-1 text-xs text-zinc-700 dark:text-zinc-300">
+                        {dreamAnalysis.missingDimensions.map((item) => (
+                          <li key={item} className="flex items-start gap-1.5">
+                            <span aria-hidden>•</span>
+                            <span>{item}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
 
-                    <Button
-                      type="button"
-                      disabled={dreamsText.trim().length < 5}
-                      onClick={() => void submitDreamAndAllocateTier()}
-                    >
-                      Allocate My Tier & Launch Dove
-                      <ArrowRight className="h-4 w-4" aria-hidden />
-                    </Button>
+                {/* Clarifying Questions from Dove AI */}
+                {dreamAnalysis.followUpQuestions.length > 0 && (
+                  <div className="space-y-3">
+                    <div>
+                      <h3 className="text-sm font-semibold text-zinc-950 dark:text-white">
+                        Quick questions to personalize your schedule
+                      </h3>
+                      <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                        Pick an option or write your own answer so Dove builds an exact daily routine.
+                      </p>
+                    </div>
+
+                    <div className="space-y-3">
+                      {dreamAnalysis.followUpQuestions.map((q) => {
+                        const answerVal = clarificationAnswers[q.id] ?? '';
+                        return (
+                          <div
+                            key={q.id}
+                            className="space-y-2.5 rounded-xl border border-zinc-200 bg-white p-4 dark:border-white/12 dark:bg-black/40"
+                          >
+                            <div>
+                              <p className="text-sm font-medium text-zinc-950 dark:text-white">
+                                {q.question}
+                              </p>
+                              <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+                                {q.whyItMatters}
+                              </p>
+                            </div>
+                            <div className="flex flex-wrap gap-2">
+                              {q.quickOptions.map((opt) => {
+                                const picked = answerVal === opt;
+                                return (
+                                  <button
+                                    key={opt}
+                                    type="button"
+                                    onClick={() =>
+                                      setClarificationAnswers((prev) => ({
+                                        ...prev,
+                                        [q.id]: picked ? '' : opt,
+                                      }))
+                                    }
+                                    className={cx(
+                                      'rounded-lg border px-3 py-1.5 text-left text-xs font-medium transition',
+                                      picked
+                                        ? 'border-[#151717] bg-zinc-100 text-zinc-950 dark:border-white dark:bg-white/15 dark:text-white'
+                                        : 'border-zinc-200 bg-zinc-50 text-zinc-700 hover:border-zinc-400 dark:border-white/15 dark:bg-white/[0.04] dark:text-zinc-300',
+                                    )}
+                                  >
+                                    {opt}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                            <input
+                              type="text"
+                              value={answerVal}
+                              onChange={(e) =>
+                                setClarificationAnswers((prev) => ({
+                                  ...prev,
+                                  [q.id]: e.target.value,
+                                }))
+                              }
+                              placeholder={q.placeholder}
+                              className="w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-[#151717] focus:bg-white focus:outline-none dark:border-white/15 dark:bg-black dark:text-white dark:placeholder:text-zinc-500"
+                            />
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {buildClarificationsPayload().length > 0 && (
+                      <div className="flex justify-end">
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          onClick={() => void analyzeDreamInput(buildClarificationsPayload())}
+                        >
+                          <Sparkles className="h-3.5 w-3.5" aria-hidden />
+                          Update Analysis With My Answers
+                        </Button>
+                      </div>
+                    )}
                   </div>
-                </>
-              )}
-            </div>
-          )}
-        </section>
+                )}
+
+                <ErrorAlert error={error} />
+
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-200 pt-4 dark:border-white/[0.08]">
+                  <Button type="button" variant="secondary" onClick={() => setStage('dream')}>
+                    <ArrowLeft className="h-4 w-4" aria-hidden />
+                    Edit Dream
+                  </Button>
+                  <Button type="button" onClick={() => void finalizeSchedule()}>
+                    Proceed to My Schedule
+                    <ArrowRight className="h-4 w-4" aria-hidden />
+                  </Button>
+                </div>
+              </>
+            )}
+          </section>
+        )}
       </div>
     </div>
   );

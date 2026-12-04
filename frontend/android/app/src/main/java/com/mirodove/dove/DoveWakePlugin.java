@@ -35,6 +35,13 @@ import java.util.List;
         @Permission(strings = { Manifest.permission.RECORD_AUDIO }, alias = "microphone"),
         @Permission(
             strings = {
+                Manifest.permission.ACCESS_FINE_LOCATION,
+                Manifest.permission.ACCESS_COARSE_LOCATION
+            },
+            alias = "location"
+        ),
+        @Permission(
+            strings = {
                 Manifest.permission.READ_MEDIA_IMAGES,
                 Manifest.permission.READ_MEDIA_AUDIO,
                 Manifest.permission.READ_EXTERNAL_STORAGE,
@@ -128,6 +135,17 @@ public class DoveWakePlugin extends Plugin {
         return "granted";
     }
 
+    private String checkLocationState() {
+        Context ctx = getContext();
+        boolean fine =
+            ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION)
+                == PackageManager.PERMISSION_GRANTED;
+        boolean coarse =
+            ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_COARSE_LOCATION)
+                == PackageManager.PERMISSION_GRANTED;
+        return (fine || coarse) ? "granted" : "prompt";
+    }
+
     private boolean isOverlayGranted() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             return Settings.canDrawOverlays(getContext());
@@ -147,6 +165,7 @@ public class DoveWakePlugin extends Plugin {
         JSObject res = new JSObject();
         res.put("microphone", checkMicState());
         res.put("storage", checkStorageState());
+        res.put("location", checkLocationState());
         res.put("notifications", checkNotificationState());
         res.put("overlay", isOverlayGranted() ? "granted" : "prompt");
         res.put("batteryUnrestricted", isBatteryUnrestricted());
@@ -164,6 +183,7 @@ public class DoveWakePlugin extends Plugin {
         List<String> aliases = new ArrayList<>();
         if (!"granted".equals(checkMicState())) aliases.add("microphone");
         if (!"granted".equals(checkStorageState())) aliases.add("storage");
+        if (!"granted".equals(checkLocationState())) aliases.add("location");
         if (!"granted".equals(checkNotificationState())) aliases.add("notifications");
 
         if (aliases.isEmpty()) {

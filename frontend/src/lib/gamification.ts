@@ -160,7 +160,7 @@ export function getExecutiveInsight(
     return {
       statusLabel: 'IDLE',
       headline: 'No protocols scheduled',
-      summary: 'Define a daily habit or consult Dove AI to structure your execution plan.',
+      summary: 'Define a daily habit or consult Dove to structure your execution plan.',
       mood: 'encouraging',
     };
   }

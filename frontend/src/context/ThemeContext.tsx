@@ -2,10 +2,11 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 
 export type AppTheme = 'light' | 'dark';
 
-const STORAGE_THEME_KEY = 'dove.theme.v1';
+const STORAGE_THEME_KEY = 'dove.theme.v2';
 
 function readInitialTheme(): AppTheme {
   try {
+    localStorage.removeItem('dove.theme.v1');
     const saved = localStorage.getItem(STORAGE_THEME_KEY);
     return saved === 'dark' ? 'dark' : 'light';
   } catch {
@@ -23,7 +24,7 @@ function applyThemeToDom(theme: AppTheme) {
 
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) {
-    meta.setAttribute('content', theme === 'dark' ? '#050507' : '#f6f7fb');
+    meta.setAttribute('content', theme === 'dark' ? '#050507' : '#fafafa');
   }
 }
 

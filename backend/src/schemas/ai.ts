@@ -208,7 +208,7 @@ export const customerTestRequestSchema = z
       .trim()
       .min(10, 'Describe your product or idea in a sentence or two')
       .max(4000)
-      .openapi({ example: 'A monthly box of Zambian coffee beans, roasted to order.' }),
+      .openapi({ example: 'A monthly box of single-origin espresso beans, roasted to order.' }),
     catalog: z
       .string()
       .trim()

@@ -239,8 +239,8 @@ export function ProfileAvatar({
       )}
       <span
         className={cx(
-          'relative flex h-full w-full items-center justify-center overflow-hidden rounded-full border border-white/20 shadow-[0_6px_18px_-6px_rgba(0,0,0,0.8)] transition-transform duration-300 group-hover/avatar:scale-105',
-          preset ? `bg-gradient-to-br ${preset.gradient}` : 'bg-white/[0.08]',
+          'relative flex h-full w-full items-center justify-center overflow-hidden rounded-full border border-zinc-200 shadow-xs transition-transform duration-300 group-hover/avatar:scale-105 dark:border-white/20 dark:shadow-[0_6px_18px_-6px_rgba(0,0,0,0.8)]',
+          preset ? `bg-gradient-to-br ${preset.gradient}` : 'bg-[#151717] dark:bg-white/[0.12]',
         )}
       >
         {isImage && avatarId ? (

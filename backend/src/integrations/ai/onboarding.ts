@@ -4,6 +4,12 @@ import { matchOnboardingTemplate } from './cost-control.js';
 import { modelHabitSchema, toHabitProposal, type HabitProposal } from './proposals.js';
 import type { AiClient } from './types.js';
 
+export type DreamClarificationAnswer = {
+  questionId: string;
+  question: string;
+  answer: string;
+};
+
 export type OnboardingProfileInput = {
   firstName: string | null;
   gender: string;
@@ -11,7 +17,56 @@ export type OnboardingProfileInput = {
   educationLevel: string;
   interestedSkills: string[];
   dreamsText: string;
+  clarifications?: DreamClarificationAnswer[];
+  country?: string;
+  language?: string;
 };
+
+export type DreamAnalysisQuestion = {
+  id: string;
+  question: string;
+  whyItMatters: string;
+  quickOptions: string[];
+  placeholder: string;
+};
+
+export type DreamAnalysisResult = {
+  specificityScore: number;
+  isSpecific: boolean;
+  clarityVerdict: 'needs_clarity' | 'mostly_clear' | 'crystal_clear';
+  strengths: string[];
+  missingDimensions: string[];
+  critiqueSummary: string;
+  warmPraise: string;
+  scheduleTransitionLine: string;
+  spokenScript: string;
+  followUpQuestions: DreamAnalysisQuestion[];
+  refinedDreamPreview: string;
+  analyzedBy: 'ai' | 'heuristic';
+};
+
+const SCHEDULE_TRANSITION_LINE = "Okay, I'll get you right on schedule for your dreams.";
+
+const dreamAnalysisAiSchema = z.object({
+  specificityScore: z.number().int().min(0).max(100),
+  clarityVerdict: z.enum(['needs_clarity', 'mostly_clear', 'crystal_clear']),
+  strengths: z.array(z.string().min(1)).min(1).max(3),
+  missingDimensions: z.array(z.string().min(1)).max(4),
+  critiqueSummary: z.string().min(10).max(500),
+  warmPraise: z.string().min(10).max(350),
+  followUpQuestions: z
+    .array(
+      z.object({
+        id: z.string().min(1).max(40),
+        question: z.string().min(5).max(180),
+        whyItMatters: z.string().min(5).max(180),
+        quickOptions: z.array(z.string().min(1).max(60)).min(2).max(4),
+        placeholder: z.string().min(3).max(100),
+      }),
+    )
+    .max(4),
+  refinedDreamPreview: z.string().min(5).max(600),
+});
 
 export const dreamScheduleSchema = z.object({
   strategyNote: z
@@ -36,11 +91,296 @@ function buildPrompt(profile: OnboardingProfileInput, targetCount: number): stri
     '- Do NOT create vague placeholders like "Exercise 20 mins" or "Study coding". Put real-life, proven protocols inside each activity\'s "description", plus realistic startTime, durationMinutes, timeOfDay, energyLevel, and minimumLabel (busy-day fallback).',
     '- WORKOUT & FITNESS DEPTH: Whenever Health & Fitness or physical training appears in their skills or dream, design a real-life proven workout split (e.g. 3-day Full-Body Compound Strength, Push/Pull/Legs, or Upper/Lower + Zone 2 Conditioning) scheduled on actual alternating weekdays using "specific_days" (e.g. Mon/Wed/Fri [1,3,5] or Mon/Thu [1,4] and Tue/Fri [2,5]). In each workout\'s "description", list exact proven exercises, sets x reps, rest periods, and progressive overload (e.g. "Goblet/Back Squats 3x8-10, Push-Ups or Bench Press 3x8-12, Dumbbell Rows 3x10/side, Plank 3x45s. Rest 90s; add 1 rep or 2.5kg weekly.").',
     '- SKILL & BUSINESS DEPTH: For technical, creative, or business skills, schedule specific active-practice blocks (Pomodoro active recall, build-in-public project sprints, real customer outreach with clear daily targets) and describe the exact step-by-step protocol in "description".',
+    '- CLARIFYING ANSWERS: Pay close attention to "clarifications" in the profile (exact target, timeline, daily time budget, preferred time of day, current baseline). Match your startTime, durationMinutes, and habit difficulty directly to those answers.',
     '- Keep habit names concise (<=80 chars) and imperative. Use fitting emoji icons and clean hex colors (#4F46E5, #16A34A, #F59E0B, #EC4899, #06B6D4, or #0EA5E9).',
     '- Use plain text only; no markdown or formatting symbols.',
     '',
     `Profile: ${JSON.stringify(profile)}`,
   ].join('\n');
+}
+
+function analyzeDreamHeuristic(input: {
+  firstName: string | null;
+  dreamsText: string;
+  interestedSkills: string[];
+  educationLevel?: string;
+  clarifications?: DreamClarificationAnswer[];
+}): DreamAnalysisResult {
+  const raw = input.dreamsText.trim();
+  const lower = raw.toLowerCase();
+  const words = raw.split(/\s+/).filter(Boolean);
+  const clarifications = input.clarifications ?? [];
+  const namePrefix = input.firstName ? `${input.firstName}, ` : '';
+
+  const vaguePhrases =
+    /\b(be great|be successful|get rich|make money|be better|be happy|change my life|be the best|achieve greatness|succeed|do big things|win in life)\b/i;
+  const hasDomain =
+    /\b(app|saas|software|ai|code|coding|developer|business|company|startup|brand|store|shop|client|fitness|muscle|weight|kg|lb|run|marathon|design|write|book|music|degree|exam|speak|language|invest|save|career|job|promote)\b/i.test(
+      lower,
+    );
+  const hasMetric =
+    /(\d+|\$|%|usd|eur|gbp|kg|lbs|users|customers|clients|sales|projects|chapters|hours|mins)/i.test(
+      lower,
+    );
+  const hasTimeHorizon =
+    /\b(today|week|weeks|month|months|year|years|by \d{4}|days|daily|every morning|every evening|90 days|6 months|1 year)\b/i.test(
+      lower,
+    );
+  const hasTimeBudget =
+    /\b(\d+\s*(min|mins|minute|minutes|hr|hrs|hour|hours)|morning|afternoon|evening|night)\b/i.test(
+      `${lower} ${clarifications.map((c) => c.answer).join(' ')}`,
+    );
+
+  let score = 25;
+  if (words.length >= 6) score += 12;
+  if (words.length >= 14) score += 10;
+  if (hasDomain) score += 20;
+  if (hasMetric) score += 18;
+  if (hasTimeHorizon) score += 12;
+  if (hasTimeBudget) score += 8;
+  if (vaguePhrases.test(lower) && !hasMetric) score -= 18;
+  if (clarifications.length > 0) {
+    score += Math.min(38, clarifications.length * 14);
+  }
+  score = Math.max(15, Math.min(98, score));
+
+  const missing: string[] = [];
+  if (!hasDomain && !clarifications.some((c) => c.questionId === 'exact_target')) {
+    missing.push('Exact domain or tangible outcome (what specifically you want to build, master, or achieve)');
+  }
+  if (!hasMetric && !clarifications.some((c) => c.questionId === 'milestone_90d')) {
+    missing.push('Measurable milestone or proof of progress');
+  }
+  if (!hasTimeHorizon && !clarifications.some((c) => c.questionId === 'timeline_horizon')) {
+    missing.push('Target timeframe (e.g. 90 days, 6 months, or 1 year)');
+  }
+  if (!hasTimeBudget && !clarifications.some((c) => c.questionId === 'daily_budget')) {
+    missing.push('Daily time budget & peak energy window');
+  }
+
+  const strengths: string[] = [];
+  if (words.length >= 3) {
+    strengths.push('Clear personal ambition and willingness to commit to growth.');
+  }
+  if (hasDomain) {
+    strengths.push('You named a concrete arena instead of staying purely abstract.');
+  }
+  if (hasMetric || hasTimeHorizon) {
+    strengths.push('Includes measurable targets or a real timeframe we can schedule backward from.');
+  }
+  if (clarifications.length > 0) {
+    strengths.push(`Refined with ${clarifications.length} personalized scheduling details.`);
+  }
+  if (strengths.length === 0) {
+    strengths.push('Strong emotional drive to level up your life.');
+  }
+
+  const questions: DreamAnalysisQuestion[] = [];
+  if (!hasDomain && !clarifications.some((c) => c.questionId === 'exact_target')) {
+    const skillHints = input.interestedSkills.slice(0, 3);
+    questions.push({
+      id: 'exact_target',
+      question: 'What exact outcome does "being great" look like for you first?',
+      whyItMatters:
+        'A schedule needs a concrete skill, project, or result—not a broad wish—so every daily block moves the needle.',
+      quickOptions:
+        skillHints.length >= 2
+          ? [
+              `Build a project or income stream in ${skillHints[0]}`,
+              `Master ${skillHints[1]} to a professional level`,
+              'Transform my physical fitness & daily energy',
+              'Launch my own profitable business',
+            ]
+          : [
+              'Launch a profitable business or side project',
+              'Master an in-demand technical or creative skill',
+              'Transform my physique, strength & energy',
+              'Advance my career or academic standing',
+            ],
+      placeholder: 'e.g. Launch a small design studio landing my first 3 paying clients',
+    });
+  }
+
+  if (!hasMetric && !clarifications.some((c) => c.questionId === 'milestone_90d')) {
+    questions.push({
+      id: 'milestone_90d',
+      question: 'What measurable win in the next 90 days would prove you are on track?',
+      whyItMatters: 'Measurable targets let Dove calibrate your weekly workload and difficulty.',
+      quickOptions: [
+        'Ship 1 real finished project or portfolio piece',
+        'Reach my first 5 clients, sales, or interviews',
+        'Complete 36 structured workouts / hit a fitness benchmark',
+        'Practice 60+ focused hours with tracked outputs',
+      ],
+      placeholder: 'e.g. Ship MVP and talk to 20 real customers by day 90',
+    });
+  }
+
+  if (!clarifications.some((c) => c.questionId === 'starting_point')) {
+    questions.push({
+      id: 'starting_point',
+      question: 'Where are you starting from right now?',
+      whyItMatters: 'Prevents burning out on Day 1 or starting too easy.',
+      quickOptions: [
+        'Complete beginner starting from scratch',
+        'Have basic knowledge, need daily consistency',
+        'Already active, want structure to break a plateau',
+      ],
+      placeholder: 'e.g. Practiced for 2 months, struggling to stay consistent',
+    });
+  }
+
+  if (!hasTimeBudget && !clarifications.some((c) => c.questionId === 'daily_budget')) {
+    questions.push({
+      id: 'daily_budget',
+      question: 'How much focused time per day—and at what time—can you realistically protect?',
+      whyItMatters: 'Lets Dove assign exact clock times and realistic durations.',
+      quickOptions: [
+        '30 mins every morning before work or school',
+        '45–60 mins in the afternoon or evening',
+        '90+ mins split between morning & evening',
+        '20 mins weekdays + longer weekend sprints',
+      ],
+      placeholder: 'e.g. 45 mins at 6:30 AM and 20 mins review at 8:30 PM',
+    });
+  }
+
+  const isSpecific = score >= 70 && missing.length <= 1;
+  const clarityVerdict: DreamAnalysisResult['clarityVerdict'] =
+    score >= 80 ? 'crystal_clear' : score >= 62 ? 'mostly_clear' : 'needs_clarity';
+
+  const critiqueSummary = isSpecific
+    ? `Your dream is specific and actionable (${score}/100). You gave Dove a clear direction${hasMetric ? ' with real numbers' : ''} so we can draft concrete daily execution blocks rather than generic advice.`
+    : vaguePhrases.test(lower) && !hasDomain
+      ? `Wanting "${raw}" shows genuine hunger, which I admire—but right now it is too broad (${score}/100) to schedule accurately. "Great" means very different routines for building software, scaling a business, or transforming fitness. Answer the quick questions below so Dove can craft a sharp, personalized schedule.`
+      : `Good direction (${score}/100), and adding ${missing.slice(0, 2).join(' and ').toLowerCase()} will make your daily schedule much sharper and tailored to your real life.`;
+
+  const warmPraise =
+    clarifications.length > 0
+      ? `${namePrefix}that is a truly inspiring and crystal-clear vision—taking the time to define the details shows real commitment.`
+      : isSpecific
+        ? `${namePrefix}that is a bold, meaningful dream, and the clarity in how you put it shows you are ready to build it day by day.`
+        : `${namePrefix}I love the ambition and heart behind your dream—aiming high takes real courage, and every great outcome starts with a clear spark like this.`;
+
+  const clarifiedSnippet =
+    clarifications.length > 0
+      ? `${raw} — Focus: ${clarifications.map((c) => c.answer).join(' · ')}`
+      : raw;
+
+  return {
+    specificityScore: score,
+    isSpecific,
+    clarityVerdict,
+    strengths,
+    missingDimensions: missing,
+    critiqueSummary,
+    warmPraise,
+    scheduleTransitionLine: SCHEDULE_TRANSITION_LINE,
+    spokenScript: `${warmPraise} ${SCHEDULE_TRANSITION_LINE}`,
+    followUpQuestions: isSpecific ? questions.slice(0, 2) : questions.slice(0, 4),
+    refinedDreamPreview: clarifiedSnippet,
+    analyzedBy: 'heuristic',
+  };
+}
+
+export async function analyzeDreamSpecificity(options: {
+  ai: AiClient | null;
+  firstName: string | null;
+  dreamsText: string;
+  gender?: string;
+  age?: number;
+  educationLevel?: string;
+  interestedSkills?: string[];
+  country?: string;
+  language?: string;
+  clarifications?: DreamClarificationAnswer[];
+  tier?: SubscriptionTierId;
+  userId?: string;
+}): Promise<DreamAnalysisResult> {
+  const {
+    ai,
+    firstName,
+    dreamsText,
+    gender,
+    age,
+    educationLevel,
+    interestedSkills = [],
+    country,
+    language,
+    clarifications = [],
+    tier = 'free',
+    userId,
+  } = options;
+
+  const heuristic = analyzeDreamHeuristic({
+    firstName,
+    dreamsText,
+    interestedSkills,
+    educationLevel,
+    clarifications,
+  });
+
+  if (!ai) {
+    return heuristic;
+  }
+
+  try {
+    const result = await ai.generateObject({
+      name: 'dream_critique',
+      schema: dreamAnalysisAiSchema,
+      maxTokens: 750,
+      meta: { task: 'dream_critique', complexity: 'medium', tier, userId },
+      messages: [
+        {
+          role: 'system',
+          content: [
+            'You are Dove, a warm yet razor-sharp goal strategist.',
+            'Critically evaluate the user\'s stated dream for SPECIFICITY, MEASURABILITY, REALISM, AND SCHEDULABILITY.',
+            'Rules:',
+            '- Never accept vague aspirations like "I want to be great", "be successful", or "get rich" as specific. Score vague dreams low (<55) and respectfully explain WHY a schedule cannot be tailored without concrete domain, measurable 90-day target, baseline, and daily time budget.',
+            '- If the user already provided clarifying answers ("clarifications"), incorporate them fully, score higher if specific, and ask at most 0-1 remaining scheduling questions.',
+            '- Write "warmPraise" as 1-2 genuinely kind, uplifting spoken sentences praising the user\'s dream/ambition (natural spoken tone, no markdown, no emojis).',
+            '- Create 2 to 4 crisp, tailored "followUpQuestions" with 2-4 practical "quickOptions" each so the AI can draft a deeply personalized daily schedule.',
+            '- Plain text only; no markdown.',
+          ].join('\n'),
+        },
+        {
+          role: 'user',
+          content: JSON.stringify({
+            firstName,
+            dreamsText,
+            gender,
+            age,
+            educationLevel,
+            interestedSkills,
+            country,
+            language,
+            clarifications,
+          }),
+        },
+      ],
+    });
+
+    const isSpecific =
+      result.specificityScore >= 70 && result.clarityVerdict !== 'needs_clarity';
+    const warmPraise = result.warmPraise.trim();
+    return {
+      specificityScore: result.specificityScore,
+      isSpecific,
+      clarityVerdict: result.clarityVerdict,
+      strengths: result.strengths,
+      missingDimensions: result.missingDimensions,
+      critiqueSummary: result.critiqueSummary.trim(),
+      warmPraise,
+      scheduleTransitionLine: SCHEDULE_TRANSITION_LINE,
+      spokenScript: `${warmPraise} ${SCHEDULE_TRANSITION_LINE}`,
+      followUpQuestions: result.followUpQuestions,
+      refinedDreamPreview: result.refinedDreamPreview.trim(),
+      analyzedBy: 'ai',
+    };
+  } catch {
+    return heuristic;
+  }
 }
 
 function buildFitnessWorkoutCandidates(): HabitProposal[] {

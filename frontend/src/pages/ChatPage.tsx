@@ -1,61 +1,27 @@
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  Brain,
   Check,
-  ClipboardCheck,
-  Cpu,
   Mic,
   MicOff,
-  Paperclip,
   RotateCcw,
   Send,
-  Sparkles,
-  Square,
   Users,
-  Volume2,
-  VolumeX,
-  X,
-  Zap,
 } from 'lucide-react';
 import { DoveCardList } from '../components/DoveCards';
 import { DoveMark } from '../components/Layout';
 import { MarketSimulationStage } from '../components/MarketSimulationStage';
-import { Alert, Badge, Button, ErrorAlert, PageHeader, StreakXpPill, cx } from '../components/ui';
+import { Alert, Badge, Button, ErrorAlert, PageHeader, cx } from '../components/ui';
 import { useUser } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { useVoice } from '../context/VoiceContext';
 import { useWakeWord } from '../context/WakeWordContext';
 import { ApiError, api } from '../lib/api';
 import { toDate } from '../lib/dates';
-import { computeLevel, computeTopStreak, computeTotalXp } from '../lib/gamification';
-import { useAiStatus, useAsync } from '../lib/hooks';
-import { getThinkingPowerInfo } from '../lib/modes';
+import { useAiStatus } from '../lib/hooks';
 import { routeOfflineIntent } from '../lib/offlineAgent';
 import { getTierEntitlements } from '../lib/subscriptions';
-import type { ChatIntent, ChatResponse, ChatTurn, ThinkingMode } from '../lib/types';
-
-const STORAGE_THINKING_MODE = 'dove.thinkingMode';
-
-function readThinkingMode(): ThinkingMode {
-  try {
-    const val = localStorage.getItem(STORAGE_THINKING_MODE);
-    if (val === 'fast' || val === 'deep' || val === 'auto') return val;
-  } catch {
-    // ignore storage errors
-  }
-  return 'auto';
-}
-
-function ChatCoachStats() {
-  const { version } = useData();
-  const habitsQuery = useAsync((signal) => api.habits(false, signal), [version]);
-  const list = habitsQuery.data?.habits ?? [];
-  const doneToday = list.filter((h) => h.stats?.completedToday).length;
-  const topStreak = computeTopStreak(list, doneToday);
-  const level = computeLevel(computeTotalXp(list, doneToday, list.length));
-  return <StreakXpPill streak={topStreak} level={level.level} xp={level.totalXp} />;
-}
+import type { ChatIntent, ChatResponse, ChatTurn } from '../lib/types';
 
 /** The API keeps the last 20 turns. */
 const MAX_HISTORY = 20;
@@ -120,7 +86,7 @@ const STARTERS: Array<{ label: string; message: string; intent: ChatIntent }> = 
   },
   {
     label: 'Ask anything / Live info',
-    message: 'What is the live weather in Ndola today and the current USD to ZMW exchange rate?',
+    message: 'What is the live weather in New York today and the current EUR to USD exchange rate?',
     intent: 'chat',
   },
   {
@@ -177,7 +143,6 @@ export default function ChatPage() {
   const aiReady = ai.data?.configured === true;
   const primaryMode = user.primaryMode ?? 'coach';
   const entitlements = getTierEntitlements(user.subscriptionTier, primaryMode);
-  const thinking = getThinkingPowerInfo(user.subscriptionTier);
   const handsFreeAllowed = entitlements.capabilities.handsFreeAutoSend;
   const [searchParams, setSearchParams] = useSearchParams();
   const [marketPitchDraft, setMarketPitchDraft] = useState('');
@@ -194,20 +159,10 @@ export default function ChatPage() {
   } | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [listening, setListening] = useState(false);
-  const [autoSendVoice, setAutoSendVoiceState] = useState<boolean>(() => readAutoSendVoice());
-  const [thinkingMode, setThinkingModeState] = useState<ThinkingMode>(() => readThinkingMode());
-  const setThinkingMode = (next: ThinkingMode) => {
-    setThinkingModeState(next);
-    try {
-      localStorage.setItem(STORAGE_THINKING_MODE, next);
-    } catch {
-      // ignore storage errors
-    }
-  };
+  const [autoSendVoice] = useState<boolean>(() => readAutoSendVoice());
   const [voiceInputError, setVoiceInputError] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
 
   useEffect(() => {
@@ -237,16 +192,6 @@ export default function ChatPage() {
     wake.pauseWakeListener(listening);
     return () => wake.pauseWakeListener(false);
   }, [listening, wake]);
-
-  const setAutoSendVoice = (next: boolean) => {
-    setAutoSendVoiceState(next);
-    autoSendRef.current = handsFreeAllowed && next;
-    try {
-      localStorage.setItem(STORAGE_AUTO_SEND_VOICE, String(next));
-    } catch {
-      // ignore
-    }
-  };
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
@@ -335,7 +280,7 @@ export default function ChatPage() {
     setError(null);
 
     try {
-      const result = await api.chat(message, history.slice(-MAX_HISTORY), intent, thinkingMode);
+      const result = await api.chat(message, history.slice(-MAX_HISTORY), intent, 'auto');
       if (result.marketTest && shouldSimulateVisual) {
         setPendingMarketResult({ pendingEntries, result });
       } else {
@@ -487,18 +432,6 @@ export default function ChatPage() {
     }
   };
 
-  const handleFile = (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const content = String(reader.result ?? '').trim().slice(0, 1400);
-      if (content) setAttachedFile({ name: file.name, preview: content });
-    };
-    reader.readAsText(file);
-  };
-
   const reset = () => {
     voice.stop();
     setEntries([]);
@@ -513,110 +446,19 @@ export default function ChatPage() {
   return (
     <div className="flex flex-col">
       <PageHeader
-        title={
-          primaryMode === 'chat'
-            ? 'Dove · Chat Friend'
-            : primaryMode === 'business'
-              ? 'Dove · Business Studio'
-              : 'Dove'
-        }
-        subtitle={
-          primaryMode === 'chat'
-            ? 'Your warm AI friend to talk about anything — ideas, life, stories, or live knowledge.'
-            : primaryMode === 'business'
-              ? `100 AI Persons Market Test always enabled · ${thinking.label}.`
-              : 'Chat freely, ask real-world questions with live data, build habits, or test business ideas.'
-        }
+        title="Dove"
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge tone="neutral">
-              <Cpu className="mr-1 h-3 w-3 text-emerald-400" aria-hidden />
-              {thinking.shortLabel}
-            </Badge>
-            {voice.supported && (
-              <>
-                <Button
-                  variant={voice.autoSpeak ? 'primary' : 'secondary'}
-                  size="sm"
-                  onClick={() => voice.setAutoSpeak(!voice.autoSpeak)}
-                  aria-pressed={voice.autoSpeak}
-                  title={voice.autoSpeak ? 'Dove speaks replies automatically' : 'Auto-speak muted'}
-                >
-                  {voice.autoSpeak ? (
-                    <>
-                      <Volume2 className="h-4 w-4" aria-hidden />
-                      Auto-speak
-                    </>
-                  ) : (
-                    <>
-                      <VolumeX className="h-4 w-4" aria-hidden />
-                      Muted
-                    </>
-                  )}
-                </Button>
-                <div
-                  role="group"
-                  aria-label="App voice"
-                  className="inline-flex items-center rounded-xl border border-white/12 bg-white/[0.04] p-0.5"
-                >
-                  <button
-                    type="button"
-                    onClick={() => voice.setVoiceGender('female')}
-                    aria-pressed={voice.voiceGender === 'female'}
-                    className={`rounded-lg px-2.5 py-1 text-xs font-medium transition ${
-                      voice.voiceGender === 'female'
-                        ? 'bg-slate-900 text-white dark:bg-white dark:text-zinc-950'
-                        : 'text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-100'
-                    }`}
-                  >
-                    Ava
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => voice.setVoiceGender('male')}
-                    aria-pressed={voice.voiceGender === 'male'}
-                    className={`rounded-lg px-2.5 py-1 text-xs font-medium transition ${
-                      voice.voiceGender === 'male'
-                        ? 'bg-slate-900 text-white dark:bg-white dark:text-zinc-950'
-                        : 'text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-100'
-                    }`}
-                  >
-                    Andrew
-                  </button>
-                </div>
-              </>
-            )}
-            {voice.isSpeaking && (
-              <Button variant="secondary" size="sm" onClick={voice.stop}>
-                <Square className="h-3.5 w-3.5 fill-current" aria-hidden />
-                Stop audio
-              </Button>
-            )}
-            {primaryMode !== 'chat' && (
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={!aiReady || sending}
-                onClick={() =>
-                  void send('Give me an honest check-in on my habits over the past 14 days.', 'check_in')
-                }
-              >
-                <ClipboardCheck className="h-4 w-4" aria-hidden />
-                Check in
-              </Button>
-            )}
-            {entries.length > 0 && (
-              <Button variant="secondary" size="sm" onClick={reset}>
-                <RotateCcw className="h-4 w-4" aria-hidden />
-                New chat
-              </Button>
-            )}
-          </div>
+          entries.length > 0 ? (
+            <Button variant="secondary" size="sm" onClick={reset}>
+              <RotateCcw className="h-4 w-4" aria-hidden />
+              New chat
+            </Button>
+          ) : undefined
         }
       />
 
       {ai.error ? (
-        <Alert tone="error" title="Could not check AI status">
+        <Alert tone="error" title="Could not check Dove status">
           <p>{ai.error.message}</p>
           <Button size="sm" variant="secondary" className="mt-2" onClick={ai.refresh}>
             Try again
@@ -625,13 +467,13 @@ export default function ChatPage() {
       ) : (
         !ai.loading &&
         !aiReady && (
-          <Alert tone="info" title="AI is not set up on the server yet">
+          <Alert tone="info" title="Dove cloud engine is not set up on the server yet">
             Dove needs an API key in the backend settings.
           </Alert>
         )
       )}
 
-      {/* Business Mode Mandatory 100 AI Persons Market Test Studio */}
+      {/* Business Mode Mandatory 100 Dove Personas Market Test Studio */}
       {primaryMode === 'business' && (
         <section className="card-tactile mb-4 space-y-3 p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -641,10 +483,10 @@ export default function ChatPage() {
               </span>
               <div>
                 <p className="text-sm font-semibold text-white">
-                  100 AI Persons Market Test (Always Active)
+                  100 Dove Personas Market Test
                 </p>
                 <p className="text-xs text-zinc-400">
-                  Simulate 100 diverse AI buyers on any product or pricing idea · {thinking.label}
+                  Simulate 100 buyers on any product or pricing idea
                 </p>
               </div>
             </div>
@@ -667,11 +509,11 @@ export default function ChatPage() {
               onClick={() => {
                 const pitch = marketPitchDraft.trim();
                 setMarketPitchDraft('');
-                void send(`Test my product with 100 AI customers: ${pitch}`, 'chat');
+                void send(`Test my product with 100 Dove customers: ${pitch}`, 'chat');
               }}
             >
               <Users className="h-4 w-4" aria-hidden />
-              Run 100-AI Test
+              Run 100-Customer Test
             </Button>
           </div>
         </section>
@@ -680,25 +522,18 @@ export default function ChatPage() {
       <div className="mb-4 space-y-5">
         {entries.length === 0 && !sending && (
           <div className="card-tactile p-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-[#5E6AD2]/40 bg-[#5E6AD2]/15 text-white">
-                  <DoveMark className="h-6 w-6" />
-                </span>
-                <div>
-                  <p className="font-semibold text-white">
-                    Hello {user.name.trim().split(/\s+/)[0]}, I&apos;m Dove
-                  </p>
-                  <p className="text-sm text-zinc-400">
-                    {primaryMode === 'chat'
-                      ? 'Your friendly AI companion. Tell me what is on your mind today!'
-                      : primaryMode === 'business'
-                        ? 'Pitch an offer above or chat below for 100-AI-persona testing & strategy.'
-                        : 'Your AI habit coach, live research assistant, and pitch validator.'}
-                  </p>
-                </div>
+            <div className="flex items-center gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-[#5E6AD2]/40 bg-[#5E6AD2]/15 text-white">
+                <DoveMark className="h-6 w-6" />
+              </span>
+              <div>
+                <p className="font-semibold text-white">
+                  Hello {user.name.trim().split(/\s+/)[0]}, I&apos;m Dove
+                </p>
+                <p className="text-sm text-zinc-400">
+                  Ask me anything or tell me what you&apos;d like to get done.
+                </p>
               </div>
-              {primaryMode !== 'chat' && <ChatCoachStats />}
             </div>
             <div className="mt-4 flex flex-wrap gap-2">
               {(primaryMode === 'chat'
@@ -710,7 +545,7 @@ export default function ChatPage() {
                     },
                     {
                       label: 'Ask live knowledge',
-                      message: 'What is happening in science and tech right now, and what is the weather in Ndola?',
+                      message: 'What is happening in science and tech right now, and what is the weather in Tokyo?',
                       intent: 'chat' as ChatIntent,
                     },
                     {
@@ -840,25 +675,6 @@ export default function ChatPage() {
               </span>
             </div>
             <div className="flex items-center gap-1.5">
-              {handsFreeAllowed ? (
-                <button
-                  type="button"
-                  onClick={() => setAutoSendVoice(!autoSendVoice)}
-                  className={cx(
-                    'rounded-lg border px-2 py-1 text-[11px] font-medium transition',
-                    autoSendVoice
-                      ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-200'
-                      : 'border-white/15 bg-white/[0.06] text-zinc-300',
-                  )}
-                  title="Automatically send when you finish speaking"
-                >
-                  {autoSendVoice ? 'Auto-send On' : 'Auto-send Off'}
-                </button>
-              ) : (
-                <Link to="/plans" title="Plus & Business unlock hands-free automatic sending">
-                  <Badge tone="sky">Auto-send · Plus</Badge>
-                </Link>
-              )}
               {input.trim() && (
                 <Button
                   type="button"
@@ -883,103 +699,10 @@ export default function ChatPage() {
           </div>
         )}
 
-        {attachedFile && (
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#0c0c10] px-3 py-2 text-xs text-zinc-200 shadow-sm">
-            <span className="truncate">
-              Attached product file: <strong>{attachedFile.name}</strong>
-            </span>
-            <button
-              type="button"
-              onClick={() => setAttachedFile(null)}
-              className="rounded p-0.5 text-zinc-400 hover:bg-white/[0.08] hover:text-white"
-              aria-label="Remove attached file"
-            >
-              <X className="h-4 w-4" aria-hidden />
-            </button>
-          </div>
-        )}
-
-        <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-          <div
-            role="group"
-            aria-label="Model thinking mode"
-            className="inline-flex items-center rounded-xl border border-white/10 bg-[#0c0c10] p-0.5 text-[11px]"
-          >
-            {(
-              [
-                {
-                  id: 'auto' as const,
-                  label: 'Auto (Save $)',
-                  icon: Sparkles,
-                  title: 'Uses $0 local/cheap models first and smoothly upgrades only when needed',
-                },
-                {
-                  id: 'fast' as const,
-                  label: 'Fast',
-                  icon: Zap,
-                  title: 'Lowest cost & instant responses with minimal thinking tokens',
-                },
-                {
-                  id: 'deep' as const,
-                  label: 'Deep Think',
-                  icon: Brain,
-                  title: 'Stronger reasoning model for strategy, coding, and complex analysis',
-                },
-              ] as const
-            ).map((opt) => {
-              const Icon = opt.icon;
-              const active = thinkingMode === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => setThinkingMode(opt.id)}
-                  aria-pressed={active}
-                  title={opt.title}
-                  className={cx(
-                    'inline-flex items-center gap-1 rounded-lg px-2.5 py-1 font-medium transition',
-                    active
-                      ? 'bg-white text-zinc-950 shadow-sm'
-                      : 'text-zinc-400 hover:text-zinc-100',
-                  )}
-                >
-                  <Icon className="h-3 w-3" aria-hidden />
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
-          <span className="text-[11px] text-zinc-500">
-            {thinkingMode === 'auto'
-              ? 'Smooth cheap → strong escalation'
-              : thinkingMode === 'fast'
-                ? 'Low-thinking economy lane'
-                : 'Strong flagship reasoning lane'}
-          </span>
-        </div>
-
         <form
           onSubmit={submit}
           className="flex items-center gap-1.5 rounded-2xl border border-white/[0.12] bg-[#0c0c10] p-1.5 shadow-[0_12px_32px_-12px_rgba(0,0,0,0.9)] focus-within:border-white/25"
         >
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".csv,.txt,text/csv,text/plain"
-            onChange={handleFile}
-            className="hidden"
-          />
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            disabled={!aiReady || sending}
-            onClick={() => fileInputRef.current?.click()}
-            title="Attach product CSV or list"
-            aria-label="Attach product CSV"
-          >
-            <Paperclip className="h-4 w-4" aria-hidden />
-          </Button>
           <Button
             type="button"
             variant={listening ? 'primary' : 'ghost'}
@@ -1002,7 +725,7 @@ export default function ChatPage() {
                 ? 'Listening… speak to Dove'
                 : aiReady
                   ? 'Ask Dove anything or chat freely…'
-                  : 'AI is not available'
+                  : 'Dove is not available'
             }
             aria-label="Message"
             maxLength={2000}
@@ -1012,7 +735,7 @@ export default function ChatPage() {
             type="submit"
             size="sm"
             loading={sending}
-            disabled={!aiReady || (!input.trim() && !attachedFile)}
+            disabled={!aiReady || !input.trim()}
             aria-label="Send"
           >
             <Send className="h-4 w-4" aria-hidden />

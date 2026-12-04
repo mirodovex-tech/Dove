@@ -59,7 +59,7 @@ export const SUBSCRIPTION_PLANS: Record<SubscriptionTierId, SubscriptionPlan> = 
     priceMonthly: 0,
     priceLabel: '$0/month',
     description:
-      'Essential daily habit tracking, starter Dove AI coaching, and built-in Ava & Andrew voices.',
+      'Essential daily habit tracking, starter Dove coaching, and built-in Ava & Andrew voices.',
     limits: {
       maxActiveHabits: 5,
       aiDailyLimit: 10,
@@ -79,7 +79,7 @@ export const SUBSCRIPTION_PLANS: Record<SubscriptionTierId, SubscriptionPlan> = 
     },
     features: [
       'Up to 5 active habits & focus timer',
-      '10 Dove AI messages/day (starter models)',
+      '10 Dove messages/day (starter models)',
       '20 Neural Voice clips/day (Female Ava & Male Andrew) + Instant voice',
       'Tap-to-speak mic dictation in Chat & Onboarding',
       '2 Streak Freezes/month & 2 missed-habit reschedules/week',
@@ -113,7 +113,7 @@ export const SUBSCRIPTION_PLANS: Record<SubscriptionTierId, SubscriptionPlan> = 
     },
     features: [
       'Unlimited active habits, stacking & sprint bounds',
-      '100 Dove AI messages/day (smart + flagship models, 4× tokens)',
+      '100 Dove messages/day (smart + flagship models, 4× tokens)',
       '150 Neural Voice clips/day + all 7+ accents & Voicebox Studio',
       'Hands-free Auto-send voice & Talk to Dove mode',
       'Unlimited Streak Freezes, Vacation Mode & auto-reschedules',
@@ -127,7 +127,7 @@ export const SUBSCRIPTION_PLANS: Record<SubscriptionTierId, SubscriptionPlan> = 
     priceMonthly: 29,
     priceLabel: '$29/month',
     description:
-      'Everything in Plus, plus high-volume priority AI & voice and the 100-Customer Market Test.',
+      'Everything in Plus, plus high-volume priority Dove & voice and the 100-Customer Market Test.',
     limits: {
       maxActiveHabits: null,
       aiDailyLimit: 250,
@@ -147,7 +147,7 @@ export const SUBSCRIPTION_PLANS: Record<SubscriptionTierId, SubscriptionPlan> = 
     },
     features: [
       'Everything in Plus (unlimited habits, voice & scheduling)',
-      '250 Dove AI messages/day (priority flagship models, 10× tokens)',
+      '250 Dove messages/day (priority flagship models, 10× tokens)',
       '500 Neural Voice clips/day for heavy briefings & reviews',
       '100-Customer Market Test (10 runs/day)',
       'CSV product catalog analysis & opt-in outreach drafts',
@@ -250,7 +250,7 @@ export function allocateIntelligentTier(input: {
       tier: 'business',
       thinkingPower: power.label,
       reason:
-        'Allocated Business tier because your selections require maximum AI thinking depth, 100-AI-persona market validation, and multi-domain execution.',
+        'Allocated Business tier because your selections require maximum Dove thinking depth, 100-persona market validation, and multi-domain execution.',
     };
   }
 
@@ -269,7 +269,7 @@ export function allocateIntelligentTier(input: {
       tier: 'plus',
       thinkingPower: power.label,
       reason:
-        'Allocated Plus tier for smart AI coaching, unlimited scheduling & habits, full neural voice, and calendar intelligence.',
+        'Allocated Plus tier for smart Dove coaching, unlimited scheduling & habits, full neural voice, and calendar intelligence.',
     };
   }
 

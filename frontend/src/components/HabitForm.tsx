@@ -276,9 +276,9 @@ export function HabitForm({
                 aria-label={`Colour ${value}`}
                 aria-pressed={color === value}
                 className={cx(
-                  'flex h-8 w-8 items-center justify-center rounded-full text-white transition',
+                  'habit-color-swatch flex h-8 w-8 items-center justify-center rounded-full text-white transition',
                   color === value
-                    ? 'ring-2 ring-white ring-offset-2 ring-offset-[#0c0c10]'
+                    ? 'ring-2 ring-zinc-900 dark:ring-white ring-offset-2 ring-offset-white dark:ring-offset-[#0c0c10]'
                     : 'hover:opacity-85',
                 )}
                 style={{ backgroundColor: value }}

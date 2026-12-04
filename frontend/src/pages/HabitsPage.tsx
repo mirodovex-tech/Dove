@@ -388,7 +388,7 @@ export default function HabitsPage() {
           <EmptyState
             icon={ListChecks}
             title="No habits yet"
-            description="Create one from scratch, or describe what you want to do and let AI set it up."
+            description="Create one from scratch, or describe what you want to do and let Dove set it up."
             action={
               <Link to="/habits/new" className="btn btn-primary">
                 <Plus className="h-4 w-4" aria-hidden />

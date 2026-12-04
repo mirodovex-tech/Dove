@@ -616,7 +616,7 @@ export default function SettingsPage() {
                 className="input flex-1"
                 value={timezone}
                 onChange={(event) => setTimezone(event.target.value)}
-                placeholder="Africa/Lusaka"
+                placeholder="America/New_York"
                 required
               />
               <Button
@@ -1044,10 +1044,10 @@ export default function SettingsPage() {
           </div>
           <p className="mt-0.5 text-sm text-zinc-400">
             {user.subscriptionTier === 'free'
-              ? '$0/month · 5 habits · 10 AI chats · 20 voice clips/day'
+              ? '$0/month · 5 habits · 10 Dove chats · 20 voice clips/day'
               : user.subscriptionTier === 'plus'
-                ? '$9/month · unlimited habits & voice accents · 100 AI chats · 150 voice clips/day'
-                : '$29/month · 250 AI chats · 500 voice clips/day · 100-Customer Test'}
+                ? '$9/month · unlimited habits & voice accents · 100 Dove chats · 150 voice clips/day'
+                : '$29/month · 250 Dove chats · 500 voice clips/day · 100-Customer Test'}
           </p>
         </div>
         <Link to="/plans" className="btn btn-secondary">

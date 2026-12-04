@@ -14,8 +14,8 @@
   }
 
   body {
-    background-color: #f6f7fb;
-    color: #0f172a;
+    background-color: #fafafa;
+    color: #18181b;
     font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue",
       Arial, "Noto Sans", sans-serif;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
@@ -37,8 +37,8 @@
   }
 
   ::selection {
-    background-color: rgba(94, 106, 210, 0.22);
-    color: #0f172a;
+    background-color: rgba(24, 24, 27, 0.14);
+    color: #09090b;
   }
 
   html.dark ::selection {
@@ -214,32 +214,32 @@
   }
 
   .input {
-    @apply w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm
-      text-slate-900 placeholder:text-slate-400 transition
-      focus:border-[#5E6AD2] focus:outline-none focus:ring-3 focus:ring-[#5E6AD2]/15
-      disabled:bg-slate-100 disabled:text-slate-400
+    @apply w-full rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-sm
+      text-zinc-900 placeholder:text-zinc-400 transition
+      focus:border-zinc-900 focus:outline-none focus:ring-3 focus:ring-zinc-900/10
+      disabled:bg-zinc-100 disabled:text-zinc-400
       dark:border-white/[0.14] dark:bg-[#08080b] dark:text-zinc-100 dark:placeholder:text-zinc-500
       dark:focus:border-zinc-400 dark:focus:ring-white/10
       dark:disabled:bg-white/[0.04] dark:disabled:text-zinc-500;
   }
 
   .label {
-    @apply mb-1.5 block text-sm font-medium text-slate-700 dark:text-zinc-300;
+    @apply mb-1.5 block text-sm font-medium text-zinc-700 dark:text-zinc-300;
   }
 
   .btn {
     @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium
-      transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5E6AD2]
-      focus-visible:ring-offset-2 focus-visible:ring-offset-[#f6f7fb] dark:focus-visible:ring-[#7c87f7]
+      transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900
+      focus-visible:ring-offset-2 focus-visible:ring-offset-[#fafafa] dark:focus-visible:ring-white
       dark:focus-visible:ring-offset-[#050507]
       disabled:cursor-not-allowed disabled:opacity-45;
   }
 
   .btn-primary {
-    @apply bg-[#5E6AD2] text-white hover:bg-[#4f5bc2] dark:hover:bg-[#6E7BF2] active:scale-[0.97]
-      shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_3px_0_#3e48a3,0_10px_24px_-8px_rgba(94,106,210,0.45)]
-      dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_3px_0_#3e48a3,0_10px_24px_-8px_rgba(94,106,210,0.75)]
-      active:shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_1px_0_#3e48a3];
+    @apply bg-[#151717] text-white hover:bg-zinc-800 active:scale-[0.98]
+      shadow-[0_4px_14px_-4px_rgba(0,0,0,0.28)]
+      dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200
+      dark:shadow-[0_4px_16px_-4px_rgba(255,255,255,0.2)];
   }
 
   .card-tactile {
@@ -564,37 +564,50 @@
  * Light Mode Theme Layer (Default on App Launch)
  * ============================================================================ */
 html.light .bg-\[\#050507\] {
-  background-color: #f6f7fb;
+  background-color: #fafafa;
 }
 
 html.light .bg-\[\#050507\]\/95,
 html.light .bg-\[\#050507\]\/90 {
-  background-color: rgba(246, 247, 251, 0.95);
+  background-color: rgba(250, 250, 250, 0.95);
 }
 
 html.light .bg-\[\#08080b\],
 html.light .bg-\[\#08080b\]\/95,
 html.light .bg-\[\#08080c\],
 html.light .bg-\[\#09090d\],
+html.light .bg-\[\#090b10\],
 html.light .bg-\[\#0a0a0e\],
+html.light .bg-\[\#0a0f0d\],
+html.light .bg-\[\#0b0b0f\],
+html.light .bg-\[\#0b0d12\],
 html.light .bg-\[\#0c0c10\],
 html.light .bg-\[\#0c0c10\]\/95,
+html.light .bg-\[\#0d0d13\],
+html.light .bg-\[\#0e0e13\],
 html.light .bg-\[\#08090d\],
-html.light .bg-\[\#0f0f15\] {
+html.light .bg-\[\#0f0f15\],
+html.light .bg-\[\#101016\],
+html.light .bg-\[\#16161a\] {
   background-color: #ffffff;
 }
 
-html.light .from-\[\#101015\] {
+html.light .from-\[\#101015\],
+html.light .from-\[\#0e1513\] {
   --tw-gradient-from: #ffffff;
 }
-html.light .to-\[\#08080c\] {
-  --tw-gradient-to: #f8fafc;
+html.light .via-\[\#0d0d13\] {
+  --tw-gradient-via: #fafafa;
+}
+html.light .to-\[\#08080c\],
+html.light .to-\[\#0e0e15\] {
+  --tw-gradient-to: #f4f4f5;
 }
 
 html.light .bg-white\/\[0\.02\],
 html.light .bg-white\/\[0\.03\],
 html.light .bg-white\/\[0\.04\] {
-  background-color: rgba(15, 23, 42, 0.03);
+  background-color: rgba(24, 24, 27, 0.03);
 }
 
 html.light .bg-white\/\[0\.05\],
@@ -602,7 +615,7 @@ html.light .bg-white\/\[0\.06\],
 html.light .bg-white\/\[0\.07\],
 html.light .bg-white\/\[0\.08\],
 html.light .bg-white\/\[0\.1\] {
-  background-color: rgba(15, 23, 42, 0.06);
+  background-color: rgba(24, 24, 27, 0.06);
 }
 
 html.light .hover\:bg-white\/\[0\.04\]:hover,
@@ -610,7 +623,7 @@ html.light .hover\:bg-white\/\[0\.06\]:hover,
 html.light .hover\:bg-white\/\[0\.07\]:hover,
 html.light .hover\:bg-white\/\[0\.08\]:hover,
 html.light .hover\:bg-white\/\[0\.1\]:hover {
-  background-color: rgba(15, 23, 42, 0.08);
+  background-color: rgba(24, 24, 27, 0.08);
 }
 
 html.light .border-white\/\[0\.06\],
@@ -622,7 +635,7 @@ html.light .border-white\/\[0\.10\],
 html.light .border-white\/\[0\.11\],
 html.light .border-white\/\[0\.12\],
 html.light .border-white\/10 {
-  border-color: rgba(15, 23, 42, 0.10);
+  border-color: rgba(24, 24, 27, 0.10);
 }
 
 html.light .border-white\/\[0\.14\],
@@ -630,43 +643,43 @@ html.light .border-white\/\[0\.15\],
 html.light .border-white\/\[0\.16\],
 html.light .border-white\/15,
 html.light .border-white\/20 {
-  border-color: rgba(15, 23, 42, 0.14);
+  border-color: rgba(24, 24, 27, 0.14);
 }
 
 html.light .divide-white\/\[0\.07\] > :not(:last-child),
 html.light .divide-white\/\[0\.09\] > :not(:last-child) {
-  border-color: rgba(15, 23, 42, 0.09);
+  border-color: rgba(24, 24, 27, 0.09);
 }
 
 html.light .text-white {
-  color: #0f172a;
+  color: #09090b;
 }
 
 html.light .text-zinc-100,
 html.light .text-zinc-200 {
-  color: #1e293b;
+  color: #18181b;
 }
 
 html.light .text-zinc-300 {
-  color: #334155;
+  color: #3f3f46;
 }
 
 html.light .text-zinc-400 {
-  color: #64748b;
+  color: #71717a;
 }
 
 html.light .text-zinc-500 {
-  color: #64748b;
+  color: #71717a;
 }
 
 html.light .hover\:text-white:hover,
 html.light .hover\:text-zinc-200:hover,
 html.light .hover\:text-zinc-300:hover {
-  color: #0f172a;
+  color: #09090b;
 }
 
 html.light .placeholder\:text-zinc-500::placeholder {
-  color: #94a3b8;
+  color: #a1a1aa;
 }
 
 /* Preserve white ink inside solid colored buttons, orbs, and badges */
@@ -690,42 +703,909 @@ html.light .bg-indigo-600,
 html.light .bg-emerald-500,
 html.light .bg-emerald-600,
 html.light .bg-red-600,
-html.light .bg-zinc-900 {
+html.light .bg-zinc-900,
+html.light .bg-black,
+html.light .bg-black .text-white,
+html.light .bg-\[\#151717\],
+html.light .bg-\[\#151717\] .text-white,
+html.light .bg-\[\#111\],
+html.light .bg-\[\#111\] .text-white {
   color: #ffffff;
 }
 
-/* Ensure crisp dark-surface text on semantic badges in light mode */
-html.light .text-emerald-300,
-html.light .text-emerald-400 {
-  color: #047857;
+/* Strict Monochrome Light Mode (White, Black, and Grey only) */
+html.light .btn-danger {
+  background-color: #18181b;
+  color: #ffffff;
 }
 
-html.light .text-amber-200,
-html.light .text-amber-300 {
-  color: #b45309;
+html.light .btn-danger:hover {
+  background-color: #27272a;
 }
 
-html.light .text-sky-100,
-html.light .text-sky-200 {
-  color: #0369a1;
+html.light [class*="bg-emerald-"],
+html.light [class*="bg-sky-"],
+html.light [class*="bg-indigo-"],
+html.light [class*="bg-violet-"],
+html.light [class*="bg-purple-"],
+html.light [class*="bg-amber-"],
+html.light [class*="bg-orange-"],
+html.light [class*="bg-yellow-"],
+html.light [class*="bg-rose-"],
+html.light [class*="bg-pink-"],
+html.light [class*="bg-cyan-"],
+html.light [class*="bg-teal-"],
+html.light [class*="bg-blue-"],
+html.light [class*="bg-red-"],
+html.light [class*="bg-\[\#5E6AD2\]"],
+html.light [class*="bg-\[\#1d75ff\]"] {
+  background-color: #f4f4f5;
+  color: #18181b;
 }
 
-html.light .text-red-200,
-html.light .text-red-300 {
-  color: #b91c1c;
+html.light .bg-\[\#5E6AD2\],
+html.light .bg-indigo-500,
+html.light .bg-indigo-600,
+html.light .bg-emerald-500,
+html.light .bg-emerald-600,
+html.light .bg-red-600,
+html.light .bg-\[\#1d75ff\] {
+  background-color: #151717;
+  color: #ffffff;
 }
 
+html.light .bg-emerald-400,
+html.light .bg-sky-400,
+html.light .bg-sky-500,
+html.light .bg-indigo-400,
+html.light .bg-violet-400,
+html.light .bg-violet-500 {
+  background-color: #27272a;
+  color: #ffffff;
+}
+
+html.light .bg-amber-400,
+html.light .bg-amber-500 {
+  background-color: #71717a;
+  color: #ffffff;
+}
+
+html.light .bg-rose-400,
+html.light .bg-rose-400\/80,
+html.light .bg-rose-500 {
+  background-color: #a1a1aa;
+  color: #18181b;
+}
+
+html.light .bg-\[\#080d0b\] {
+  background-color: #f4f4f5;
+}
+
+html.light .bg-\[\#0e0e14\],
+html.light .hover\:bg-\[\#0e0e14\]:hover {
+  background-color: #fafafa;
+}
+
+html.light .habit-color-swatch {
+  filter: grayscale(1);
+}
+
+html.light [class*="border-emerald-"],
+html.light [class*="border-sky-"],
+html.light [class*="border-indigo-"],
+html.light [class*="border-violet-"],
+html.light [class*="border-purple-"],
+html.light [class*="border-amber-"],
+html.light [class*="border-orange-"],
+html.light [class*="border-yellow-"],
+html.light [class*="border-rose-"],
+html.light [class*="border-pink-"],
+html.light [class*="border-cyan-"],
+html.light [class*="border-teal-"],
+html.light [class*="border-blue-"],
+html.light [class*="border-red-"],
+html.light [class*="border-\[\#5E6AD2\]"],
+html.light [class*="border-\[\#1d75ff\]"] {
+  border-color: #d4d4d8;
+}
+
+html.light [class*="text-emerald-"],
+html.light [class*="text-sky-"],
+html.light [class*="text-indigo-"],
+html.light [class*="text-violet-"],
+html.light [class*="text-purple-"],
+html.light [class*="text-amber-"],
+html.light [class*="text-orange-"],
+html.light [class*="text-yellow-"],
+html.light [class*="text-rose-"],
+html.light [class*="text-pink-"],
+html.light [class*="text-cyan-"],
+html.light [class*="text-teal-"],
+html.light [class*="text-blue-"],
+html.light [class*="text-red-"],
 html.light .text-\[\#99a3ff\],
 html.light .text-\[\#a9b2ff\],
-html.light .text-indigo-300 {
-  color: #4f46e5;
+html.light .text-\[\#3b82f6\] {
+  color: #27272a;
+}
+
+html.light [class*="fill-amber-"],
+html.light [class*="fill-emerald-"],
+html.light [class*="fill-sky-"] {
+  fill: #27272a;
+}
+
+html.light .group\/avatar {
+  filter: grayscale(1);
 }
 
 html.light .uiverse-typing-circle {
-  background-color: #334155;
+  background-color: #3f3f46;
 }
 
 html.light .uiverse-typing-shadow {
-  background-color: rgba(15, 23, 42, 0.16);
+  background-color: rgba(24, 24, 27, 0.16);
+}
+
+/*
+ * From Uiverse.io by ZacharyCrespin - https://uiverse.io/ZacharyCrespin/soft-bear-48
+ * MIT License, Copyright (c) Nawsome, Nawsome, ZacharyCrespin (Zachary Crespin)
+ * Adapted with grey, black, and white stroke palette.
+ */
+.uiverse-ring-loader {
+  width: 6em;
+  height: 6em;
+}
+
+.uiverse-ring-loader .uiverse-ring {
+  animation: uiverse-ringA 2s linear infinite;
+}
+
+.uiverse-ring-loader .uiverse-ring-a {
+  stroke: #111113;
+}
+
+.uiverse-ring-loader .uiverse-ring-b {
+  animation-name: uiverse-ringB;
+  stroke: #71717a;
+}
+
+.uiverse-ring-loader .uiverse-ring-c {
+  animation-name: uiverse-ringC;
+  stroke: #a1a1aa;
+}
+
+.uiverse-ring-loader .uiverse-ring-d {
+  animation-name: uiverse-ringD;
+  stroke: #27272a;
+}
+
+html.dark .uiverse-ring-loader .uiverse-ring-a {
+  stroke: #ffffff;
+}
+
+html.dark .uiverse-ring-loader .uiverse-ring-b {
+  stroke: #71717a;
+}
+
+html.dark .uiverse-ring-loader .uiverse-ring-c {
+  stroke: #d4d4d8;
+}
+
+html.dark .uiverse-ring-loader .uiverse-ring-d {
+  stroke: #27272a;
+}
+
+.uiverse-cheetah-form .uiverse-ring-loader .uiverse-ring-a {
+  stroke: #111113;
+}
+
+.uiverse-cheetah-form .uiverse-ring-loader .uiverse-ring-c {
+  stroke: #a1a1aa;
+}
+
+@keyframes uiverse-ringA {
+  from, 4% {
+    stroke-dasharray: 0 660;
+    stroke-width: 20;
+    stroke-dashoffset: -330;
+  }
+
+  12% {
+    stroke-dasharray: 60 600;
+    stroke-width: 30;
+    stroke-dashoffset: -335;
+  }
+
+  32% {
+    stroke-dasharray: 60 600;
+    stroke-width: 30;
+    stroke-dashoffset: -595;
+  }
+
+  40%, 54% {
+    stroke-dasharray: 0 660;
+    stroke-width: 20;
+    stroke-dashoffset: -660;
+  }
+
+  62% {
+    stroke-dasharray: 60 600;
+    stroke-width: 30;
+    stroke-dashoffset: -665;
+  }
+
+  82% {
+    stroke-dasharray: 60 600;
+    stroke-width: 30;
+    stroke-dashoffset: -925;
+  }
+
+  90%, to {
+    stroke-dasharray: 0 660;
+    stroke-width: 20;
+    stroke-dashoffset: -990;
+  }
+}
+
+@keyframes uiverse-ringB {
+  from, 12% {
+    stroke-dasharray: 0 220;
+    stroke-width: 20;
+    stroke-dashoffset: -110;
+  }
+
+  20% {
+    stroke-dasharray: 20 200;
+    stroke-width: 30;
+    stroke-dashoffset: -115;
+  }
+
+  40% {
+    stroke-dasharray: 20 200;
+    stroke-width: 30;
+    stroke-dashoffset: -195;
+  }
+
+  48%, 62% {
+    stroke-dasharray: 0 220;
+    stroke-width: 20;
+    stroke-dashoffset: -220;
+  }
+
+  70% {
+    stroke-dasharray: 20 200;
+    stroke-width: 30;
+    stroke-dashoffset: -225;
+  }
+
+  90% {
+    stroke-dasharray: 20 200;
+    stroke-width: 30;
+    stroke-dashoffset: -305;
+  }
+
+  98%, to {
+    stroke-dasharray: 0 220;
+    stroke-width: 20;
+    stroke-dashoffset: -330;
+  }
+}
+
+@keyframes uiverse-ringC {
+  from {
+    stroke-dasharray: 0 440;
+    stroke-width: 20;
+    stroke-dashoffset: 0;
+  }
+
+  8% {
+    stroke-dasharray: 40 400;
+    stroke-width: 30;
+    stroke-dashoffset: -5;
+  }
+
+  28% {
+    stroke-dasharray: 40 400;
+    stroke-width: 30;
+    stroke-dashoffset: -175;
+  }
+
+  36%, 58% {
+    stroke-dasharray: 0 440;
+    stroke-width: 20;
+    stroke-dashoffset: -220;
+  }
+
+  66% {
+    stroke-dasharray: 40 400;
+    stroke-width: 30;
+    stroke-dashoffset: -225;
+  }
+
+  86% {
+    stroke-dasharray: 40 400;
+    stroke-width: 30;
+    stroke-dashoffset: -395;
+  }
+
+  94%, to {
+    stroke-dasharray: 0 440;
+    stroke-width: 20;
+    stroke-dashoffset: -440;
+  }
+}
+
+@keyframes uiverse-ringD {
+  from, 8% {
+    stroke-dasharray: 0 440;
+    stroke-width: 20;
+    stroke-dashoffset: 0;
+  }
+
+  16% {
+    stroke-dasharray: 40 400;
+    stroke-width: 30;
+    stroke-dashoffset: -5;
+  }
+
+  36% {
+    stroke-dasharray: 40 400;
+    stroke-width: 30;
+    stroke-dashoffset: -175;
+  }
+
+  44%, 50% {
+    stroke-dasharray: 0 440;
+    stroke-width: 20;
+    stroke-dashoffset: -220;
+  }
+
+  58% {
+    stroke-dasharray: 40 400;
+    stroke-width: 30;
+    stroke-dashoffset: -225;
+  }
+
+  78% {
+    stroke-dasharray: 40 400;
+    stroke-width: 30;
+    stroke-dashoffset: -395;
+  }
+
+  86%, to {
+    stroke-dasharray: 0 440;
+    stroke-width: 20;
+    stroke-dashoffset: -440;
+  }
+}
+
+/*
+ * From Uiverse.io by JohnnyCSilva - https://uiverse.io/JohnnyCSilva/bad-cheetah-74
+ * MIT License, Copyright (c) JohnnyCSilva (João Silva)
+ */
+.uiverse-cheetah-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background-color: #ffffff;
+  color: #151717;
+  padding: 30px;
+  width: 100%;
+  max-width: 450px;
+  border-radius: 20px;
+  border: 1px solid #e4e4e7;
+  box-shadow: 0 20px 50px -20px rgba(0, 0, 0, 0.14);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+}
+
+.uiverse-cheetah-form ::placeholder {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+  color: #9ca3af;
+}
+
+.uiverse-cheetah-label-col {
+  display: flex;
+  flex-direction: column;
+}
+
+.uiverse-cheetah-label-col > label {
+  color: #151717;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.uiverse-cheetah-input-wrap {
+  border: 1.5px solid #ecedec;
+  border-radius: 10px;
+  height: 50px;
+  display: flex;
+  align-items: center;
+  padding-left: 10px;
+  padding-right: 10px;
+  background-color: #ffffff;
+  transition: 0.2s ease-in-out;
+}
+
+.uiverse-cheetah-input {
+  margin-left: 10px;
+  border-radius: 10px;
+  border: none;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  color: #151717;
+  font-size: 14px;
+}
+
+.uiverse-cheetah-input:focus {
+  outline: none;
+}
+
+.uiverse-cheetah-input-wrap:focus-within {
+  border: 1.5px solid #2d79f3;
+}
+
+.uiverse-cheetah-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+}
+
+.uiverse-cheetah-remember {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.uiverse-cheetah-remember > label {
+  font-size: 14px;
+  color: #000000;
+  font-weight: 400;
+  cursor: pointer;
+}
+
+.uiverse-cheetah-span {
+  font-size: 14px;
+  margin-left: 5px;
+  color: #2d79f3;
+  font-weight: 500;
+  cursor: pointer;
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+
+.uiverse-cheetah-span:hover {
+  text-decoration: underline;
+}
+
+.uiverse-cheetah-submit {
+  margin: 20px 0 10px 0;
+  background-color: #151717;
+  border: none;
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 500;
+  border-radius: 10px;
+  height: 50px;
+  width: 100%;
+  cursor: pointer;
+  transition: opacity 0.2s ease-in-out, transform 0.1s ease-in-out;
+}
+
+.uiverse-cheetah-submit:hover:not(:disabled) {
+  opacity: 0.92;
+}
+
+.uiverse-cheetah-submit:active:not(:disabled) {
+  transform: scale(0.99);
+}
+
+.uiverse-cheetah-submit:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.uiverse-cheetah-p {
+  text-align: center;
+  color: #000000;
+  font-size: 14px;
+  margin: 5px 0;
+}
+
+.uiverse-cheetah-btn {
+  margin-top: 10px;
+  width: 100%;
+  height: 50px;
+  border-radius: 10px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-weight: 500;
+  font-size: 14px;
+  color: #151717;
+  gap: 10px;
+  border: 1px solid #ededef;
+  background-color: #ffffff;
+  cursor: pointer;
+  transition: 0.2s ease-in-out;
+}
+
+.uiverse-cheetah-btn:hover:not(:disabled) {
+  border: 1px solid #2d79f3;
+}
+
+.uiverse-cheetah-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/*
+ * From Uiverse.io by zanina-yassine - https://uiverse.io/zanina-yassine/bad-cat-10
+ * MIT License, Copyright (c) zanina-yassine (Yassine Zanina)
+ * Restyled strictly in black, white, and grey.
+ */
+.uiverse-cat-modal {
+  width: 100%;
+  max-width: 450px;
+  background: linear-gradient(180deg, #e4e4e7 0%, #ffffff 30.21%);
+  border: 1px solid #e4e4e7;
+  box-shadow:
+    0px 24px 48px -18px rgba(0, 0, 0, 0.12),
+    0px 8px 18px -8px rgba(0, 0, 0, 0.06);
+  border-radius: 16px;
+  color: #18181b;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.uiverse-cat-modal.is-featured {
+  background: linear-gradient(180deg, #d4d4d8 0%, #ffffff 30.21%);
+  border: 1.5px solid #18181b;
+  box-shadow:
+    0 24px 56px -18px rgba(0, 0, 0, 0.18),
+    0 10px 24px -10px rgba(0, 0, 0, 0.1);
+}
+
+.uiverse-cat-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: 100%;
+}
+
+.uiverse-cat-banner {
+  width: 100%;
+  height: 30px;
+  margin: 0;
+  background-size: 100%;
+  background-repeat: no-repeat;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.uiverse-cat-title {
+  font-weight: 700;
+  font-size: 17px;
+  line-height: 21px;
+  text-align: center;
+  color: #18181b;
+  margin-bottom: 6px;
+  padding: 0 20px;
+}
+
+.uiverse-cat-description {
+  max-width: 85%;
+  margin: auto;
+  font-weight: 600;
+  font-size: 11px;
+  line-height: 16px;
+  text-align: center;
+  color: #52525b;
+}
+
+.uiverse-cat-tab-container {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  position: relative;
+  padding: 2px;
+  background-color: #e4e4e7;
+  border-radius: 9px;
+  margin: 10px 20px 0px 20px;
+}
+
+.uiverse-cat-indicator {
+  content: "";
+  width: 50%;
+  height: 28px;
+  background: #ffffff;
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  z-index: 9;
+  border: 0.5px solid rgba(0, 0, 0, 0.06);
+  box-shadow:
+    0px 3px 8px rgba(0, 0, 0, 0.12),
+    0px 3px 1px rgba(0, 0, 0, 0.04);
+  border-radius: 7px;
+  transition: all 0.2s ease-out;
+}
+
+.uiverse-cat-indicator.is-annual {
+  left: calc(50% - 2px);
+}
+
+.uiverse-cat-tab {
+  width: 50%;
+  height: 28px;
+  position: relative;
+  z-index: 99;
+  background-color: transparent;
+  border: 0;
+  outline: none;
+  flex: none;
+  align-self: stretch;
+  flex-grow: 1;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 12px;
+  color: #52525b;
+  transition: color 0.15s ease;
+}
+
+.uiverse-cat-tab.is-active {
+  color: #09090b;
+}
+
+.uiverse-cat-tab--1:hover ~ .uiverse-cat-indicator {
+  left: 2px;
+}
+
+.uiverse-cat-tab--2:hover ~ .uiverse-cat-indicator {
+  left: calc(50% - 2px);
+}
+
+.uiverse-cat-benefits {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  flex: 1;
+}
+
+.uiverse-cat-benefits > span {
+  font-size: 14px;
+  color: #18181b;
+  font-weight: 700;
+}
+
+.uiverse-cat-benefits ul {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.uiverse-cat-benefits ul li {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 10px;
+}
+
+.uiverse-cat-benefits ul li svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.uiverse-cat-benefits ul li span {
+  font-weight: 600;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #52525b;
+}
+
+.uiverse-cat-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 20px;
+  border-top: 1px solid #e4e4e7;
+  margin-top: auto;
+}
+
+.uiverse-cat-price {
+  position: relative;
+  font-size: 32px;
+  line-height: 1;
+  color: #09090b;
+  font-weight: 900;
+  padding-right: 26px;
+}
+
+.uiverse-cat-price sup {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.uiverse-cat-price sub {
+  width: fit-content;
+  position: absolute;
+  font-size: 11px;
+  font-weight: 600;
+  color: #52525b;
+  bottom: 2px;
+  display: inline-block;
+}
+
+.uiverse-cat-upgrade-btn {
+  display: flex;
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+  padding: 0 16px;
+  min-width: 148px;
+  height: 40px;
+  background: #09090b;
+  box-shadow:
+    0px 0.5px 0.5px #efefef,
+    0px 1px 0.5px rgba(239, 239, 239, 0.5);
+  border-radius: 7px;
+  border: 0;
+  outline: none;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.15, 0.83, 0.66, 1);
+}
+
+.uiverse-cat-upgrade-btn:hover:not(:disabled) {
+  background-color: #27272a;
+}
+
+.uiverse-cat-upgrade-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+@keyframes spotlightCardIn {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.spotlight-card-enter {
+  opacity: 0;
+  animation: spotlightCardIn 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/*
+ * From Uiverse.io by dexter-st - https://uiverse.io/dexter-st/bright-lizard-8
+ * MIT License, Copyright (c) dexter-st
+ * Adapted in black, white, and grey for Dove AI bubble.
+ */
+.uiverse-lizard-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: "Inter", ui-sans-serif, system-ui, sans-serif;
+  font-weight: 500;
+  color: #ffffff;
+  border-radius: 50%;
+  background-color: #09090b;
+  user-select: none;
+  box-shadow:
+    0 10px 28px -6px rgba(0, 0, 0, 0.38),
+    0 0 0 1px rgba(255, 255, 255, 0.16);
+}
+
+.uiverse-lizard-loader {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  border-radius: 50%;
+  background-color: transparent;
+  animation: uiverse-lizard-rotate 2s linear infinite;
+  z-index: 0;
+}
+
+.uiverse-lizard-wrapper.is-speaking .uiverse-lizard-loader {
+  animation-duration: 1.2s;
+}
+
+@keyframes uiverse-lizard-rotate {
+  0% {
+    transform: rotate(90deg);
+    box-shadow:
+      0 6px 14px 0 #ffffff inset,
+      0 12px 18px 0 #a1a1aa inset,
+      0 28px 30px 0 #27272a inset;
+  }
+  50% {
+    transform: rotate(270deg);
+    box-shadow:
+      0 6px 14px 0 #ffffff inset,
+      0 12px 10px 0 #d4d4d8 inset,
+      0 22px 30px 0 #18181b inset;
+  }
+  100% {
+    transform: rotate(450deg);
+    box-shadow:
+      0 6px 14px 0 #ffffff inset,
+      0 12px 18px 0 #a1a1aa inset,
+      0 28px 30px 0 #27272a inset;
+  }
+}
+
+.uiverse-lizard-wrapper.is-lg .uiverse-lizard-loader {
+  animation-name: uiverse-lizard-rotate-lg;
+}
+
+@keyframes uiverse-lizard-rotate-lg {
+  0% {
+    transform: rotate(90deg);
+    box-shadow:
+      0 10px 20px 0 #ffffff inset,
+      0 20px 30px 0 #a1a1aa inset,
+      0 60px 60px 0 #27272a inset;
+  }
+  50% {
+    transform: rotate(270deg);
+    box-shadow:
+      0 10px 20px 0 #ffffff inset,
+      0 20px 10px 0 #d4d4d8 inset,
+      0 40px 60px 0 #18181b inset;
+  }
+  100% {
+    transform: rotate(450deg);
+    box-shadow:
+      0 10px 20px 0 #ffffff inset,
+      0 20px 30px 0 #a1a1aa inset,
+      0 60px 60px 0 #27272a inset;
+  }
+}
+
+.uiverse-lizard-letter {
+  display: inline-block;
+  opacity: 0.45;
+  transform: translateY(0);
+  animation: uiverse-lizard-letter-anim 2s infinite;
+  z-index: 1;
+  border-radius: 50ch;
+  border: none;
+}
+
+@keyframes uiverse-lizard-letter-anim {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: translateY(0);
+  }
+  20% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+  40% {
+    opacity: 0.75;
+    transform: translateY(0);
+  }
 }
 

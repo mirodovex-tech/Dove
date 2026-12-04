@@ -43,10 +43,10 @@ const MATRIX_GROUPS: Array<{
     ],
   },
   {
-    category: 'Dove AI & Voice',
+    category: 'Dove & Voice',
     rows: [
       {
-        feature: 'Dove AI chats & model tier',
+        feature: 'Dove chats & model tier',
         free: '10 / day · Starter',
         plus: '100 / day · Smart + Flagship',
         business: '250 / day · Priority Flagship',
@@ -72,13 +72,13 @@ const MATRIX_GROUPS: Array<{
     rows: [
       { feature: 'Skill video guides & checklist imports', free: 'Starter', plus: true, business: true },
       {
-        feature: 'AI Thinking Power',
+        feature: 'Dove Thinking Power',
         free: 'Standard Fast (1x)',
         plus: 'Enhanced Smart (4x)',
         business: 'Maximum Flagship (10x)',
       },
       {
-        feature: '100 AI Persons Market Test',
+        feature: '100 Dove Personas Market Test',
         free: 'Always on in Business mode',
         plus: 'Always on in Business mode',
         business: 'Always on + 10 API runs/day',
@@ -198,7 +198,7 @@ export default function PlansPage() {
             </div>
             <div>
               <p className="text-[11px] font-semibold tracking-wide text-zinc-500 uppercase">
-                Daily AI &amp; Voice
+                Daily Dove &amp; Voice
               </p>
               <p className="mt-1.5 text-base font-semibold text-white tabular-nums">
                 {sub.data

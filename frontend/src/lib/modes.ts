@@ -28,9 +28,9 @@ export const PRIMARY_MODE_OPTIONS: PrimaryModeOption[] = [
     id: 'business',
     title: 'For Business',
     shortLabel: 'Business',
-    tagline: '100 AI Persons Market Test always enabled',
+    tagline: '100 Dove Personas Market Test always enabled',
     description: 'Test products with 100 simulated customers, analyze pricing, and strategize growth.',
-    badge: '100 AI Persons On',
+    badge: '100 Personas On',
   },
   {
     id: 'secretary',
@@ -66,7 +66,7 @@ export const PURPOSE_OPTIONS: PurposeOption[] = [
   },
   {
     id: 'business_market',
-    label: 'Business & 100-AI Market Test',
+    label: 'Business & 100-Customer Market Test',
     category: 'Business',
     description: 'Validate product ideas, pricing, and offers with 100 simulated customers.',
     skillHint: 'Business & Sales',
@@ -83,7 +83,7 @@ export const PURPOSE_OPTIONS: PurposeOption[] = [
     label: 'Education & Study Mastery',
     category: 'Learning',
     description: 'Learn new academic subjects, tech skills, and structured study routines.',
-    skillHint: 'Software & AI',
+    skillHint: 'Software & Tech',
   },
   {
     id: 'fitness_workouts',
@@ -137,7 +137,7 @@ export function getThinkingPowerInfo(tier: SubscriptionTierId | null | undefined
       label: 'Maximum Flagship Thinking (10x)',
       shortLabel: '10x Thinking',
       multiplier: '10x',
-      description: 'Flagship multi-step reasoning across all conversations and 100-AI-person runs.',
+      description: 'Flagship multi-step reasoning across all conversations and 100-persona runs.',
     };
   }
   if (tier === 'plus') {
@@ -186,7 +186,7 @@ export function allocateTierClient(input: {
       tier: 'business',
       thinkingPower: getThinkingPowerInfo('business').label,
       reason:
-        'Allocated Business tier because your selections require maximum AI thinking depth, 100-AI-persona market validation, and multi-domain execution.',
+        'Allocated Business tier because your selections require maximum Dove thinking depth, 100-persona market validation, and multi-domain execution.',
     };
   }
 
@@ -203,7 +203,7 @@ export function allocateTierClient(input: {
       tier: 'plus',
       thinkingPower: getThinkingPowerInfo('plus').label,
       reason:
-        'Allocated Plus tier for smart AI coaching, unlimited scheduling & habits, full neural voice, and calendar intelligence.',
+        'Allocated Plus tier for smart Dove coaching, unlimited scheduling & habits, full neural voice, and calendar intelligence.',
     };
   }
 

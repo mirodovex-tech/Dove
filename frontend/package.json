@@ -17,6 +17,7 @@
     "@capacitor/cli": "^7.6.11",
     "@capacitor/core": "^9.0.0",
     "@clerk/clerk-react": "^5.61.12",
+    "country-flag-icons": "^1.6.20",
     "lucide-react": "^1.87.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

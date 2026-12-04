@@ -41,7 +41,6 @@ import { XP_PER_HABIT, addStoredBonusXp, triggerHaptic } from '../lib/gamificati
 import type { Checkin } from '../lib/types';
 
 const WEEKS = 12;
-const DONE_COLOR = '#10b981';
 
 function Stat({
   label,
@@ -521,22 +520,17 @@ export default function HabitDetailPage() {
                       aria-pressed={done || isFrozen}
                       aria-label={`${formatLongDate(date)}: ${ci?.status ?? 'not done'}`}
                       title={`${formatLongDate(date)}${isFrozen ? ' (Frozen)' : isPartial ? ' (Partial)' : ''}`}
-                      style={
-                        done
-                          ? { backgroundColor: data.color ?? DONE_COLOR }
-                          : isFrozen
-                            ? { backgroundColor: '#38bdf8' }
-                            : isPartial
-                              ? { backgroundColor: '#818cf8' }
-                              : undefined
-                      }
                       className={cx(
-                        'h-6 rounded-md transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white',
-                        done || isFrozen || isPartial
-                          ? 'hover:opacity-85'
-                          : 'bg-white/[0.06] hover:bg-white/[0.14]',
-                        future && 'cursor-default opacity-30 hover:bg-white/[0.06]',
-                        date === today && 'ring-2 ring-white ring-offset-1 ring-offset-[#0c0c10]',
+                        'h-6 rounded-md transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-white',
+                        done
+                          ? 'bg-[#151717] hover:opacity-85 dark:bg-emerald-500'
+                          : isFrozen
+                            ? 'bg-zinc-500 hover:opacity-85 dark:bg-sky-400'
+                            : isPartial
+                              ? 'bg-zinc-300 hover:opacity-85 dark:bg-indigo-400'
+                              : 'bg-zinc-100 hover:bg-zinc-200 dark:bg-white/[0.06] dark:hover:bg-white/[0.14]',
+                        future && 'cursor-default opacity-30 hover:bg-zinc-100 dark:hover:bg-white/[0.06]',
+                        date === today && 'ring-2 ring-zinc-900 ring-offset-1 ring-offset-white dark:ring-white dark:ring-offset-[#0c0c10]',
                         pendingDate === date && 'opacity-50',
                       )}
                     />

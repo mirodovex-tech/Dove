@@ -206,9 +206,9 @@ export default function CoachPage() {
       </section>
 
       {!ai.loading && !aiReady && (
-        <Alert tone="info" title="AI live check-in requires an API key">
-          Daily advice above works anytime; configure an AI key in the backend for interactive
-          14-day AI reviews.
+        <Alert tone="info" title="Dove live check-in requires an API key">
+          Daily advice above works anytime; configure a server key in the backend for interactive
+          14-day Dove reviews.
         </Alert>
       )}
 
@@ -216,7 +216,7 @@ export default function CoachPage() {
         <div className="max-w-md space-y-1">
           <p className="flex items-center gap-2 text-sm font-semibold text-white">
             <Flame className="h-4 w-4 text-amber-400" aria-hidden />
-            Deep AI Progress Check-in
+            Deep Dove Progress Check-in
           </p>
           <p className="text-xs text-zinc-400">
             Ask Dove to analyze your 14-day habit streaks and generate personalized coaching cards.
@@ -224,7 +224,7 @@ export default function CoachPage() {
         </div>
         <Button onClick={() => void run()} loading={busy} disabled={!aiReady}>
           <Feather className="h-4 w-4" aria-hidden />
-          {review ? 'Refresh check-in' : 'Get AI Check-in'}
+          {review ? 'Refresh check-in' : 'Get Dove Check-in'}
         </Button>
       </section>
 
