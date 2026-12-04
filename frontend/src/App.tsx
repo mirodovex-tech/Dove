@@ -172,6 +172,16 @@ function AppRoutes() {
   );
 }
 
+function clearCorruptLocalCache() {
+  try {
+    localStorage.removeItem('dove.offline.state.v1');
+    localStorage.removeItem('dove.floating_pos_v1');
+    sessionStorage.removeItem(BOOT_SPLASH_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
 class AppErrorBoundary extends Component<
   { children: ReactNode },
   { error: Error | null }
@@ -188,22 +198,37 @@ class AppErrorBoundary extends Component<
   render() {
     if (this.state.error) {
       return (
-        <div className="flex min-h-screen flex-col items-center justify-center bg-[#050507] px-6 text-center text-zinc-100">
-          <div className="max-w-sm space-y-4 rounded-2xl border border-white/10 bg-[#0c0c10] p-6">
-            <h1 className="text-lg font-semibold text-white">Dove hit an unexpected error</h1>
-            <p className="text-xs text-zinc-400">
+        <div className="flex min-h-screen flex-col items-center justify-center bg-[#fafafa] px-6 text-center text-zinc-900 dark:bg-[#050507] dark:text-zinc-100">
+          <div className="max-w-sm space-y-4 rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-[#0c0c10]">
+            <h1 className="text-lg font-semibold text-zinc-950 dark:text-white">
+              Dove hit an unexpected error
+            </h1>
+            <p className="text-xs text-zinc-600 dark:text-zinc-400">
               {this.state.error.message || 'Please reload to continue.'}
             </p>
-            <button
-              type="button"
-              onClick={() => {
-                this.setState({ error: null });
-                window.location.href = '/';
-              }}
-              className="btn btn-primary w-full"
-            >
-              Reload Dove
-            </button>
+            <div className="flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  this.setState({ error: null });
+                  window.location.href = '/';
+                }}
+                className="btn btn-primary w-full"
+              >
+                Reload Dove
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  clearCorruptLocalCache();
+                  this.setState({ error: null });
+                  window.location.href = '/';
+                }}
+                className="btn btn-secondary w-full"
+              >
+                Reset Local Cache & Reload
+              </button>
+            </div>
           </div>
         </div>
       );

@@ -179,9 +179,17 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
     if (!browserSupported) return;
     const refresh = () => setVoices(getAvailableVoices());
     refresh();
-    window.speechSynthesis.addEventListener?.('voiceschanged', refresh);
+    try {
+      window.speechSynthesis?.addEventListener?.('voiceschanged', refresh);
+    } catch {
+      // ignore older WebView quirks
+    }
     return () => {
-      window.speechSynthesis.removeEventListener?.('voiceschanged', refresh);
+      try {
+        window.speechSynthesis?.removeEventListener?.('voiceschanged', refresh);
+      } catch {
+        // ignore
+      }
     };
   }, [browserSupported]);
 

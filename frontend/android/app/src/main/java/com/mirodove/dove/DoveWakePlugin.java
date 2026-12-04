@@ -73,10 +73,14 @@ public class DoveWakePlugin extends Plugin {
             }
         };
         IntentFilter filter = new IntentFilter(DoveBackgroundService.ACTION_WAKE_DETECTED);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            getContext().registerReceiver(wakeReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
-        } else {
-            getContext().registerReceiver(wakeReceiver, filter);
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                getContext().registerReceiver(wakeReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+            } else {
+                getContext().registerReceiver(wakeReceiver, filter);
+            }
+        } catch (Exception ignored) {
+            // Do not crash plugin startup if receiver registration fails
         }
     }
 

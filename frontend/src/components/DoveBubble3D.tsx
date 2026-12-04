@@ -265,7 +265,12 @@ function readStoredBubblePosition(): { pos: BubblePoint; customized: boolean } {
     const raw = localStorage.getItem(STORAGE_BUBBLE_POS);
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<BubblePoint>;
-      if (typeof parsed.x === 'number' && typeof parsed.y === 'number') {
+      if (
+        typeof parsed.x === 'number' &&
+        Number.isFinite(parsed.x) &&
+        typeof parsed.y === 'number' &&
+        Number.isFinite(parsed.y)
+      ) {
         return { pos: clampBubblePosition({ x: parsed.x, y: parsed.y }), customized: true };
       }
     }

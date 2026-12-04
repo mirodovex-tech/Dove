@@ -15,6 +15,9 @@ const proxy = {
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  build: {
+    target: ['es2020', 'chrome80', 'safari14'],
+  },
   server: {
     host: '0.0.0.0',
     port: 5173,

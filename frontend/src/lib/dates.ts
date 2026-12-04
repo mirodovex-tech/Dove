@@ -32,7 +32,13 @@ export function browserTimezone(): string {
 }
 
 export function toDate(date: string): Date {
-  const [year, month, day] = date.split('-').map(Number);
+  if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}/.test(date)) {
+    return new Date();
+  }
+  const [year, month, day] = date.slice(0, 10).split('-').map(Number);
+  if (!Number.isFinite(year) || !Number.isFinite(month) || !Number.isFinite(day)) {
+    return new Date();
+  }
   return new Date(year, month - 1, day);
 }
 

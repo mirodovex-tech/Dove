@@ -95,11 +95,16 @@ export function emotionToApiMood(emotion: SpokenChunkEmotion): BubbleMood {
 }
 
 export function isSpeechSynthesisSupported(): boolean {
-  return (
-    typeof window !== 'undefined' &&
-    'speechSynthesis' in window &&
-    typeof SpeechSynthesisUtterance !== 'undefined'
-  );
+  try {
+    return (
+      typeof window !== 'undefined' &&
+      Boolean(window.speechSynthesis) &&
+      typeof window.speechSynthesis.speak === 'function' &&
+      typeof SpeechSynthesisUtterance !== 'undefined'
+    );
+  } catch {
+    return false;
+  }
 }
 
 export function getAvailableVoices(): SpeechSynthesisVoice[] {

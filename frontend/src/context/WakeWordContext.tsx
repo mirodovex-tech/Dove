@@ -490,11 +490,19 @@ export function WakeWordProvider({ children }: { children: ReactNode }) {
   }, [wakeWordEnabled, pausedExternal, voice.isSpeaking, permissions.microphone, openBubble]);
 
   const openOverlaySettings = useCallback(async () => {
-    if (nativePlugin) await nativePlugin.openOverlaySettings();
+    try {
+      if (nativePlugin) await nativePlugin.openOverlaySettings();
+    } catch {
+      // ignore native settings intent errors
+    }
   }, [nativePlugin]);
 
   const openBatterySettings = useCallback(async () => {
-    if (nativePlugin) await nativePlugin.openBatterySettings();
+    try {
+      if (nativePlugin) await nativePlugin.openBatterySettings();
+    } catch {
+      // ignore native settings intent errors
+    }
   }, [nativePlugin]);
 
   const value = useMemo<WakeWordValue>(
