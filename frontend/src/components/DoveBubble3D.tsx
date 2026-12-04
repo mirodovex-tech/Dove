@@ -537,8 +537,8 @@ export function FloatingDoveWidget() {
                       className={cx(
                         'rounded-md px-2 py-0.5 text-[11px] font-medium transition',
                         voice.voiceGender === 'female'
-                          ? 'bg-white text-zinc-950'
-                          : 'text-zinc-400 hover:text-zinc-200',
+                          ? 'bg-slate-900 text-white dark:bg-white dark:text-zinc-950'
+                          : 'text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-200',
                       )}
                     >
                       Ava
@@ -549,8 +549,8 @@ export function FloatingDoveWidget() {
                       className={cx(
                         'rounded-md px-2 py-0.5 text-[11px] font-medium transition',
                         voice.voiceGender === 'male'
-                          ? 'bg-white text-zinc-950'
-                          : 'text-zinc-400 hover:text-zinc-200',
+                          ? 'bg-slate-900 text-white dark:bg-white dark:text-zinc-950'
+                          : 'text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-200',
                       )}
                     >
                       Andrew

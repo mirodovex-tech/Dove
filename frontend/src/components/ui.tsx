@@ -45,15 +45,23 @@ export function Spinner({ label = 'Loading' }: { label?: string }) {
 }
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div className={cx('animate-pulse rounded-xl bg-white/[0.06]', className)} aria-hidden />;
+  return (
+    <div
+      className={cx('animate-pulse rounded-xl bg-slate-200/80 dark:bg-white/[0.06]', className)}
+      aria-hidden
+    />
+  );
 }
 
 type Tone = 'error' | 'warning' | 'info';
 
 const ALERT_STYLES: Record<Tone, string> = {
-  error: 'border-red-500/25 bg-red-500/10 text-red-200',
-  warning: 'border-amber-500/25 bg-amber-500/10 text-amber-200',
-  info: 'border-sky-500/20 bg-sky-500/[0.08] text-sky-100',
+  error:
+    'border-red-500/30 bg-red-500/10 text-red-700 dark:border-red-500/25 dark:text-red-200',
+  warning:
+    'border-amber-500/30 bg-amber-500/10 text-amber-800 dark:border-amber-500/25 dark:text-amber-200',
+  info:
+    'border-sky-500/25 bg-sky-500/[0.08] text-sky-800 dark:border-sky-500/20 dark:text-sky-100',
 };
 
 export function Alert({

@@ -265,7 +265,8 @@ export function AiInsightsChartPanel({
                 y1={y}
                 x2={W - padX}
                 y2={y}
-                stroke="rgba(255,255,255,0.08)"
+                stroke="currentColor"
+                strokeOpacity="0.12"
                 strokeWidth="1"
                 strokeDasharray={frac === 1 ? undefined : '2 3'}
               />
@@ -279,7 +280,8 @@ export function AiInsightsChartPanel({
               y1={padTop}
               x2={coords[selectedIdx].x}
               y2={padTop + plotH}
-              stroke="rgba(255,255,255,0.18)"
+              stroke="currentColor"
+              strokeOpacity="0.22"
               strokeWidth="1"
             />
           )}
@@ -291,8 +293,8 @@ export function AiInsightsChartPanel({
           {coords.length > 1 && (
             <polyline
               fill="none"
-              stroke="#6E7BF2"
-              strokeWidth="2"
+              stroke="#5E6AD2"
+              strokeWidth="2.2"
               strokeLinejoin="miter"
               strokeLinecap="square"
               points={polylinePoints}
@@ -312,10 +314,10 @@ export function AiInsightsChartPanel({
                 <circle
                   cx={x}
                   cy={y}
-                  r={isSel ? 4.2 : 2.6}
-                  fill={isSel ? '#ffffff' : '#6E7BF2'}
-                  stroke={isSel ? '#6E7BF2' : '#050507'}
-                  strokeWidth={isSel ? 2 : 1.2}
+                  r={isSel ? 4.4 : 2.8}
+                  fill={isSel ? '#ffffff' : '#5E6AD2'}
+                  stroke={isSel ? '#5E6AD2' : '#ffffff'}
+                  strokeWidth={isSel ? 2.2 : 1.2}
                 />
               </g>
             );

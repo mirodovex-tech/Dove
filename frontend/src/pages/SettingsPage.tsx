@@ -7,10 +7,12 @@ import {
   ExternalLink,
   Heart,
   LogOut,
+  Moon,
   Plane,
   Plus,
   RefreshCw,
   Square,
+  Sun,
   Trash2,
   Volume2,
 } from 'lucide-react';
@@ -18,6 +20,7 @@ import { ProfileAvatarPicker } from '../components/ProfileAvatar';
 import { Badge, Button, ErrorAlert, PageHeader, StreakXpPill, TierBadge, cx } from '../components/ui';
 import { useAuth, useUser } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
+import { useTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
 import { useVoice } from '../context/VoiceContext';
 import { ApiError, api, errorMessage, getApiBaseUrl, setApiBaseUrl } from '../lib/api';
@@ -31,6 +34,7 @@ export default function SettingsPage() {
   const user = useUser();
   const { updateUser, logout } = useAuth();
   const { version, invalidate } = useData();
+  const { theme, setTheme } = useTheme();
   const toast = useToast();
   const voice = useVoice();
   const entitlements = getTierEntitlements(user.subscriptionTier);
@@ -251,6 +255,7 @@ export default function SettingsPage() {
         className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-white/[0.14] bg-[#0c0c10] p-1.5"
       >
         {[
+          { href: '#appearance', label: 'Appearance' },
           { href: '#profile', label: 'Profile' },
           { href: '#schedule', label: 'Schedule & Calendar' },
           { href: '#voice', label: 'Voice' },
@@ -266,6 +271,51 @@ export default function SettingsPage() {
           </a>
         ))}
       </nav>
+
+      <section id="appearance" className="card p-4 sm:p-5 scroll-mt-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-semibold text-white">Appearance</h2>
+            <p className="mt-0.5 text-xs text-zinc-400">
+              Dove opens in crisp Light Mode by default. Switch anytime.
+            </p>
+          </div>
+          <div
+            role="group"
+            aria-label="Color theme"
+            className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-1 dark:border-white/[0.14] dark:bg-[#08080b]"
+          >
+            <button
+              type="button"
+              onClick={() => setTheme('light')}
+              aria-pressed={theme === 'light'}
+              className={cx(
+                'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition',
+                theme === 'light'
+                  ? 'bg-white text-slate-950 shadow-sm dark:bg-white dark:text-zinc-950'
+                  : 'text-slate-600 hover:text-slate-950 dark:text-zinc-400 dark:hover:text-white',
+              )}
+            >
+              <Sun className="h-3.5 w-3.5" aria-hidden />
+              Light
+            </button>
+            <button
+              type="button"
+              onClick={() => setTheme('dark')}
+              aria-pressed={theme === 'dark'}
+              className={cx(
+                'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition',
+                theme === 'dark'
+                  ? 'bg-slate-900 text-white shadow-sm dark:bg-white dark:text-zinc-950'
+                  : 'text-slate-600 hover:text-slate-950 dark:text-zinc-400 dark:hover:text-white',
+              )}
+            >
+              <Moon className="h-3.5 w-3.5" aria-hidden />
+              Dark
+            </button>
+          </div>
+        </div>
+      </section>
 
       <section id="profile" className="card-tactile p-4 sm:p-5 scroll-mt-6">
         <div className="mb-4 flex items-center justify-between gap-2">

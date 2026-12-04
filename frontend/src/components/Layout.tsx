@@ -1,8 +1,9 @@
 import { useState, useId } from 'react';
-import { CalendarCheck, Crown, Feather, ListChecks, Menu, Plus, Settings, X } from 'lucide-react';
+import { CalendarCheck, Crown, Feather, ListChecks, Menu, Moon, Plus, Settings, Sun, X } from 'lucide-react';
 import { Link, NavLink, Outlet } from 'react-router-dom';
 import { useUser } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
+import { useTheme } from '../context/ThemeContext';
 import { api } from '../lib/api';
 import { computeLevel, computeTopStreak, computeTotalXp } from '../lib/gamification';
 import { useAsync } from '../lib/hooks';
@@ -124,6 +125,7 @@ export function Logo({ className = 'h-8 w-8' }: { className?: string }) {
 export default function Layout() {
   const user = useUser();
   const { version } = useData();
+  const { theme, toggleTheme } = useTheme();
   const [menuOpen, setMenuOpen] = useState(false);
 
   const habitsQuery = useAsync((signal) => api.habits(false, signal), [version]);
@@ -133,16 +135,27 @@ export default function Layout() {
   const levelInfo = computeLevel(computeTotalXp(habitList, completedTodayCount, habitList.length));
 
   return (
-    <div className="min-h-screen bg-[#050507] text-zinc-100">
+    <div className="min-h-screen bg-[#f6f7fb] text-slate-900 dark:bg-[#050507] dark:text-zinc-100">
       {/* Sidebar, on wide screens (right-docked Copilot-style panel) */}
-      <aside className="fixed inset-y-0 right-0 z-20 hidden w-64 flex-col border-l border-white/[0.08] bg-[#08080b] md:flex">
-        <Link to="/" className="flex h-16 items-center justify-between px-5">
-          <span className="flex items-center gap-3">
+      <aside className="fixed inset-y-0 right-0 z-20 hidden w-64 flex-col border-l border-slate-200/90 bg-white dark:border-white/[0.08] dark:bg-[#08080b] md:flex">
+        <div className="flex h-16 items-center justify-between px-5">
+          <Link to="/" className="flex items-center gap-3">
             <Logo />
-            <span className="text-lg font-bold tracking-tight text-white">Dove</span>
-          </span>
-          <TierBadge tier={user.subscriptionTier} />
-        </Link>
+            <span className="text-lg font-bold tracking-tight text-slate-950 dark:text-white">Dove</span>
+          </Link>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
+              title={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
+              className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-600 transition hover:bg-slate-100 hover:text-slate-950 dark:border-white/[0.14] dark:bg-white/[0.04] dark:text-zinc-300 dark:hover:text-white"
+            >
+              {theme === 'light' ? <Moon className="h-3.5 w-3.5" aria-hidden /> : <Sun className="h-3.5 w-3.5" aria-hidden />}
+            </button>
+            <TierBadge tier={user.subscriptionTier} />
+          </div>
+        </div>
 
         <div className="space-y-2.5 px-4">
           <Link to="/habits/new" className="btn btn-primary w-full">
@@ -224,18 +237,27 @@ export default function Layout() {
       </aside>
 
       {/* Minimal Executive Top Header on small screens */}
-      <header className="sticky top-0 z-20 border-b border-white/[0.11] bg-[#060609]/95 backdrop-blur md:hidden">
+      <header className="sticky top-0 z-20 border-b border-slate-200/90 bg-white/95 backdrop-blur dark:border-white/[0.11] dark:bg-[#060609]/95 md:hidden">
         <div className="flex h-14 items-center justify-between px-4">
           <Link to="/" className="flex items-center gap-2.5" onClick={() => setMenuOpen(false)}>
             <Logo className="h-6 w-6" />
-            <span className="text-base font-bold tracking-[-0.03em] text-white">Dove</span>
+            <span className="text-base font-bold tracking-[-0.03em] text-slate-950 dark:text-white">Dove</span>
           </Link>
 
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
+              title={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
+              className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-700 transition hover:bg-slate-100 dark:border-white/[0.14] dark:bg-white/[0.04] dark:text-zinc-200 dark:hover:text-white"
+            >
+              {theme === 'light' ? <Moon className="h-4 w-4" aria-hidden /> : <Sun className="h-4 w-4" aria-hidden />}
+            </button>
             <Link
               to="/habits/new"
               onClick={() => setMenuOpen(false)}
-              className="inline-flex items-center gap-1 rounded-lg border border-white/[0.14] bg-white/[0.04] px-2.5 py-1.5 text-xs font-semibold text-zinc-100 transition hover:border-white/25 hover:bg-white/[0.08]"
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-900 transition hover:bg-slate-100 dark:border-white/[0.14] dark:bg-white/[0.04] dark:text-zinc-100 dark:hover:border-white/25 dark:hover:bg-white/[0.08]"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden />
               New
@@ -245,7 +267,7 @@ export default function Layout() {
               onClick={() => setMenuOpen((v) => !v)}
               aria-expanded={menuOpen}
               aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-              className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/[0.14] bg-white/[0.04] text-zinc-200 transition hover:border-white/25 hover:text-white"
+              className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-700 transition hover:bg-slate-100 dark:border-white/[0.14] dark:bg-white/[0.04] dark:text-zinc-200 dark:hover:border-white/25 dark:hover:text-white"
             >
               {menuOpen ? <X className="h-4 w-4" aria-hidden /> : <Menu className="h-4 w-4" aria-hidden />}
             </button>
@@ -299,7 +321,7 @@ export default function Layout() {
       <FloatingDoveWidget />
 
       {/* Bottom navigation, on small screens */}
-      <nav className="fixed inset-x-0 bottom-0 z-20 flex border-t border-white/[0.12] bg-[#08080b]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-20 flex border-t border-slate-200/90 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur dark:border-white/[0.12] dark:bg-[#08080b]/95 md:hidden">
         {MOBILE_NAV.map((item) => (
           <NavLink
             key={item.to}
@@ -308,7 +330,9 @@ export default function Layout() {
             className={({ isActive }) =>
               cx(
                 'flex flex-1 flex-col items-center gap-1 py-2 text-[11px] font-medium transition',
-                isActive ? 'text-white' : 'text-zinc-500 hover:text-zinc-300',
+                isActive
+                  ? 'text-[#5E6AD2] dark:text-white'
+                  : 'text-slate-500 hover:text-slate-900 dark:text-zinc-500 dark:hover:text-zinc-300',
               )
             }
           >

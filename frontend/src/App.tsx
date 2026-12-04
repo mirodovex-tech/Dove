@@ -4,6 +4,7 @@ import { AppLoadingSplash } from './components/AppLoadingSplash';
 import Layout from './components/Layout';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { DataProvider } from './context/DataContext';
+import { ThemeProvider } from './context/ThemeContext';
 import { ToastProvider } from './context/ToastContext';
 import { VoiceProvider } from './context/VoiceContext';
 import AuthPage from './pages/AuthPage';
@@ -158,13 +159,15 @@ class AppErrorBoundary extends Component<
 export default function App() {
   return (
     <AppErrorBoundary>
-      <AuthProvider>
-        <ToastProvider>
-          <VoiceProvider>
-            <AppRoutes />
-          </VoiceProvider>
-        </ToastProvider>
-      </AuthProvider>
+      <ThemeProvider>
+        <AuthProvider>
+          <ToastProvider>
+            <VoiceProvider>
+              <AppRoutes />
+            </VoiceProvider>
+          </ToastProvider>
+        </AuthProvider>
+      </ThemeProvider>
     </AppErrorBoundary>
   );
 }

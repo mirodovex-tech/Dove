@@ -512,8 +512,8 @@ export default function ChatPage() {
                     aria-pressed={voice.voiceGender === 'female'}
                     className={`rounded-lg px-2.5 py-1 text-xs font-medium transition ${
                       voice.voiceGender === 'female'
-                        ? 'bg-white text-zinc-950'
-                        : 'text-zinc-400 hover:text-zinc-100'
+                        ? 'bg-slate-900 text-white dark:bg-white dark:text-zinc-950'
+                        : 'text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-100'
                     }`}
                   >
                     Ava
@@ -524,8 +524,8 @@ export default function ChatPage() {
                     aria-pressed={voice.voiceGender === 'male'}
                     className={`rounded-lg px-2.5 py-1 text-xs font-medium transition ${
                       voice.voiceGender === 'male'
-                        ? 'bg-white text-zinc-950'
-                        : 'text-zinc-400 hover:text-zinc-100'
+                        ? 'bg-slate-900 text-white dark:bg-white dark:text-zinc-950'
+                        : 'text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-100'
                     }`}
                   >
                     Andrew
@@ -615,7 +615,7 @@ export default function ChatPage() {
           if (entry.role === 'user') {
             return (
               <div key={index} className="flex justify-end">
-                <div className="max-w-[85%] rounded-2xl border border-white/15 bg-white px-4 py-2.5 text-sm font-medium whitespace-pre-wrap text-zinc-950">
+                <div className="max-w-[85%] rounded-2xl border border-slate-900/10 bg-slate-900 px-4 py-2.5 text-sm font-medium whitespace-pre-wrap text-white dark:border-white/15 dark:bg-white dark:text-zinc-950">
                   {entry.content}
                 </div>
               </div>
