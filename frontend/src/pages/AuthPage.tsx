@@ -1,8 +1,9 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
-import { CheckCircle2, Compass, Flame } from 'lucide-react';
+import { Camera, CheckCircle2, ChevronDown, Compass, Flame, Ruler, Scale, X } from 'lucide-react';
 import { DoveOrb3D } from '../components/DoveBubble3D';
 import { Logo } from '../components/Layout';
+import { ProfileAvatar, compressImageFileToDataUrl } from '../components/ProfileAvatar';
 import { TypingLoader } from '../components/TypingLoader';
 import { Button, cx, ErrorAlert } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
@@ -23,6 +24,13 @@ export default function AuthPage() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showOptionalMetrics, setShowOptionalMetrics] = useState(false);
+  const [avatarId, setAvatarId] = useState<string | null>(null);
+  const [bodyWeightKg, setBodyWeightKg] = useState('');
+  const [heightCm, setHeightCm] = useState('');
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const [processingPhoto, setProcessingPhoto] = useState(false);
+  const photoInputRef = useRef<HTMLInputElement | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -56,9 +64,48 @@ export default function AuthPage() {
     }
   };
 
+  const parseOptionalNumber = (raw: string): number | undefined => {
+    const trimmed = raw.trim();
+    if (!trimmed) return undefined;
+    const parsed = Number(trimmed);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
+  };
+
+  const handlePhotoChange = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setPhotoError('Please choose a PNG, JPEG, or WebP image.');
+      return;
+    }
+    setPhotoError(null);
+    setProcessingPhoto(true);
+    try {
+      const dataUrl = await compressImageFileToDataUrl(file);
+      setAvatarId(dataUrl);
+    } catch (err) {
+      setPhotoError(err instanceof Error ? err.message : 'Could not process image.');
+    } finally {
+      setProcessingPhoto(false);
+    }
+  };
+
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    void run(() => (mode === 'login' ? login(email, password) : register({ email, password, name })));
+    const parsedWeight = parseOptionalNumber(bodyWeightKg);
+    const parsedHeight = parseOptionalNumber(heightCm);
+    const extras = {
+      ...(avatarId ? { avatarId } : {}),
+      ...(parsedWeight !== undefined ? { bodyWeightKg: parsedWeight } : {}),
+      ...(parsedHeight !== undefined ? { heightCm: parsedHeight } : {}),
+    };
+    const hasExtras = Object.keys(extras).length > 0;
+    void run(() =>
+      mode === 'login'
+        ? login(email, password, hasExtras ? extras : undefined)
+        : register({ email, password, name, ...extras }),
+    );
   };
 
   const switchMode = (next: 'login' | 'register') => {
@@ -192,6 +239,123 @@ export default function AuthPage() {
                 minLength={mode === 'register' ? 8 : 1}
                 required
               />
+            </div>
+
+            {/* Optional Profile Photo, Body Weight & Height */}
+            <div className="rounded-xl border border-white/[0.1] bg-white/[0.02]">
+              <button
+                type="button"
+                onClick={() => setShowOptionalMetrics((v) => !v)}
+                aria-expanded={showOptionalMetrics}
+                className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left text-xs font-medium text-zinc-300 transition hover:text-white"
+              >
+                <span className="flex items-center gap-2">
+                  <Camera className="h-3.5 w-3.5 text-[#99a3ff]" aria-hidden />
+                  <span>Optional: photo, body weight &amp; height</span>
+                  {(avatarId || bodyWeightKg.trim() || heightCm.trim()) && (
+                    <span className="rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">
+                      Added
+                    </span>
+                  )}
+                </span>
+                <ChevronDown
+                  className={cx(
+                    'h-4 w-4 text-zinc-400 transition-transform',
+                    showOptionalMetrics && 'rotate-180',
+                  )}
+                  aria-hidden
+                />
+              </button>
+
+              {showOptionalMetrics && (
+                <div className="space-y-3 border-t border-white/[0.08] px-3.5 py-3">
+                  <div className="flex items-center gap-3">
+                    <ProfileAvatar
+                      name={name.trim() || email.trim() || 'Dove'}
+                      avatarId={avatarId}
+                      size="md"
+                    />
+                    <div className="flex flex-1 flex-wrap items-center gap-2">
+                      <input
+                        ref={photoInputRef}
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp,image/gif"
+                        onChange={handlePhotoChange}
+                        className="hidden"
+                      />
+                      <button
+                        type="button"
+                        disabled={busy || processingPhoto}
+                        onClick={() => photoInputRef.current?.click()}
+                        className="btn btn-secondary btn-sm"
+                      >
+                        <Camera className="h-3.5 w-3.5" aria-hidden />
+                        {processingPhoto
+                          ? 'Processing…'
+                          : avatarId
+                            ? 'Change photo'
+                            : 'Add photo (optional)'}
+                      </button>
+                      {avatarId && (
+                        <button
+                          type="button"
+                          onClick={() => setAvatarId(null)}
+                          className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-zinc-400 transition hover:text-white"
+                          aria-label="Remove photo"
+                        >
+                          <X className="h-3.5 w-3.5" aria-hidden />
+                          Clear
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  {photoError && (
+                    <p className="text-xs text-rose-400" role="alert">
+                      {photoError}
+                    </p>
+                  )}
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="label flex items-center gap-1" htmlFor="auth-weight">
+                        <Scale className="h-3 w-3 text-zinc-400" aria-hidden />
+                        Weight (kg)
+                      </label>
+                      <input
+                        id="auth-weight"
+                        type="number"
+                        step="0.1"
+                        min={20}
+                        max={500}
+                        className="input"
+                        value={bodyWeightKg}
+                        onChange={(event) => setBodyWeightKg(event.target.value)}
+                        placeholder="Optional, e.g. 72"
+                      />
+                    </div>
+                    <div>
+                      <label className="label flex items-center gap-1" htmlFor="auth-height">
+                        <Ruler className="h-3 w-3 text-zinc-400" aria-hidden />
+                        Height (cm)
+                      </label>
+                      <input
+                        id="auth-height"
+                        type="number"
+                        step="0.5"
+                        min={50}
+                        max={300}
+                        className="input"
+                        value={heightCm}
+                        onChange={(event) => setHeightCm(event.target.value)}
+                        placeholder="Optional, e.g. 176"
+                      />
+                    </div>
+                  </div>
+                  <p className="text-[11px] text-zinc-500">
+                    Completely optional — leave blank to skip or update anytime in Settings.
+                  </p>
+                </div>
+              )}
             </div>
 
             <ErrorAlert error={error} />

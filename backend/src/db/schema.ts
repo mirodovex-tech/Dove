@@ -1,4 +1,4 @@
-import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { index, integer, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 /**
  * Database schema. This file is the source of truth: after changing it run
@@ -24,6 +24,9 @@ export const users = sqliteTable('users', {
   name: text('name').notNull(),
   /** Optional preset avatar ID ("preset:...") or compact data-URL portrait. */
   avatarId: text('avatar_id'),
+  /** Optional body metrics entered on login/registration or settings. */
+  bodyWeightKg: real('body_weight_kg'),
+  heightCm: real('height_cm'),
   /** IANA timezone, e.g. "Africa/Lusaka". Decides what "today" means. */
   timezone: text('timezone').notNull().default('UTC'),
   /** 0 = weeks start on Sunday, 1 = weeks start on Monday. */

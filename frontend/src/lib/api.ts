@@ -321,7 +321,15 @@ export function isOfflineStandalone(): boolean {
 
 export const api = {
   // Accounts
-  register: (body: { email: string; password: string; name: string; timezone: string }) =>
+  register: (body: {
+    email: string;
+    password: string;
+    name: string;
+    timezone: string;
+    avatarId?: string | null;
+    bodyWeightKg?: number | null;
+    heightCm?: number | null;
+  }) =>
     isOfflineStandalone()
       ? Promise.resolve(offlineStore.register(body))
       : request<AuthResponse>('/api/v1/auth/register', { method: 'POST', body, auth: false }),
@@ -342,6 +350,8 @@ export const api = {
   updateProfile: (body: {
     name?: string;
     avatarId?: string | null;
+    bodyWeightKg?: number | null;
+    heightCm?: number | null;
     timezone?: string;
     weekStartsOn?: number;
     wakeTime?: string;

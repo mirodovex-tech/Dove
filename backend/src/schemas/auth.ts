@@ -51,12 +51,27 @@ const avatarIdSchema = z
   )
   .nullable();
 
+const bodyWeightKgSchema = z
+  .number()
+  .min(20, 'Weight must be at least 20 kg')
+  .max(500, 'Weight must be at most 500 kg')
+  .nullable();
+
+const heightCmSchema = z
+  .number()
+  .min(50, 'Height must be at least 50 cm')
+  .max(300, 'Height must be at most 300 cm')
+  .nullable();
+
 export const registerSchema = z
   .object({
     email: emailSchema,
     password: passwordSchema,
     name: nameSchema,
     timezone: timezoneSchema.optional().openapi({ example: 'Africa/Lusaka' }),
+    avatarId: avatarIdSchema.optional(),
+    bodyWeightKg: bodyWeightKgSchema.optional(),
+    heightCm: heightCmSchema.optional(),
   })
   .openapi('RegisterRequest');
 
@@ -84,6 +99,8 @@ export const updateProfileSchema = z
   .object({
     name: nameSchema.optional(),
     avatarId: avatarIdSchema.optional(),
+    bodyWeightKg: bodyWeightKgSchema.optional(),
+    heightCm: heightCmSchema.optional(),
     timezone: timezoneSchema.optional(),
     weekStartsOn: z
       .number()
@@ -114,6 +131,8 @@ export const userSchema = z
     email: z.string(),
     name: z.string(),
     avatarId: z.string().nullable(),
+    bodyWeightKg: z.number().nullable(),
+    heightCm: z.number().nullable(),
     timezone: z.string(),
     weekStartsOn: z.number().int().min(0).max(1),
     subscriptionTier: z.enum(SUBSCRIPTION_TIER_IDS),

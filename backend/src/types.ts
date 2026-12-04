@@ -10,6 +10,8 @@ export type AuthUser = {
   email: string;
   name: string;
   avatarId: string | null;
+  bodyWeightKg: number | null;
+  heightCm: number | null;
   timezone: string;
   /** 0 = weeks start on Sunday, 1 = weeks start on Monday. */
   weekStartsOn: number;

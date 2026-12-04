@@ -46,9 +46,7 @@ import {
   todayIn,
 } from '../lib/dates';
 import {
-  XP_ALL_DONE_BONUS,
   XP_PER_HABIT,
-  addStoredBonusXp,
   buildSevenDaySeries,
   computeConsistencyScore,
   computeLevel,
@@ -397,7 +395,7 @@ export default function TodayPage() {
           void api
             .checkin(curr.habitId, date, { note: `Completed via ${Math.round(curr.totalSeconds / 60)}m focus timer` })
             .then(() => {
-              toast.show(`Focus session complete! "${curr.habitName}" marked done.`, 'success');
+              toast.show(`Focus session complete! "${curr.habitName}" done · +${XP_PER_HABIT} XP`, 'success');
               invalidate();
             })
             .catch((err) => toast.show(errorMessage(err), 'error'));
@@ -429,13 +427,33 @@ export default function TodayPage() {
     });
   };
 
+  const habitList = habits.data?.habits ?? [];
+  const topStreak = computeTopStreak(habitList, doneCount);
+  const totalXp = computeTotalXp(habitList, doneCount, dueCount);
+  const levelInfo = computeLevel(totalXp);
+
+  const notifyXpGain = (habitName: string, extra?: string) => {
+    const afterLevel = computeLevel(totalXp + XP_PER_HABIT);
+    if (afterLevel.level > levelInfo.level) {
+      triggerHaptic('celebrate');
+      toast.show(
+        `Level ${afterLevel.level} unlocked! (${afterLevel.title}) · +${XP_PER_HABIT} XP`,
+        'success',
+      );
+    } else if (extra) {
+      toast.show(`${extra} · +${XP_PER_HABIT} XP`, 'success');
+    } else {
+      toast.show(`"${habitName}" done · +${XP_PER_HABIT} XP`, 'success');
+    }
+  };
+
   const finishTimerNow = async () => {
     if (!timer) return;
     const { habitId, habitName } = timer;
     setTimer(null);
     try {
       await api.checkin(habitId, date, { note: 'Completed with focus timer' });
-      toast.show(`"${habitName}" marked done!`, 'success');
+      notifyXpGain(habitName);
       invalidate();
     } catch (err) {
       toast.show(errorMessage(err), 'error');
@@ -462,11 +480,8 @@ export default function TodayPage() {
       } else {
         await api.checkin(habit.id, date);
         const willCompleteAll = dueCount > 0 && doneCount + 1 >= dueCount;
-        addStoredBonusXp(willCompleteAll ? XP_PER_HABIT + XP_ALL_DONE_BONUS : XP_PER_HABIT);
         triggerCelebrate(habit.id, willCompleteAll);
-        if (willCompleteAll) {
-          toast.show(`All habits crushed! +${XP_ALL_DONE_BONUS} XP bonus unlocked`, 'success');
-        }
+        notifyXpGain(habit.name, willCompleteAll ? `All tasks cleared` : undefined);
       }
     } catch (error) {
       setProblem(errorMessage(error));
@@ -484,7 +499,7 @@ export default function TodayPage() {
         isMinimum: true,
         note: habit.minimumLabel ? `Busy day minimum: ${habit.minimumLabel}` : undefined,
       });
-      toast.show(`Streak kept alive with "${habit.minimumLabel}"`, 'success');
+      notifyXpGain(habit.name, `Streak kept alive with "${habit.minimumLabel}"`);
       invalidate();
     } catch (err) {
       setProblem(errorMessage(err));
@@ -567,10 +582,6 @@ export default function TodayPage() {
   const missedSuggestions = today.data?.missedSuggestions ?? [];
   const busyBlocks = today.data?.busyBlocks ?? [];
 
-  const habitList = habits.data?.habits ?? [];
-  const topStreak = computeTopStreak(habitList, doneCount);
-  const totalXp = computeTotalXp(habitList, doneCount, dueCount);
-  const levelInfo = computeLevel(totalXp);
   const consistencyScore = computeConsistencyScore(habitList, doneCount, dueCount);
   const sevenDaySeries = useMemo(
     () =>
@@ -635,6 +646,9 @@ export default function TodayPage() {
         dueCount={dueCount}
         streakDays={topStreak}
         level={levelInfo.level}
+        currentLevelXp={levelInfo.currentLevelXp}
+        nextLevelXp={levelInfo.nextLevelXp}
+        levelTitle={levelInfo.title}
       />
 
       {/* High-Contrast AI Insights Panel with Sharp Data Analytics Line Graph */}

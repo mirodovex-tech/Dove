@@ -289,10 +289,18 @@ export function CheckButton({
       )}
     >
       {celebrating && (
-        <span
-          className="sparkle-ring pointer-events-none absolute inset-0 rounded-lg border border-emerald-400/80"
-          aria-hidden
-        />
+        <>
+          <span
+            className="sparkle-ring pointer-events-none absolute inset-0 rounded-lg border border-emerald-400/80"
+            aria-hidden
+          />
+          <span
+            className="xp-float-up pointer-events-none -top-5 left-1/2 -translate-x-1/2 rounded-full border border-emerald-400/50 bg-emerald-500/95 px-1.5 py-0.5 text-[10px] font-bold whitespace-nowrap text-zinc-950 shadow-sm"
+            aria-hidden
+          >
+            +2 XP
+          </span>
+        </>
       )}
       <Check className="h-4 w-4" strokeWidth={2.75} aria-hidden />
     </button>
@@ -311,6 +319,7 @@ export function StreakXpPill({
   xp: number;
   compact?: boolean;
 }) {
+  const currentLevelXp = Math.max(0, Math.round(xp)) % 100;
   return (
     <div className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.14] bg-[#101016] px-2.5 py-1 text-xs font-medium shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
       <span className="inline-flex items-center gap-1 text-amber-300">
@@ -324,7 +333,7 @@ export function StreakXpPill({
       <span className="inline-flex items-center gap-1 text-[#99a3ff]">
         <Sparkles className="h-3 w-3" aria-hidden />
         <span className="font-semibold tabular-nums">
-          {compact ? `Lv.${level}` : `Lv.${level} · ${xp} XP`}
+          {compact ? `Lv.${level}` : `Lv.${level} · ${currentLevelXp}/100 XP`}
         </span>
       </span>
     </div>

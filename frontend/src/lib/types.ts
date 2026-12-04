@@ -78,6 +78,8 @@ export type User = {
   email: string;
   name: string;
   avatarId: string | null;
+  bodyWeightKg: number | null;
+  heightCm: number | null;
   timezone: string;
   weekStartsOn: number;
   subscriptionTier: SubscriptionTierId;

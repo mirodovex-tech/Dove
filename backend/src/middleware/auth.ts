@@ -39,6 +39,8 @@ export function createRequireAuth(db: AppDatabase) {
         email: users.email,
         name: users.name,
         avatarId: users.avatarId,
+        bodyWeightKg: users.bodyWeightKg,
+        heightCm: users.heightCm,
         timezone: users.timezone,
         weekStartsOn: users.weekStartsOn,
         subscriptionTier: users.subscriptionTier,
@@ -62,6 +64,8 @@ export function createRequireAuth(db: AppDatabase) {
     c.set('user', {
       ...row,
       avatarId: row.avatarId ?? null,
+      bodyWeightKg: row.bodyWeightKg ?? null,
+      heightCm: row.heightCm ?? null,
       subscriptionTier: normalizeTier(row.subscriptionTier),
       onboardingCompleted: Boolean(row.onboardingCompleted),
       wakeTime: row.wakeTime ?? '06:30',

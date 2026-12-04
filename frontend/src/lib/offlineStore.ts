@@ -368,13 +368,23 @@ function buildPlanDetails(state: OfflineState): {
 }
 
 export const offlineStore = {
-  register(body: { email: string; password: string; name: string; timezone: string }): AuthResponse {
+  register(body: {
+    email: string;
+    password: string;
+    name: string;
+    timezone: string;
+    avatarId?: string | null;
+    bodyWeightKg?: number | null;
+    heightCm?: number | null;
+  }): AuthResponse {
     const state = emptyState();
     const user: User = {
       id: `local-user-${Date.now()}`,
       email: body.email.trim().toLowerCase(),
       name: body.name.trim() || 'Dove Explorer',
-      avatarId: null,
+      avatarId: body.avatarId ?? null,
+      bodyWeightKg: body.bodyWeightKg ?? null,
+      heightCm: body.heightCm ?? null,
       timezone: body.timezone || 'UTC',
       weekStartsOn: 1,
       wakeTime: '06:30',
@@ -413,6 +423,8 @@ export const offlineStore = {
       email: cleanEmail || 'demo@example.com',
       name: isDemo ? 'Alex Rivera' : cleanEmail.split('@')[0] || 'Dove User',
       avatarId: 'preset:obsidian-wing',
+      bodyWeightKg: null,
+      heightCm: null,
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
       weekStartsOn: 1,
       wakeTime: '06:30',

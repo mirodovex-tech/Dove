@@ -41,6 +41,12 @@ export default function SettingsPage() {
 
   const [name, setName] = useState(user.name);
   const [avatarId, setAvatarId] = useState<string | null>(user.avatarId ?? null);
+  const [bodyWeightKg, setBodyWeightKg] = useState(
+    user.bodyWeightKg != null ? String(user.bodyWeightKg) : '',
+  );
+  const [heightCm, setHeightCm] = useState(
+    user.heightCm != null ? String(user.heightCm) : '',
+  );
   const [savingAvatar, setSavingAvatar] = useState(false);
   const [serverUrl, setServerUrl] = useState(() => getApiBaseUrl());
   const [timezone, setTimezone] = useState(user.timezone);
@@ -84,6 +90,18 @@ export default function SettingsPage() {
 
   const feedUrl = api.calendarFeedUrl(user.calendarFeedToken);
 
+  const parsedWeight = bodyWeightKg.trim() ? Number(bodyWeightKg) : null;
+  const parsedHeight = heightCm.trim() ? Number(heightCm) : null;
+  const validBmi =
+    parsedWeight != null &&
+    parsedHeight != null &&
+    Number.isFinite(parsedWeight) &&
+    Number.isFinite(parsedHeight) &&
+    parsedWeight >= 20 &&
+    parsedHeight >= 50
+      ? (parsedWeight / Math.pow(parsedHeight / 100, 2)).toFixed(1)
+      : null;
+
   const saveProfile = async (event: FormEvent) => {
     event.preventDefault();
     setSavingProfile(true);
@@ -92,6 +110,10 @@ export default function SettingsPage() {
       const result = await api.updateProfile({
         name: name.trim(),
         avatarId,
+        bodyWeightKg:
+          parsedWeight != null && Number.isFinite(parsedWeight) ? parsedWeight : null,
+        heightCm:
+          parsedHeight != null && Number.isFinite(parsedHeight) ? parsedHeight : null,
         timezone: timezone.trim(),
         weekStartsOn,
       });
@@ -351,6 +373,46 @@ export default function SettingsPage() {
             </label>
             <input id="profile-email" className="input" value={user.email} disabled />
           </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="label" htmlFor="profile-weight">
+                Body weight (kg, optional)
+              </label>
+              <input
+                id="profile-weight"
+                type="number"
+                step="0.1"
+                min={20}
+                max={500}
+                className="input"
+                value={bodyWeightKg}
+                onChange={(event) => setBodyWeightKg(event.target.value)}
+                placeholder="e.g. 72"
+              />
+            </div>
+            <div>
+              <label className="label" htmlFor="profile-height">
+                Height (cm, optional)
+              </label>
+              <input
+                id="profile-height"
+                type="number"
+                step="0.5"
+                min={50}
+                max={300}
+                className="input"
+                value={heightCm}
+                onChange={(event) => setHeightCm(event.target.value)}
+                placeholder="e.g. 176"
+              />
+            </div>
+          </div>
+          {validBmi && (
+            <p className="text-xs text-zinc-400">
+              Estimated BMI: <span className="font-semibold text-white">{validBmi}</span>
+            </p>
+          )}
 
           <div>
             <label className="label" htmlFor="profile-timezone">

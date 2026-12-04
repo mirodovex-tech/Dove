@@ -326,5 +326,32 @@ describe('auth', () => {
       expect(resetRes.status).toBe(200);
       expect(resetRes.body.user.avatarId).toBeNull();
     });
+
+    it('accepts optional picture, body weight, and height on registration and profile update', async () => {
+      const regRes = await request(app, '/api/v1/auth/register', {
+        method: 'POST',
+        body: {
+          email: 'metrics@example.com',
+          password: 'Password123!',
+          name: 'Metric User',
+          avatarId: 'data:image/jpeg;base64,/9j/4AAQ',
+          bodyWeightKg: 74.5,
+          heightCm: 178,
+        },
+      });
+      expect(regRes.status).toBe(201);
+      expect(regRes.body.user.avatarId).toBe('data:image/jpeg;base64,/9j/4AAQ');
+      expect(regRes.body.user.bodyWeightKg).toBe(74.5);
+      expect(regRes.body.user.heightCm).toBe(178);
+
+      const patchRes = await request(app, '/api/v1/auth/me', {
+        method: 'PATCH',
+        token: regRes.body.accessToken,
+        body: { bodyWeightKg: 73.2, heightCm: 179 },
+      });
+      expect(patchRes.status).toBe(200);
+      expect(patchRes.body.user.bodyWeightKg).toBe(73.2);
+      expect(patchRes.body.user.heightCm).toBe(179);
+    });
   });
 });

@@ -14,11 +14,21 @@ import type { User } from '../lib/types';
 
 export type AuthStatus = 'loading' | 'authenticated' | 'anonymous';
 
+type OptionalProfileExtras = {
+  avatarId?: string | null;
+  bodyWeightKg?: number | null;
+  heightCm?: number | null;
+};
+
 type AuthValue = {
   status: AuthStatus;
   user: User | null;
-  login: (email: string, password: string) => Promise<void>;
-  register: (input: { email: string; password: string; name: string }) => Promise<void>;
+  login: (email: string, password: string, extras?: OptionalProfileExtras) => Promise<void>;
+  register: (input: {
+    email: string;
+    password: string;
+    name: string;
+  } & OptionalProfileExtras) => Promise<void>;
   logout: () => Promise<void>;
   updateUser: (user: User) => void;
 };
@@ -62,16 +72,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const login = useCallback(async (email: string, password: string) => {
+  const login = useCallback(async (email: string, password: string, extras?: OptionalProfileExtras) => {
     const result = await api.login({ email, password });
     resetAiStatus();
     setSession(result);
-    setUser(result.user);
+    let nextUser = result.user;
+    if (
+      extras &&
+      (extras.avatarId !== undefined ||
+        extras.bodyWeightKg !== undefined ||
+        extras.heightCm !== undefined)
+    ) {
+      const patch: OptionalProfileExtras = {};
+      if (extras.avatarId !== undefined) patch.avatarId = extras.avatarId;
+      if (extras.bodyWeightKg !== undefined) patch.bodyWeightKg = extras.bodyWeightKg;
+      if (extras.heightCm !== undefined) patch.heightCm = extras.heightCm;
+      if (Object.keys(patch).length > 0) {
+        const updated = await api.updateProfile(patch);
+        nextUser = updated.user;
+      }
+    }
+    setUser(nextUser);
     setStatus('authenticated');
   }, []);
 
   const register = useCallback(
-    async (input: { email: string; password: string; name: string }) => {
+    async (input: { email: string; password: string; name: string } & OptionalProfileExtras) => {
       const result = await api.register({ ...input, timezone: browserTimezone() });
       resetAiStatus();
       setSession(result);

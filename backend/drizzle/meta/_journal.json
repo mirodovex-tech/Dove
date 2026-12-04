@@ -43,6 +43,13 @@
       "when": 1796325002583,
       "tag": "0005_empty_thaddeus_ross",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1796362793222,
+      "tag": "0006_remarkable_black_crow",
+      "breakpoints": true
     }
   ]
 }

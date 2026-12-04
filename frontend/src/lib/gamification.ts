@@ -1,11 +1,12 @@
 import { addDays, isDue, toDate, WEEKDAYS } from './dates';
 import type { Checkin, HabitWithStats, TodayHabit } from './types';
 
-const XP_STORAGE_KEY = 'dove.xp.bonus.v1';
+const XP_STORAGE_KEY = 'dove.xp.v2';
 
-export const XP_PER_HABIT = 25;
-export const XP_PER_MINIMUM = 15;
-export const XP_ALL_DONE_BONUS = 50;
+export const XP_PER_HABIT = 2;
+export const XP_PER_MINIMUM = 2;
+export const XP_ALL_DONE_BONUS = 0;
+export const XP_PER_LEVEL = 100;
 
 export interface LevelInfo {
   level: number;
@@ -37,23 +38,16 @@ const LEVEL_TITLES = [
 
 export function computeLevel(totalXp: number): LevelInfo {
   const safeXp = Math.max(0, Math.round(totalXp));
-  let level = 1;
-  let remaining = safeXp;
-  let threshold = 150;
-
-  while (remaining >= threshold) {
-    remaining -= threshold;
-    level += 1;
-    threshold = 150 + (level - 1) * 50;
-  }
+  const level = Math.floor(safeXp / XP_PER_LEVEL) + 1;
+  const currentLevelXp = safeXp % XP_PER_LEVEL;
 
   return {
     level,
     title: LEVEL_TITLES[Math.min(level - 1, LEVEL_TITLES.length - 1)],
     totalXp: safeXp,
-    currentLevelXp: remaining,
-    nextLevelXp: threshold,
-    progress: threshold > 0 ? Math.min(1, remaining / threshold) : 0,
+    currentLevelXp,
+    nextLevelXp: XP_PER_LEVEL,
+    progress: currentLevelXp / XP_PER_LEVEL,
   };
 }
 
@@ -67,27 +61,19 @@ export function readStoredBonusXp(): number {
   }
 }
 
-export function addStoredBonusXp(delta: number): number {
-  const next = Math.max(0, readStoredBonusXp() + delta);
-  try {
-    localStorage.setItem(XP_STORAGE_KEY, String(next));
-  } catch {
-    // ignore storage failures
-  }
-  return next;
+export function addStoredBonusXp(_delta: number): number {
+  // XP is derived strictly from +2 XP per completed/ticked task so unchecking reverses cleanly.
+  return readStoredBonusXp();
 }
 
 export function computeTotalXp(
   habits: HabitWithStats[],
   todayCompletedCount: number,
-  todayTotalCount: number,
+  _todayTotalCount: number,
 ): number {
   const historicalCheckins = habits.reduce((sum, h) => sum + (h.stats?.totalCheckins ?? 0), 0);
-  const streakBonus = habits.reduce((sum, h) => sum + (h.stats?.currentStreak ?? 0) * 10, 0);
-  const todayPoints = todayCompletedCount * XP_PER_HABIT;
-  const fullDayBonus = todayTotalCount > 0 && todayCompletedCount >= todayTotalCount ? XP_ALL_DONE_BONUS : 0;
-  const stored = readStoredBonusXp();
-  return Math.max(todayPoints + fullDayBonus, historicalCheckins * XP_PER_HABIT + streakBonus) + stored;
+  const completedTasks = Math.max(todayCompletedCount, historicalCheckins);
+  return completedTasks * XP_PER_HABIT + readStoredBonusXp();
 }
 
 export function computeTopStreak(

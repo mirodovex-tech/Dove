@@ -14,6 +14,9 @@ export function ExecutiveProfileCard({
   dueCount,
   streakDays,
   level,
+  currentLevelXp = 0,
+  nextLevelXp = 100,
+  levelTitle = 'Foundation',
 }: {
   user: User;
   consistencyScore: number;
@@ -21,6 +24,9 @@ export function ExecutiveProfileCard({
   dueCount: number;
   streakDays: number;
   level: number;
+  currentLevelXp?: number;
+  nextLevelXp?: number;
+  levelTitle?: string;
 }) {
   const tierLabel =
     user.subscriptionTier === 'business'
@@ -28,6 +34,8 @@ export function ExecutiveProfileCard({
       : user.subscriptionTier === 'plus'
         ? 'PLUS'
         : 'STARTER';
+
+  const xpPct = Math.max(0, Math.min(100, Math.round((currentLevelXp / Math.max(1, nextLevelXp)) * 100)));
 
   const statusTag =
     consistencyScore >= 80
@@ -110,6 +118,34 @@ export function ExecutiveProfileCard({
             {dueCount > 0 ? `${Math.round((doneCount / dueCount) * 100)}%` : '—'}
           </p>
         </div>
+      </div>
+
+      {/* Gamified XP Progress Bar (2 XP per completed task -> 100 XP unlocks next level) */}
+      <div className="mt-3 border-t border-white/[0.09] pt-3">
+        <div className="flex items-center justify-between gap-2 text-[11px]">
+          <span className="font-semibold tracking-wide text-[#99a3ff]">
+            Level {level} · {levelTitle}
+          </span>
+          <span className="font-bold text-zinc-300 tabular-nums">
+            {currentLevelXp} / {nextLevelXp} XP
+          </span>
+        </div>
+        <div
+          role="progressbar"
+          aria-label="Level XP progress"
+          aria-valuenow={currentLevelXp}
+          aria-valuemin={0}
+          aria-valuemax={nextLevelXp}
+          className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-white/[0.08]"
+        >
+          <div
+            className="h-full rounded-full bg-gradient-to-r from-[#5E6AD2] via-indigo-400 to-emerald-400 transition-all duration-300"
+            style={{ width: `${xpPct}%` }}
+          />
+        </div>
+        <p className="mt-1 text-[10px] text-zinc-500">
+          +2 XP per ticked task · {nextLevelXp - currentLevelXp} XP to unlock Level {level + 1}
+        </p>
       </div>
     </section>
   );

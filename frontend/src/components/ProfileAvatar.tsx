@@ -260,7 +260,7 @@ export function ProfileAvatar({
   );
 }
 
-async function compressImageFileToDataUrl(file: File): Promise<string> {
+export async function compressImageFileToDataUrl(file: File): Promise<string> {
   const rawUrl = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result));

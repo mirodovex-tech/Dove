@@ -126,6 +126,8 @@ describe('Dove AI Potency & New Tools', () => {
       email: user.email,
       name: user.name,
       avatarId: null,
+      bodyWeightKg: null,
+      heightCm: null,
       timezone: 'UTC',
       weekStartsOn: 1,
       subscriptionTier: 'free',
