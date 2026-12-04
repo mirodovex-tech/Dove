@@ -417,4 +417,29 @@ describe('AI Cost-Control Suite', () => {
     await cache.set('ns', 'expired', { ok: true }, -1000);
     expect(await cache.get('ns', 'expired')).toBeNull();
   });
+
+  it('reports live savings, local $0 hits, and thinkingMode routing on GET /api/v1/ai/usage', async () => {
+    const ai = createStubAi({ chat: [saysDove()] });
+    const { app } = await createTestApp({ ai });
+    const { token } = await registerTestUser(app);
+
+    const localTurn = await request(app, '/api/v1/ai/chat', {
+      method: 'POST',
+      token,
+      body: { message: 'Hey Dove!', thinkingMode: 'auto' },
+    });
+    expect(localTurn.status).toBe(200);
+    expect(localTurn.body.routing).toMatchObject({
+      thinkingMode: 'auto',
+      localZeroCost: true,
+      model: 'local',
+    });
+
+    const usage = await request(app, '/api/v1/ai/usage', { token });
+    expect(usage.status).toBe(200);
+    expect(usage.body).toMatchObject({
+      localZeroCostHits: 1,
+      budgetStatus: 'healthy',
+    });
+  });
 });

@@ -10,12 +10,36 @@ import type { ModelDoveReply } from './dove.js';
 import type { HabitProposal } from './proposals.js';
 import { createAssistantTools } from './tools.js';
 
+export type BudgetState = {
+  monthlyMicroUsd: number;
+  monthlyBudgetMicroUsd: number;
+  ratio: number;
+  softThrottled: boolean;
+  downgraded: boolean;
+};
+
+export type UsageSummary = {
+  userDailyTokensUsed: number;
+  userDailyTokenLimit: number;
+  userSoftThrottled: boolean;
+  monthlySpentUsd: number;
+  monthlyBudgetUsd: number;
+  budgetStatus: 'healthy' | 'soft_throttle' | 'cheap_only';
+  callsThisMonth: number;
+  cachedHits: number;
+  localZeroCostHits: number;
+  byLane: Array<{ slotName: string; model: string; calls: number; tokens: number; microUsd: number }>;
+};
+
 export type CostTracker = {
   getMonthlyMicroUsd(month?: string): Promise<number>;
+  getBudgetState(month?: string): Promise<BudgetState>;
   isMonthlyBudgetDowngraded(month?: string): Promise<boolean>;
   getUserDailyTokens(userId: string, day?: string): Promise<number>;
   dailyTokenLimitFor(tier: SubscriptionTierId): number;
+  isUserSoftThrottled(userId: string, tier: SubscriptionTierId): Promise<boolean>;
   assertUserWithinTokenBudget(userId: string, tier: SubscriptionTierId): Promise<void>;
+  getUsageSummary(userId: string, tier: SubscriptionTierId): Promise<UsageSummary>;
   recordUsage(entry: {
     userId?: string | null;
     task: string;
@@ -141,14 +165,41 @@ export function createCostTracker(
     return userDailyTokenLimit;
   };
 
+  const getBudgetState = async (month = utcMonth()): Promise<BudgetState> => {
+    const monthlyMicroUsd = await getMonthlyMicroUsd(month);
+    if (monthlyBudgetUsd <= 0) {
+      return {
+        monthlyMicroUsd,
+        monthlyBudgetMicroUsd: 0,
+        ratio: 0,
+        softThrottled: false,
+        downgraded: false,
+      };
+    }
+    const monthlyBudgetMicroUsd = Math.round(monthlyBudgetUsd * 1_000_000);
+    const ratio = monthlyMicroUsd / Math.max(1, monthlyBudgetMicroUsd);
+    return {
+      monthlyMicroUsd,
+      monthlyBudgetMicroUsd,
+      ratio,
+      softThrottled: ratio >= 0.8 && ratio < 1,
+      downgraded: ratio >= 1,
+    };
+  };
+
   return {
     getMonthlyMicroUsd,
+    getBudgetState,
     async isMonthlyBudgetDowngraded(month = utcMonth()): Promise<boolean> {
-      if (monthlyBudgetUsd <= 0) return false;
-      return (await getMonthlyMicroUsd(month)) >= Math.round(monthlyBudgetUsd * 1_000_000);
+      return (await getBudgetState(month)).downgraded;
     },
     getUserDailyTokens,
     dailyTokenLimitFor,
+    async isUserSoftThrottled(userId: string, tier: SubscriptionTierId): Promise<boolean> {
+      const limit = dailyTokenLimitFor(tier);
+      const used = await getUserDailyTokens(userId);
+      return used >= limit * 0.8;
+    },
     async assertUserWithinTokenBudget(userId: string, tier: SubscriptionTierId): Promise<void> {
       const limit = dailyTokenLimitFor(tier);
       const used = await getUserDailyTokens(userId);
@@ -159,6 +210,66 @@ export function createCostTracker(
           `Daily token allowance (${limit.toLocaleString()} tokens) reached for today. Try again tomorrow.`,
         );
       }
+    },
+    async getUsageSummary(userId: string, tier: SubscriptionTierId): Promise<UsageSummary> {
+      const month = utcMonth();
+      const [budget, userDailyTokensUsed, rows] = await Promise.all([
+        getBudgetState(month),
+        getUserDailyTokens(userId),
+        db
+          .select({
+            slotName: aiUsageLogs.slotName,
+            model: aiUsageLogs.model,
+            promptTokens: aiUsageLogs.promptTokens,
+            completionTokens: aiUsageLogs.completionTokens,
+            microUsd: aiUsageLogs.microUsd,
+            cached: aiUsageLogs.cached,
+          })
+          .from(aiUsageLogs)
+          .where(and(eq(aiUsageLogs.userId, userId), eq(aiUsageLogs.month, month))),
+      ]);
+
+      const laneMap = new Map<
+        string,
+        { slotName: string; model: string; calls: number; tokens: number; microUsd: number }
+      >();
+      let cachedHits = 0;
+      let localZeroCostHits = 0;
+
+      for (const r of rows) {
+        if (r.cached) cachedHits += 1;
+        if (r.slotName === 'local-zero-cost') localZeroCostHits += 1;
+        const key = `${r.slotName}::${r.model}`;
+        const existing = laneMap.get(key) ?? {
+          slotName: r.slotName,
+          model: r.model,
+          calls: 0,
+          tokens: 0,
+          microUsd: 0,
+        };
+        existing.calls += 1;
+        existing.tokens += r.promptTokens + r.completionTokens;
+        existing.microUsd += r.microUsd;
+        laneMap.set(key, existing);
+      }
+
+      const limit = dailyTokenLimitFor(tier);
+      return {
+        userDailyTokensUsed,
+        userDailyTokenLimit: limit,
+        userSoftThrottled: userDailyTokensUsed >= limit * 0.8,
+        monthlySpentUsd: Number((budget.monthlyMicroUsd / 1_000_000).toFixed(4)),
+        monthlyBudgetUsd,
+        budgetStatus: budget.downgraded
+          ? 'cheap_only'
+          : budget.softThrottled
+            ? 'soft_throttle'
+            : 'healthy',
+        callsThisMonth: rows.length,
+        cachedHits,
+        localZeroCostHits,
+        byLane: Array.from(laneMap.values()),
+      };
     },
     async recordUsage(entry): Promise<number> {
       const now = new Date();

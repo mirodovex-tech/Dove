@@ -2,16 +2,36 @@ import type { z } from 'zod';
 import type { SubscriptionTierId } from '../../lib/subscriptions.js';
 
 export type AiComplexity = 'low' | 'medium' | 'high';
+export type ThinkingMode = 'auto' | 'fast' | 'deep';
+export type ReasoningEffort = 'minimal' | 'low' | 'medium' | 'high';
 
 export type AiCallMeta = {
   /** Logical operation name, e.g. "parse_habits", "chat", "dream_schedule". */
   task?: string;
   /** Desired reasoning complexity for model selection. */
   complexity?: AiComplexity;
+  /** User-selectable or automatic thinking/cost mode. */
+  thinkingMode?: ThinkingMode;
+  /** Optional reasoning-effort hint for thinking-capable models. */
+  reasoningEffort?: ReasoningEffort;
+  /** When true, empty/weak cheap responses smoothly escalate up to stronger lanes. */
+  escalateOnLowConfidence?: boolean;
   /** User's subscription tier ("free" | "plus" | "business"). */
   tier?: SubscriptionTierId;
   /** Requesting user's ID for token & spend telemetry. */
   userId?: string;
+};
+
+export type AiRoutingInfo = {
+  thinkingMode: ThinkingMode;
+  complexity: AiComplexity;
+  model: string;
+  slotName?: string;
+  lane?: AiComplexity;
+  escalated?: boolean;
+  downgraded?: boolean;
+  cached?: boolean;
+  localZeroCost?: boolean;
 };
 
 export type AiUsageReport = {
@@ -60,6 +80,7 @@ export type TokenUsage = {
 export type ChatResult = {
   message: { role: 'assistant'; content: string | null; toolCalls: ToolCall[] };
   usage: TokenUsage | null;
+  routing?: AiRoutingInfo;
 };
 
 export type ChatOptions = {

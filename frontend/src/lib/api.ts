@@ -29,6 +29,7 @@ import type {
   SubscriptionTierId,
   SuggestionsResponse,
   TimeOfDay,
+  ThinkingMode,
   TodayResponse,
   User,
   VoiceStatus,
@@ -524,6 +525,8 @@ export const api = {
     isOfflineStandalone()
       ? Promise.resolve(offlineStore.aiStatus())
       : request<AiStatus>('/api/v1/ai/status', { signal }),
+  aiUsage: (signal?: AbortSignal) =>
+    request<import('./types').AiUsageResponse>('/api/v1/ai/usage', { signal }),
   parseHabits: (text: string) =>
     request<ParseHabitsResponse>('/api/v1/ai/habits/from-text', { method: 'POST', body: { text } }),
   suggestHabits: (goal: string, count: number) =>
@@ -536,10 +539,18 @@ export const api = {
       method: 'POST',
       body: { items },
     }),
-  chat: (message: string, history: ChatTurn[], intent: ChatIntent = 'chat') =>
+  chat: (
+    message: string,
+    history: ChatTurn[],
+    intent: ChatIntent = 'chat',
+    thinkingMode: ThinkingMode = 'auto',
+  ) =>
     isOfflineStandalone()
       ? Promise.resolve(offlineStore.chat(message, history, intent))
-      : request<ChatResponse>('/api/v1/ai/chat', { method: 'POST', body: { message, history, intent } }),
+      : request<ChatResponse>('/api/v1/ai/chat', {
+          method: 'POST',
+          body: { message, history, intent, thinkingMode },
+        }),
   customerTest: (pitch: string, catalog?: string) =>
     request<CustomerTestResponse>('/api/v1/ai/customer-test', {
       method: 'POST',

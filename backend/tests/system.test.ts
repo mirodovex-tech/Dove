@@ -42,6 +42,7 @@ describe('system routes', () => {
       '/api/v1/ai/habits/from-text',
       '/api/v1/ai/habits/suggestions',
       '/api/v1/ai/status',
+      '/api/v1/ai/usage',
       '/api/v1/auth/change-password',
       '/api/v1/auth/login',
       '/api/v1/auth/logout',

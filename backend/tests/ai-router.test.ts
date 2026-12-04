@@ -298,4 +298,171 @@ describe('Multi-API AI router (10 slots)', () => {
       },
     ]);
   });
+
+  it('smoothly escalates from cheap low-thinking models to stronger models on weak output and respects fast/deep modes', async () => {
+    const calls: Array<{ slot: string; effort?: string }> = [];
+    const slots: RoutedSlot[] = [
+      {
+        slot: 1,
+        name: 'low-fast',
+        complexity: 'low',
+        model: 'gpt-5-mini',
+        client: fakeClient('gpt-5-mini', {
+          chat: async (opts) => {
+            calls.push({ slot: 'low-fast', effort: opts.meta?.reasoningEffort });
+            // Simulate empty/weak response when asked to escalate
+            return okChat('');
+          },
+        }),
+      },
+      {
+        slot: 5,
+        name: 'med-balanced',
+        complexity: 'medium',
+        model: 'llama-3.3-70b',
+        client: fakeClient('llama-3.3-70b', {
+          chat: async (opts) => {
+            calls.push({ slot: 'med-balanced', effort: opts.meta?.reasoningEffort });
+            return okChat('Strong balanced answer');
+          },
+        }),
+      },
+      {
+        slot: 8,
+        name: 'high-strong',
+        complexity: 'high',
+        model: 'gpt-4.1',
+        client: fakeClient('gpt-4.1', {
+          chat: async (opts) => {
+            calls.push({ slot: 'high-strong', effort: opts.meta?.reasoningEffort });
+            return okChat('Deep flagship answer');
+          },
+        }),
+      },
+    ];
+
+    const router = createRoutedAiClient(slots);
+
+    // 1. Escalates smoothly low-fast -> med-balanced when low returns empty
+    const escalated = await router.chat({
+      messages: [{ role: 'user', content: 'Help me' }],
+      meta: { task: 'dove_chat', complexity: 'low', thinkingMode: 'auto', tier: 'plus', escalateOnLowConfidence: true },
+    });
+    expect(escalated.message.content).toBe('Strong balanced answer');
+    expect(escalated.routing?.escalated).toBe(true);
+    expect(escalated.routing?.lane).toBe('medium');
+
+    // 2. Fast mode forces low complexity & skips escalation
+    calls.length = 0;
+    expect(
+      classifyChatComplexity({
+        message: 'Analyze my business launch strategy and pricing',
+        historyCount: 10,
+        thinkingMode: 'fast',
+      }),
+    ).toBe('low');
+    await router.chat({
+      messages: [{ role: 'user', content: 'Quick check' }],
+      meta: { complexity: 'low', thinkingMode: 'fast', tier: 'business' },
+    });
+    expect(calls[0]).toEqual({ slot: 'low-fast', effort: 'low' });
+
+    // 3. Deep mode routes straight to high lane with high reasoning effort
+    calls.length = 0;
+    const deep = await router.chat({
+      messages: [{ role: 'user', content: 'Hi' }],
+      meta: {
+        complexity: classifyChatComplexity({ message: 'Hi', historyCount: 0, thinkingMode: 'deep' }),
+        thinkingMode: 'deep',
+        tier: 'business',
+      },
+    });
+    expect(deep.message.content).toBe('Deep flagship answer');
+    expect(calls[0]).toEqual({ slot: 'high-strong', effort: 'high' });
+  });
+
+  it('soft-throttles at 80% budget and gracefully strips unsupported reasoning_effort', async () => {
+    const order: string[] = [];
+    const slots: RoutedSlot[] = [
+      {
+        slot: 1,
+        name: 'low-slot',
+        complexity: 'low',
+        model: 'flash-lite',
+        client: fakeClient('flash-lite', {
+          chat: async () => {
+            order.push('low');
+            return okChat('saved budget');
+          },
+        }),
+      },
+      {
+        slot: 5,
+        name: 'med-slot',
+        complexity: 'medium',
+        model: 'deepseek-chat',
+        client: fakeClient('deepseek-chat', {
+          chat: async () => {
+            order.push('med');
+            return okChat('med budget');
+          },
+        }),
+      },
+      {
+        slot: 8,
+        name: 'high-slot',
+        complexity: 'high',
+        model: 'gpt-4.1',
+        client: fakeClient('gpt-4.1', {
+          chat: async () => {
+            order.push('high');
+            return okChat('high');
+          },
+        }),
+      },
+    ];
+
+    const softRouter = createRoutedAiClient(slots, {
+      getBudgetState: () => ({ downgraded: false, softThrottled: true }),
+    });
+    const res = await softRouter.chat({
+      messages: [{ role: 'user', content: 'Analyze strategy' }],
+      meta: { complexity: 'high', thinkingMode: 'auto', tier: 'business' },
+    });
+    expect(order).toEqual(['med']);
+    expect(res.routing?.downgraded).toBe(true);
+
+    // reasoning_effort fallback on provider 400
+    const seenBodies: Array<Record<string, unknown>> = [];
+    let attempt = 0;
+    vi.stubGlobal('fetch', async (_url: string | URL | Request, init?: RequestInit) => {
+      attempt += 1;
+      const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+      seenBodies.push(body);
+      if (attempt === 1) {
+        return new Response(
+          JSON.stringify({ error: { message: 'Unsupported parameter: reasoning_effort' } }),
+          { status: 400, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      return new Response(
+        JSON.stringify({ choices: [{ message: { content: 'ok', tool_calls: [] } }] }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    });
+
+    const client = createAiClient({
+      apiKey: 'test-key',
+      baseUrl: 'https://api.example.com/v1',
+      model: 'gpt-5-mini',
+      timeoutMs: 5000,
+    });
+    const out = await client.chat({
+      messages: [{ role: 'user', content: 'Hi' }],
+      meta: { reasoningEffort: 'low' },
+    });
+    expect(out.message.content).toBe('ok');
+    expect(seenBodies[0].reasoning_effort).toBe('low');
+    expect(seenBodies[1].reasoning_effort).toBeUndefined();
+  });
 });

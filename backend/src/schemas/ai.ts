@@ -49,6 +49,8 @@ export const chatTurnSchema = z.object({
   content: z.string().min(1).max(8000),
 });
 
+export const THINKING_MODES = ['auto', 'fast', 'deep'] as const;
+
 export const chatRequestSchema = z
   .object({
     message: z.string().trim().min(1, 'Type a message').max(2000),
@@ -64,6 +66,13 @@ export const chatRequestSchema = z
       .enum(['chat', 'check_in'])
       .default('chat')
       .openapi({ description: "`check_in` asks Dove to review the user's recent progress." }),
+    thinkingMode: z
+      .enum(THINKING_MODES)
+      .default('auto')
+      .openapi({
+        description:
+          "`auto` dynamically picks cheap/fast vs strong models; `fast` forces low-cost fast models; `deep` unlocks stronger reasoning models.",
+      }),
   })
   .openapi('ChatRequest');
 
@@ -104,6 +113,20 @@ export const marketTestReportSchema = z
   })
   .openapi('MarketTestReport');
 
+export const aiRoutingSchema = z
+  .object({
+    thinkingMode: z.enum(THINKING_MODES),
+    complexity: z.enum(['low', 'medium', 'high']),
+    model: z.string(),
+    slotName: z.string().optional(),
+    lane: z.enum(['low', 'medium', 'high']).optional(),
+    escalated: z.boolean().optional(),
+    downgraded: z.boolean().optional(),
+    cached: z.boolean().optional(),
+    localZeroCost: z.boolean().optional(),
+  })
+  .openapi('AiRoutingInfo');
+
 export const chatResponseSchema = doveReplySchema
   .extend({
     actions: z
@@ -111,6 +134,7 @@ export const chatResponseSchema = doveReplySchema
       .openapi({ description: "What Dove changed in the user's habits, in the order it happened." }),
     history: z.array(chatTurnSchema),
     marketTest: marketTestReportSchema.optional(),
+    routing: aiRoutingSchema.optional(),
   })
   .openapi('ChatResponse');
 
@@ -210,3 +234,26 @@ export const aiStatusSchema = z
     videoSearch: z.boolean().openapi({ description: 'True when video cards can show real videos.' }),
   })
   .openapi('AiStatus');
+
+export const aiUsageResponseSchema = z
+  .object({
+    userDailyTokensUsed: z.number().int(),
+    userDailyTokenLimit: z.number().int(),
+    userSoftThrottled: z.boolean(),
+    monthlySpentUsd: z.number(),
+    monthlyBudgetUsd: z.number(),
+    budgetStatus: z.enum(['healthy', 'soft_throttle', 'cheap_only']),
+    callsThisMonth: z.number().int(),
+    cachedHits: z.number().int(),
+    localZeroCostHits: z.number().int(),
+    byLane: z.array(
+      z.object({
+        slotName: z.string(),
+        model: z.string(),
+        calls: z.number().int(),
+        tokens: z.number().int(),
+        microUsd: z.number().int(),
+      }),
+    ),
+  })
+  .openapi('AiUsageResponse');

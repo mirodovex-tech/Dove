@@ -23,6 +23,7 @@ import { createRequireAuth } from '../middleware/auth.js';
 import { errorResponse, jsonContent } from '../openapi.js';
 import {
   aiStatusSchema,
+  aiUsageResponseSchema,
   chatRequestSchema,
   chatResponseSchema,
   checklistHabitsRequestSchema,
@@ -57,6 +58,20 @@ const statusRoute = createRoute({
   security: [{ bearerAuth: [] }],
   responses: {
     200: { description: 'AI availability', ...jsonContent(aiStatusSchema) },
+    401: aiErrors[401],
+  },
+});
+
+const usageRoute = createRoute({
+  method: 'get',
+  path: '/usage',
+  tags: TAGS,
+  summary: 'AI spend, token usage, and cost-savings telemetry',
+  description:
+    'Reports daily user token usage, monthly spend vs budget cap, soft-throttle status, and $0 local/cache hits.',
+  security: [{ bearerAuth: [] }],
+  responses: {
+    200: { description: 'Current usage and savings metrics', ...jsonContent(aiUsageResponseSchema) },
     401: aiErrors[401],
   },
 });
@@ -196,6 +211,29 @@ export function createAiRoutes({
       200,
     ),
   );
+
+  app.openapi(usageRoute, async (c) => {
+    const user = c.get('user');
+    if (!costTracker) {
+      return c.json(
+        {
+          userDailyTokensUsed: 0,
+          userDailyTokenLimit: config.ai.userDailyTokenLimit,
+          userSoftThrottled: false,
+          monthlySpentUsd: 0,
+          monthlyBudgetUsd: config.ai.monthlyBudgetUsd,
+          budgetStatus: 'healthy' as const,
+          callsThisMonth: 0,
+          cachedHits: 0,
+          localZeroCostHits: 0,
+          byLane: [],
+        },
+        200,
+      );
+    }
+    const summary = await costTracker.getUsageSummary(user.id, user.subscriptionTier);
+    return c.json(summary, 200);
+  });
 
   // Every route below spends money when it calls the AI, so each user gets a
   // tier-aware budget, token cap, and in-flight double-click lock.
@@ -423,7 +461,7 @@ export function createAiRoutes({
   app.openapi(chatRoute, async (c) => {
     const client = requireAi();
     const user = c.get('user');
-    const { message, history, intent } = c.req.valid('json');
+    const { message, history, intent, thinkingMode } = c.req.valid('json');
 
     const result = await runAssistant({
       ai: client,
@@ -432,6 +470,7 @@ export function createAiRoutes({
       message,
       history,
       intent,
+      thinkingMode,
       videoLookup: lookup,
       cache,
       costTracker,

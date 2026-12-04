@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
+  Brain,
   Check,
   ClipboardCheck,
   Cpu,
@@ -9,11 +10,13 @@ import {
   Paperclip,
   RotateCcw,
   Send,
+  Sparkles,
   Square,
   Users,
   Volume2,
   VolumeX,
   X,
+  Zap,
 } from 'lucide-react';
 import { DoveCardList } from '../components/DoveCards';
 import { DoveMark } from '../components/Layout';
@@ -30,7 +33,19 @@ import { useAiStatus, useAsync } from '../lib/hooks';
 import { getThinkingPowerInfo } from '../lib/modes';
 import { routeOfflineIntent } from '../lib/offlineAgent';
 import { getTierEntitlements } from '../lib/subscriptions';
-import type { ChatIntent, ChatResponse, ChatTurn } from '../lib/types';
+import type { ChatIntent, ChatResponse, ChatTurn, ThinkingMode } from '../lib/types';
+
+const STORAGE_THINKING_MODE = 'dove.thinkingMode';
+
+function readThinkingMode(): ThinkingMode {
+  try {
+    const val = localStorage.getItem(STORAGE_THINKING_MODE);
+    if (val === 'fast' || val === 'deep' || val === 'auto') return val;
+  } catch {
+    // ignore storage errors
+  }
+  return 'auto';
+}
 
 function ChatCoachStats() {
   const { version } = useData();
@@ -180,6 +195,15 @@ export default function ChatPage() {
   const [error, setError] = useState<ApiError | null>(null);
   const [listening, setListening] = useState(false);
   const [autoSendVoice, setAutoSendVoiceState] = useState<boolean>(() => readAutoSendVoice());
+  const [thinkingMode, setThinkingModeState] = useState<ThinkingMode>(() => readThinkingMode());
+  const setThinkingMode = (next: ThinkingMode) => {
+    setThinkingModeState(next);
+    try {
+      localStorage.setItem(STORAGE_THINKING_MODE, next);
+    } catch {
+      // ignore storage errors
+    }
+  };
   const [voiceInputError, setVoiceInputError] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -311,7 +335,7 @@ export default function ChatPage() {
     setError(null);
 
     try {
-      const result = await api.chat(message, history.slice(-MAX_HISTORY), intent);
+      const result = await api.chat(message, history.slice(-MAX_HISTORY), intent, thinkingMode);
       if (result.marketTest && shouldSimulateVisual) {
         setPendingMarketResult({ pendingEntries, result });
       } else {
@@ -736,6 +760,27 @@ export default function ChatPage() {
                 disabledQuickReplies={!aiReady || sending}
                 onQuickReply={(text) => void send(text)}
               />
+              {entry.response.routing && (
+                <div className="flex flex-wrap items-center gap-1.5 px-1 text-[11px] text-zinc-500">
+                  <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.03] px-2 py-0.5">
+                    {entry.response.routing.localZeroCost
+                      ? 'Local · $0'
+                      : entry.response.routing.cached
+                        ? 'Cached · $0'
+                        : `${
+                            entry.response.routing.escalated
+                              ? 'Auto → Upgraded'
+                              : entry.response.routing.downgraded
+                                ? 'Budget-Saved'
+                                : entry.response.routing.lane === 'high'
+                                  ? 'Deep'
+                                  : entry.response.routing.lane === 'low'
+                                    ? 'Fast'
+                                    : 'Balanced'
+                          } · ${entry.response.routing.model}`}
+                  </span>
+                </div>
+              )}
               {changedActions.length > 0 && (
                 <ul className="space-y-1.5" aria-label="What Dove updated">
                   {changedActions.map((action, actionIndex) => (
@@ -853,6 +898,65 @@ export default function ChatPage() {
             </button>
           </div>
         )}
+
+        <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+          <div
+            role="group"
+            aria-label="Model thinking mode"
+            className="inline-flex items-center rounded-xl border border-white/10 bg-[#0c0c10] p-0.5 text-[11px]"
+          >
+            {(
+              [
+                {
+                  id: 'auto' as const,
+                  label: 'Auto (Save $)',
+                  icon: Sparkles,
+                  title: 'Uses $0 local/cheap models first and smoothly upgrades only when needed',
+                },
+                {
+                  id: 'fast' as const,
+                  label: 'Fast',
+                  icon: Zap,
+                  title: 'Lowest cost & instant responses with minimal thinking tokens',
+                },
+                {
+                  id: 'deep' as const,
+                  label: 'Deep Think',
+                  icon: Brain,
+                  title: 'Stronger reasoning model for strategy, coding, and complex analysis',
+                },
+              ] as const
+            ).map((opt) => {
+              const Icon = opt.icon;
+              const active = thinkingMode === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setThinkingMode(opt.id)}
+                  aria-pressed={active}
+                  title={opt.title}
+                  className={cx(
+                    'inline-flex items-center gap-1 rounded-lg px-2.5 py-1 font-medium transition',
+                    active
+                      ? 'bg-white text-zinc-950 shadow-sm'
+                      : 'text-zinc-400 hover:text-zinc-100',
+                  )}
+                >
+                  <Icon className="h-3 w-3" aria-hidden />
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+          <span className="text-[11px] text-zinc-500">
+            {thinkingMode === 'auto'
+              ? 'Smooth cheap → strong escalation'
+              : thinkingMode === 'fast'
+                ? 'Low-thinking economy lane'
+                : 'Strong flagship reasoning lane'}
+          </span>
+        </div>
 
         <form
           onSubmit={submit}

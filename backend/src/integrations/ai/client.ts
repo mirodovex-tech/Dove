@@ -103,6 +103,10 @@ export function createAiClient(config: AiClientConfig): AiClient {
   // Older compatible services only know `max_tokens`. This flips to false the
   // first time `max_completion_tokens` is rejected, and stays false.
   let supportsMaxCompletionTokens = true;
+  // Reasoning-capable models support `reasoning_effort` to cap thinking tokens.
+  let supportsReasoningEffort = /^(o[134]|gpt-5|gemini-2\.5|deepseek-reasoner|qwq)/i.test(
+    config.model,
+  );
 
   async function send(body: Record<string, unknown>): Promise<{ response: Response; text: string }> {
     try {
@@ -143,6 +147,19 @@ export function createAiClient(config: AiClientConfig): AiClient {
       ({ response, text } = await send({ ...rest, max_tokens: limit }));
     }
 
+    if (
+      !response.ok &&
+      response.status === 400 &&
+      supportsReasoningEffort &&
+      body.reasoning_effort !== undefined &&
+      /reasoning_effort/i.test(providerMessage(text))
+    ) {
+      const { reasoning_effort: _ignored, ...rest } = body;
+      supportsReasoningEffort = false;
+      console.warn('[ai] provider does not accept reasoning_effort; omitting it');
+      ({ response, text } = await send(rest));
+    }
+
     if (!response.ok) throw toProviderError(response.status, text);
 
     try {
@@ -174,6 +191,10 @@ export function createAiClient(config: AiClientConfig): AiClient {
     }
     if (options.meta?.task && config.baseUrl.includes('api.openai.com')) {
       body.prompt_cache_key = options.meta.task;
+    }
+    if (supportsReasoningEffort && options.meta?.reasoningEffort) {
+      body.reasoning_effort =
+        options.meta.reasoningEffort === 'minimal' ? 'low' : options.meta.reasoningEffort;
     }
 
     const data = await post(body);

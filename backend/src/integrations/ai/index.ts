@@ -1,7 +1,11 @@
 import { config, type AiSlotConfig } from '../../config.js';
 import { createAnthropicClient } from './anthropic.js';
 import { createAiClient } from './client.js';
-import { createRoutedAiClient, type RoutedSlot } from './router.js';
+import {
+  createRoutedAiClient,
+  type BudgetThrottleState,
+  type RoutedSlot,
+} from './router.js';
 import type { AiClient, AiUsageReport } from './types.js';
 
 function buildSlotClient(
@@ -39,6 +43,7 @@ export function createConfiguredAiClient(
   options: {
     onUsage?: (report: AiUsageReport & { slotName: string }) => void;
     isBudgetDowngraded?: () => Promise<boolean> | boolean;
+    getBudgetState?: () => Promise<BudgetThrottleState> | BudgetThrottleState;
   } = {},
 ): AiClient | null {
   if (slots.length === 0) return null;
@@ -56,5 +61,6 @@ export function createConfiguredAiClient(
   }
   return createRoutedAiClient(routed, {
     isBudgetDowngraded: options.isBudgetDowngraded,
+    getBudgetState: options.getBudgetState,
   });
 }

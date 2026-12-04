@@ -353,10 +353,43 @@ export type DoveReply = {
 
 export type ChatTurn = { role: 'user' | 'assistant'; content: string };
 export type ChatIntent = 'chat' | 'check_in';
+export type ThinkingMode = 'auto' | 'fast' | 'deep';
+
+export type AiRoutingInfo = {
+  thinkingMode: ThinkingMode;
+  complexity: 'low' | 'medium' | 'high';
+  model: string;
+  slotName?: string;
+  lane?: 'low' | 'medium' | 'high';
+  escalated?: boolean;
+  downgraded?: boolean;
+  cached?: boolean;
+  localZeroCost?: boolean;
+};
+
+export type AiUsageResponse = {
+  userDailyTokensUsed: number;
+  userDailyTokenLimit: number;
+  userSoftThrottled: boolean;
+  monthlySpentUsd: number;
+  monthlyBudgetUsd: number;
+  budgetStatus: 'healthy' | 'soft_throttle' | 'cheap_only';
+  callsThisMonth: number;
+  cachedHits: number;
+  localZeroCostHits: number;
+  byLane: Array<{
+    slotName: string;
+    model: string;
+    calls: number;
+    tokens: number;
+    microUsd: number;
+  }>;
+};
 
 export type ChatResponse = DoveReply & {
   actions: { tool: string; summary: string }[];
   history: ChatTurn[];
+  routing?: AiRoutingInfo;
 };
 
 export type ChecklistHabitsResponse = {

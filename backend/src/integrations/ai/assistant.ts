@@ -26,7 +26,15 @@ import {
   type PersonaResult,
 } from './simulation.js';
 import { ToolError, createAssistantTools } from './tools.js';
-import type { AiCallMeta, AiClient, ChatMessage, ToolDefinition } from './types.js';
+import type {
+  AiCallMeta,
+  AiClient,
+  AiComplexity,
+  AiRoutingInfo,
+  ChatMessage,
+  ThinkingMode,
+  ToolDefinition,
+} from './types.js';
 import {
   createVideoLookup,
   enrichDoveCards,
@@ -154,6 +162,7 @@ export type AssistantReply = {
   /** The conversation so far, for the client to send back next time. */
   history: ChatTurn[];
   marketTest?: MarketTestReport;
+  routing?: AiRoutingInfo;
 };
 
 function parseArguments(raw: string): unknown {
@@ -214,6 +223,30 @@ function serializeReplyForHistory(reply: ModelDoveReply): string {
  * digest caching when habit data hasn't changed, windowed history, and
  * single-pass JSON output whenever possible.
  */
+function compressHistory(
+  history: ChatTurn[],
+  complexity: AiComplexity,
+  thinkingMode: ThinkingMode,
+): ChatTurn[] {
+  const maxTurns =
+    thinkingMode === 'deep'
+      ? 10
+      : thinkingMode === 'fast' || complexity === 'low'
+        ? 4
+        : MAX_PROMPT_HISTORY_TURNS;
+  const keepFullTail = thinkingMode === 'deep' ? 3 : 2;
+  const olderCharCap = thinkingMode === 'deep' ? 800 : complexity === 'low' ? 220 : 340;
+
+  const sliced = history.slice(-maxTurns);
+  const cutoff = Math.max(0, sliced.length - keepFullTail);
+  return sliced.map((turn, idx) => {
+    if (idx < cutoff && turn.content.length > olderCharCap) {
+      return { role: turn.role, content: `${turn.content.slice(0, olderCharCap)}…` };
+    }
+    return turn;
+  });
+}
+
 export async function runAssistant(options: {
   ai: AiClient;
   db: AppDatabase;
@@ -221,6 +254,7 @@ export async function runAssistant(options: {
   message: string;
   history: ChatTurn[];
   intent?: 'chat' | 'check_in';
+  thinkingMode?: ThinkingMode;
   videoLookup?: VideoLookup;
   cache?: AiCache;
   costTracker?: CostTracker;
@@ -232,6 +266,7 @@ export async function runAssistant(options: {
     message,
     history,
     intent = 'chat',
+    thinkingMode = 'auto',
     videoLookup = createVideoLookup(),
     cache,
     costTracker,
@@ -239,19 +274,32 @@ export async function runAssistant(options: {
 
   const today = todayInTimezone(user.timezone);
 
-  // 1. $0 local handler for greetings, habit lists, and unambiguous check-offs.
-  const localReply = await tryLocalAssistantReply({ db, user, message, history, today, intent });
-  if (localReply) {
-    await costTracker?.recordUsage({
-      userId: user.id,
-      task: 'local_rule',
-      model: 'local',
-      slotName: 'local',
-      promptTokens: 0,
-      completionTokens: 0,
-      cached: true,
-    });
-    return localReply;
+  // 1. $0 local handler for greetings, habit lists, and unambiguous check-offs
+  // (skipped only if the user explicitly forces Deep Think mode).
+  if (thinkingMode !== 'deep') {
+    const localReply = await tryLocalAssistantReply({ db, user, message, history, today, intent });
+    if (localReply) {
+      await costTracker?.recordUsage({
+        userId: user.id,
+        task: 'local_rule',
+        model: 'local',
+        slotName: 'local-zero-cost',
+        promptTokens: 0,
+        completionTokens: 0,
+        cached: true,
+      });
+      return {
+        ...localReply,
+        routing: {
+          thinkingMode,
+          complexity: 'low',
+          model: 'local',
+          slotName: 'local-zero-cost',
+          lane: 'low',
+          localZeroCost: true,
+        },
+      };
+    }
   }
 
   const firstName = user.name.trim().split(/\s+/)[0] || null;
@@ -286,6 +334,14 @@ export async function runAssistant(options: {
           { role: 'user', content: message },
           { role: 'assistant', content: serializeReplyForHistory(cachedReply) },
         ],
+        routing: {
+          thinkingMode,
+          complexity: 'low',
+          model: 'cache',
+          slotName: 'cache',
+          lane: 'low',
+          cached: true,
+        },
       };
     }
   }
@@ -350,14 +406,42 @@ export async function runAssistant(options: {
       executiveContext = undefined;
     }
   }
+  let complexity = classifyChatComplexity({
+    message,
+    historyCount: history.length,
+    intent,
+    thinkingMode,
+  });
+  let userSoftThrottled = false;
+  if (costTracker && thinkingMode !== 'deep') {
+    try {
+      userSoftThrottled = await costTracker.isUserSoftThrottled(user.id, user.subscriptionTier);
+      if (userSoftThrottled) {
+        if (complexity === 'high') complexity = 'medium';
+        else if (complexity === 'medium') complexity = 'low';
+      }
+    } catch {
+      // ignore telemetry check errors
+    }
+  }
+
   const meta: AiCallMeta = {
     task: intent === 'check_in' ? 'dove_check_in' : 'dove_chat',
-    complexity: classifyChatComplexity({ message, historyCount: history.length, intent }),
+    complexity,
+    thinkingMode,
+    escalateOnLowConfidence: thinkingMode !== 'fast',
     tier: user.subscriptionTier,
     userId: user.id,
   };
 
-  const recentHistory = history.slice(-MAX_PROMPT_HISTORY_TURNS);
+  const tokenCap =
+    thinkingMode === 'deep' || complexity === 'high'
+      ? 1500
+      : complexity === 'low'
+        ? 700
+        : 1100;
+
+  const recentHistory = compressHistory(history, complexity, thinkingMode);
   const messages: ChatMessage[] = [
     {
       role: 'system',
@@ -387,6 +471,13 @@ export async function runAssistant(options: {
     { role: 'user', content: message },
   ];
 
+  let lastRouting: AiRoutingInfo = {
+    thinkingMode,
+    complexity,
+    model: ai.model,
+    downgraded: userSoftThrottled,
+  };
+
   const finish = async (rawReply: ModelDoveReply): Promise<AssistantReply> => {
     const normalized = normalizeDoveReply(rawReply);
     if (checkInCacheKey && cache) {
@@ -404,18 +495,32 @@ export async function runAssistant(options: {
         { role: 'assistant', content: serializeReplyForHistory(normalized) },
       ],
       ...(marketTestReport ? { marketTest: marketTestReport } : {}),
+      routing: lastRouting,
     };
   };
 
   for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
     // Check-ins already have full 14-day stats in context, so skip tools and force single-pass JSON.
     const includeTools = intent !== 'check_in';
+    // Two-stage cost optimization: in Auto mode, intermediate tool-dispatch rounds
+    // step down one complexity notch (unless already low) before final synthesis.
+    const roundMeta: AiCallMeta =
+      includeTools && thinkingMode === 'auto' && round === 0 && complexity === 'high'
+        ? { ...meta, complexity: 'medium', task: 'dove_tool_dispatch' }
+        : meta;
+
     const result = await ai.chat({
       messages,
       ...(includeTools ? { tools: allToolDefinitions } : {}),
-      maxTokens: 1200,
-      meta,
+      maxTokens: tokenCap,
+      meta: roundMeta,
     });
+    if (result.routing) {
+      lastRouting = {
+        ...result.routing,
+        downgraded: result.routing.downgraded || userSoftThrottled,
+      };
+    }
     messages.push({
       role: 'assistant',
       content: result.message.content,
@@ -429,7 +534,7 @@ export async function runAssistant(options: {
       const formatted = await ai.generateObject({
         name: 'dove_reply',
         schema: modelDoveReplySchema,
-        maxTokens: 1200,
+        maxTokens: tokenCap,
         meta,
         messages: [
           ...messages,
@@ -600,7 +705,7 @@ export async function runAssistant(options: {
   const closing = await ai.generateObject({
     name: 'dove_reply',
     schema: modelDoveReplySchema,
-    maxTokens: 1200,
+    maxTokens: tokenCap,
     meta,
     messages: [
       ...messages,

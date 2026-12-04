@@ -130,7 +130,7 @@ export function createApp({
   const aiClient =
     ai === undefined
       ? createConfiguredAiClient(config.ai.slots, {
-          isBudgetDowngraded: () => costTracker.isMonthlyBudgetDowngraded(),
+          getBudgetState: () => costTracker.getBudgetState(),
           onUsage: (report) => {
             costTracker.recordUsage({
               userId: report.meta?.userId,
