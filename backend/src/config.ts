@@ -170,6 +170,10 @@ const envSchema = z.object({
   ELEVENLABS_API_KEY: z.string().min(1).optional(),
   CARTESIA_API_KEY: z.string().min(1).optional(),
   SPEECHMA_API_KEY: z.string().min(1).optional(),
+
+  // AWS project connection (Agent Toolkit / STS identity verification)
+  AWS_PROFILE: z.string().trim().min(1).optional(),
+  AWS_REGION: z.string().trim().min(1).default('eu-north-1'),
 });
 
 export type Config = {
@@ -223,6 +227,10 @@ export type Config = {
       voice?: string;
       model?: string;
     };
+  };
+  aws: {
+    profile?: string;
+    region: string;
   };
 };
 
@@ -444,6 +452,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       youtubeApiKey: data.YOUTUBE_API_KEY,
     },
     tts,
+    aws: {
+      profile: data.AWS_PROFILE,
+      region: data.AWS_REGION,
+    },
   };
 }
 

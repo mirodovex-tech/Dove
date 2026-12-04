@@ -25,6 +25,7 @@ import { createVoiceRoutes, createVoiceService } from './routes/voice.js';
 import { createWorkoutRoutes } from './routes/workouts.js';
 import type { AppBindings } from './types.js';
 import { prewarmEdgeConnection, type EdgeSynthesizeFn, type TtsConfig, type TtsFetch } from './integrations/voice/tts.js';
+import { getAwsConnectionStatus } from './integrations/aws/status.js';
 
 export const API_VERSION = '0.1.0';
 
@@ -63,6 +64,30 @@ const rootRoute = createRoute({
           docs: z.string(),
           openapi: z.string(),
           health: z.string(),
+        }),
+      ),
+    },
+  },
+});
+
+const awsStatusRoute = createRoute({
+  method: 'get',
+  path: '/api/v1/system/aws',
+  tags: ['System'],
+  summary: 'AWS project connection status',
+  description: 'Verifies live AWS STS identity using the configured AWS profile and selected Region.',
+  responses: {
+    200: {
+      description: 'Current AWS project connection status',
+      ...jsonContent(
+        z.object({
+          connected: z.boolean(),
+          region: z.string(),
+          profile: z.string().nullable(),
+          accountId: z.string().optional(),
+          arn: z.string().optional(),
+          userId: z.string().optional(),
+          error: z.string().optional(),
         }),
       ),
     },
@@ -191,6 +216,10 @@ export function createApp({
       200,
     ),
   );
+  app.openapi(awsStatusRoute, async (c) => {
+    const status = await getAwsConnectionStatus();
+    return c.json(status, 200);
+  });
 
   app.route('/api/v1/auth', createAuthRoutes(db));
   app.route(

@@ -59,6 +59,7 @@ describe('system routes', () => {
       '/api/v1/subscriptions',
       '/api/v1/subscriptions/plans',
       '/api/v1/subscriptions/select',
+      '/api/v1/system/aws',
       '/api/v1/today',
       '/api/v1/today/reschedule',
       '/api/v1/voice/speak',
