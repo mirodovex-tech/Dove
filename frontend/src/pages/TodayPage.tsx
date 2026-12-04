@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowRight,
+  CalendarClock,
   CalendarPlus,
   Dumbbell,
   Link2,
@@ -652,6 +653,40 @@ export default function TodayPage() {
           </button>
         )}
       </header>
+
+      {/* Personal Secretary Briefing Card */}
+      {user.primaryMode === 'secretary' && (
+        <section className="card-tactile flex flex-wrap items-center justify-between gap-4 p-4">
+          <div className="flex items-start gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-sky-500/30 bg-sky-500/15 text-sky-400">
+              <CalendarClock className="h-5 w-5" aria-hidden />
+            </span>
+            <div>
+              <p className="text-[10px] font-bold tracking-wider text-sky-400 uppercase">
+                Personal Secretary · Daily Briefing
+              </p>
+              <p className="text-sm font-semibold text-white">
+                Awake {user.wakeTime ?? '06:30'} – {user.sleepTime ?? '22:30'} · {dueCount} scheduled
+                tasks · {busyBlocks.length} calendar blocks
+              </p>
+              <p className="mt-0.5 text-xs text-zinc-400">
+                {conflicts.length > 0
+                  ? `${conflicts.length} schedule conflict${conflicts.length === 1 ? '' : 's'} flagged below — review or auto-reschedule.`
+                  : 'Your schedule has zero time-block conflicts today.'}
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link to="/settings#schedule" className="btn btn-secondary btn-sm">
+              Calendar &amp; Hours
+            </Link>
+            <Link to="/habits/new" className="btn btn-primary btn-sm">
+              <Plus className="h-3.5 w-3.5" aria-hidden />
+              Schedule Task
+            </Link>
+          </div>
+        </section>
+      )}
 
       {/* Professional User Profile Card with Consistency Score Metric */}
       <ExecutiveProfileCard

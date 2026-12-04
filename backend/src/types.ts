@@ -1,5 +1,5 @@
 import type { WorkWindow } from './db/schema.js';
-import type { SubscriptionTierId } from './lib/subscriptions.js';
+import type { PrimaryModeId, SubscriptionTierId } from './lib/subscriptions.js';
 
 /**
  * The slice of a user that handlers need. It is loaded from the database on
@@ -16,6 +16,9 @@ export type AuthUser = {
   /** 0 = weeks start on Sunday, 1 = weeks start on Monday. */
   weekStartsOn: number;
   subscriptionTier: SubscriptionTierId;
+  primaryMode: PrimaryModeId;
+  useCases: string[];
+  tierAllocationReason: string | null;
   onboardingCompleted: boolean;
   wakeTime: string;
   sleepTime: string;

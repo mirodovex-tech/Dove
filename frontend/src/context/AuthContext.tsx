@@ -10,7 +10,7 @@ import {
 import { api, hasSession, setSession, setSessionExpiredHandler } from '../lib/api';
 import { browserTimezone } from '../lib/dates';
 import { resetAiStatus } from '../lib/hooks';
-import type { User } from '../lib/types';
+import type { PrimaryModeId, User } from '../lib/types';
 
 export type AuthStatus = 'loading' | 'authenticated' | 'anonymous';
 
@@ -18,6 +18,8 @@ type OptionalProfileExtras = {
   avatarId?: string | null;
   bodyWeightKg?: number | null;
   heightCm?: number | null;
+  primaryMode?: PrimaryModeId;
+  useCases?: string[];
 };
 
 type AuthValue = {
@@ -73,7 +75,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const login = useCallback(async (email: string, password: string, extras?: OptionalProfileExtras) => {
-    const result = await api.login({ email, password });
+    const result = await api.login({
+      email,
+      password,
+      ...(extras?.primaryMode ? { primaryMode: extras.primaryMode } : {}),
+      ...(extras?.useCases ? { useCases: extras.useCases } : {}),
+    });
     resetAiStatus();
     setSession(result);
     let nextUser = result.user;

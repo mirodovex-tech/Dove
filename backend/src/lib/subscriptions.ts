@@ -7,6 +7,23 @@ import { AppError } from './errors.js';
 export const SUBSCRIPTION_TIER_IDS = ['free', 'plus', 'business'] as const;
 export type SubscriptionTierId = (typeof SUBSCRIPTION_TIER_IDS)[number];
 
+export const PRIMARY_MODES = ['chat', 'coach', 'business', 'secretary'] as const;
+export type PrimaryModeId = (typeof PRIMARY_MODES)[number];
+
+export const USE_CASE_IDS = [
+  'chat_friend',
+  'personal_coach',
+  'business_market',
+  'personal_secretary',
+  'education',
+  'fitness_workouts',
+  'career_productivity',
+  'health_mindfulness',
+  'finance_hustle',
+  'languages_writing',
+] as const;
+export type UseCaseId = (typeof USE_CASE_IDS)[number];
+
 export type SubscriptionPlan = {
   id: SubscriptionTierId;
   name: string;
@@ -149,8 +166,120 @@ export function normalizeTier(tier: string | null | undefined): SubscriptionTier
   return 'free';
 }
 
-export function getPlan(tier: string | null | undefined): SubscriptionPlan {
-  return SUBSCRIPTION_PLANS[normalizeTier(tier)];
+export function normalizeMode(mode: string | null | undefined): PrimaryModeId {
+  if (mode === 'chat' || mode === 'coach' || mode === 'business' || mode === 'secretary') {
+    return mode;
+  }
+  return 'coach';
+}
+
+export function getThinkingPowerForTier(tier: SubscriptionTierId): {
+  label: string;
+  complexity: 'low' | 'medium' | 'high';
+} {
+  if (tier === 'business') {
+    return { label: 'Maximum Flagship Thinking (10x)', complexity: 'high' };
+  }
+  if (tier === 'plus') {
+    return { label: 'Enhanced Smart Thinking (4x)', complexity: 'medium' };
+  }
+  return { label: 'Standard Fast Thinking (1x)', complexity: 'low' };
+}
+
+export function getPlan(
+  tier: string | null | undefined,
+  primaryMode?: PrimaryModeId | string | null,
+): SubscriptionPlan {
+  const normalized = normalizeTier(tier);
+  const base = SUBSCRIPTION_PLANS[normalized];
+  if (normalizeMode(primaryMode) === 'business') {
+    // 100 AI customer simulation is mandatory for Business mode across all tiers;
+    // thinking depth & daily allowance scale by tier.
+    const businessLimit =
+      normalized === 'business' ? 10 : normalized === 'plus' ? 6 : 3;
+    return {
+      ...base,
+      limits: {
+        ...base.limits,
+        customerTestDailyLimit: businessLimit,
+      },
+      capabilities: {
+        ...base.capabilities,
+        customerTest: true,
+      },
+    };
+  }
+  return base;
+}
+
+const BUSINESS_DREAM_RE =
+  /\b(business|startup|sell|selling|product|service|store|shop|company|brand|clients|customers|revenue|profit|side\s*hustle|agency|app|saas|freelance|market|entrepreneur)\b/i;
+
+const DEEP_COACH_SECRETARY_RE =
+  /\b(schedule|calendar|manage|organize|degree|exam|study|workout|fitness|muscle|career|discipline|routine|productivity|engineer|doctor|software|coding|promotion)\b/i;
+
+/**
+ * Intelligently allocates a Dove subscription tier based on the user's selected
+ * primary mode, ticked purpose options (out of 10), and written/spoken dream.
+ */
+export function allocateIntelligentTier(input: {
+  primaryMode: PrimaryModeId;
+  useCases: string[];
+  dreamsText?: string | null;
+}): {
+  tier: SubscriptionTierId;
+  thinkingPower: string;
+  reason: string;
+} {
+  const { primaryMode, useCases, dreamsText = '' } = input;
+  const ticked = new Set(useCases);
+  const hasBusinessIntent =
+    primaryMode === 'business' ||
+    ticked.has('business_market') ||
+    ticked.has('finance_hustle') ||
+    BUSINESS_DREAM_RE.test(dreamsText ?? '');
+
+  // High-intent business, multi-domain, or 100-AI-persona workflows receive Business tier
+  if (
+    primaryMode === 'business' ||
+    (hasBusinessIntent && (ticked.size >= 3 || BUSINESS_DREAM_RE.test(dreamsText ?? ''))) ||
+    ticked.size >= 7
+  ) {
+    const power = getThinkingPowerForTier('business');
+    return {
+      tier: 'business',
+      thinkingPower: power.label,
+      reason:
+        'Allocated Business tier because your selections require maximum AI thinking depth, 100-AI-persona market validation, and multi-domain execution.',
+    };
+  }
+
+  // Coach, Secretary, Education, Fitness, or multi-choice growth goals receive Plus tier
+  if (
+    primaryMode === 'secretary' ||
+    primaryMode === 'coach' ||
+    ticked.size >= 3 ||
+    ticked.has('personal_secretary') ||
+    ticked.has('fitness_workouts') ||
+    ticked.has('education') ||
+    DEEP_COACH_SECRETARY_RE.test(dreamsText ?? '')
+  ) {
+    const power = getThinkingPowerForTier('plus');
+    return {
+      tier: 'plus',
+      thinkingPower: power.label,
+      reason:
+        'Allocated Plus tier for smart AI coaching, unlimited scheduling & habits, full neural voice, and calendar intelligence.',
+    };
+  }
+
+  const power = getThinkingPowerForTier('free');
+  return {
+    tier: 'free',
+    thinkingPower: power.label,
+    reason:
+      'Allocated Starter (Free) tier tuned for fast everyday chatting and focused companion conversations.',
+  };
 }
 
 export function countActiveHabits(db: AppDatabase, userId: string): number {
@@ -278,12 +407,12 @@ export function assertCanUseVacationMode(user: AuthUser): void {
 }
 
 export function assertCanRunCustomerTest(user: AuthUser): void {
-  const plan = getPlan(user.subscriptionTier);
+  const plan = getPlan(user.subscriptionTier, user.primaryMode);
   if (plan.limits.customerTestDailyLimit <= 0) {
     throw new AppError(
       403,
       'PLAN_UPGRADE_REQUIRED',
-      'The 100-Customer Market Test is included on the Business plan ($29/month). Upgrade to unlock it.',
+      'The 100-Customer Market Test is included on the Business plan ($29/month) or when Business Mode is selected.',
     );
   }
 }

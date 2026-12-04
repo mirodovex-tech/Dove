@@ -369,6 +369,8 @@ export async function runAssistant(options: {
         firstName,
         hasHabits,
         habitNames: activeHabits.map((h) => h.name),
+        primaryMode: user.primaryMode,
+        useCases: user.useCases,
         executiveContext,
       }),
     },

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { SubscriptionTierId } from '../../lib/subscriptions.js';
+import { getThinkingPowerForTier, type SubscriptionTierId } from '../../lib/subscriptions.js';
 import type { AiCache, CostTracker } from './cost-control.js';
 import {
   DOVE_CUSTOMER_BATCH_PROMPT,
@@ -279,9 +279,11 @@ export async function simulateMarketPersonas(options: {
 
   const trimmedPitch = pitch.trim();
   const trimmedCatalog = catalog?.trim().slice(0, MAX_CATALOG_CHARS) || undefined;
+  const thinking = getThinkingPowerForTier(tier);
   const cacheKey = JSON.stringify({
     pitch: trimmedPitch.toLowerCase(),
     catalog: trimmedCatalog?.toLowerCase() ?? '',
+    tier,
   });
 
   if (cache) {
@@ -311,7 +313,7 @@ export async function simulateMarketPersonas(options: {
       name: `customer_batch_${batchNumber}`,
       schema: customerBatchSchema,
       maxTokens: 2200,
-      meta: { task: 'customer_test_batch', complexity: 'low', tier, userId },
+      meta: { task: 'customer_test_batch', complexity: thinking.complexity, tier, userId },
       messages: [
         { role: 'system', content: DOVE_CUSTOMER_BATCH_PROMPT },
         {
@@ -399,6 +401,7 @@ export async function runCustomerTest(options: {
   const cacheKey = JSON.stringify({
     pitch: trimmedPitch.toLowerCase(),
     catalog: trimmedCatalog?.toLowerCase() ?? '',
+    tier,
   });
 
   if (cache) {
@@ -437,11 +440,12 @@ export async function runCustomerTest(options: {
     .slice(0, 10)
     .map((p) => `${p.role} (${p.income}, ${p.location}): ${p.objection}`);
 
+  const summaryThinking = getThinkingPowerForTier(tier);
   const rawSummary = await ai.generateObject({
     name: 'customer_test_summary',
     schema: modelDoveReplySchema,
     maxTokens: 650,
-    meta: { task: 'customer_test_summary', complexity: 'high', tier, userId },
+    meta: { task: 'customer_test_summary', complexity: summaryThinking.complexity, tier, userId },
     messages: [
       { role: 'system', content: DOVE_CUSTOMER_SUMMARY_PROMPT },
       {

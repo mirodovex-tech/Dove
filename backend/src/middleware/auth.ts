@@ -4,7 +4,7 @@ import { createMiddleware } from 'hono/factory';
 import type { AppDatabase } from '../db/client.js';
 import { users } from '../db/schema.js';
 import { unauthorized } from '../lib/errors.js';
-import { normalizeTier } from '../lib/subscriptions.js';
+import { normalizeMode, normalizeTier } from '../lib/subscriptions.js';
 import { signCalendarFeedToken, verifyAccessToken } from '../lib/tokens.js';
 import type { AppBindings } from '../types.js';
 
@@ -44,6 +44,9 @@ export function createRequireAuth(db: AppDatabase) {
         timezone: users.timezone,
         weekStartsOn: users.weekStartsOn,
         subscriptionTier: users.subscriptionTier,
+        primaryMode: users.primaryMode,
+        useCasesJson: users.useCasesJson,
+        tierAllocationReason: users.tierAllocationReason,
         onboardingCompleted: users.onboardingCompleted,
         wakeTime: users.wakeTime,
         sleepTime: users.sleepTime,
@@ -67,6 +70,9 @@ export function createRequireAuth(db: AppDatabase) {
       bodyWeightKg: row.bodyWeightKg ?? null,
       heightCm: row.heightCm ?? null,
       subscriptionTier: normalizeTier(row.subscriptionTier),
+      primaryMode: normalizeMode(row.primaryMode),
+      useCases: row.useCasesJson ?? [],
+      tierAllocationReason: row.tierAllocationReason ?? null,
       onboardingCompleted: Boolean(row.onboardingCompleted),
       wakeTime: row.wakeTime ?? '06:30',
       sleepTime: row.sleepTime ?? '22:30',

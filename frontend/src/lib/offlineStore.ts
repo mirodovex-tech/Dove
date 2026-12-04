@@ -1,4 +1,5 @@
 import { addDays, isDue, todayIn } from './dates';
+import { allocateTierClient } from './modes';
 import type {
   AiStatus,
   AuthResponse,
@@ -17,6 +18,7 @@ import type {
   OnboardingProfile,
   OnboardingRequest,
   OnboardingResponse,
+  PrimaryModeId,
   SelectSubscriptionResponse,
   SubscriptionAllowances,
   SubscriptionPlan,
@@ -223,8 +225,9 @@ function makeHabit(
 }
 
 function buildStarterHabits(body: OnboardingRequest): HabitWithStats[] {
-  const firstSkill = body.interestedSkills[0] ?? 'Deep Work';
-  const secondSkill = body.interestedSkills[1] ?? 'Health & Fitness';
+  const skills = body.interestedSkills ?? [];
+  const firstSkill = skills[0] ?? 'Deep Work';
+  const secondSkill = skills[1] ?? 'Health & Fitness';
   return [
     makeHabit(
       {
@@ -390,6 +393,8 @@ export const offlineStore = {
     avatarId?: string | null;
     bodyWeightKg?: number | null;
     heightCm?: number | null;
+    primaryMode?: PrimaryModeId;
+    useCases?: string[];
   }): AuthResponse {
     const state = emptyState();
     const user: User = {
@@ -409,6 +414,9 @@ export const offlineStore = {
       vacationStart: null,
       vacationEnd: null,
       subscriptionTier: 'free',
+      primaryMode: body.primaryMode ?? 'coach',
+      useCases: body.useCases ?? [],
+      tierAllocationReason: null,
       onboardingCompleted: false,
       createdAt: new Date().toISOString(),
     };
@@ -421,10 +429,23 @@ export const offlineStore = {
     };
   },
 
-  login(body: { email: string; password: string }): AuthResponse {
+  login(body: {
+    email: string;
+    password: string;
+    primaryMode?: PrimaryModeId;
+    useCases?: string[];
+  }): AuthResponse {
     const state = loadState();
     const cleanEmail = body.email.trim().toLowerCase();
     if (state.user && (state.user.email === cleanEmail || cleanEmail === 'demo@example.com')) {
+      if (body.primaryMode || body.useCases) {
+        state.user = {
+          ...state.user,
+          ...(body.primaryMode ? { primaryMode: body.primaryMode } : {}),
+          ...(body.useCases ? { useCases: body.useCases } : {}),
+        };
+        saveState(state);
+      }
       return {
         user: state.user,
         accessToken: 'offline-local-access-token',
@@ -449,6 +470,9 @@ export const offlineStore = {
       vacationStart: null,
       vacationEnd: null,
       subscriptionTier: isDemo ? 'business' : 'free',
+      primaryMode: body.primaryMode ?? 'coach',
+      useCases: body.useCases ?? [],
+      tierAllocationReason: null,
       onboardingCompleted: true,
       createdAt: new Date().toISOString(),
     };
@@ -490,17 +514,35 @@ export const offlineStore = {
   completeOnboarding(body: OnboardingRequest): OnboardingResponse {
     const state = loadState();
     const user = state.user ?? this.login({ email: 'user@dove.local', password: '' }).user;
-    const updatedUser: User = { ...user, onboardingCompleted: true };
-    const starterHabits = buildStarterHabits(body);
-    const strategyNote = `Locked in ${starterHabits.length} daily blocks around ${body.interestedSkills.slice(0, 2).join(' & ')} on your device.`;
+    const primaryMode = body.primaryMode ?? user.primaryMode ?? 'coach';
+    const useCases = body.useCases ?? user.useCases ?? [];
+    const allocation = allocateTierClient({
+      primaryMode,
+      useCases,
+      dreamsText: body.dreamsText,
+    });
+    const updatedUser: User = {
+      ...user,
+      primaryMode,
+      useCases,
+      subscriptionTier: allocation.tier,
+      tierAllocationReason: allocation.reason,
+      onboardingCompleted: true,
+    };
+    const skills = body.interestedSkills ?? [];
+    const starterHabits = buildStarterHabits({ ...body, interestedSkills: skills });
+    const strategyNote = `Locked in ${starterHabits.length} daily blocks around ${(skills.length > 0 ? skills : ['your goals']).slice(0, 2).join(' & ')} on your device.`;
     const profile: OnboardingProfile = {
-      gender: body.gender,
-      age: body.age,
-      educationLevel: body.educationLevel,
-      interestedSkills: body.interestedSkills,
+      gender: body.gender ?? null,
+      age: body.age ?? null,
+      educationLevel: body.educationLevel ?? null,
+      interestedSkills: skills,
       dreamsText: body.dreamsText,
       onboardingPlanNote: strategyNote,
       onboardingCompleted: true,
+      primaryMode,
+      useCases,
+      tierAllocationReason: allocation.reason,
     };
     state.user = updatedUser;
     state.onboarding = profile;
@@ -509,6 +551,9 @@ export const offlineStore = {
     return {
       user: updatedUser,
       profile,
+      allocatedTier: allocation.tier,
+      thinkingPower: allocation.thinkingPower,
+      tierAllocationReason: allocation.reason,
       habits: starterHabits,
       strategyNote,
       generatedBy: 'fallback',
@@ -527,6 +572,9 @@ export const offlineStore = {
         dreamsText: null,
         onboardingPlanNote: null,
         onboardingCompleted: Boolean(state.user?.onboardingCompleted),
+        primaryMode: state.user?.primaryMode ?? 'coach',
+        useCases: state.user?.useCases ?? [],
+        tierAllocationReason: state.user?.tierAllocationReason ?? null,
       }
     );
   },

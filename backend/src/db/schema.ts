@@ -34,6 +34,12 @@ export const users = sqliteTable('users', {
   /** "free" | "plus" | "business". */
   subscriptionTier: text('subscription_tier').notNull().default('free'),
   subscriptionUpdatedAt: text('subscription_updated_at'),
+  /** "chat" | "coach" | "business" | "secretary" */
+  primaryMode: text('primary_mode').notNull().default('coach'),
+  /** Ticked subset of the 10 purpose options. */
+  useCasesJson: text('use_cases_json', { mode: 'json' }).$type<string[]>(),
+  /** Explanation of Dove's intelligent tier allocation. */
+  tierAllocationReason: text('tier_allocation_reason'),
   /** Onboarding profile captured after sign-up. */
   gender: text('gender'),
   age: integer('age'),

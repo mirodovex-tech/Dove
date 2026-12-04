@@ -2,6 +2,8 @@
 
 export type SubscriptionTierId = 'free' | 'plus' | 'business';
 
+export type PrimaryModeId = 'chat' | 'coach' | 'business' | 'secretary';
+
 export type SubscriptionCapabilities = {
   allNeuralVoices: boolean;
   voiceboxStudio: boolean;
@@ -83,6 +85,9 @@ export type User = {
   timezone: string;
   weekStartsOn: number;
   subscriptionTier: SubscriptionTierId;
+  primaryMode: PrimaryModeId;
+  useCases: string[];
+  tierAllocationReason: string | null;
   onboardingCompleted: boolean;
   wakeTime: string;
   sleepTime: string;
@@ -95,11 +100,13 @@ export type User = {
 };
 
 export type OnboardingRequest = {
-  gender: string;
-  age: number;
-  educationLevel: string;
-  interestedSkills: string[];
+  gender?: string;
+  age?: number;
+  educationLevel?: string;
+  interestedSkills?: string[];
   dreamsText: string;
+  primaryMode?: PrimaryModeId;
+  useCases?: string[];
 };
 
 export type OnboardingProfile = {
@@ -110,11 +117,17 @@ export type OnboardingProfile = {
   dreamsText: string | null;
   onboardingPlanNote: string | null;
   onboardingCompleted: boolean;
+  primaryMode: PrimaryModeId;
+  useCases: string[];
+  tierAllocationReason: string | null;
 };
 
 export type OnboardingResponse = {
   user: User;
   profile: OnboardingProfile;
+  allocatedTier: SubscriptionTierId;
+  thinkingPower: string;
+  tierAllocationReason: string;
   strategyNote: string;
   generatedBy: 'ai' | 'fallback';
   warning: string | null;

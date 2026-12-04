@@ -1,6 +1,6 @@
 import { z } from '@hono/zod-openapi';
 import { isValidDateString, isValidTimezone } from '../lib/dates.js';
-import { SUBSCRIPTION_TIER_IDS } from '../lib/subscriptions.js';
+import { PRIMARY_MODES, SUBSCRIPTION_TIER_IDS } from '../lib/subscriptions.js';
 
 const timeSchema = z
   .string()
@@ -72,6 +72,8 @@ export const registerSchema = z
     avatarId: avatarIdSchema.optional(),
     bodyWeightKg: bodyWeightKgSchema.optional(),
     heightCm: heightCmSchema.optional(),
+    primaryMode: z.enum(PRIMARY_MODES).optional(),
+    useCases: z.array(z.string().trim().min(1).max(60)).max(10).optional(),
   })
   .openapi('RegisterRequest');
 
@@ -79,6 +81,8 @@ export const loginSchema = z
   .object({
     email: emailSchema,
     password: z.string().min(1, 'Password is required'),
+    primaryMode: z.enum(PRIMARY_MODES).optional(),
+    useCases: z.array(z.string().trim().min(1).max(60)).max(10).optional(),
   })
   .openapi('LoginRequest');
 
@@ -101,6 +105,8 @@ export const updateProfileSchema = z
     avatarId: avatarIdSchema.optional(),
     bodyWeightKg: bodyWeightKgSchema.optional(),
     heightCm: heightCmSchema.optional(),
+    primaryMode: z.enum(PRIMARY_MODES).optional(),
+    useCases: z.array(z.string().trim().min(1).max(60)).max(10).optional(),
     timezone: timezoneSchema.optional(),
     weekStartsOn: z
       .number()
@@ -136,6 +142,9 @@ export const userSchema = z
     timezone: z.string(),
     weekStartsOn: z.number().int().min(0).max(1),
     subscriptionTier: z.enum(SUBSCRIPTION_TIER_IDS),
+    primaryMode: z.enum(PRIMARY_MODES),
+    useCases: z.array(z.string()),
+    tierAllocationReason: z.string().nullable(),
     onboardingCompleted: z.boolean(),
     wakeTime: z.string(),
     sleepTime: z.string(),

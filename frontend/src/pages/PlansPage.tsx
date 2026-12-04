@@ -72,10 +72,16 @@ const MATRIX_GROUPS: Array<{
     rows: [
       { feature: 'Skill video guides & checklist imports', free: 'Starter', plus: true, business: true },
       {
-        feature: 'In-chat 100-person market simulation',
-        free: 'Via Dove Chat',
-        plus: 'Via Dove Chat',
-        business: 'Via Dove Chat + 10 API runs/day',
+        feature: 'AI Thinking Power',
+        free: 'Standard Fast (1x)',
+        plus: 'Enhanced Smart (4x)',
+        business: 'Maximum Flagship (10x)',
+      },
+      {
+        feature: '100 AI Persons Market Test',
+        free: 'Always on in Business mode',
+        plus: 'Always on in Business mode',
+        business: 'Always on + 10 API runs/day',
       },
     ],
   },
@@ -109,7 +115,7 @@ export default function PlansPage() {
   const plans = sub.data?.plans ?? publicPlans.data?.plans ?? [];
   const currentTier = sub.data?.currentTier ?? user?.subscriptionTier ?? 'free';
   const currentPlan = sub.data?.plan ?? plans.find((p) => p.id === currentTier) ?? null;
-  const fallbackEntitlements = getTierEntitlements(currentTier);
+  const fallbackEntitlements = getTierEntitlements(currentTier, user?.primaryMode);
   const allowances = sub.data?.allowances;
 
   const selectPlan = async (tier: SubscriptionTierId) => {

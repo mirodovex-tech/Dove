@@ -7,7 +7,11 @@ import type { AppDatabase } from '../db/client.js';
 import { users, type UserRow } from '../db/schema.js';
 import { AppError, badRequest, conflict, unauthorized } from '../lib/errors.js';
 import { DUMMY_PASSWORD_HASH, hashPassword, verifyPassword } from '../lib/password.js';
-import { assertCanUseVacationMode, normalizeTier } from '../lib/subscriptions.js';
+import {
+  assertCanUseVacationMode,
+  normalizeMode,
+  normalizeTier,
+} from '../lib/subscriptions.js';
 import { ACCESS_TOKEN_COOKIE, createRequireAuth } from '../middleware/auth.js';
 import { signCalendarFeedToken } from '../lib/tokens.js';
 import { commonErrors, errorResponse, jsonContent } from '../openapi.js';
@@ -143,6 +147,9 @@ export function toPublicUser(user: UserRow) {
     timezone: user.timezone,
     weekStartsOn: user.weekStartsOn,
     subscriptionTier: normalizeTier(user.subscriptionTier),
+    primaryMode: normalizeMode(user.primaryMode),
+    useCases: user.useCasesJson ?? [],
+    tierAllocationReason: user.tierAllocationReason ?? null,
     onboardingCompleted: Boolean(user.onboardingCompleted),
     wakeTime: user.wakeTime ?? '06:30',
     sleepTime: user.sleepTime ?? '22:30',
@@ -229,6 +236,9 @@ export function createAuthRoutes(
       weekStartsOn: 1,
       subscriptionTier: 'free',
       subscriptionUpdatedAt: now,
+      primaryMode: normalizeMode(body.primaryMode),
+      useCasesJson: body.useCases ?? [],
+      tierAllocationReason: null,
       gender: null,
       age: null,
       educationLevel: null,
@@ -253,15 +263,28 @@ export function createAuthRoutes(
   });
 
   app.openapi(loginRoute, async (c) => {
-    const { email, password } = c.req.valid('json');
+    const { email, password, primaryMode, useCases } = c.req.valid('json');
     consumeAuthLimit(`login:${clientIpFor(c)}:${email.toLowerCase()}`);
-    const user = db.select().from(users).where(eq(users.email, email)).get();
+    let user = db.select().from(users).where(eq(users.email, email)).get();
 
     // Hash even when there is no account, so an unknown email and a wrong
     // password take the same amount of time.
     const matches = await verifyPassword(password, user?.passwordHash ?? DUMMY_PASSWORD_HASH);
     if (!user || !user.passwordHash || !matches) {
       throw unauthorized('Invalid email or password', 'INVALID_CREDENTIALS');
+    }
+
+    if (primaryMode !== undefined || useCases !== undefined) {
+      user = db
+        .update(users)
+        .set({
+          ...(primaryMode !== undefined ? { primaryMode: normalizeMode(primaryMode) } : {}),
+          ...(useCases !== undefined ? { useCasesJson: useCases } : {}),
+          updatedAt: new Date().toISOString(),
+        })
+        .where(eq(users.id, user.id))
+        .returning()
+        .get();
     }
 
     const tokens = await createSession(db, user.id, c.req.header('user-agent'));
@@ -330,6 +353,8 @@ export function createAuthRoutes(
         ...(body.avatarId !== undefined ? { avatarId: body.avatarId } : {}),
         ...(body.bodyWeightKg !== undefined ? { bodyWeightKg: body.bodyWeightKg } : {}),
         ...(body.heightCm !== undefined ? { heightCm: body.heightCm } : {}),
+        ...(body.primaryMode !== undefined ? { primaryMode: normalizeMode(body.primaryMode) } : {}),
+        ...(body.useCases !== undefined ? { useCasesJson: body.useCases } : {}),
         ...(body.timezone !== undefined ? { timezone: body.timezone } : {}),
         ...(body.weekStartsOn !== undefined ? { weekStartsOn: body.weekStartsOn } : {}),
         ...(body.wakeTime !== undefined ? { wakeTime: body.wakeTime } : {}),

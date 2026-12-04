@@ -51,6 +51,28 @@ function RequireAuth() {
   return <Outlet />;
 }
 
+/** Mode-adaptive landing view for "/" */
+function ModeHomeView() {
+  const { user } = useAuth();
+  const mode = user?.primaryMode ?? 'coach';
+  if (mode === 'chat' || mode === 'business') {
+    return <ChatPage />;
+  }
+  if (mode === 'coach') {
+    return <CoachPage />;
+  }
+  return <TodayPage />;
+}
+
+/** In Chat-only mode, non-chat workspace routes gently stay inside the chat experience. */
+function NonChatOnlyGuard({ children }: { children: ReactNode }) {
+  const { user } = useAuth();
+  if (user?.primaryMode === 'chat') {
+    return <Navigate to="/" replace />;
+  }
+  return <>{children}</>;
+}
+
 /** The signed-in area. New accounts complete onboarding cards first. */
 function AuthenticatedLayout() {
   const { user } = useAuth();
@@ -100,12 +122,55 @@ function AppRoutes() {
         <Route element={<RequireAuth />}>
           <Route path="onboarding" element={<OnboardingPage />} />
           <Route element={<AuthenticatedLayout />}>
-            <Route index element={<TodayPage />} />
-            <Route path="habits" element={<HabitsPage />} />
-            <Route path="habits/new" element={<NewHabitPage />} />
-            <Route path="habits/:habitId" element={<HabitDetailPage />} />
-            <Route path="workouts" element={<WorkoutsPage />} />
-            <Route path="coach" element={<CoachPage />} />
+            <Route index element={<ModeHomeView />} />
+            <Route
+              path="today"
+              element={
+                <NonChatOnlyGuard>
+                  <TodayPage />
+                </NonChatOnlyGuard>
+              }
+            />
+            <Route
+              path="habits"
+              element={
+                <NonChatOnlyGuard>
+                  <HabitsPage />
+                </NonChatOnlyGuard>
+              }
+            />
+            <Route
+              path="habits/new"
+              element={
+                <NonChatOnlyGuard>
+                  <NewHabitPage />
+                </NonChatOnlyGuard>
+              }
+            />
+            <Route
+              path="habits/:habitId"
+              element={
+                <NonChatOnlyGuard>
+                  <HabitDetailPage />
+                </NonChatOnlyGuard>
+              }
+            />
+            <Route
+              path="workouts"
+              element={
+                <NonChatOnlyGuard>
+                  <WorkoutsPage />
+                </NonChatOnlyGuard>
+              }
+            />
+            <Route
+              path="coach"
+              element={
+                <NonChatOnlyGuard>
+                  <CoachPage />
+                </NonChatOnlyGuard>
+              }
+            />
             <Route path="chat" element={<ChatPage />} />
             <Route path="customer-test" element={<Navigate to="/chat" replace />} />
             <Route path="plans" element={<PlansPage />} />

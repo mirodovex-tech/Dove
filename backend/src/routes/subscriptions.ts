@@ -77,8 +77,8 @@ export function createSubscriptionRoutes(db: AppDatabase) {
   app.use('/', requireAuth);
   app.use('/select', requireAuth);
 
-  const buildUsage = (userId: string, tier: string, timezone: string) => {
-    const plan = getPlan(tier);
+  const buildUsage = (userId: string, tier: string, timezone: string, primaryMode?: string | null) => {
+    const plan = getPlan(tier, primaryMode);
     const monthPrefix = todayInTimezone(timezone).slice(0, 7);
     return {
       plan,
@@ -105,7 +105,7 @@ export function createSubscriptionRoutes(db: AppDatabase) {
   app.openapi(currentRoute, (c) => {
     const user = c.get('user');
     const currentTier = normalizeTier(user.subscriptionTier);
-    const { plan, usage, allowances } = buildUsage(user.id, currentTier, user.timezone);
+    const { plan, usage, allowances } = buildUsage(user.id, currentTier, user.timezone, user.primaryMode);
 
     return c.json(
       {
@@ -135,7 +135,7 @@ export function createSubscriptionRoutes(db: AppDatabase) {
       .returning()
       .get();
 
-    const { plan, usage, allowances } = buildUsage(updated.id, tier, updated.timezone);
+    const { plan, usage, allowances } = buildUsage(updated.id, tier, updated.timezone, updated.primaryMode);
     return c.json(
       {
         user: toPublicUser(updated),

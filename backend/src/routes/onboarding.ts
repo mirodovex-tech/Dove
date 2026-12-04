@@ -6,7 +6,14 @@ import { habits, users, type HabitRow } from '../db/schema.js';
 import { generateDreamSchedule } from '../integrations/ai/onboarding.js';
 import type { AiClient } from '../integrations/ai/types.js';
 import { todayInTimezone } from '../lib/dates.js';
-import { countActiveHabits, getPlan } from '../lib/subscriptions.js';
+import {
+  allocateIntelligentTier,
+  countActiveHabits,
+  getPlan,
+  getThinkingPowerForTier,
+  normalizeMode,
+  normalizeTier,
+} from '../lib/subscriptions.js';
 import { createRequireAuth } from '../middleware/auth.js';
 import { commonErrors, jsonContent } from '../openapi.js';
 import { createHabitSchema } from '../schemas/habits.js';
@@ -79,6 +86,9 @@ export function createOnboardingRoutes({
         dreamsText: row?.dreamsText ?? null,
         onboardingPlanNote: row?.onboardingPlanNote ?? null,
         onboardingCompleted: Boolean(row?.onboardingCompleted),
+        primaryMode: normalizeMode(row?.primaryMode),
+        useCases: row?.useCasesJson ?? [],
+        tierAllocationReason: row?.tierAllocationReason ?? null,
       },
       200,
     );
@@ -89,7 +99,38 @@ export function createOnboardingRoutes({
     const body = c.req.valid('json');
     const firstName = authUser.name.trim().split(/\s+/)[0] || null;
 
-    const plan = getPlan(authUser.subscriptionTier);
+    const resolvedMode = normalizeMode(body.primaryMode ?? authUser.primaryMode);
+    const resolvedUseCases = body.useCases ?? authUser.useCases ?? [];
+    const shouldAllocateTier =
+      body.primaryMode !== undefined ||
+      body.useCases !== undefined ||
+      authUser.useCases.length > 0;
+
+    const allocation = shouldAllocateTier
+      ? allocateIntelligentTier({
+          primaryMode: resolvedMode,
+          useCases: resolvedUseCases,
+          dreamsText: body.dreamsText,
+        })
+      : {
+          tier: normalizeTier(authUser.subscriptionTier),
+          thinkingPower: getThinkingPowerForTier(normalizeTier(authUser.subscriptionTier)).label,
+          reason:
+            authUser.tierAllocationReason ??
+            'Starter tier preserved for standard onboarding profile.',
+        };
+
+    const gender = body.gender ?? 'Prefer not to say';
+    const age = body.age ?? 26;
+    const educationLevel = body.educationLevel ?? 'Self-Taught / Lifelong Learner';
+    const interestedSkills =
+      body.interestedSkills && body.interestedSkills.length > 0
+        ? body.interestedSkills
+        : resolvedUseCases.length > 0
+          ? resolvedUseCases.map((u) => u.replace(/_/g, ' '))
+          : ['Productivity & Habits'];
+
+    const plan = getPlan(allocation.tier, resolvedMode);
     const activeCount = countActiveHabits(db, authUser.id);
     const availableSlots =
       plan.limits.maxActiveHabits === null
@@ -101,14 +142,14 @@ export function createOnboardingRoutes({
       ai,
       profile: {
         firstName,
-        gender: body.gender,
-        age: body.age,
-        educationLevel: body.educationLevel,
-        interestedSkills: body.interestedSkills,
+        gender,
+        age,
+        educationLevel,
+        interestedSkills,
         dreamsText: body.dreamsText,
       },
       maxActivities: targetActivities,
-      tier: authUser.subscriptionTier,
+      tier: allocation.tier,
       userId: authUser.id,
       isBudgetDowngraded: costTracker?.isMonthlyBudgetDowngraded() ?? false,
     });
@@ -120,11 +161,16 @@ export function createOnboardingRoutes({
       const updated = db
         .update(users)
         .set({
-          gender: body.gender,
-          age: body.age,
-          educationLevel: body.educationLevel,
-          interestedSkills: body.interestedSkills,
+          gender,
+          age,
+          educationLevel,
+          interestedSkills,
           dreamsText: body.dreamsText,
+          primaryMode: resolvedMode,
+          useCasesJson: resolvedUseCases,
+          subscriptionTier: allocation.tier,
+          subscriptionUpdatedAt: now,
+          tierAllocationReason: allocation.reason,
           onboardingPlanNote: schedule.strategyNote,
           onboardingCompleted: true,
           updatedAt: now,
@@ -185,7 +231,13 @@ export function createOnboardingRoutes({
           dreamsText: updatedUser.dreamsText ?? null,
           onboardingPlanNote: updatedUser.onboardingPlanNote ?? null,
           onboardingCompleted: Boolean(updatedUser.onboardingCompleted),
+          primaryMode: normalizeMode(updatedUser.primaryMode),
+          useCases: updatedUser.useCasesJson ?? [],
+          tierAllocationReason: updatedUser.tierAllocationReason ?? null,
         },
+        allocatedTier: allocation.tier,
+        thinkingPower: allocation.thinkingPower,
+        tierAllocationReason: allocation.reason,
         strategyNote: schedule.strategyNote,
         generatedBy: schedule.generatedBy,
         warning: schedule.warning,

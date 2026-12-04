@@ -3,12 +3,14 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Check,
   ClipboardCheck,
+  Cpu,
   Mic,
   MicOff,
   Paperclip,
   RotateCcw,
   Send,
   Square,
+  Users,
   Volume2,
   VolumeX,
   X,
@@ -24,6 +26,7 @@ import { ApiError, api } from '../lib/api';
 import { toDate } from '../lib/dates';
 import { computeLevel, computeTopStreak, computeTotalXp } from '../lib/gamification';
 import { useAiStatus, useAsync } from '../lib/hooks';
+import { getThinkingPowerInfo } from '../lib/modes';
 import { routeOfflineIntent } from '../lib/offlineAgent';
 import { getTierEntitlements } from '../lib/subscriptions';
 import type { ChatIntent, ChatResponse, ChatTurn } from '../lib/types';
@@ -155,9 +158,12 @@ export default function ChatPage() {
   const voice = useVoice();
   const ai = useAiStatus();
   const aiReady = ai.data?.configured === true;
-  const entitlements = getTierEntitlements(user.subscriptionTier);
+  const primaryMode = user.primaryMode ?? 'coach';
+  const entitlements = getTierEntitlements(user.subscriptionTier, primaryMode);
+  const thinking = getThinkingPowerInfo(user.subscriptionTier);
   const handsFreeAllowed = entitlements.capabilities.handsFreeAutoSend;
   const [searchParams, setSearchParams] = useSearchParams();
+  const [marketPitchDraft, setMarketPitchDraft] = useState('');
 
   const [entries, setEntries] = useState<ConversationEntry[]>([]);
   const [history, setHistory] = useState<ChatTurn[]>([]);
@@ -476,10 +482,26 @@ export default function ChatPage() {
   return (
     <div className="flex flex-col">
       <PageHeader
-        title="Dove"
-        subtitle="Chat freely, ask real-world questions with live data, build habits, or test business ideas."
+        title={
+          primaryMode === 'chat'
+            ? 'Dove · Chat Friend'
+            : primaryMode === 'business'
+              ? 'Dove · Business Studio'
+              : 'Dove'
+        }
+        subtitle={
+          primaryMode === 'chat'
+            ? 'Your warm AI friend to talk about anything — ideas, life, stories, or live knowledge.'
+            : primaryMode === 'business'
+              ? `100 AI Persons Market Test always enabled · ${thinking.label}.`
+              : 'Chat freely, ask real-world questions with live data, build habits, or test business ideas.'
+        }
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            <Badge tone="neutral">
+              <Cpu className="mr-1 h-3 w-3 text-emerald-400" aria-hidden />
+              {thinking.shortLabel}
+            </Badge>
             {voice.supported && (
               <>
                 <Button
@@ -539,17 +561,19 @@ export default function ChatPage() {
                 Stop audio
               </Button>
             )}
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled={!aiReady || sending}
-              onClick={() =>
-                void send('Give me an honest check-in on my habits over the past 14 days.', 'check_in')
-              }
-            >
-              <ClipboardCheck className="h-4 w-4" aria-hidden />
-              Check in
-            </Button>
+            {primaryMode !== 'chat' && (
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={!aiReady || sending}
+                onClick={() =>
+                  void send('Give me an honest check-in on my habits over the past 14 days.', 'check_in')
+                }
+              >
+                <ClipboardCheck className="h-4 w-4" aria-hidden />
+                Check in
+              </Button>
+            )}
             {entries.length > 0 && (
               <Button variant="secondary" size="sm" onClick={reset}>
                 <RotateCcw className="h-4 w-4" aria-hidden />
@@ -576,6 +600,52 @@ export default function ChatPage() {
         )
       )}
 
+      {/* Business Mode Mandatory 100 AI Persons Market Test Studio */}
+      {primaryMode === 'business' && (
+        <section className="card-tactile mb-4 space-y-3 p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500/15 text-amber-400">
+                <Users className="h-4 w-4" aria-hidden />
+              </span>
+              <div>
+                <p className="text-sm font-semibold text-white">
+                  100 AI Persons Market Test (Always Active)
+                </p>
+                <p className="text-xs text-zinc-400">
+                  Simulate 100 diverse AI buyers on any product or pricing idea · {thinking.label}
+                </p>
+              </div>
+            </div>
+            <Badge tone="amber">
+              {entitlements.limits.customerTestDailyLimit} runs / day
+            </Badge>
+          </div>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <input
+              type="text"
+              className="input flex-1"
+              value={marketPitchDraft}
+              onChange={(e) => setMarketPitchDraft(e.target.value)}
+              placeholder="Describe your product or service + price (e.g. Organic cold-brew bottle at $4.50)..."
+              disabled={!aiReady || sending}
+            />
+            <Button
+              type="button"
+              disabled={!aiReady || sending || marketPitchDraft.trim().length < 5}
+              onClick={() => {
+                const pitch = marketPitchDraft.trim();
+                setMarketPitchDraft('');
+                void send(`Test my product with 100 AI customers: ${pitch}`, 'chat');
+              }}
+            >
+              <Users className="h-4 w-4" aria-hidden />
+              Run 100-AI Test
+            </Button>
+          </div>
+        </section>
+      )}
+
       <div className="mb-4 space-y-5">
         {entries.length === 0 && !sending && (
           <div className="card-tactile p-5">
@@ -589,14 +659,37 @@ export default function ChatPage() {
                     Hello {user.name.trim().split(/\s+/)[0]}, I&apos;m Dove
                   </p>
                   <p className="text-sm text-zinc-400">
-                    Your AI habit coach, live research assistant, and pitch validator.
+                    {primaryMode === 'chat'
+                      ? 'Your friendly AI companion. Tell me what is on your mind today!'
+                      : primaryMode === 'business'
+                        ? 'Pitch an offer above or chat below for 100-AI-persona testing & strategy.'
+                        : 'Your AI habit coach, live research assistant, and pitch validator.'}
                   </p>
                 </div>
               </div>
-              <ChatCoachStats />
+              {primaryMode !== 'chat' && <ChatCoachStats />}
             </div>
             <div className="mt-4 flex flex-wrap gap-2">
-              {STARTERS.map((starter) => (
+              {(primaryMode === 'chat'
+                ? [
+                    {
+                      label: 'How is your day going?',
+                      message: 'Hey Dove! Let’s just chat — ask me something interesting about my day.',
+                      intent: 'chat' as ChatIntent,
+                    },
+                    {
+                      label: 'Ask live knowledge',
+                      message: 'What is happening in science and tech right now, and what is the weather in Ndola?',
+                      intent: 'chat' as ChatIntent,
+                    },
+                    {
+                      label: 'Talk through a thought',
+                      message: 'I want to talk through an idea on my mind like a close friend.',
+                      intent: 'chat' as ChatIntent,
+                    },
+                  ]
+                : STARTERS
+              ).map((starter) => (
                 <button
                   key={starter.label}
                   type="button"

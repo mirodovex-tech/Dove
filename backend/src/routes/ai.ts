@@ -216,7 +216,7 @@ export function createAiRoutes({
       );
     }
 
-    const plan = getPlan(user.subscriptionTier);
+    const plan = getPlan(user.subscriptionTier, user.primaryMode);
     if (c.req.path.endsWith('/customer-test')) {
       assertCanRunCustomerTest(user);
       simulationLimiter.consume(user.id, {

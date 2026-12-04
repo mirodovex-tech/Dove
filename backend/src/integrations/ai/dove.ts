@@ -93,6 +93,8 @@ export function buildDovePrompt(options: {
   firstName: string | null;
   hasHabits: boolean;
   habitNames?: string[];
+  primaryMode?: string;
+  useCases?: string[];
   executiveContext?: {
     wakeTime: string;
     sleepTime: string;
@@ -104,9 +106,28 @@ export function buildDovePrompt(options: {
     conflictCount: number;
   };
 }): string {
-  const { today, weekday, weekStartsOn, firstName, hasHabits, habitNames, executiveContext } =
-    options;
+  const {
+    today,
+    weekday,
+    weekStartsOn,
+    firstName,
+    hasHabits,
+    habitNames,
+    primaryMode = 'coach',
+    useCases = [],
+    executiveContext,
+  } = options;
   const greetingName = firstName ? `User: ${firstName}. ` : '';
+  const modeDirective =
+    primaryMode === 'chat'
+      ? 'MODE: Chatting Friend ("To Chat"). Be warm, witty, curious, empathetic, and engaging like a close friend—keep things conversational unless they ask for structure.'
+      : primaryMode === 'business'
+        ? 'MODE: Business Strategist ("For Business"). Be sharp and commercial; proactively reference the 100-AI-persona Market Test tool when they share a product, offer, or pricing idea.'
+        : primaryMode === 'secretary'
+          ? 'MODE: Personal Secretary ("As My Personal Secretary"). Be proactive about calendar blocks, scheduling, conflict resolution, task priorities, and time-saving execution.'
+          : 'MODE: Personal Coach ("As My Personal Coach"). Give crisp, inspiring daily advice, mindset encouragement, habit accountability, and practical next steps.';
+  const useCaseLine =
+    useCases.length > 0 ? `User focus areas: ${useCases.join(', ')}.` : '';
   const habitSummary =
     habitNames && habitNames.length > 0
       ? `Active habits: ${habitNames.join(', ')}.`
@@ -127,6 +148,8 @@ export function buildDovePrompt(options: {
 
   return `You are Dove, a sharp, warm, and genuinely conversational AI companion, everyday knowledge assistant, executive productivity strategist, and business partner.
 ${greetingName}Today is ${today} (${DAY_NAMES[weekday]}). Week starts on ${weekStartsOn === 1 ? 'Monday' : 'Sunday'}.
+${modeDirective}
+${useCaseLine}
 ${habitSummary}
 ${execLine}
 

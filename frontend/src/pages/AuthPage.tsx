@@ -1,6 +1,20 @@
 import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
-import { Camera, CheckCircle2, ChevronDown, Compass, Flame, Ruler, Scale, X } from 'lucide-react';
+import {
+  Briefcase,
+  CalendarClock,
+  Camera,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  Compass,
+  Flame,
+  MessageCircleHeart,
+  Ruler,
+  Scale,
+  Sparkles,
+  X,
+} from 'lucide-react';
 import { DoveOrb3D } from '../components/DoveBubble3D';
 import { Logo } from '../components/Layout';
 import { ProfileAvatar, compressImageFileToDataUrl } from '../components/ProfileAvatar';
@@ -8,6 +22,15 @@ import { TypingLoader } from '../components/TypingLoader';
 import { Button, cx, ErrorAlert } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { ApiError } from '../lib/api';
+import { PRIMARY_MODE_OPTIONS } from '../lib/modes';
+import type { PrimaryModeId } from '../lib/types';
+
+const MODE_ICONS: Record<PrimaryModeId, typeof MessageCircleHeart> = {
+  chat: MessageCircleHeart,
+  coach: Sparkles,
+  business: Briefcase,
+  secretary: CalendarClock,
+};
 
 const DEMO = { email: 'demo@example.com', password: 'Demo1234!' };
 
@@ -21,6 +44,7 @@ export default function AuthPage() {
   const { status, user, login, register } = useAuth();
   const location = useLocation();
   const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [primaryMode, setPrimaryMode] = useState<PrimaryModeId>('coach');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -96,14 +120,14 @@ export default function AuthPage() {
     const parsedWeight = parseOptionalNumber(bodyWeightKg);
     const parsedHeight = parseOptionalNumber(heightCm);
     const extras = {
+      primaryMode,
       ...(avatarId ? { avatarId } : {}),
       ...(parsedWeight !== undefined ? { bodyWeightKg: parsedWeight } : {}),
       ...(parsedHeight !== undefined ? { heightCm: parsedHeight } : {}),
     };
-    const hasExtras = Object.keys(extras).length > 0;
     void run(() =>
       mode === 'login'
-        ? login(email, password, hasExtras ? extras : undefined)
+        ? login(email, password, extras)
         : register({ email, password, name, ...extras }),
     );
   };
@@ -168,11 +192,11 @@ export default function AuthPage() {
           </h2>
           <p className="mt-1 text-sm text-zinc-400">
             {mode === 'login'
-              ? 'Sign in to check in on your habits.'
-              : 'Create your account — then answer 5 quick questions so Dove builds your schedule.'}
+              ? 'Choose how you want to use Dove today and sign in.'
+              : 'Pick your Dove mode — then customize your 10 focus options and dream.'}
           </p>
 
-          <div className="mt-6 grid grid-cols-2 gap-1 rounded-xl border border-white/[0.08] bg-white/[0.04] p-1">
+          <div className="mt-5 grid grid-cols-2 gap-1 rounded-xl border border-white/[0.08] bg-white/[0.04] p-1">
             {(['login', 'register'] as const).map((value) => (
               <button
                 key={value}
@@ -190,7 +214,53 @@ export default function AuthPage() {
             ))}
           </div>
 
-          <form onSubmit={submit} className="mt-6 space-y-4">
+          <form onSubmit={submit} className="mt-5 space-y-4">
+            {/* 4 Primary Dove Modes */}
+            <div>
+              <p className="label">What will you use Dove for?</p>
+              <div className="grid grid-cols-2 gap-2">
+                {PRIMARY_MODE_OPTIONS.map((option) => {
+                  const Icon = MODE_ICONS[option.id];
+                  const selected = primaryMode === option.id;
+                  return (
+                    <button
+                      key={option.id}
+                      type="button"
+                      onClick={() => setPrimaryMode(option.id)}
+                      aria-pressed={selected}
+                      className={cx(
+                        'relative flex flex-col items-start gap-1 rounded-xl border p-2.5 text-left transition',
+                        selected
+                          ? 'border-white bg-white text-zinc-950 shadow-sm'
+                          : 'border-white/[0.1] bg-white/[0.03] text-zinc-200 hover:border-white/25 hover:bg-white/[0.06]',
+                      )}
+                    >
+                      <div className="flex w-full items-center justify-between gap-1">
+                        <Icon
+                          className={cx(
+                            'h-4 w-4 shrink-0',
+                            selected ? 'text-zinc-950' : 'text-[#99a3ff]',
+                          )}
+                          aria-hidden
+                        />
+                        {selected && <Check className="h-3.5 w-3.5 shrink-0" aria-hidden />}
+                      </div>
+                      <span className="text-xs font-semibold leading-tight">{option.title}</span>
+                      <span
+                        className={cx(
+                          'text-[10px] leading-snug',
+                          selected ? 'text-zinc-700' : 'text-zinc-400',
+                        )}
+                      >
+                        {option.id === 'business'
+                          ? '100 AI Persons always on'
+                          : option.shortLabel}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
             {mode === 'register' && (
               <div>
                 <label className="label" htmlFor="auth-name">
@@ -380,7 +450,7 @@ export default function AuthPage() {
               variant="secondary"
               className="w-full"
               disabled={busy}
-              onClick={() => void run(() => login(DEMO.email, DEMO.password))}
+              onClick={() => void run(() => login(DEMO.email, DEMO.password, { primaryMode }))}
             >
               Try the demo account
             </Button>

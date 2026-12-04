@@ -1,5 +1,21 @@
 import { useState, useId } from 'react';
-import { CalendarCheck, Crown, Dumbbell, Feather, ListChecks, Menu, Moon, Plus, Settings, Sun, X } from 'lucide-react';
+import {
+  Briefcase,
+  CalendarCheck,
+  CalendarClock,
+  Cpu,
+  Crown,
+  Dumbbell,
+  Feather,
+  ListChecks,
+  Menu,
+  Moon,
+  Plus,
+  Settings,
+  Sparkles,
+  Sun,
+  X,
+} from 'lucide-react';
 import { Link, NavLink, Outlet } from 'react-router-dom';
 import { useUser } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
@@ -7,28 +23,49 @@ import { useTheme } from '../context/ThemeContext';
 import { api } from '../lib/api';
 import { computeLevel, computeTopStreak, computeTotalXp } from '../lib/gamification';
 import { useAsync } from '../lib/hooks';
+import { getModeOption, getThinkingPowerInfo } from '../lib/modes';
+import type { PrimaryModeId } from '../lib/types';
 import { FloatingDoveWidget } from './DoveBubble3D';
 import { ProfileAvatar } from './ProfileAvatar';
 import { StreakXpPill, TierBadge, cx } from './ui';
 
-const PRIMARY_NAV = [
-  { to: '/', label: 'Today', icon: CalendarCheck, end: true },
-  { to: '/habits', label: 'Habits', icon: ListChecks, end: false },
-  { to: '/workouts', label: 'Workouts', icon: Dumbbell, end: false },
-  { to: '/chat', label: 'Dove', icon: Feather, end: false },
-];
+function getNavForMode(mode: PrimaryModeId) {
+  if (mode === 'coach') {
+    return [
+      { to: '/', label: 'Coach', icon: Sparkles, end: true },
+      { to: '/today', label: 'Today', icon: CalendarCheck, end: false },
+      { to: '/workouts', label: 'Workouts', icon: Dumbbell, end: false },
+      { to: '/habits', label: 'Habits', icon: ListChecks, end: false },
+      { to: '/chat', label: 'Dove', icon: Feather, end: false },
+    ];
+  }
+  if (mode === 'business') {
+    return [
+      { to: '/', label: 'Business AI', icon: Briefcase, end: true },
+      { to: '/today', label: 'Today', icon: CalendarCheck, end: false },
+      { to: '/habits', label: 'Habits', icon: ListChecks, end: false },
+      { to: '/workouts', label: 'Workouts', icon: Dumbbell, end: false },
+    ];
+  }
+  if (mode === 'secretary') {
+    return [
+      { to: '/', label: 'Schedule', icon: CalendarClock, end: true },
+      { to: '/habits', label: 'Tasks & Habits', icon: ListChecks, end: false },
+      { to: '/workouts', label: 'Workouts', icon: Dumbbell, end: false },
+      { to: '/chat', label: 'Dove', icon: Feather, end: false },
+    ];
+  }
+  return [
+    { to: '/', label: 'Today', icon: CalendarCheck, end: true },
+    { to: '/habits', label: 'Habits', icon: ListChecks, end: false },
+    { to: '/workouts', label: 'Workouts', icon: Dumbbell, end: false },
+    { to: '/chat', label: 'Dove', icon: Feather, end: false },
+  ];
+}
 
 const ACCOUNT_NAV = [
   { to: '/plans', label: 'Plans', icon: Crown, end: false },
   { to: '/settings', label: 'Settings', icon: Settings, end: false },
-];
-
-const MOBILE_NAV = [
-  PRIMARY_NAV[0],
-  PRIMARY_NAV[1],
-  PRIMARY_NAV[2],
-  PRIMARY_NAV[3],
-  ACCOUNT_NAV[1],
 ];
 
 /**
@@ -135,11 +172,72 @@ export default function Layout() {
   const { theme, toggleTheme } = useTheme();
   const [menuOpen, setMenuOpen] = useState(false);
 
+  const primaryMode = user.primaryMode ?? 'coach';
+  const modeMeta = getModeOption(primaryMode);
+  const thinking = getThinkingPowerInfo(user.subscriptionTier);
+  const primaryNav = getNavForMode(primaryMode);
+  const mobileNav = [...primaryNav.slice(0, 4), ACCOUNT_NAV[1]];
+
   const habitsQuery = useAsync((signal) => api.habits(false, signal), [version]);
   const habitList = habitsQuery.data?.habits ?? [];
   const completedTodayCount = habitList.filter((h) => h.stats?.completedToday).length;
   const topStreak = computeTopStreak(habitList, completedTodayCount);
   const levelInfo = computeLevel(computeTotalXp(habitList, completedTodayCount, habitList.length));
+
+  // Mode 1: "To Chat" — clean, distraction-free Dove chat screen only
+  if (primaryMode === 'chat') {
+    return (
+      <div className="min-h-screen bg-[#f6f7fb] text-slate-900 dark:bg-[#050507] dark:text-zinc-100">
+        <header className="sticky top-0 z-20 border-b border-slate-200/90 bg-white/95 backdrop-blur dark:border-white/[0.08] dark:bg-[#08080b]/95">
+          <div className="mx-auto flex h-14 max-w-3xl items-center justify-between px-4 sm:px-6">
+            <Link to="/" className="flex items-center gap-2.5">
+              <Logo className="h-7 w-7" />
+              <div className="leading-tight">
+                <span className="text-base font-bold tracking-tight text-slate-950 dark:text-white">
+                  Dove
+                </span>
+                <span className="ml-2 rounded-full border border-[#5E6AD2]/35 bg-[#5E6AD2]/10 px-2 py-0.5 text-[10px] font-semibold text-[#5E6AD2] dark:text-[#99a3ff]">
+                  Chat Friend
+                </span>
+              </div>
+            </Link>
+
+            <div className="flex items-center gap-2">
+              <span className="hidden items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-zinc-400 sm:inline-flex">
+                <Cpu className="h-3 w-3 text-emerald-400" aria-hidden />
+                {thinking.shortLabel}
+              </span>
+              <TierBadge tier={user.subscriptionTier} />
+              <button
+                type="button"
+                onClick={toggleTheme}
+                aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
+                className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-700 transition hover:bg-slate-100 dark:border-white/[0.14] dark:bg-white/[0.04] dark:text-zinc-200"
+              >
+                {theme === 'light' ? (
+                  <Moon className="h-4 w-4" aria-hidden />
+                ) : (
+                  <Sun className="h-4 w-4" aria-hidden />
+                )}
+              </button>
+              <Link
+                to="/settings"
+                aria-label="Settings and mode switch"
+                title="Settings & switch Dove mode"
+                className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-700 transition hover:bg-slate-100 dark:border-white/[0.14] dark:bg-white/[0.04] dark:text-zinc-200"
+              >
+                <Settings className="h-4 w-4" aria-hidden />
+              </Link>
+            </div>
+          </div>
+        </header>
+
+        <main className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-6">
+          <Outlet />
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#f6f7fb] text-slate-900 dark:bg-[#050507] dark:text-zinc-100">
@@ -164,6 +262,13 @@ export default function Layout() {
           </div>
         </div>
 
+        <div className="px-4 pb-2">
+          <div className="flex items-center justify-between rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 text-[11px]">
+            <span className="font-semibold text-[#99a3ff]">{modeMeta.shortLabel}</span>
+            <span className="text-zinc-400">{thinking.shortLabel}</span>
+          </div>
+        </div>
+
         <div className="space-y-2.5 px-4">
           <Link to="/habits/new" className="btn btn-primary w-full">
             <Plus className="h-4 w-4" aria-hidden />
@@ -180,7 +285,7 @@ export default function Layout() {
               Workspace
             </p>
             <div className="space-y-1">
-              {PRIMARY_NAV.map((item) => (
+              {primaryNav.map((item) => (
                 <NavLink
                   key={item.to}
                   to={item.to}
@@ -294,7 +399,7 @@ export default function Layout() {
               <TierBadge tier={user.subscriptionTier} />
             </div>
             <div className="grid grid-cols-2 gap-1.5">
-              {[...PRIMARY_NAV, ...ACCOUNT_NAV].map((item) => (
+              {[...primaryNav, ...ACCOUNT_NAV].map((item) => (
                 <NavLink
                   key={item.to}
                   to={item.to}
@@ -329,7 +434,7 @@ export default function Layout() {
 
       {/* Bottom navigation, on small screens */}
       <nav className="fixed inset-x-0 bottom-0 z-20 flex border-t border-slate-200/90 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur dark:border-white/[0.12] dark:bg-[#08080b]/95 md:hidden">
-        {MOBILE_NAV.map((item) => (
+        {mobileNav.map((item) => (
           <NavLink
             key={item.to}
             to={item.to}

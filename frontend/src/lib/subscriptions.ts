@@ -1,4 +1,9 @@
-import type { SubscriptionCapabilities, SubscriptionPlan, SubscriptionTierId } from './types';
+import type {
+  PrimaryModeId,
+  SubscriptionCapabilities,
+  SubscriptionPlan,
+  SubscriptionTierId,
+} from './types';
 
 export type TierEntitlements = {
   tier: SubscriptionTierId;
@@ -69,7 +74,29 @@ const ENTITLEMENTS_BY_TIER: Record<SubscriptionTierId, TierEntitlements> = {
   },
 };
 
-export function getTierEntitlements(tier: SubscriptionTierId | null | undefined): TierEntitlements {
-  if (tier === 'plus' || tier === 'business') return ENTITLEMENTS_BY_TIER[tier];
-  return ENTITLEMENTS_BY_TIER.free;
+export function getTierEntitlements(
+  tier: SubscriptionTierId | null | undefined,
+  primaryMode?: PrimaryModeId | string | null,
+): TierEntitlements {
+  const base =
+    tier === 'plus' || tier === 'business'
+      ? ENTITLEMENTS_BY_TIER[tier]
+      : ENTITLEMENTS_BY_TIER.free;
+
+  if (primaryMode === 'business') {
+    const businessLimit =
+      base.tier === 'business' ? 10 : base.tier === 'plus' ? 6 : 3;
+    return {
+      ...base,
+      limits: {
+        ...base.limits,
+        customerTestDailyLimit: businessLimit,
+      },
+      capabilities: {
+        ...base.capabilities,
+        customerTest: true,
+      },
+    };
+  }
+  return base;
 }

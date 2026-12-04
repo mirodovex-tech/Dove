@@ -23,6 +23,7 @@ import type {
   OnboardingRequest,
   OnboardingResponse,
   ParseHabitsResponse,
+  PrimaryModeId,
   SelectSubscriptionResponse,
   SubscriptionPlan,
   SubscriptionTierId,
@@ -334,11 +335,18 @@ export const api = {
     avatarId?: string | null;
     bodyWeightKg?: number | null;
     heightCm?: number | null;
+    primaryMode?: PrimaryModeId;
+    useCases?: string[];
   }) =>
     isOfflineStandalone()
       ? Promise.resolve(offlineStore.register(body))
       : request<AuthResponse>('/api/v1/auth/register', { method: 'POST', body, auth: false }),
-  login: (body: { email: string; password: string }) =>
+  login: (body: {
+    email: string;
+    password: string;
+    primaryMode?: PrimaryModeId;
+    useCases?: string[];
+  }) =>
     isOfflineStandalone()
       ? Promise.resolve(offlineStore.login(body))
       : request<AuthResponse>('/api/v1/auth/login', { method: 'POST', body, auth: false }),
@@ -357,6 +365,8 @@ export const api = {
     avatarId?: string | null;
     bodyWeightKg?: number | null;
     heightCm?: number | null;
+    primaryMode?: PrimaryModeId;
+    useCases?: string[];
     timezone?: string;
     weekStartsOn?: number;
     wakeTime?: string;

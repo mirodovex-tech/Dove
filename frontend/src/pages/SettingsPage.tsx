@@ -1,16 +1,22 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  Briefcase,
   Calendar,
+  CalendarClock,
+  Check,
   Copy,
+  Cpu,
   Download,
   ExternalLink,
   Heart,
   LogOut,
+  MessageCircleHeart,
   Moon,
   Plane,
   Plus,
   RefreshCw,
+  Sparkles,
   Square,
   Sun,
   Trash2,
@@ -27,8 +33,9 @@ import { ApiError, api, errorMessage, getApiBaseUrl, setApiBaseUrl } from '../li
 import { WEEKDAYS, browserTimezone, orderedWeekdays, todayIn } from '../lib/dates';
 import { computeLevel, computeTopStreak, computeTotalXp } from '../lib/gamification';
 import { useAsync } from '../lib/hooks';
+import { PRIMARY_MODE_OPTIONS, PURPOSE_OPTIONS, getThinkingPowerInfo } from '../lib/modes';
 import { getTierEntitlements } from '../lib/subscriptions';
-import type { WorkWindow } from '../lib/types';
+import type { PrimaryModeId, WorkWindow } from '../lib/types';
 
 export default function SettingsPage() {
   const user = useUser();
@@ -37,7 +44,12 @@ export default function SettingsPage() {
   const { theme, setTheme } = useTheme();
   const toast = useToast();
   const voice = useVoice();
-  const entitlements = getTierEntitlements(user.subscriptionTier);
+  const entitlements = getTierEntitlements(user.subscriptionTier, user.primaryMode);
+  const thinking = getThinkingPowerInfo(user.subscriptionTier);
+
+  const [primaryMode, setPrimaryMode] = useState<PrimaryModeId>(user.primaryMode ?? 'coach');
+  const [useCases, setUseCases] = useState<string[]>(user.useCases ?? []);
+  const [savingMode, setSavingMode] = useState(false);
 
   const [name, setName] = useState(user.name);
   const [avatarId, setAvatarId] = useState<string | null>(user.avatarId ?? null);
@@ -277,6 +289,7 @@ export default function SettingsPage() {
         className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-white/[0.14] bg-[#0c0c10] p-1.5"
       >
         {[
+          { href: '#mode', label: 'Dove Mode' },
           { href: '#appearance', label: 'Appearance' },
           { href: '#profile', label: 'Profile' },
           { href: '#schedule', label: 'Schedule & Calendar' },
@@ -293,6 +306,127 @@ export default function SettingsPage() {
           </a>
         ))}
       </nav>
+
+      <section id="mode" className="card-tactile space-y-4 p-4 sm:p-5 scroll-mt-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-semibold text-white">Dove Mode &amp; Focus Areas</h2>
+            <p className="mt-0.5 text-xs text-zinc-400">
+              Switch how Dove composes your workspace and which modules are active.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Badge tone="neutral">
+              <Cpu className="mr-1 h-3 w-3 text-emerald-400" aria-hidden />
+              {thinking.shortLabel}
+            </Badge>
+            <TierBadge tier={user.subscriptionTier} />
+          </div>
+        </div>
+
+        {user.tierAllocationReason && (
+          <p className="rounded-xl border border-white/[0.08] bg-white/[0.03] px-3.5 py-2.5 text-xs text-zinc-300">
+            <strong className="text-white">Tier allocation:</strong> {user.tierAllocationReason}
+          </p>
+        )}
+
+        <div className="grid gap-2 sm:grid-cols-2">
+          {PRIMARY_MODE_OPTIONS.map((opt) => {
+            const Icon =
+              opt.id === 'chat'
+                ? MessageCircleHeart
+                : opt.id === 'coach'
+                  ? Sparkles
+                  : opt.id === 'business'
+                    ? Briefcase
+                    : CalendarClock;
+            const active = primaryMode === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setPrimaryMode(opt.id)}
+                className={cx(
+                  'flex items-start gap-2.5 rounded-xl border p-3 text-left transition',
+                  active
+                    ? 'border-white bg-white text-zinc-950'
+                    : 'border-white/10 bg-white/[0.03] text-zinc-200 hover:border-white/25',
+                )}
+              >
+                <Icon
+                  className={cx(
+                    'mt-0.5 h-4 w-4 shrink-0',
+                    active ? 'text-zinc-950' : 'text-[#99a3ff]',
+                  )}
+                  aria-hidden
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-xs font-semibold">{opt.title}</span>
+                    {active && <Check className="h-3.5 w-3.5 shrink-0" aria-hidden />}
+                  </div>
+                  <p className={cx('mt-0.5 text-[11px]', active ? 'text-zinc-700' : 'text-zinc-400')}>
+                    {opt.tagline}
+                  </p>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        <div>
+          <p className="label">Your 10 focus options ({useCases.length} selected)</p>
+          <div className="flex flex-wrap gap-1.5">
+            {PURPOSE_OPTIONS.map((opt) => {
+              const checked = useCases.includes(opt.id);
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() =>
+                    setUseCases((prev) =>
+                      prev.includes(opt.id)
+                        ? prev.filter((id) => id !== opt.id)
+                        : [...prev, opt.id],
+                    )
+                  }
+                  className={cx(
+                    'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition',
+                    checked
+                      ? 'border-emerald-400/50 bg-emerald-500/15 text-emerald-200'
+                      : 'border-white/10 bg-white/[0.03] text-zinc-400 hover:border-white/25 hover:text-zinc-200',
+                  )}
+                >
+                  {checked && <Check className="h-3 w-3" aria-hidden />}
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="flex justify-end">
+          <Button
+            type="button"
+            loading={savingMode}
+            onClick={async () => {
+              setSavingMode(true);
+              try {
+                const res = await api.updateProfile({ primaryMode, useCases });
+                updateUser(res.user);
+                invalidate();
+                toast.show('Dove mode & focus areas updated', 'success');
+              } catch (err) {
+                toast.show(errorMessage(err), 'error');
+              } finally {
+                setSavingMode(false);
+              }
+            }}
+          >
+            Save Mode &amp; Focus Areas
+          </Button>
+        </div>
+      </section>
 
       <section id="appearance" className="card p-4 sm:p-5 scroll-mt-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
