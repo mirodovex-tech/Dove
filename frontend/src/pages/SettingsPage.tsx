@@ -5,10 +5,9 @@ import {
   Calendar,
   CalendarClock,
   Check,
-  Copy,
+  Cloud,
   Cpu,
   Download,
-  ExternalLink,
   HardDrive,
   Heart,
   LogOut,
@@ -34,7 +33,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
 import { useVoice } from '../context/VoiceContext';
 import { useWakeWord } from '../context/WakeWordContext';
-import { ApiError, api, errorMessage, getApiBaseUrl, setApiBaseUrl } from '../lib/api';
+import { ApiError, api, errorMessage } from '../lib/api';
 import { WEEKDAYS, browserTimezone, orderedWeekdays, todayIn } from '../lib/dates';
 import { computeLevel, computeTopStreak, computeTotalXp } from '../lib/gamification';
 import { useAsync } from '../lib/hooks';
@@ -45,7 +44,7 @@ import type { PrimaryModeId, WorkWindow } from '../lib/types';
 export default function SettingsPage() {
   const user = useUser();
   const { updateUser, logout } = useAuth();
-  const { version, invalidate } = useData();
+  const { version, invalidate, syncState, pendingSyncCount, lastSyncedAt, syncNow } = useData();
   const { theme, setTheme } = useTheme();
   const toast = useToast();
   const voice = useVoice();
@@ -66,7 +65,6 @@ export default function SettingsPage() {
     user.heightCm != null ? String(user.heightCm) : '',
   );
   const [savingAvatar, setSavingAvatar] = useState(false);
-  const [serverUrl, setServerUrl] = useState(() => getApiBaseUrl());
   const [timezone, setTimezone] = useState(user.timezone);
   const [weekStartsOn, setWeekStartsOn] = useState(user.weekStartsOn);
   const [savingProfile, setSavingProfile] = useState(false);
@@ -81,8 +79,7 @@ export default function SettingsPage() {
   const [savingSchedule, setSavingSchedule] = useState(false);
   const [scheduleError, setScheduleError] = useState<ApiError | null>(null);
 
-  // Calendar Sync & Busy Blocks
-  const [icsUrl, setIcsUrl] = useState(user.calendarIcsUrl ?? '');
+  // Calendar Export & Busy Blocks
   const [icsPaste, setIcsPaste] = useState('');
   const [syncingIcs, setSyncingIcs] = useState(false);
   const [busyTitle, setBusyTitle] = useState('');
@@ -202,22 +199,13 @@ export default function SettingsPage() {
     );
   };
 
-  const copyFeedUrl = async () => {
-    try {
-      await navigator.clipboard.writeText(feedUrl);
-      toast.show('Calendar feed URL copied', 'success');
-    } catch {
-      toast.show('Copy failed — select the URL manually', 'error');
-    }
-  };
-
   const syncExternalIcs = async (event: FormEvent) => {
     event.preventDefault();
+    if (!icsPaste.trim()) return;
     setSyncingIcs(true);
     try {
       const res = await api.syncIcs({
-        ...(icsUrl.trim() ? { icsUrl: icsUrl.trim() } : {}),
-        ...(icsPaste.trim() ? { icsContent: icsPaste.trim() } : {}),
+        icsContent: icsPaste.trim(),
       });
       invalidate();
       setIcsPaste('');
@@ -282,7 +270,7 @@ export default function SettingsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Settings"
-        subtitle="Profile, daily availability, calendar sync, voice preferences, and account security."
+        subtitle="Sync status, Dove mode, schedule, voice preferences, and account security."
         actions={
           <Link to="/plans" aria-label="Manage subscription plan">
             <TierBadge tier={user.subscriptionTier} />
@@ -290,9 +278,72 @@ export default function SettingsPage() {
         }
       />
 
+      {/* Cloud Sync Status Card (APK & Web — zero exposed URLs) */}
+      <section className="flex flex-wrap items-center justify-between gap-3 rounded-[20px] border border-white/[0.08] bg-[#16161a] p-4">
+        <div className="flex items-center gap-3">
+          <span
+            className={cx(
+              'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border',
+              syncState === 'synced'
+                ? 'border-emerald-500/30 bg-emerald-500/15 text-emerald-400'
+                : syncState === 'offline'
+                  ? 'border-amber-500/30 bg-amber-500/15 text-amber-300'
+                  : 'border-[#1d75ff]/35 bg-[#1d75ff]/15 text-blue-400',
+            )}
+          >
+            <Cloud className="h-5 w-5" aria-hidden />
+          </span>
+          <div>
+            <div className="flex items-center gap-2">
+              <h2 className="text-sm font-semibold text-white">Dove Cloud Sync</h2>
+              <Badge
+                tone={
+                  syncState === 'synced'
+                    ? 'emerald'
+                    : syncState === 'offline'
+                      ? 'neutral'
+                      : 'sky'
+                }
+              >
+                {syncState === 'synced'
+                  ? 'Connected & Synced'
+                  : syncState === 'syncing'
+                    ? 'Syncing…'
+                    : syncState === 'pending'
+                      ? `${pendingSyncCount} Pending`
+                      : 'Offline'}
+              </Badge>
+            </div>
+            <p className="mt-0.5 text-xs text-zinc-400">
+              {pendingSyncCount > 0
+                ? `${pendingSyncCount} change(s) queued safely on device — will sync automatically.`
+                : lastSyncedAt
+                  ? `Last synced at ${new Date(lastSyncedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+                  : 'Automatic background sync enabled across all your devices.'}
+            </p>
+          </div>
+        </div>
+        <Button
+          type="button"
+          size="sm"
+          variant="secondary"
+          loading={syncState === 'syncing'}
+          onClick={async () => {
+            const ok = await syncNow();
+            toast.show(
+              ok ? 'Synced with Dove Cloud' : 'Could not reach Dove Cloud — changes saved locally.',
+              ok ? 'success' : 'info',
+            );
+          }}
+        >
+          <RefreshCw className="h-3.5 w-3.5" aria-hidden />
+          Sync now
+        </Button>
+      </section>
+
       <nav
         aria-label="Settings sections"
-        className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-white/[0.14] bg-[#0c0c10] p-1.5"
+        className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-white/[0.08] bg-[#16161a] p-1.5"
       >
         {[
           { href: '#mode', label: 'Dove Mode' },
@@ -799,7 +850,7 @@ export default function SettingsPage() {
         </form>
       </section>
 
-      {/* Calendar Sync (.ics export & busy import) */}
+      {/* Calendar Export & Busy Blocks */}
       <section className="card p-4 sm:p-5 space-y-5">
         <div className="flex items-start gap-3">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.05] text-zinc-200">
@@ -807,63 +858,38 @@ export default function SettingsPage() {
           </span>
           <div className="flex-1">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold text-white">Calendar sync (.ics)</h2>
+              <h2 className="text-sm font-semibold text-white">Calendar export &amp; busy times</h2>
               <span className="rounded-full border border-white/10 bg-white/[0.05] px-2.5 py-0.5 text-[10px] font-semibold text-zinc-300">
                 {entitlements.limits.calendarSyncDailyLimit === null
-                  ? 'Unlimited live sync & busy blocks'
-                  : `Free: ${entitlements.limits.calendarSyncDailyLimit} sync/day · ${entitlements.limits.maxManualBusyBlocks} busy blocks`}
+                  ? 'Unlimited busy blocks'
+                  : `Free: ${entitlements.limits.maxManualBusyBlocks} busy blocks`}
               </span>
             </div>
             <p className="text-xs text-zinc-400">
-              Subscribe to your Dove habits in Google/Apple/Outlook Calendar, or import external
-              calendar events so Dove flags conflicts.
+              Export your Dove schedule to your device calendar or mark busy meetings so Dove flags conflicts.
             </p>
           </div>
         </div>
 
-        <div className="rounded-xl border border-white/[0.08] bg-white/[0.03] p-3.5 space-y-2.5">
-          <p className="text-xs font-semibold text-zinc-300">Your Dove .ics subscription feed</p>
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <input className="input flex-1 text-xs font-mono" value={feedUrl} readOnly />
-            <Button type="button" size="sm" variant="secondary" onClick={() => void copyFeedUrl()}>
-              <Copy className="h-3.5 w-3.5" aria-hidden />
-              Copy URL
-            </Button>
-            <a
-              href={feedUrl}
-              download="dove-schedule.ics"
-              className="btn btn-secondary btn-sm"
-            >
-              <Download className="h-3.5 w-3.5" aria-hidden />
-              Download .ics
-            </a>
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-white/[0.03] p-3.5">
+          <div>
+            <p className="text-xs font-semibold text-zinc-200">Export Dove schedule (.ics)</p>
+            <p className="text-[11px] text-zinc-400">Open in Google, Apple, or Outlook Calendar.</p>
           </div>
+          <a
+            href={feedUrl}
+            download="dove-schedule.ics"
+            className="btn btn-secondary btn-sm"
+          >
+            <Download className="h-3.5 w-3.5" aria-hidden />
+            Download .ics
+          </a>
         </div>
 
-        <form onSubmit={syncExternalIcs} className="space-y-3">
-          <div>
-            <label className="label" htmlFor="ics-url">
-              External calendar .ics URL (Google secret iCal address, iCloud, Outlook)
-            </label>
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <input
-                id="ics-url"
-                type="url"
-                className="input flex-1"
-                placeholder="https://calendar.google.com/calendar/ical/.../basic.ics"
-                value={icsUrl}
-                onChange={(e) => setIcsUrl(e.target.value)}
-              />
-              <Button type="submit" size="sm" loading={syncingIcs}>
-                <RefreshCw className="h-3.5 w-3.5" aria-hidden />
-                Sync calendar
-              </Button>
-            </div>
-          </div>
-
+        <form onSubmit={syncExternalIcs} className="space-y-2">
           <details className="text-xs text-zinc-400">
             <summary className="cursor-pointer font-medium text-zinc-300 hover:text-white">
-              Or paste raw .ics file content
+              Import events from .ics file content
             </summary>
             <textarea
               className="input mt-2 min-h-24 font-mono text-xs"
@@ -871,6 +897,12 @@ export default function SettingsPage() {
               value={icsPaste}
               onChange={(e) => setIcsPaste(e.target.value)}
             />
+            <div className="mt-2 flex justify-end">
+              <Button type="submit" size="sm" loading={syncingIcs} disabled={!icsPaste.trim()}>
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden />
+                Import events
+              </Button>
+            </div>
           </details>
         </form>
 
@@ -1480,79 +1512,6 @@ export default function SettingsPage() {
                 </div>
               </div>
             </div>
-
-            <div className="rounded-xl border border-white/[0.08] bg-white/[0.025] p-3.5 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <p className="flex items-center gap-2 text-xs font-semibold text-white">
-                    Voicebox Local Studio (Open Source)
-                    {!entitlements.capabilities.voiceboxStudio && <Badge tone="sky">Plus</Badge>}
-                  </p>
-                  <p className="text-[11px] text-zinc-400">
-                    Connect directly to Voicebox running on your computer (free, no API key).
-                  </p>
-                </div>
-                {entitlements.capabilities.voiceboxStudio ? (
-                  <button
-                    type="button"
-                    onClick={() => voice.setLocalVoiceboxEnabled(!voice.localVoiceboxEnabled)}
-                    aria-pressed={voice.localVoiceboxEnabled}
-                    className={cx(
-                      'rounded-full border px-3 py-1 text-xs font-semibold transition',
-                      voice.localVoiceboxEnabled
-                        ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-200'
-                        : 'border-white/12 bg-white/[0.04] text-zinc-300 hover:bg-white/[0.08]',
-                    )}
-                  >
-                    {voice.localVoiceboxEnabled ? 'Voicebox On' : 'Use Voicebox'}
-                  </button>
-                ) : (
-                  <Link to="/plans" className="btn btn-secondary btn-sm">
-                    Unlock on Plus
-                  </Link>
-                )}
-              </div>
-
-              {entitlements.capabilities.voiceboxStudio && voice.localVoiceboxEnabled && (
-                <div className="flex flex-wrap items-center gap-2">
-                  <input
-                    type="url"
-                    aria-label="Voicebox server URL"
-                    className="input flex-1 min-w-52 text-xs"
-                    placeholder="http://127.0.0.1:17493"
-                    value={voice.localVoiceboxUrl}
-                    onChange={(e) => voice.setLocalVoiceboxUrl(e.target.value)}
-                  />
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="secondary"
-                    onClick={async () => {
-                      const ok = await voice.probeLocalVoicebox();
-                      toast.show(
-                        ok
-                          ? 'Connected to Voicebox and loaded voices!'
-                          : 'Could not reach Voicebox at that URL — using browser fallback.',
-                      );
-                    }}
-                  >
-                    Connect &amp; refresh
-                  </Button>
-                  {voice.localVoiceboxReachable !== null && (
-                    <span
-                      className={cx(
-                        'text-[11px] font-medium',
-                        voice.localVoiceboxReachable ? 'text-emerald-400' : 'text-amber-300',
-                      )}
-                    >
-                      {voice.localVoiceboxReachable
-                        ? `Connected (${voice.localVoiceboxVoices.length} voices)`
-                        : 'Not reachable from browser (fallback active)'}
-                    </span>
-                  )}
-                </div>
-              )}
-            </div>
           </div>
         )}
       </section>
@@ -1582,50 +1541,6 @@ export default function SettingsPage() {
             </p>
           </div>
         </div>
-      </section>
-
-      <section className="card p-4 sm:p-5 space-y-3">
-        <div>
-          <h2 className="text-sm font-semibold text-white">Mobile / Server Connection</h2>
-          <p className="text-xs text-zinc-400">
-            Leave blank in web browsers. When running the Android APK, enter your deployed Dove API URL (e.g. https://api.yourdomain.com).
-          </p>
-        </div>
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <input
-            type="url"
-            value={serverUrl}
-            onChange={(e) => setServerUrl(e.target.value)}
-            placeholder="https://api.yourdomain.com (blank = local proxy)"
-            className="input flex-1"
-          />
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={() => {
-              setApiBaseUrl(serverUrl);
-              toast.show(
-                serverUrl.trim()
-                  ? `Saved API server URL: ${serverUrl.trim()}`
-                  : 'Cleared custom API server URL (using default origin).',
-                'success',
-              );
-            }}
-          >
-            Save URL
-          </Button>
-        </div>
-      </section>
-
-      <section className="card flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
-        <div>
-          <h2 className="text-sm font-semibold text-white">API documentation</h2>
-          <p className="text-sm text-zinc-400">Browse and try every endpoint.</p>
-        </div>
-        <a href="/docs" target="_blank" rel="noreferrer" className="btn btn-secondary">
-          Open docs
-          <ExternalLink className="h-4 w-4" aria-hidden />
-        </a>
       </section>
 
       <div className="flex justify-end">

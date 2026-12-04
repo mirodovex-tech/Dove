@@ -39,31 +39,87 @@ import type {
 } from './types';
 
 /**
- * Where the API lives. Empty means "this origin", which is what the dev
- * server's proxy and a same-host deployment use. On Android APK builds, a
- * custom server URL can be saved in Settings (`dove.apiBaseUrl`).
+ * Resolved API endpoint. Web browsers use same-origin (''), while native
+ * Capacitor APK builds always connect directly to Dove Cloud so users never
+ * configure or see raw API URLs.
  */
+const DEFAULT_CLOUD_API_URL = 'https://dove-vqpqz.sevalla.app';
 const ENV_BASE = ((import.meta.env.VITE_API_URL as string | undefined) ?? '').replace(/\/+$/, '');
-const API_BASE_KEY = 'dove.apiBaseUrl';
+const LEGACY_API_BASE_KEY = 'dove.apiBaseUrl';
+const SYNC_QUEUE_KEY = 'dove.syncQueue.v1';
+const REQUEST_TIMEOUT_MS = 15_000;
 
-export function getApiBaseUrl(): string {
-  try {
-    const saved = localStorage.getItem(API_BASE_KEY)?.trim().replace(/\/+$/, '');
-    if (saved) return saved;
-  } catch {
-    // ignore storage errors
-  }
-  return ENV_BASE;
+try {
+  localStorage.removeItem(LEGACY_API_BASE_KEY);
+} catch {
+  // ignore storage errors
 }
 
-export function setApiBaseUrl(url: string): void {
-  const cleaned = url.trim().replace(/\/+$/, '');
+export function getApiBaseUrl(): string {
+  if (ENV_BASE) return ENV_BASE;
+  return isNativeApkRuntime() ? DEFAULT_CLOUD_API_URL : '';
+}
+
+type QueuedSyncAction =
+  | { kind: 'checkin'; habitId: string; date: string; body: CheckinPayload; queuedAt: number }
+  | { kind: 'uncheck'; habitId: string; date: string; queuedAt: number };
+
+function loadSyncQueue(): QueuedSyncAction[] {
   try {
-    if (cleaned) localStorage.setItem(API_BASE_KEY, cleaned);
-    else localStorage.removeItem(API_BASE_KEY);
+    const raw = localStorage.getItem(SYNC_QUEUE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as QueuedSyncAction[]) : [];
   } catch {
-    // ignore storage errors
+    return [];
   }
+}
+
+function saveSyncQueue(queue: QueuedSyncAction[]): void {
+  try {
+    if (queue.length === 0) localStorage.removeItem(SYNC_QUEUE_KEY);
+    else localStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(queue));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function enqueueSyncAction(action: QueuedSyncAction): void {
+  const queue = loadSyncQueue().filter(
+    (item) => !(item.habitId === action.habitId && item.date === action.date),
+  );
+  queue.push(action);
+  saveSyncQueue(queue);
+}
+
+export function getPendingSyncCount(): number {
+  return loadSyncQueue().length;
+}
+
+function isNetworkFailure(err: unknown): boolean {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return true;
+  if (err instanceof ApiError) return err.status >= 502 || err.status === 0;
+  return err instanceof TypeError || (err instanceof DOMException && err.name === 'AbortError');
+}
+
+function withTimeoutSignal(callerSignal?: AbortSignal): {
+  signal: AbortSignal;
+  cleanup: () => void;
+} {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const onAbort = () => controller.abort();
+  if (callerSignal) {
+    if (callerSignal.aborted) controller.abort();
+    else callerSignal.addEventListener('abort', onAbort, { once: true });
+  }
+  return {
+    signal: controller.signal,
+    cleanup: () => {
+      window.clearTimeout(timer);
+      callerSignal?.removeEventListener('abort', onAbort);
+    },
+  };
 }
 
 const ACCESS_KEY = 'habit-tracker.accessToken';
@@ -165,11 +221,14 @@ function refreshSession(): Promise<boolean> {
   if (!refreshInFlight) {
     const current = refreshToken;
     refreshInFlight = (async () => {
+      const { signal, cleanup } = withTimeoutSignal();
       try {
         const response = await fetch(`${getApiBaseUrl()}/api/v1/auth/refresh`, {
           method: 'POST',
+          credentials: isNativeApkRuntime() ? 'omit' : 'same-origin',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ refreshToken: current }),
+          signal,
         });
         if (!response.ok) return false;
         const tokens = (await response.json()) as { accessToken: string; refreshToken: string };
@@ -178,6 +237,7 @@ function refreshSession(): Promise<boolean> {
       } catch {
         return false;
       } finally {
+        cleanup();
         refreshInFlight = null;
       }
     })();
@@ -198,21 +258,26 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
 
   const send = async () => {
     const token = auth ? await resolveAuthToken() : null;
-    return fetch(`${getApiBaseUrl()}${path}`, {
-      method,
-      credentials: 'same-origin',
-      headers: {
-        ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-        ...(token
-          ? {
-              Authorization: `Bearer ${token}`,
-              'X-Access-Token': token,
-            }
-          : {}),
-      },
-      body: body !== undefined ? JSON.stringify(body) : undefined,
-      signal,
-    });
+    const { signal: timedSignal, cleanup } = withTimeoutSignal(signal);
+    try {
+      return await fetch(`${getApiBaseUrl()}${path}`, {
+        method,
+        credentials: isNativeApkRuntime() ? 'omit' : 'same-origin',
+        headers: {
+          ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+          ...(token
+            ? {
+                Authorization: `Bearer ${token}`,
+                'X-Access-Token': token,
+              }
+            : {}),
+        },
+        body: body !== undefined ? JSON.stringify(body) : undefined,
+        signal: timedSignal,
+      });
+    } finally {
+      cleanup();
+    }
   };
 
   let response = await send();
@@ -233,7 +298,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     throw new ApiError(
       response.status || 503,
       'SERVER_UNAVAILABLE',
-      'Server returned an unexpected response. Check Settings → Mobile / Server Connection or use Offline Device Mode.',
+      'Unable to reach Dove Cloud sync right now. Please check your internet connection.',
     );
   }
   return (await response.json()) as T;
@@ -247,21 +312,26 @@ async function requestResponse(
 
   const send = async () => {
     const token = await resolveAuthToken();
-    return fetch(`${getApiBaseUrl()}${path}`, {
-      method,
-      credentials: 'same-origin',
-      headers: {
-        ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-        ...(token
-          ? {
-              Authorization: `Bearer ${token}`,
-              'X-Access-Token': token,
-            }
-          : {}),
-      },
-      body: body !== undefined ? JSON.stringify(body) : undefined,
-      signal,
-    });
+    const { signal: timedSignal, cleanup } = withTimeoutSignal(signal);
+    try {
+      return await fetch(`${getApiBaseUrl()}${path}`, {
+        method,
+        credentials: isNativeApkRuntime() ? 'omit' : 'same-origin',
+        headers: {
+          ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+          ...(token
+            ? {
+                Authorization: `Bearer ${token}`,
+                'X-Access-Token': token,
+              }
+            : {}),
+        },
+        body: body !== undefined ? JSON.stringify(body) : undefined,
+        signal: timedSignal,
+      });
+    } finally {
+      cleanup();
+    }
   };
 
   let response = await send();
@@ -345,7 +415,50 @@ export type CheckinPayload = {
 };
 
 export function isOfflineStandalone(): boolean {
-  return isNativeApkRuntime() && getApiBaseUrl() === '';
+  return false;
+}
+
+export async function flushSyncQueue(): Promise<{ synced: number; remaining: number }> {
+  const queue = loadSyncQueue();
+  if (queue.length === 0) return { synced: 0, remaining: 0 };
+
+  let synced = 0;
+  const remaining: QueuedSyncAction[] = [];
+
+  for (let i = 0; i < queue.length; i += 1) {
+    const item = queue[i];
+    try {
+      if (item.kind === 'checkin') {
+        await request<Checkin>(`/api/v1/habits/${item.habitId}/checkins/${item.date}`, {
+          method: 'PUT',
+          body: item.body,
+        });
+      } else {
+        await request<void>(`/api/v1/habits/${item.habitId}/checkins/${item.date}`, {
+          method: 'DELETE',
+        });
+      }
+      synced += 1;
+    } catch (err) {
+      if (isNetworkFailure(err)) {
+        remaining.push(...queue.slice(i));
+        break;
+      }
+      // Drop permanently rejected invalid items so they do not wedge the queue.
+    }
+  }
+
+  saveSyncQueue(remaining);
+  return { synced, remaining: remaining.length };
+}
+
+export async function pingServer(signal?: AbortSignal): Promise<boolean> {
+  try {
+    await request<{ status: string }>('/health', { auth: false, signal });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export const api = {
@@ -481,25 +594,65 @@ export const api = {
       : request<CheckinPage>(`/api/v1/habits/${habitId}/checkins${query({ from, to, limit: 200 })}`, {
           signal,
         }),
-  checkin: (habitId: string, date: string, noteOrPayload?: string | null | CheckinPayload) => {
-    const body =
+  checkin: async (
+    habitId: string,
+    date: string,
+    noteOrPayload?: string | null | CheckinPayload,
+  ): Promise<Checkin> => {
+    const body: CheckinPayload =
       noteOrPayload === undefined
         ? {}
         : typeof noteOrPayload === 'string' || noteOrPayload === null
           ? { note: noteOrPayload }
           : noteOrPayload;
-    if (isOfflineStandalone()) {
-      return Promise.resolve(offlineStore.checkin(habitId, date, body));
+    try {
+      return await request<Checkin>(`/api/v1/habits/${habitId}/checkins/${date}`, {
+        method: 'PUT',
+        body,
+      });
+    } catch (err) {
+      if (isNetworkFailure(err)) {
+        enqueueSyncAction({
+          kind: 'checkin',
+          habitId,
+          date,
+          body,
+          queuedAt: Date.now(),
+        });
+        const now = new Date().toISOString();
+        return {
+          id: `queued-${habitId}-${date}`,
+          habitId,
+          date,
+          status: body.status ?? 'completed',
+          isMinimum: Boolean(body.isMinimum),
+          progressValue: body.progressValue ?? null,
+          note: body.note ?? null,
+          createdAt: now,
+          updatedAt: now,
+        };
+      }
+      throw err;
     }
-    return request<Checkin>(`/api/v1/habits/${habitId}/checkins/${date}`, {
-      method: 'PUT',
-      body,
-    });
   },
-  uncheck: (habitId: string, date: string) =>
-    isOfflineStandalone()
-      ? Promise.resolve(offlineStore.uncheck(habitId, date))
-      : request<void>(`/api/v1/habits/${habitId}/checkins/${date}`, { method: 'DELETE' }),
+  uncheck: async (habitId: string, date: string): Promise<void> => {
+    try {
+      return await request<void>(`/api/v1/habits/${habitId}/checkins/${date}`, {
+        method: 'DELETE',
+      });
+    } catch (err) {
+      if (isNetworkFailure(err)) {
+        enqueueSyncAction({
+          kind: 'uncheck',
+          habitId,
+          date,
+          queuedAt: Date.now(),
+        });
+        return;
+      }
+      throw err;
+    }
+  },
 
   // Calendar sync & busy blocks
   calendarFeedUrl: (token: string) =>

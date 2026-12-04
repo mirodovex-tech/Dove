@@ -59,14 +59,20 @@ public class DoveBackgroundService extends Service {
         stopped = false;
         isRunning = true;
         Notification notification = buildNotification();
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            startForeground(
-                NOTIFICATION_ID,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
-            );
-        } else {
-            startForeground(NOTIFICATION_ID, notification);
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                startForeground(
+                    NOTIFICATION_ID,
+                    notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+                );
+            } else {
+                startForeground(NOTIFICATION_ID, notification);
+            }
+        } catch (SecurityException | RuntimeException e) {
+            isRunning = false;
+            stopSelf();
+            return START_NOT_STICKY;
         }
         mainHandler.post(this::startListeningLoop);
         return START_STICKY;
@@ -131,7 +137,22 @@ public class DoveBackgroundService extends Service {
 
             @Override
             public void onError(int error) {
-                scheduleRestart(error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY ? 1200 : 450);
+                if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
+                    stopped = true;
+                    isRunning = false;
+                    stopSelf();
+                    return;
+                }
+                long delay = 900;
+                if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) {
+                    delay = 1600;
+                } else if (error == SpeechRecognizer.ERROR_AUDIO
+                    || error == SpeechRecognizer.ERROR_NETWORK
+                    || error == SpeechRecognizer.ERROR_NETWORK_TIMEOUT
+                    || error == SpeechRecognizer.ERROR_SERVER) {
+                    delay = 3000;
+                }
+                scheduleRestart(delay);
             }
 
             @Override
@@ -192,15 +213,19 @@ public class DoveBackgroundService extends Service {
         sendBroadcast(broadcast);
 
         // Bring MainActivity to foreground and request the Dove bubble to open
-        Intent launch = new Intent(this, MainActivity.class);
-        launch.addFlags(
-            Intent.FLAG_ACTIVITY_NEW_TASK
-                | Intent.FLAG_ACTIVITY_SINGLE_TOP
-                | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
-        );
-        launch.putExtra(EXTRA_OPEN_DOVE_BUBBLE, true);
-        launch.putExtra(EXTRA_TRANSCRIPT, transcript);
-        startActivity(launch);
+        try {
+            Intent launch = new Intent(this, MainActivity.class);
+            launch.addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK
+                    | Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
+            );
+            launch.putExtra(EXTRA_OPEN_DOVE_BUBBLE, true);
+            launch.putExtra(EXTRA_TRANSCRIPT, transcript);
+            startActivity(launch);
+        } catch (Exception ignored) {
+            // Android 10+ may restrict background activity launch if overlay permission is off.
+        }
     }
 
     private void scheduleRestart(long delayMs) {

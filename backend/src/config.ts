@@ -449,10 +449,17 @@ export function loadConfig(env: Record<string, string | undefined> = typeof proc
     corsOrigins:
       origins === '' || origins === '*'
         ? '*'
-        : origins
-            .split(',')
-            .map((origin) => origin.trim())
-            .filter(Boolean),
+        : Array.from(
+            new Set([
+              ...origins
+                .split(',')
+                .map((origin) => origin.trim())
+                .filter(Boolean),
+              'https://localhost',
+              'http://localhost',
+              'capacitor://localhost',
+            ]),
+          ),
     clerk: {
       secretKey: data.CLERK_SECRET_KEY,
       publishableKey: data.CLERK_PUBLISHABLE_KEY,
