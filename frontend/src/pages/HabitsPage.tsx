@@ -1,7 +1,19 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Archive, Check, Flame, ListChecks, Plus, Sparkles } from 'lucide-react';
+import {
+  Archive,
+  ArrowLeft,
+  Check,
+  ChevronDown,
+  Flame,
+  LayoutGrid,
+  List,
+  ListChecks,
+  Plus,
+  Sparkles,
+} from 'lucide-react';
 import { HabitIcon } from '../components/HabitIcon';
+import { MinimalWeatherIcon } from '../components/MinimalHabitLog';
 import {
   Alert,
   Button,
@@ -19,6 +31,19 @@ import { countUnit, describeSchedule, percent } from '../lib/dates';
 import { computeLevel, computeTopStreak, computeTotalXp } from '../lib/gamification';
 import { useAsync } from '../lib/hooks';
 import type { HabitWithStats } from '../lib/types';
+
+function formatMinimalMetric(habit: HabitWithStats): string {
+  if (habit.targetValue && habit.targetUnit) {
+    return `${habit.targetValue.toFixed(2)} ${habit.targetUnit.toLowerCase()}`;
+  }
+  if (habit.durationMinutes) {
+    return `${habit.durationMinutes} min`;
+  }
+  if (habit.stats.currentStreak > 0) {
+    return `${habit.stats.currentStreak} ${habit.stats.streakUnit === 'weeks' ? 'wk' : 'd'}`;
+  }
+  return percent(Math.max(0, Math.min(1, habit.stats.range.rate)));
+}
 
 function HabitCard({ habit, weekStartsOn }: { habit: HabitWithStats; weekStartsOn: number }) {
   const { stats } = habit;
@@ -100,6 +125,8 @@ export default function HabitsPage() {
   const user = useUser();
   const { version } = useData();
   const [tab, setTab] = useState<'active' | 'archived'>('active');
+  const [viewMode, setViewMode] = useState<'minimal' | 'cards'>('minimal');
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const habits = useAsync((signal) => api.habits(true, signal), [version]);
 
   const all = habits.data?.habits ?? [];
@@ -111,6 +138,160 @@ export default function HabitsPage() {
   const topStreak = computeTopStreak(active, completedToday);
   const levelInfo = computeLevel(computeTotalXp(active, completedToday, active.length));
 
+  if (viewMode === 'minimal') {
+    return (
+      <div className="mx-auto max-w-xl">
+        <div className="rounded-[28px] border border-zinc-200/80 bg-[#fafafa] px-5 py-5 text-zinc-900 shadow-[0_20px_50px_-24px_rgba(0,0,0,0.45)] sm:px-7 sm:py-6">
+          {/* 2.webp Minimal Header: subtle back arrow + centered chevron + view/add */}
+          <div className="flex items-center justify-between">
+            <Link
+              to="/"
+              aria-label="Back to home"
+              className="flex h-8 w-8 items-center justify-center rounded-full text-zinc-400 transition hover:bg-zinc-200/60 hover:text-zinc-800"
+            >
+              <ArrowLeft className="h-4 w-4" strokeWidth={1.6} aria-hidden />
+            </Link>
+
+            <button
+              type="button"
+              onClick={() => setDrawerOpen((v) => !v)}
+              aria-expanded={drawerOpen}
+              aria-label="Toggle habits filter and summary"
+              className="flex h-8 w-12 items-center justify-center rounded-full text-zinc-300 transition hover:bg-zinc-200/50 hover:text-zinc-600"
+            >
+              <ChevronDown
+                className={cx('h-4 w-4 transition-transform', drawerOpen && 'rotate-180 text-zinc-600')}
+                strokeWidth={1.6}
+                aria-hidden
+              />
+            </button>
+
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setViewMode('cards')}
+                title="Switch to detailed cards"
+                aria-label="Switch to detailed cards"
+                className="flex h-8 w-8 items-center justify-center rounded-full text-zinc-400 transition hover:bg-zinc-200/60 hover:text-zinc-800"
+              >
+                <LayoutGrid className="h-4 w-4" strokeWidth={1.6} aria-hidden />
+              </button>
+              <Link
+                to="/habits/new"
+                title="New hobby or habit"
+                aria-label="New hobby or habit"
+                className="flex h-8 w-8 items-center justify-center rounded-full text-zinc-500 transition hover:bg-zinc-200/60 hover:text-zinc-900"
+              >
+                <Plus className="h-4 w-4" strokeWidth={1.7} aria-hidden />
+              </Link>
+            </div>
+          </div>
+
+          {/* Expandable subtle drawer for Active/Archived & Streak stats */}
+          {drawerOpen && (
+            <div className="mt-3 mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200/80 pb-3 font-mono text-xs text-zinc-500">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setTab('active')}
+                  className={cx(
+                    'rounded-full px-2.5 py-1 transition',
+                    tab === 'active' ? 'bg-zinc-900 text-white' : 'hover:bg-zinc-200/70',
+                  )}
+                >
+                  active ({active.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTab('archived')}
+                  className={cx(
+                    'rounded-full px-2.5 py-1 transition',
+                    tab === 'archived' ? 'bg-zinc-900 text-white' : 'hover:bg-zinc-200/70',
+                  )}
+                >
+                  archived ({archived.length})
+                </button>
+              </div>
+              <span className="tabular-nums">
+                {completedToday}/{active.length} today · {topStreak}d streak · {levelInfo.totalXp} xp
+              </span>
+            </div>
+          )}
+
+          {habits.error && (
+            <div className="mt-4 rounded-2xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+              {habits.error.message}
+            </div>
+          )}
+
+          {habits.loading && !habits.data ? (
+            <div className="mt-6 space-y-5">
+              <div className="h-6 animate-pulse rounded bg-zinc-200/70" />
+              <div className="h-6 animate-pulse rounded bg-zinc-200/70" />
+              <div className="h-6 animate-pulse rounded bg-zinc-200/70" />
+              <div className="h-6 animate-pulse rounded bg-zinc-200/70" />
+            </div>
+          ) : shown.length === 0 ? (
+            <div className="py-16 text-center font-mono text-sm text-zinc-400">
+              <p>{tab === 'active' ? 'no hobbies or habits yet' : 'nothing archived'}</p>
+              {tab === 'active' && (
+                <Link
+                  to="/habits/new"
+                  className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-zinc-900 px-4 py-2 text-xs text-white transition hover:bg-zinc-800"
+                >
+                  <Plus className="h-3.5 w-3.5" aria-hidden />
+                  add hobby
+                </Link>
+              )}
+            </div>
+          ) : (
+            <ul className="mt-4 divide-y divide-zinc-200/45">
+              {shown.map((habit, idx) => (
+                <li key={habit.id}>
+                  <Link
+                    to={`/habits/${habit.id}`}
+                    className="group flex items-center justify-between gap-4 py-4 transition hover:opacity-80"
+                  >
+                    <div className="flex min-w-0 items-center gap-5">
+                      <MinimalWeatherIcon
+                        seed={idx}
+                        timeOfDay={habit.timeOfDay}
+                        active={habit.stats.completedToday}
+                      />
+                      <span
+                        className={cx(
+                          'truncate font-mono text-[15px] tracking-tight lowercase',
+                          habit.stats.completedToday
+                            ? 'text-zinc-900 font-medium'
+                            : 'text-zinc-500 group-hover:text-zinc-800',
+                        )}
+                      >
+                        {habit.name.toLowerCase()}
+                      </span>
+                    </div>
+
+                    <div className="flex shrink-0 items-center gap-2.5">
+                      {habit.stats.completedToday && (
+                        <span
+                          className="h-1.5 w-1.5 rounded-full bg-emerald-500"
+                          title="Done today"
+                          aria-label="Done today"
+                        />
+                      )}
+                      <span className="font-mono text-[15px] font-medium text-zinc-900 tabular-nums">
+                        {formatMinimalMetric(habit)}
+                      </span>
+                    </div>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div>
       <PageHeader
@@ -118,6 +299,14 @@ export default function HabitsPage() {
         subtitle="Track streaks, momentum, and 30-day consistency."
         actions={
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setViewMode('minimal')}
+              className="btn btn-secondary btn-sm"
+            >
+              <List className="h-3.5 w-3.5" aria-hidden />
+              Minimal log
+            </button>
             <div className="hidden sm:block">
               <StreakXpPill streak={topStreak} level={levelInfo.level} xp={levelInfo.totalXp} />
             </div>

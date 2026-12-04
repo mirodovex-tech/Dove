@@ -14,13 +14,14 @@ import {
 } from 'lucide-react';
 import { DoveCardList } from '../components/DoveCards';
 import { DoveOrb3D } from '../components/DoveBubble3D';
-import { Alert, Badge, Button, ErrorAlert, PageHeader, StreakXpPill } from '../components/ui';
+import { HomescreenSummaryCard } from '../components/HomescreenSummaryCard';
+import { Alert, Badge, Button, ErrorAlert, StreakXpPill } from '../components/ui';
 import { useUser } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { useVoice } from '../context/VoiceContext';
 import { ApiError, api } from '../lib/api';
 import { getDailyInspiration } from '../lib/dailyInspiration';
-import { computeLevel, computeTopStreak, computeTotalXp } from '../lib/gamification';
+import { computeConsistencyScore, computeLevel, computeTopStreak, computeTotalXp } from '../lib/gamification';
 import { useAiStatus, useAsync } from '../lib/hooks';
 import { PURPOSE_OPTIONS, getThinkingPowerInfo } from '../lib/modes';
 import type { ChatResponse } from '../lib/types';
@@ -97,21 +98,29 @@ export default function CoachPage() {
     }
   };
 
+  const consistencyScore = computeConsistencyScore(habitList, doneToday, habitList.length);
+
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title="Personal Coach & Daily Advice"
-        subtitle={`Tailored daily guidance, momentum tracking, and coaching for ${firstName}.`}
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge tone="neutral">
-              <Cpu className="mr-1 h-3 w-3 text-emerald-400" aria-hidden />
-              {thinking.shortLabel}
-            </Badge>
-            <StreakXpPill streak={topStreak} level={level.level} xp={level.totalXp} />
-          </div>
-        }
+    <div className="space-y-5">
+      <HomescreenSummaryCard
+        user={user}
+        consistencyScore={consistencyScore}
+        doneCount={doneToday}
+        dueCount={habitList.length}
+        plannedMinutes={habitList.reduce((sum, h) => sum + (h.durationMinutes ?? 0), 0)}
+        streakDays={topStreak}
+        level={level.level}
       />
+
+      <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge tone="neutral">
+            <Cpu className="mr-1 h-3 w-3 text-emerald-400" aria-hidden />
+            {thinking.shortLabel}
+          </Badge>
+          <StreakXpPill streak={topStreak} level={level.level} xp={level.totalXp} />
+        </div>
+      </div>
 
       {/* Daily Advice Hero Card */}
       <section className="card-tactile space-y-4 p-5 sm:p-6">

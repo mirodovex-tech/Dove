@@ -3,15 +3,20 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   Archive,
   ArchiveRestore,
+  ArrowLeft,
+  ChevronDown,
   ChevronLeft,
   Clock,
   Flame,
+  LayoutGrid,
+  List,
   NotebookPen,
   Pencil,
   Trash2,
 } from 'lucide-react';
 import { HabitForm, toFormValues, type HabitFormValues } from '../components/HabitForm';
 import { HabitIcon } from '../components/HabitIcon';
+import { MinimalWeatherIcon, formatMinimalDayLabel } from '../components/MinimalHabitLog';
 import { Alert, Button, CheckButton, Modal, ProgressRing, Skeleton, Spinner, cx } from '../components/ui';
 import { useUser } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
@@ -89,6 +94,8 @@ export default function HabitDetailPage() {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<ApiError | null>(null);
+  const [detailView, setDetailView] = useState<'minimal' | 'grid'>('minimal');
+  const [minimalDrawerOpen, setMinimalDrawerOpen] = useState(false);
 
   const checkinByDate = new Map(checkins.data?.checkins.map((c) => [c.date, c]));
   const doneDates = new Set(
@@ -200,91 +207,243 @@ export default function HabitDetailPage() {
   const data = habit.data;
   const { stats } = data;
   const recent: Checkin[] = checkins.data?.checkins.slice(0, 8) ?? [];
+  const minimalDates = Array.from({ length: 21 }, (_, idx) => addDays(today, -idx));
+
+  const formatDayMetric = (ci: Checkin | undefined): string => {
+    if (!ci) return '—';
+    if (ci.status === 'frozen') return 'frozen';
+    if (ci.progressValue !== null && data.targetUnit) {
+      return `${ci.progressValue.toFixed(2)} ${data.targetUnit.toLowerCase()}`;
+    }
+    if (data.targetValue && data.targetUnit) {
+      return `${data.targetValue.toFixed(2)} ${data.targetUnit.toLowerCase()}`;
+    }
+    if (data.durationMinutes) return `${data.durationMinutes} min`;
+    return ci.isMinimum ? 'min done' : '1.00 done';
+  };
 
   return (
     <div className="space-y-6">
-      <Link
-        to="/habits"
-        className="inline-flex items-center gap-1 text-sm text-zinc-400 hover:text-white"
-      >
-        <ChevronLeft className="h-4 w-4" aria-hidden />
-        Habits
-      </Link>
+      {detailView === 'minimal' ? (
+        <div className="mx-auto max-w-xl">
+          <div className="rounded-[28px] border border-zinc-200/80 bg-[#fafafa] px-5 py-5 text-zinc-900 shadow-[0_20px_50px_-24px_rgba(0,0,0,0.45)] sm:px-7 sm:py-6">
+            {/* 2.webp Minimal Header */}
+            <div className="flex items-center justify-between">
+              <Link
+                to="/habits"
+                aria-label="Back to habits"
+                className="flex h-8 w-8 items-center justify-center rounded-full text-zinc-400 transition hover:bg-zinc-200/60 hover:text-zinc-800"
+              >
+                <ArrowLeft className="h-4 w-4" strokeWidth={1.6} aria-hidden />
+              </Link>
 
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex min-w-0 items-start gap-4">
-          <ProgressRing
-            value={Math.max(0, Math.min(1, stats.range.rate))}
-            size={60}
-            stroke={4}
-            tone={stats.completedToday ? 'emerald' : 'indigo'}
-            showText={false}
-          >
-            <HabitIcon icon={data.icon} color={data.color} name={data.name} size="lg" />
-          </ProgressRing>
-          <div className="min-w-0">
-            <h1 className="text-2xl font-semibold tracking-tight text-white">{data.name}</h1>
-            <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-zinc-400">
-              <span>{describeSchedule(data.schedule, user.weekStartsOn)}</span>
-              {data.startTime && (
-                <span className="inline-flex items-center gap-1">
-                  <Clock className="h-3.5 w-3.5" aria-hidden />
-                  {data.startTime}
-                  {data.durationMinutes ? ` (${data.durationMinutes}m)` : ''}
+              <button
+                type="button"
+                onClick={() => setMinimalDrawerOpen((v) => !v)}
+                aria-expanded={minimalDrawerOpen}
+                aria-label="Show habit summary and actions"
+                className="flex items-center gap-1.5 rounded-full px-3 py-1 font-mono text-xs text-zinc-400 transition hover:bg-zinc-200/50 hover:text-zinc-700"
+              >
+                <span className="truncate max-w-[160px] lowercase">{data.name.toLowerCase()}</span>
+                <ChevronDown
+                  className={cx('h-3.5 w-3.5 transition-transform', minimalDrawerOpen && 'rotate-180')}
+                  strokeWidth={1.6}
+                  aria-hidden
+                />
+              </button>
+
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => setDetailView('grid')}
+                  title="Switch to 12-week grid"
+                  aria-label="Switch to 12-week grid"
+                  className="flex h-8 w-8 items-center justify-center rounded-full text-zinc-400 transition hover:bg-zinc-200/60 hover:text-zinc-800"
+                >
+                  <LayoutGrid className="h-4 w-4" strokeWidth={1.6} aria-hidden />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEditOpen(true)}
+                  title="Edit hobby or habit"
+                  aria-label="Edit hobby or habit"
+                  className="flex h-8 w-8 items-center justify-center rounded-full text-zinc-400 transition hover:bg-zinc-200/60 hover:text-zinc-800"
+                >
+                  <Pencil className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden />
+                </button>
+              </div>
+            </div>
+
+            {minimalDrawerOpen && (
+              <div className="mt-3 mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200/80 pb-3 font-mono text-xs text-zinc-500">
+                <span className="tabular-nums">
+                  streak {describeStreak(stats.currentStreak, stats.streakUnit).toLowerCase()} · best{' '}
+                  {countUnit(stats.longestStreak, stats.streakUnit).toLowerCase()} · {percent(stats.range.rate)}
                 </span>
-              )}
-              {!data.startTime && data.durationMinutes && (
-                <span>{data.durationMinutes}m</span>
-              )}
-              {data.timeOfDay && <span className="capitalize">{data.timeOfDay}</span>}
-              {data.energyLevel && (
-                <span className="chip border border-white/10 bg-white/[0.05] text-zinc-200 capitalize">
-                  {data.energyLevel} focus
-                </span>
-              )}
-              {data.targetValue && (
-                <span className="chip border border-indigo-500/25 bg-indigo-500/15 text-indigo-300">
-                  Target: {data.targetValue} {data.targetUnit ?? ''}
-                </span>
-              )}
-              {data.minimumLabel && (
-                <span className="chip border border-amber-500/25 bg-amber-500/15 text-amber-300">
-                  Min: {data.minimumLabel}
-                </span>
-              )}
-              {(data.startDate || data.endDate) && (
-                <span>
-                  Sprint: {data.startDate ?? '…'} → {data.endDate ?? 'ongoing'}
-                </span>
-              )}
-              {data.reminderTime && (
-                <span className="inline-flex items-center gap-1">
-                  <Clock className="h-3.5 w-3.5" aria-hidden />
-                  Reminder {data.reminderTime}
-                </span>
-              )}
-              {data.archived && (
-                <span className="chip border border-white/10 bg-white/[0.05] text-zinc-400">Archived</span>
-              )}
-            </p>
-            {data.description && (
-              <p className="mt-2 max-w-prose text-sm text-zinc-400">{data.description}</p>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void toggleArchived()}
+                    className="rounded-full px-2 py-0.5 hover:bg-zinc-200/70"
+                  >
+                    {data.archived ? 'restore' : 'archive'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDeleteOpen(true)}
+                    className="rounded-full px-2 py-0.5 text-red-600 hover:bg-red-50"
+                  >
+                    delete
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {checkins.error ? (
+              <div className="mt-4 rounded-2xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+                {checkins.error.message}
+              </div>
+            ) : checkins.loading && !checkins.data ? (
+              <div className="mt-6 space-y-5">
+                <div className="h-6 animate-pulse rounded bg-zinc-200/70" />
+                <div className="h-6 animate-pulse rounded bg-zinc-200/70" />
+                <div className="h-6 animate-pulse rounded bg-zinc-200/70" />
+              </div>
+            ) : (
+              <ul className="mt-4 divide-y divide-zinc-200/45">
+                {minimalDates.map((d, idx) => {
+                  const ci = checkinByDate.get(d);
+                  const isDone = ci?.status === 'completed' || ci?.status === 'frozen';
+                  return (
+                    <li key={d}>
+                      <button
+                        type="button"
+                        disabled={pendingDate !== null}
+                        onClick={() => void toggleDay(d)}
+                        className={cx(
+                          'flex w-full items-center justify-between gap-4 py-3.5 text-left transition hover:opacity-75',
+                          pendingDate === d && 'opacity-50',
+                        )}
+                      >
+                        <div className="flex min-w-0 items-center gap-5">
+                          <MinimalWeatherIcon
+                            seed={idx}
+                            timeOfDay={data.timeOfDay}
+                            active={isDone}
+                          />
+                          <span
+                            className={cx(
+                              'truncate font-mono text-[15px] tracking-tight lowercase',
+                              isDone ? 'text-zinc-800' : 'text-zinc-400',
+                            )}
+                          >
+                            {formatMinimalDayLabel(d, today)}
+                          </span>
+                        </div>
+                        <span
+                          className={cx(
+                            'shrink-0 font-mono text-[15px] font-medium tabular-nums',
+                            isDone ? 'text-zinc-900' : 'text-zinc-300',
+                          )}
+                        >
+                          {formatDayMetric(ci)}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
             )}
           </div>
         </div>
+      ) : (
+        <>
+          <div className="flex items-center justify-between gap-2">
+            <Link
+              to="/habits"
+              className="inline-flex items-center gap-1 text-sm text-zinc-400 hover:text-white"
+            >
+              <ChevronLeft className="h-4 w-4" aria-hidden />
+              Habits
+            </Link>
+            <Button variant="secondary" size="sm" onClick={() => setDetailView('minimal')}>
+              <List className="h-3.5 w-3.5" aria-hidden />
+              Minimal log
+            </Button>
+          </div>
 
-        <div className="flex items-center gap-2">
-          <CheckButton
-            checked={stats.completedToday}
-            onToggle={() => void toggleDay(today)}
-            disabled={pendingDate !== null}
-            celebrating={stats.completedToday}
-            label={stats.completedToday ? `Undo today for ${data.name}` : `Complete ${data.name} today`}
-          />
-          <Button variant="secondary" size="sm" onClick={() => setEditOpen(true)}>
-            <Pencil className="h-4 w-4" aria-hidden />
-            Edit
-          </Button>
+          <header className="flex flex-wrap items-start justify-between gap-4">
+            <div className="flex min-w-0 items-start gap-4">
+              <ProgressRing
+                value={Math.max(0, Math.min(1, stats.range.rate))}
+                size={60}
+                stroke={4}
+                tone={stats.completedToday ? 'emerald' : 'indigo'}
+                showText={false}
+              >
+                <HabitIcon icon={data.icon} color={data.color} name={data.name} size="lg" />
+              </ProgressRing>
+              <div className="min-w-0">
+                <h1 className="text-2xl font-semibold tracking-tight text-white">{data.name}</h1>
+                <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-zinc-400">
+                  <span>{describeSchedule(data.schedule, user.weekStartsOn)}</span>
+                  {data.startTime && (
+                    <span className="inline-flex items-center gap-1">
+                      <Clock className="h-3.5 w-3.5" aria-hidden />
+                      {data.startTime}
+                      {data.durationMinutes ? ` (${data.durationMinutes}m)` : ''}
+                    </span>
+                  )}
+                  {!data.startTime && data.durationMinutes && <span>{data.durationMinutes}m</span>}
+                  {data.timeOfDay && <span className="capitalize">{data.timeOfDay}</span>}
+                  {data.energyLevel && (
+                    <span className="chip border border-white/10 bg-white/[0.05] text-zinc-200 capitalize">
+                      {data.energyLevel} focus
+                    </span>
+                  )}
+                  {data.targetValue && (
+                    <span className="chip border border-indigo-500/25 bg-indigo-500/15 text-indigo-300">
+                      Target: {data.targetValue} {data.targetUnit ?? ''}
+                    </span>
+                  )}
+                  {data.minimumLabel && (
+                    <span className="chip border border-amber-500/25 bg-amber-500/15 text-amber-300">
+                      Min: {data.minimumLabel}
+                    </span>
+                  )}
+                  {(data.startDate || data.endDate) && (
+                    <span>
+                      Sprint: {data.startDate ?? '…'} → {data.endDate ?? 'ongoing'}
+                    </span>
+                  )}
+                  {data.reminderTime && (
+                    <span className="inline-flex items-center gap-1">
+                      <Clock className="h-3.5 w-3.5" aria-hidden />
+                      Reminder {data.reminderTime}
+                    </span>
+                  )}
+                  {data.archived && (
+                    <span className="chip border border-white/10 bg-white/[0.05] text-zinc-400">Archived</span>
+                  )}
+                </p>
+                {data.description && (
+                  <p className="mt-2 max-w-prose text-sm text-zinc-400">{data.description}</p>
+                )}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <CheckButton
+                checked={stats.completedToday}
+                onToggle={() => void toggleDay(today)}
+                disabled={pendingDate !== null}
+                celebrating={stats.completedToday}
+                label={stats.completedToday ? `Undo today for ${data.name}` : `Complete ${data.name} today`}
+              />
+              <Button variant="secondary" size="sm" onClick={() => setEditOpen(true)}>
+                <Pencil className="h-4 w-4" aria-hidden />
+                Edit
+              </Button>
           <Button variant="secondary" size="sm" onClick={() => void toggleArchived()}>
             {data.archived ? (
               <>
@@ -472,6 +631,8 @@ export default function HabitDetailPage() {
           </ul>
         )}
       </section>
+        </>
+      )}
 
       <Modal open={editOpen} onClose={() => setEditOpen(false)} title="Edit habit" wide>
         <HabitForm

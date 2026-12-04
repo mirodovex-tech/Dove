@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowRight,
+  Calendar,
   CalendarClock,
   CalendarPlus,
   Dumbbell,
@@ -17,9 +18,11 @@ import {
   ShieldCheck,
   Snowflake,
   Timer,
+  TrendingUp,
 } from 'lucide-react';
-import { AiInsightsChartPanel, ExecutiveProfileCard } from '../components/ExecutiveAnalytics';
+import { AiInsightsChartPanel } from '../components/ExecutiveAnalytics';
 import { HabitIcon } from '../components/HabitIcon';
+import { HomescreenSummaryCard } from '../components/HomescreenSummaryCard';
 import { WorkoutPlayer } from '../components/WorkoutPlayer';
 import {
   Alert,
@@ -43,7 +46,6 @@ import {
   formatShortDate,
   formatTimeBlock,
   googleCalendarUrl,
-  greeting,
   startOfWeek,
   toDate,
   todayIn,
@@ -147,27 +149,35 @@ function HabitRow({
   return (
     <li
       className={cx(
-        'relative rounded-xl border border-white/[0.11] bg-[#09090d] px-3 py-2.5 transition hover:border-white/[0.2] hover:bg-[#0d0d13]',
-        isDone && 'border-emerald-500/20 bg-[#080d0b]',
+        'relative rounded-[18px] border border-white/[0.06] bg-[#16161a] px-3.5 py-3 transition hover:border-white/[0.14] hover:bg-[#1a1a20]',
+        isDone && 'border-emerald-500/20 bg-[#121a16]',
         celebrating && 'ring-1 ring-emerald-400/45',
       )}
     >
-      <div className="flex items-center justify-between gap-2.5">
-        <Link to={`/habits/${habit.id}`} className="flex min-w-0 flex-1 items-center gap-2.5">
-          <span className={cx('h-2 w-2 shrink-0 rounded-full', statusMeta.dot)} aria-hidden />
-          <HabitIcon icon={habit.icon} color={habit.color} name={habit.name} size="sm" />
+      <div className="flex items-center justify-between gap-3">
+        <Link to={`/habits/${habit.id}`} className="flex min-w-0 flex-1 items-center gap-3">
+          <div className="relative shrink-0">
+            <HabitIcon icon={habit.icon} color={habit.color} name={habit.name} size="md" />
+            <span
+              className={cx(
+                'absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-[#16161a]',
+                statusMeta.dot,
+              )}
+              aria-hidden
+            />
+          </div>
           <span className="min-w-0 flex-1">
             <span className="flex items-center gap-2">
               <span
                 className={cx(
-                  'truncate text-[13.5px] font-semibold tracking-tight sm:text-sm',
+                  'truncate text-[14px] font-semibold tracking-tight',
                   isDone ? 'text-zinc-400 line-through' : 'text-white',
                 )}
               >
                 {habit.name}
               </span>
             </span>
-            <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-zinc-400">
+            <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11.5px] text-zinc-400">
               <span className="truncate">{timeBlock ?? describeSchedule(habit.schedule, weekStartsOn)}</span>
               {habit.energyLevel && (
                 <span className="text-zinc-500">· {ENERGY_LABELS[habit.energyLevel]}</span>
@@ -187,22 +197,33 @@ function HabitRow({
           </span>
         </Link>
 
-        <div className="flex shrink-0 items-center gap-1.5">
-          <span
-            className={cx(
-              'hidden rounded px-1.5 py-0.5 text-[9px] font-bold tracking-wider uppercase border sm:inline-flex',
-              statusMeta.pill,
-            )}
-          >
-            {statusMeta.label}
-          </span>
+        <div className="flex shrink-0 items-center gap-2">
+          <div className="hidden text-right sm:block">
+            <p
+              className={cx(
+                'text-xs font-semibold tabular-nums',
+                isDone ? 'text-emerald-400' : 'text-zinc-200',
+              )}
+            >
+              {isDone
+                ? `+${XP_PER_HABIT} XP`
+                : habit.targetValue
+                  ? `${habit.progressValue ?? 0}/${habit.targetValue} ${habit.targetUnit ?? ''}`
+                  : habit.durationMinutes
+                    ? `${habit.durationMinutes}m`
+                    : statusMeta.label}
+            </p>
+            <p className="mt-0.5 text-[10px] font-medium text-zinc-500 underline decoration-zinc-700 underline-offset-2 capitalize">
+              {habit.effectiveSection}
+            </p>
+          </div>
           {!isDone && !isFrozen && (
             <>
               <button
                 type="button"
                 onClick={onStartTimer}
                 title={`Start ${habit.durationMinutes ?? 25}-minute focus timer`}
-                className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/[0.11] bg-white/[0.03] text-zinc-400 transition hover:border-white/25 hover:text-white"
+                className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.04] text-zinc-400 transition hover:border-white/25 hover:text-white"
                 aria-label={`Start focus timer for ${habit.name}`}
               >
                 <Timer className="h-3.5 w-3.5" aria-hidden />
@@ -212,7 +233,7 @@ function HabitRow({
                 onClick={onFreeze}
                 disabled={pending}
                 title="Freeze streak for today"
-                className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/[0.11] bg-white/[0.03] text-zinc-400 transition hover:border-white/25 hover:text-white"
+                className="hidden h-7 w-7 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.04] text-zinc-400 transition hover:border-white/25 hover:text-white sm:flex"
                 aria-label={`Freeze streak for ${habit.name}`}
               >
                 <Snowflake className="h-3.5 w-3.5" aria-hidden />
@@ -228,7 +249,7 @@ function HabitRow({
                 target="_blank"
                 rel="noreferrer"
                 title="Add to Google Calendar"
-                className="hidden h-7 w-7 items-center justify-center rounded-lg border border-white/[0.11] bg-white/[0.03] text-zinc-400 transition hover:border-white/25 hover:text-white sm:flex"
+                className="hidden h-7 w-7 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.04] text-zinc-400 transition hover:border-white/25 hover:text-white md:flex"
                 aria-label={`Add ${habit.name} to Google Calendar`}
               >
                 <CalendarPlus className="h-3.5 w-3.5" aria-hidden />
@@ -381,6 +402,9 @@ export default function TodayPage() {
   const [problem, setProblem] = useState<string | null>(null);
   const [busyDayMode, setBusyDayMode] = useState(false);
   const [rescheduling, setRescheduling] = useState(false);
+  const [feedTab, setFeedTab] = useState<'all' | 'pending' | 'completed'>('all');
+  const [showWeekPicker, setShowWeekPicker] = useState(false);
+  const [showAnalytics, setShowAnalytics] = useState(false);
 
   const [progressModalHabit, setProgressModalHabit] = useState<TodayHabit | null>(null);
   const [progressDraft, setProgressDraft] = useState('');
@@ -584,7 +608,6 @@ export default function TodayPage() {
     }
   };
 
-  const firstName = user.name.trim().split(/\s+/)[0] || user.name;
   const entitlements = getTierEntitlements(user.subscriptionTier);
   const availability = today.data?.availability;
   const conflicts = today.data?.conflicts ?? [];
@@ -613,50 +636,69 @@ export default function TodayPage() {
     null;
 
   return (
-    <div className="space-y-4">
-      {/* Executive Header: Bold Sans-Serif Typography */}
-      <header className="flex items-end justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <p className="text-[11px] font-bold tracking-[0.12em] text-zinc-500 uppercase">
-              {formatLongDate(date)}
-            </p>
-            {selectedDate !== realToday && (
-              <button
-                type="button"
-                onClick={() => setSelectedDate(realToday)}
-                className="rounded border border-[#5E6AD2]/40 bg-[#5E6AD2]/15 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-[#99a3ff] uppercase transition hover:bg-[#5E6AD2]/25"
-              >
-                Today
-              </button>
-            )}
-          </div>
-          <h1 className="mt-0.5 truncate text-xl font-bold tracking-[-0.03em] text-white sm:text-2xl">
-            {greeting()}, {firstName}
-          </h1>
-        </div>
+    <div className="space-y-5">
+      {/* 1.webp-inspired Welcome Back + Hero Momentum Wallet Card */}
+      <HomescreenSummaryCard
+        user={user}
+        consistencyScore={consistencyScore}
+        doneCount={doneCount}
+        dueCount={dueCount}
+        plannedMinutes={availability?.plannedMinutes ?? 0}
+        streakDays={topStreak}
+        level={levelInfo.level}
+        onEditClick={
+          all.some((h) => h.minimumLabel)
+            ? () => setBusyDayMode((v) => !v)
+            : undefined
+        }
+      />
 
+      {/* Compact Utility Strip: Busy Day, Insights Chart, Today Reset */}
+      <div className="flex flex-wrap items-center gap-2">
+        {selectedDate !== realToday && (
+          <button
+            type="button"
+            onClick={() => setSelectedDate(realToday)}
+            className="inline-flex items-center gap-1 rounded-full border border-[#1d75ff]/40 bg-[#1d75ff]/15 px-3 py-1 text-[11px] font-semibold text-blue-300 transition hover:bg-[#1d75ff]/25"
+          >
+            Back to Today
+          </button>
+        )}
         {all.some((h) => h.minimumLabel) && (
           <button
             type="button"
             onClick={() => setBusyDayMode((v) => !v)}
             aria-pressed={busyDayMode}
             className={cx(
-              'inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold tracking-wide transition',
+              'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold transition',
               busyDayMode
                 ? 'border-amber-500/40 bg-amber-500/15 text-amber-300'
-                : 'border-white/[0.12] bg-[#0a0a0e] text-zinc-300 hover:border-white/25 hover:text-white',
+                : 'border-white/[0.1] bg-[#16161a] text-zinc-300 hover:border-white/25 hover:text-white',
             )}
           >
             <ShieldCheck className="h-3.5 w-3.5" aria-hidden />
-            {busyDayMode ? 'Busy ON' : 'Busy day'}
+            {busyDayMode ? 'Busy day ON' : 'Busy day'}
           </button>
         )}
-      </header>
+        <button
+          type="button"
+          onClick={() => setShowAnalytics((v) => !v)}
+          aria-pressed={showAnalytics}
+          className={cx(
+            'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold transition',
+            showAnalytics
+              ? 'border-[#1d75ff]/40 bg-[#1d75ff]/15 text-blue-300'
+              : 'border-white/[0.1] bg-[#16161a] text-zinc-300 hover:border-white/25 hover:text-white',
+          )}
+        >
+          <TrendingUp className="h-3.5 w-3.5" aria-hidden />
+          {showAnalytics ? 'Hide Insights' : '7d Insights'}
+        </button>
+      </div>
 
       {/* Personal Secretary Briefing Card */}
       {user.primaryMode === 'secretary' && (
-        <section className="card-tactile flex flex-wrap items-center justify-between gap-4 p-4">
+        <section className="flex flex-wrap items-center justify-between gap-4 rounded-[20px] border border-white/[0.08] bg-[#16161a] p-4">
           <div className="flex items-start gap-3">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-sky-500/30 bg-sky-500/15 text-sky-400">
               <CalendarClock className="h-5 w-5" aria-hidden />
@@ -688,117 +730,111 @@ export default function TodayPage() {
         </section>
       )}
 
-      {/* Professional User Profile Card with Consistency Score Metric */}
-      <ExecutiveProfileCard
-        user={user}
-        consistencyScore={consistencyScore}
-        doneCount={doneCount}
-        dueCount={dueCount}
-        streakDays={topStreak}
-        level={levelInfo.level}
-        currentLevelXp={levelInfo.currentLevelXp}
-        nextLevelXp={levelInfo.nextLevelXp}
-        levelTitle={levelInfo.title}
-      />
+      {/* Expandable 7-Day Insights Chart */}
+      {showAnalytics && (
+        <AiInsightsChartPanel
+          statusLabel={executiveInsight.statusLabel}
+          headline={executiveInsight.headline}
+          summary={executiveInsight.summary}
+          series={sevenDaySeries}
+        />
+      )}
 
-      {/* High-Contrast AI Insights Panel with Sharp Data Analytics Line Graph */}
-      <AiInsightsChartPanel
-        statusLabel={executiveInsight.statusLabel}
-        headline={executiveInsight.headline}
-        summary={executiveInsight.summary}
-        series={sevenDaySeries}
-      />
-
-      {/* Guided Workout Launcher Card */}
-      <section className="card-tactile flex flex-wrap items-center justify-between gap-3 p-4">
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#5E6AD2]/35 bg-[#5E6AD2]/15 text-[#99a3ff]">
-            <Dumbbell className="h-5 w-5" aria-hidden />
-          </span>
-          <div className="min-w-0">
-            <p className="text-[10px] font-bold tracking-wider text-[#99a3ff] uppercase">
-              {todayWorkoutDay ? `${todayWorkoutDay.dayLabel} · Daily Workout` : 'AI Workout Coach'}
-            </p>
-            <p className="truncate text-sm font-bold text-white">
-              {todayWorkoutDay
-                ? todayWorkoutDay.isRestDay
-                  ? 'Active Recovery & Mobility Day'
-                  : todayWorkoutDay.focusTitle
-                : 'Draft a daily exercise schedule'}
-            </p>
-            <p className="truncate text-xs text-zinc-400">
-              {todayWorkoutDay
-                ? todayWorkoutDay.isRestDay
-                  ? todayWorkoutDay.warmupTip
-                  : `${todayWorkoutDay.exercises.length} exercises · ${todayWorkoutDay.targetBodyParts.join(', ')}`
-                : 'Study muscle groups & get voice-coached countdowns'}
-            </p>
-          </div>
+      {/* Habit Feed Header + Calendar Icon (1.webp style) */}
+      <div className="flex items-center justify-between px-0.5 pt-1">
+        <div>
+          <h2 className="text-lg font-bold tracking-tight text-white">Habit Feed</h2>
+          <p className="text-xs text-zinc-400">
+            {selectedDate === realToday ? formatLongDate(date) : `Viewing ${formatLongDate(date)}`}
+          </p>
         </div>
+        <button
+          type="button"
+          onClick={() => setShowWeekPicker((v) => !v)}
+          aria-expanded={showWeekPicker || selectedDate !== realToday}
+          aria-label="Toggle 7-day date selector"
+          className="flex h-9 w-9 items-center justify-center rounded-xl text-[#3b82f6] transition hover:bg-white/[0.06]"
+        >
+          <Calendar className="h-4 w-4" aria-hidden />
+        </button>
+      </div>
 
-        <div className="flex shrink-0 items-center gap-2">
-          {todayWorkoutDay && !todayWorkoutDay.isRestDay ? (
-            <Button
-              size="sm"
-              onClick={() =>
-                setActiveWorkoutSession({ planId: workoutPlan?.id ?? null, day: todayWorkoutDay })
-              }
-            >
-              <Play className="h-3.5 w-3.5" aria-hidden />
-              Workout
-            </Button>
-          ) : (
-            <Link to="/workouts" className="btn btn-secondary btn-sm">
-              <Dumbbell className="h-3.5 w-3.5" aria-hidden />
-              {todayWorkoutDay ? 'View Schedule' : 'Draft Plan'}
-            </Link>
-          )}
-        </div>
-      </section>
+      {/* Expandable 7-Day Date Bar */}
+      {(showWeekPicker || selectedDate !== realToday) && (
+        <nav
+          aria-label="Week schedule selector"
+          className="grid grid-cols-7 divide-x divide-white/[0.07] overflow-hidden rounded-2xl border border-white/[0.08] bg-[#16161a]"
+        >
+          {weekDays.map((dayStr) => {
+            const d = toDate(dayStr);
+            const weekdayLabel = WEEKDAYS[d.getDay()].slice(0, 1);
+            const dayNum = d.getDate();
+            const isSelected = dayStr === date;
+            const isToday = dayStr === realToday;
+            const isFuture = dayStr > realToday;
 
-      {/* Minimalist 7-Day Date Bar */}
-      <nav
-        aria-label="Week schedule selector"
-        className="grid grid-cols-7 divide-x divide-white/[0.07] overflow-hidden rounded-xl border border-white/[0.11] bg-[#09090d]"
-      >
-        {weekDays.map((dayStr) => {
-          const d = toDate(dayStr);
-          const weekdayLabel = WEEKDAYS[d.getDay()].slice(0, 1);
-          const dayNum = d.getDate();
-          const isSelected = dayStr === date;
-          const isToday = dayStr === realToday;
-          const isFuture = dayStr > realToday;
-
-          return (
-            <button
-              key={dayStr}
-              type="button"
-              disabled={isFuture}
-              onClick={() => setSelectedDate(dayStr)}
-              aria-current={isSelected ? 'date' : undefined}
-              aria-label={`${formatShortDate(dayStr)}${isToday ? ' (Today)' : ''}`}
-              className={cx(
-                'flex flex-col items-center justify-center py-2 transition',
-                isSelected
-                  ? 'bg-[#5E6AD2]/18 text-white'
-                  : isFuture
-                    ? 'cursor-not-allowed text-zinc-600 opacity-45'
-                    : 'text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-200',
-              )}
-            >
-              <span className="text-[9px] font-bold tracking-wider uppercase">{weekdayLabel}</span>
-              <span
+            return (
+              <button
+                key={dayStr}
+                type="button"
+                disabled={isFuture}
+                onClick={() => setSelectedDate(dayStr)}
+                aria-current={isSelected ? 'date' : undefined}
+                aria-label={`${formatShortDate(dayStr)}${isToday ? ' (Today)' : ''}`}
                 className={cx(
-                  'mt-0.5 text-xs font-bold tabular-nums',
-                  isSelected ? 'text-white' : isToday ? 'text-[#99a3ff]' : 'text-zinc-300',
+                  'flex flex-col items-center justify-center py-2 transition',
+                  isSelected
+                    ? 'bg-[#1d75ff]/20 text-white'
+                    : isFuture
+                      ? 'cursor-not-allowed text-zinc-600 opacity-45'
+                      : 'text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-200',
                 )}
               >
-                {dayNum}
-              </span>
-            </button>
-          );
-        })}
-      </nav>
+                <span className="text-[9px] font-bold tracking-wider uppercase">{weekdayLabel}</span>
+                <span
+                  className={cx(
+                    'mt-0.5 text-xs font-bold tabular-nums',
+                    isSelected ? 'text-white' : isToday ? 'text-[#3b82f6]' : 'text-zinc-300',
+                  )}
+                >
+                  {dayNum}
+                </span>
+              </button>
+            );
+          })}
+        </nav>
+      )}
+
+      {/* Segmented Pill Toggle (1.webp style: All / Pending / Completed) */}
+      <div
+        role="tablist"
+        aria-label="Filter habit feed"
+        className="grid grid-cols-3 rounded-full border border-white/[0.07] bg-[#16161a] p-1"
+      >
+        {(
+          [
+            { id: 'all', label: `All (${all.length})` },
+            { id: 'pending', label: `Pending (${todo.length})` },
+            { id: 'completed', label: `Done (${done.length + frozen.length})` },
+          ] as const
+        ).map((tab) => (
+          <button
+            key={tab.id}
+            role="tab"
+            type="button"
+            aria-selected={feedTab === tab.id}
+            onClick={() => setFeedTab(tab.id)}
+            className={cx(
+              'rounded-full py-2 text-xs font-semibold transition',
+              feedTab === tab.id
+                ? 'bg-[#2a2a31] text-white shadow-sm'
+                : 'text-zinc-400 hover:text-zinc-200',
+            )}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
 
       {/* Active Focus Countdown Timer */}
       {timer && (
@@ -1003,7 +1039,8 @@ export default function TodayPage() {
           {problem && <Alert tone="error">{problem}</Alert>}
 
           {/* Sectioned Pending Habits */}
-          {todo.length > 0 &&
+          {feedTab !== 'completed' &&
+            todo.length > 0 &&
             SECTION_META.map((section) => {
               const items = todo.filter((h) => h.effectiveSection === section.id);
               if (items.length === 0) return null;
@@ -1038,8 +1075,57 @@ export default function TodayPage() {
               );
             })}
 
+          {feedTab === 'pending' && todo.length === 0 && (
+            <div className="rounded-[18px] border border-white/[0.06] bg-[#16161a] px-4 py-6 text-center text-sm text-zinc-400">
+              All scheduled habits for today are complete!
+            </div>
+          )}
+
+          {/* Guided Workout Row inside feed */}
+          {feedTab !== 'completed' && (
+            <section className="flex flex-wrap items-center justify-between gap-3 rounded-[18px] border border-white/[0.06] bg-[#16161a] px-3.5 py-3">
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#1d75ff]/15 text-[#3b82f6]">
+                  <Dumbbell className="h-5 w-5" aria-hidden />
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate text-[14px] font-semibold text-white">
+                    {todayWorkoutDay
+                      ? todayWorkoutDay.isRestDay
+                        ? 'Active Recovery & Mobility'
+                        : todayWorkoutDay.focusTitle
+                      : 'AI Workout Coach'}
+                  </p>
+                  <p className="truncate text-[11.5px] text-zinc-400">
+                    {todayWorkoutDay
+                      ? todayWorkoutDay.isRestDay
+                        ? todayWorkoutDay.warmupTip
+                        : `${todayWorkoutDay.dayLabel} · ${todayWorkoutDay.exercises.length} exercises`
+                      : 'Draft a daily exercise schedule'}
+                  </p>
+                </div>
+              </div>
+              {todayWorkoutDay && !todayWorkoutDay.isRestDay ? (
+                <Button
+                  size="sm"
+                  onClick={() =>
+                    setActiveWorkoutSession({ planId: workoutPlan?.id ?? null, day: todayWorkoutDay })
+                  }
+                >
+                  <Play className="h-3.5 w-3.5" aria-hidden />
+                  Workout
+                </Button>
+              ) : (
+                <Link to="/workouts" className="btn btn-secondary btn-sm">
+                  <Dumbbell className="h-3.5 w-3.5" aria-hidden />
+                  {todayWorkoutDay ? 'View Schedule' : 'Draft Plan'}
+                </Link>
+              )}
+            </section>
+          )}
+
           {/* Calendar Busy Events Today */}
-          {busyBlocks.length > 0 && (
+          {feedTab !== 'completed' && busyBlocks.length > 0 && (
             <section>
               <h2 className="mb-2.5 text-xs font-semibold tracking-wide text-zinc-500 uppercase">
                 Calendar events today
@@ -1048,7 +1134,7 @@ export default function TodayPage() {
                 {busyBlocks.map((b) => (
                   <li
                     key={b.id}
-                    className="flex items-center justify-between rounded-xl border border-white/[0.08] bg-[#0c0c10] px-3 py-2 text-xs"
+                    className="flex items-center justify-between rounded-[16px] border border-white/[0.06] bg-[#16161a] px-3.5 py-2.5 text-xs"
                   >
                     <span className="font-medium text-zinc-200 truncate">{b.title}</span>
                     <span className="text-zinc-400 shrink-0 ml-2">
@@ -1061,7 +1147,7 @@ export default function TodayPage() {
           )}
 
           {/* Done & Frozen */}
-          {(done.length > 0 || frozen.length > 0) && (
+          {feedTab !== 'pending' && (done.length > 0 || frozen.length > 0) && (
             <section>
               <h2 className="mb-2.5 text-xs font-semibold tracking-wide text-zinc-500 uppercase">
                 Completed &amp; protected
@@ -1089,6 +1175,12 @@ export default function TodayPage() {
                   ))}
               </ul>
             </section>
+          )}
+
+          {feedTab === 'completed' && done.length === 0 && frozen.length === 0 && (
+            <div className="rounded-[18px] border border-white/[0.06] bg-[#16161a] px-4 py-6 text-center text-sm text-zinc-400">
+              No completed habits yet today — tap a checkmark to log your first win.
+            </div>
           )}
         </>
       )}

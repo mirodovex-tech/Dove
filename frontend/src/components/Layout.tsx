@@ -176,7 +176,7 @@ export default function Layout() {
   const modeMeta = getModeOption(primaryMode);
   const thinking = getThinkingPowerInfo(user.subscriptionTier);
   const primaryNav = getNavForMode(primaryMode);
-  const mobileNav = [...primaryNav.slice(0, 4), ACCOUNT_NAV[1]];
+  const mobileNav = [...primaryNav.slice(0, 3), ACCOUNT_NAV[1]];
 
   const habitsQuery = useAsync((signal) => api.habits(false, signal), [version]);
   const habitList = habitsQuery.data?.habits ?? [];
@@ -433,27 +433,44 @@ export default function Layout() {
       {/* Movable Floating 3D Dove AI Bubble (available on all screens including main Today screen) */}
       <FloatingDoveWidget />
 
-      {/* Bottom navigation, on small screens */}
-      <nav className="fixed inset-x-0 bottom-0 z-20 flex border-t border-slate-200/90 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur dark:border-white/[0.12] dark:bg-[#08080b]/95 md:hidden">
-        {mobileNav.map((item) => (
-          <NavLink
-            key={item.to}
-            to={item.to}
-            end={item.end}
-            className={({ isActive }) =>
-              cx(
-                'flex flex-1 flex-col items-center gap-1 py-2 text-[11px] font-medium transition',
-                isActive
-                  ? 'text-[#5E6AD2] dark:text-white'
-                  : 'text-slate-500 hover:text-slate-900 dark:text-zinc-500 dark:hover:text-zinc-300',
-              )
-            }
-          >
-            <item.icon className="h-5 w-5" aria-hidden />
-            {item.label}
-          </NavLink>
-        ))}
-      </nav>
+      {/* Floating Pill Bottom Navigation + Blue + FAB on small screens (1.webp style) */}
+      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex items-center gap-2.5 px-4 pb-[calc(0.85rem+env(safe-area-inset-bottom))] md:hidden">
+        <nav
+          aria-label="Primary navigation"
+          className="pointer-events-auto flex flex-1 items-center justify-between rounded-[28px] border border-slate-200/90 bg-white/95 p-1.5 shadow-[0_14px_34px_rgba(15,23,42,0.12)] backdrop-blur-xl dark:border-white/[0.1] dark:bg-[#17171c]/92 dark:shadow-[0_16px_38px_rgba(0,0,0,0.72)]"
+        >
+          {mobileNav.map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.end}
+              className={({ isActive }) =>
+                cx(
+                  'flex items-center justify-center gap-1.5 rounded-full px-3 py-2 text-[11px] font-semibold transition-all',
+                  isActive
+                    ? 'bg-[#1d75ff] text-white shadow-[0_4px_14px_rgba(29,117,255,0.45)]'
+                    : 'text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-100',
+                )
+              }
+            >
+              {({ isActive }) => (
+                <>
+                  <item.icon className="h-[18px] w-[18px] shrink-0" aria-hidden />
+                  <span className={cx(isActive ? 'inline' : 'hidden xs:inline')}>{item.label}</span>
+                </>
+              )}
+            </NavLink>
+          ))}
+        </nav>
+        <Link
+          to="/habits/new"
+          aria-label="New habit"
+          title="New habit"
+          className="pointer-events-auto flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#1d75ff] text-white shadow-[0_10px_24px_rgba(29,117,255,0.48)] transition hover:bg-[#1464e6] active:scale-95"
+        >
+          <Plus className="h-5 w-5" strokeWidth={2.4} aria-hidden />
+        </Link>
+      </div>
     </div>
   );
 }
