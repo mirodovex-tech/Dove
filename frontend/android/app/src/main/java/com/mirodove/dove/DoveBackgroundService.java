@@ -69,7 +69,7 @@ public class DoveBackgroundService extends Service {
             } else {
                 startForeground(NOTIFICATION_ID, notification);
             }
-        } catch (SecurityException | RuntimeException e) {
+        } catch (RuntimeException e) {
             isRunning = false;
             stopSelf();
             return START_NOT_STICKY;
