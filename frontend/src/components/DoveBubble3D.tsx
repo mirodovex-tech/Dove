@@ -9,7 +9,7 @@ import {
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
-  Cpu,
+  Flame,
   GripHorizontal,
   Mic,
   RotateCcw,
@@ -17,6 +17,7 @@ import {
   Volume2,
   VolumeX,
   X,
+  Zap,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useVoice } from '../context/VoiceContext';
@@ -166,18 +167,20 @@ export function DoveOrb3D({
 }
 
 /**
- * Hero 3D Dove greeting card rendered on the Today dashboard.
+ * Compact AI Coach card with dynamic reactions rendered on the Today dashboard.
  */
 export function DoveHeroBubble({
   greeting,
   message,
   mood = 'encouraging',
+  reactionLabel,
   primaryAction,
   secondaryActions,
 }: {
   greeting: string;
   message: string;
   mood?: OrbMood;
+  reactionLabel?: string;
   primaryAction?: { label: string; to: string };
   secondaryActions?: ReactNode;
 }) {
@@ -192,74 +195,92 @@ export function DoveHeroBubble({
     }
   };
 
+  const reactionStyle =
+    mood === 'celebratory'
+      ? {
+          iconWrap: 'border-emerald-400/40 bg-emerald-500/15 text-emerald-300',
+          badge: 'border-emerald-400/30 bg-emerald-500/15 text-emerald-300',
+          cardGlow: 'border-emerald-400/25 bg-gradient-to-r from-[#0e1513] via-[#0d0d13] to-[#0e0e15]',
+          Icon: Sparkles,
+        }
+      : mood === 'focused'
+        ? {
+            iconWrap: 'border-[#5E6AD2]/45 bg-[#5E6AD2]/15 text-[#99a3ff]',
+            badge: 'border-[#5E6AD2]/35 bg-[#5E6AD2]/15 text-[#99a3ff]',
+            cardGlow: 'border-white/[0.14] bg-gradient-to-r from-[#10111a] via-[#0d0d12] to-[#0e0e13]',
+            Icon: Zap,
+          }
+        : {
+            iconWrap: 'border-amber-400/35 bg-amber-500/10 text-amber-300',
+            badge: 'border-amber-400/30 bg-amber-500/10 text-amber-300',
+            cardGlow: 'border-white/[0.14] bg-[#0d0d13]',
+            Icon: Flame,
+          };
+
+  const ReactionIcon = reactionStyle.Icon;
+
   return (
-    <section className="dove-pop-in relative overflow-hidden rounded-3xl border border-white/[0.09] bg-gradient-to-br from-[#101014] via-[#09090c] to-[#050507] p-5 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.95)] sm:p-6">
-      <div
-        className="pointer-events-none absolute -top-24 -left-16 h-64 w-64 rounded-full bg-white/[0.045] blur-3xl"
-        aria-hidden
-      />
-      <div
-        className="pointer-events-none absolute -right-16 -bottom-24 h-64 w-64 rounded-full bg-white/[0.03] blur-3xl"
-        aria-hidden
-      />
-
-      <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center">
-        <div className="flex shrink-0 items-center justify-center">
-          <DoveOrb3D
-            size="lg"
-            mood={mood}
-            speaking={isHeroSpeaking}
-            onClick={voice.supported ? toggleSpeak : undefined}
-            label={isHeroSpeaking ? 'Stop Dove voice briefing' : 'Hear Dove voice briefing'}
-          />
-        </div>
-
-        <div className="min-w-0 flex-1 space-y-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-zinc-200 uppercase">
-              <Sparkles className="h-3 w-3 text-white" aria-hidden />
-              Dove Intelligence
-            </div>
-            {voice.supported && (
-              <button
-                type="button"
-                onClick={toggleSpeak}
+    <section
+      className={cx(
+        'dove-pop-in flex items-center justify-between gap-2.5 rounded-2xl border px-3.5 py-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] transition-colors duration-300',
+        reactionStyle.cardGlow,
+      )}
+    >
+      <div className="flex min-w-0 flex-1 items-center gap-2.5">
+        <span
+          className={cx(
+            'relative flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border transition-all duration-300',
+            reactionStyle.iconWrap,
+          )}
+        >
+          <ReactionIcon className="h-4 w-4" aria-hidden />
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1.5">
+            <p className="truncate text-xs font-semibold text-zinc-100">{greeting}</p>
+            {reactionLabel && (
+              <span
                 className={cx(
-                  'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition',
-                  isHeroSpeaking
-                    ? 'border-white bg-white text-zinc-950'
-                    : 'border-white/15 bg-white/[0.04] text-zinc-300 hover:border-white/30 hover:text-white',
+                  'hidden shrink-0 items-center rounded-full border px-1.5 py-0.5 text-[10px] font-semibold tracking-tight sm:inline-flex',
+                  reactionStyle.badge,
                 )}
               >
-                {isHeroSpeaking ? (
-                  <>
-                    <VolumeX className="h-3 w-3" aria-hidden />
-                    Stop speaking
-                  </>
-                ) : (
-                  <>
-                    <Volume2 className="h-3 w-3" aria-hidden />
-                    Speak briefing
-                  </>
-                )}
-              </button>
+                {reactionLabel}
+              </span>
             )}
           </div>
-          <h2 className="text-lg font-semibold tracking-tight text-white sm:text-xl">
-            {greeting}
-          </h2>
-          <p className="text-sm leading-relaxed text-zinc-400">{message}</p>
-
-          <div className="flex flex-wrap items-center gap-2 pt-1.5">
-            {primaryAction && (
-              <Link to={primaryAction.to} className="btn btn-primary btn-sm">
-                {primaryAction.label}
-                <ArrowRight className="h-3.5 w-3.5" aria-hidden />
-              </Link>
-            )}
-            {secondaryActions}
-          </div>
+          <p className="truncate text-[11px] text-zinc-400">{message}</p>
         </div>
+      </div>
+
+      <div className="flex shrink-0 items-center gap-1.5">
+        {secondaryActions}
+        {voice.supported && (
+          <button
+            type="button"
+            onClick={toggleSpeak}
+            aria-label={isHeroSpeaking ? 'Stop briefing' : 'Hear briefing'}
+            title={isHeroSpeaking ? 'Stop briefing' : 'Hear briefing'}
+            className={cx(
+              'flex h-8 w-8 items-center justify-center rounded-lg border transition active:scale-95',
+              isHeroSpeaking
+                ? 'border-white bg-white text-zinc-950'
+                : 'border-white/[0.14] bg-white/[0.04] text-zinc-300 hover:border-white/25 hover:text-white',
+            )}
+          >
+            {isHeroSpeaking ? (
+              <VolumeX className="h-3.5 w-3.5" aria-hidden />
+            ) : (
+              <Volume2 className="h-3.5 w-3.5" aria-hidden />
+            )}
+          </button>
+        )}
+        {primaryAction && (
+          <Link to={primaryAction.to} className="btn btn-primary btn-sm px-3 py-1.5 text-xs">
+            {primaryAction.label}
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+          </Link>
+        )}
       </div>
     </section>
   );
@@ -333,6 +354,8 @@ export function FloatingDoveWidget() {
     startY: number;
     originX: number;
     originY: number;
+    latestX: number;
+    latestY: number;
     moved: boolean;
   } | null>(null);
 
@@ -375,6 +398,8 @@ export function FloatingDoveWidget() {
       startY: event.clientY,
       originX: pos.x,
       originY: pos.y,
+      latestX: pos.x,
+      latestY: pos.y,
       moved: false,
     };
   };
@@ -391,6 +416,8 @@ export function FloatingDoveWidget() {
     }
     if (state.moved) {
       const next = clampBubblePosition({ x: state.originX + dx, y: state.originY + dy });
+      state.latestX = next.x;
+      state.latestY = next.y;
       setBubbleState({ pos: next, customized: true });
     }
   };
@@ -401,7 +428,7 @@ export function FloatingDoveWidget() {
     dragRef.current = null;
     if (state.moved) {
       setDragging(false);
-      persistPosition(pos, true);
+      persistPosition({ x: state.latestX, y: state.latestY }, true);
     } else {
       setOpen((current) => !current);
     }
@@ -481,17 +508,6 @@ export function FloatingDoveWidget() {
             >
               <span>Review habit progress</span>
               <ArrowRight className="h-3.5 w-3.5 text-zinc-400" aria-hidden />
-            </Link>
-            <Link
-              to="/ecosystem"
-              onClick={() => setOpen(false)}
-              className="flex items-center justify-between rounded-xl border border-emerald-500/25 bg-emerald-500/[0.06] px-3 py-2 text-xs font-medium text-emerald-200 transition hover:border-emerald-400/40 hover:bg-emerald-500/[0.12]"
-            >
-              <span className="inline-flex items-center gap-2">
-                <Cpu className="h-3.5 w-3.5 text-emerald-400" aria-hidden />
-                <span>Cross-App Agent &amp; Deck</span>
-              </span>
-              <ArrowRight className="h-3.5 w-3.5 text-emerald-400" aria-hidden />
             </Link>
             {voice.supported && (
               <div className="space-y-1.5 border-t border-white/[0.08] pt-2.5">

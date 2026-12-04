@@ -1,3 +1,4 @@
+import { isIP } from 'node:net';
 import { randomUUID } from 'node:crypto';
 import { and, eq, isNull } from 'drizzle-orm';
 import { getCookie } from 'hono/cookie';
@@ -30,7 +31,51 @@ const dateSchema = z
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD')
   .refine(isValidDateString, 'Not a real calendar date');
 
-function assertSafeIcsUrl(rawUrl: string): URL {
+function isPrivateOrReservedIpv4(ip: string): boolean {
+  const parts = ip.split('.').map(Number);
+  if (parts.length !== 4 || parts.some((n) => Number.isNaN(n) || n < 0 || n > 255)) return true;
+  const [a, b] = parts;
+  if (a === 0 || a === 10 || a === 127) return true; // 0.0.0.0/8, 10.0.0.0/8, 127.0.0.0/8
+  if (a === 169 && b === 254) return true; // link-local / cloud metadata 169.254.0.0/16
+  if (a === 172 && b >= 16 && b <= 31) return true; // 172.16.0.0/12
+  if (a === 192 && b === 168) return true; // 192.168.0.0/16
+  if (a === 100 && b >= 64 && b <= 127) return true; // CGNAT 100.64.0.0/10
+  if (a >= 224) return true; // multicast/reserved
+  return false;
+}
+
+function isPrivateOrReservedIp(rawHost: string): boolean {
+  const host = rawHost.replace(/^\[|\]$/g, '').split('%')[0].toLowerCase();
+  const family = isIP(host);
+  if (family === 4) return isPrivateOrReservedIpv4(host);
+  if (family === 6) {
+    if (host === '::' || host === '::1') return true;
+    if (host.startsWith('::ffff:')) {
+      const mapped = host.slice('::ffff:'.length);
+      if (isIP(mapped) === 4) return isPrivateOrReservedIpv4(mapped);
+      // Hex IPv4-mapped form e.g. ::ffff:7f00:1 or ::ffff:a9fe:a9fe
+      const hexParts = mapped.split(':');
+      if (hexParts.length === 2) {
+        const hi = parseInt(hexParts[0], 16);
+        const lo = parseInt(hexParts[1], 16);
+        if (!Number.isNaN(hi) && !Number.isNaN(lo)) {
+          const ipv4 = `${(hi >> 8) & 0xff}.${hi & 0xff}.${(lo >> 8) & 0xff}.${lo & 0xff}`;
+          return isPrivateOrReservedIpv4(ipv4);
+        }
+      }
+      return true;
+    }
+    if (/^(fc|fd)[0-9a-f]{2}:/.test(host)) return true; // ULA fc00::/7
+    if (/^fe[89ab][0-9a-f]:/.test(host)) return true; // link-local fe80::/10
+    return false;
+  }
+  // Reject non-dotted integer/hex/octal IP encodings (e.g. 2130706433, 0x7f000001, 0177.0.0.1)
+  if (/^(0x[0-9a-f]+|\d+)$/i.test(host)) return true;
+  if (/^0\d+\./.test(host)) return true;
+  return false;
+}
+
+export function assertSafeIcsUrl(rawUrl: string): URL {
   let parsed: URL;
   try {
     parsed = new URL(rawUrl);
@@ -40,14 +85,18 @@ function assertSafeIcsUrl(rawUrl: string): URL {
   if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
     throw badRequest('Calendar URL must use http:// or https://', 'INVALID_ICS_URL');
   }
+  if (parsed.username || parsed.password) {
+    throw badRequest('Calendar URL must not embed credentials', 'INVALID_ICS_URL');
+  }
   const host = parsed.hostname.toLowerCase();
   if (
+    !host ||
     host === 'localhost' ||
-    host === '127.0.0.1' ||
-    host === '::1' ||
-    host.startsWith('169.254.') ||
-    host.startsWith('10.') ||
-    host.startsWith('192.168.')
+    host.endsWith('.localhost') ||
+    host.endsWith('.local') ||
+    host.endsWith('.internal') ||
+    host.endsWith('.arpa') ||
+    isPrivateOrReservedIp(host)
   ) {
     throw badRequest('Private or local network URLs are not allowed', 'INVALID_ICS_URL');
   }
@@ -289,6 +338,21 @@ export function createCalendarRoutes(db: AppDatabase) {
 
   app.openapi(syncIcsRoute, async (c) => {
     const user = c.get('user');
+    const body = c.req.valid('json') ?? {};
+    const targetUrl = body.icsUrl ?? user.calendarIcsUrl ?? null;
+
+    let rawIcs = body.icsContent?.trim() ?? '';
+    let safeUrl: URL | null = null;
+    if (!rawIcs) {
+      if (!targetUrl) {
+        throw badRequest(
+          'Provide an .ics calendar URL or paste .ics calendar content.',
+          'MISSING_ICS_SOURCE',
+        );
+      }
+      safeUrl = assertSafeIcsUrl(targetUrl);
+    }
+
     const plan = getPlan(user.subscriptionTier);
     try {
       syncLimiter.consume(user.id, {
@@ -304,21 +368,14 @@ export function createCalendarRoutes(db: AppDatabase) {
       }
       throw err;
     }
-    const body = c.req.valid('json') ?? {};
-    const targetUrl = body.icsUrl ?? user.calendarIcsUrl ?? null;
 
-    let rawIcs = body.icsContent?.trim() ?? '';
-    if (!rawIcs) {
-      if (!targetUrl) {
-        throw badRequest(
-          'Provide an .ics calendar URL or paste .ics calendar content.',
-          'MISSING_ICS_SOURCE',
-        );
-      }
-      const safeUrl = assertSafeIcsUrl(targetUrl);
+    if (!rawIcs && safeUrl) {
       let res: Response;
       try {
-        res = await fetch(safeUrl.toString(), { signal: AbortSignal.timeout(10_000) });
+        res = await fetch(safeUrl.toString(), {
+          signal: AbortSignal.timeout(10_000),
+          redirect: 'error',
+        });
       } catch (err) {
         throw new AppError(
           502,
@@ -333,7 +390,14 @@ export function createCalendarRoutes(db: AppDatabase) {
           `Calendar server returned HTTP ${res.status}`,
         );
       }
+      const contentLength = Number(res.headers.get('content-length') ?? 0);
+      if (contentLength > 512 * 1024) {
+        throw badRequest('Calendar feed exceeds maximum 512 KB size', 'INVALID_ICS');
+      }
       rawIcs = await res.text();
+      if (Buffer.byteLength(rawIcs, 'utf8') > 512 * 1024) {
+        throw badRequest('Calendar feed exceeds maximum 512 KB size', 'INVALID_ICS');
+      }
     }
 
     if (!rawIcs.includes('BEGIN:VCALENDAR')) {

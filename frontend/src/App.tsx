@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Component, useEffect, useState, type ReactNode } from 'react';
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { AppLoadingSplash } from './components/AppLoadingSplash';
 import Layout from './components/Layout';
@@ -9,7 +9,6 @@ import { VoiceProvider } from './context/VoiceContext';
 import AuthPage from './pages/AuthPage';
 import ChatPage from './pages/ChatPage';
 import CoachPage from './pages/CoachPage';
-import EcosystemPage from './pages/EcosystemPage';
 import HabitDetailPage from './pages/HabitDetailPage';
 import HabitsPage from './pages/HabitsPage';
 import NewHabitPage from './pages/NewHabitPage';
@@ -105,7 +104,6 @@ function AppRoutes() {
             <Route path="habits/:habitId" element={<HabitDetailPage />} />
             <Route path="coach" element={<CoachPage />} />
             <Route path="chat" element={<ChatPage />} />
-            <Route path="ecosystem" element={<EcosystemPage />} />
             <Route path="customer-test" element={<Navigate to="/chat" replace />} />
             <Route path="plans" element={<PlansPage />} />
             <Route path="settings" element={<SettingsPage />} />
@@ -117,14 +115,56 @@ function AppRoutes() {
   );
 }
 
+class AppErrorBoundary extends Component<
+  { children: ReactNode },
+  { error: Error | null }
+> {
+  constructor(props: { children: ReactNode }) {
+    super(props);
+    this.state = { error: null };
+  }
+
+  static getDerivedStateFromError(error: Error) {
+    return { error };
+  }
+
+  render() {
+    if (this.state.error) {
+      return (
+        <div className="flex min-h-screen flex-col items-center justify-center bg-[#050507] px-6 text-center text-zinc-100">
+          <div className="max-w-sm space-y-4 rounded-2xl border border-white/10 bg-[#0c0c10] p-6">
+            <h1 className="text-lg font-semibold text-white">Dove hit an unexpected error</h1>
+            <p className="text-xs text-zinc-400">
+              {this.state.error.message || 'Please reload to continue.'}
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                this.setState({ error: null });
+                window.location.href = '/';
+              }}
+              className="btn btn-primary w-full"
+            >
+              Reload Dove
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 export default function App() {
   return (
-    <AuthProvider>
-      <ToastProvider>
-        <VoiceProvider>
-          <AppRoutes />
-        </VoiceProvider>
-      </ToastProvider>
-    </AuthProvider>
+    <AppErrorBoundary>
+      <AuthProvider>
+        <ToastProvider>
+          <VoiceProvider>
+            <AppRoutes />
+          </VoiceProvider>
+        </ToastProvider>
+      </AuthProvider>
+    </AppErrorBoundary>
   );
 }

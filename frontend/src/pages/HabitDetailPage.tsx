@@ -5,13 +5,14 @@ import {
   ArchiveRestore,
   ChevronLeft,
   Clock,
+  Flame,
   NotebookPen,
   Pencil,
   Trash2,
 } from 'lucide-react';
 import { HabitForm, toFormValues, type HabitFormValues } from '../components/HabitForm';
 import { HabitIcon } from '../components/HabitIcon';
-import { Alert, Button, Modal, Skeleton, Spinner, cx } from '../components/ui';
+import { Alert, Button, CheckButton, Modal, ProgressRing, Skeleton, Spinner, cx } from '../components/ui';
 import { useUser } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { useToast } from '../context/ToastContext';
@@ -31,16 +32,30 @@ import {
   todayIn,
 } from '../lib/dates';
 import { useAsync } from '../lib/hooks';
+import { XP_PER_HABIT, addStoredBonusXp, triggerHaptic } from '../lib/gamification';
 import type { Checkin } from '../lib/types';
 
 const WEEKS = 12;
 const DONE_COLOR = '#10b981';
 
-function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
+function Stat({
+  label,
+  value,
+  hint,
+  flame,
+}: {
+  label: string;
+  value: string;
+  hint?: string;
+  flame?: boolean;
+}) {
   return (
-    <div className="card px-3 py-3 text-center">
+    <div className="card-tactile px-3 py-3 text-center">
       <p className="text-[11px] text-zinc-400">{label}</p>
-      <p className="mt-0.5 text-lg font-semibold text-white">{value}</p>
+      <p className="mt-0.5 inline-flex items-center justify-center gap-1 text-lg font-semibold text-white">
+        {flame && <Flame className="h-4 w-4 fill-amber-400 text-amber-400 flame-flicker" aria-hidden />}
+        {value}
+      </p>
       {hint && <p className="text-[11px] text-zinc-500">{hint}</p>}
     </div>
   );
@@ -97,8 +112,14 @@ export default function HabitDetailPage() {
     if (pendingDate) return;
     setPendingDate(date);
     try {
-      if (doneDates.has(date)) await api.uncheck(habitId, date);
-      else await api.checkin(habitId, date);
+      if (doneDates.has(date)) {
+        await api.uncheck(habitId, date);
+      } else {
+        await api.checkin(habitId, date);
+        addStoredBonusXp(XP_PER_HABIT);
+        triggerHaptic('tap');
+        toast.show(`+${XP_PER_HABIT} XP · Check-in logged!`, 'success');
+      }
     } catch (error) {
       toast.show(errorMessage(error), 'error');
     } finally {
@@ -192,7 +213,15 @@ export default function HabitDetailPage() {
 
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex min-w-0 items-start gap-4">
-          <HabitIcon icon={data.icon} color={data.color} name={data.name} size="lg" />
+          <ProgressRing
+            value={Math.max(0, Math.min(1, stats.range.rate))}
+            size={60}
+            stroke={4}
+            tone={stats.completedToday ? 'emerald' : 'indigo'}
+            showText={false}
+          >
+            <HabitIcon icon={data.icon} color={data.color} name={data.name} size="lg" />
+          </ProgressRing>
           <div className="min-w-0">
             <h1 className="text-2xl font-semibold tracking-tight text-white">{data.name}</h1>
             <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-zinc-400">
@@ -245,6 +274,13 @@ export default function HabitDetailPage() {
         </div>
 
         <div className="flex items-center gap-2">
+          <CheckButton
+            checked={stats.completedToday}
+            onToggle={() => void toggleDay(today)}
+            disabled={pendingDate !== null}
+            celebrating={stats.completedToday}
+            label={stats.completedToday ? `Undo today for ${data.name}` : `Complete ${data.name} today`}
+          />
           <Button variant="secondary" size="sm" onClick={() => setEditOpen(true)}>
             <Pencil className="h-4 w-4" aria-hidden />
             Edit
@@ -269,7 +305,11 @@ export default function HabitDetailPage() {
       </header>
 
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Stat label="Current streak" value={describeStreak(stats.currentStreak, stats.streakUnit)} />
+        <Stat
+          label="Current streak"
+          value={describeStreak(stats.currentStreak, stats.streakUnit)}
+          flame={stats.currentStreak > 0}
+        />
         <Stat label="Longest streak" value={countUnit(stats.longestStreak, stats.streakUnit)} />
         <Stat
           label={`Last ${stats.range.days} days`}
@@ -279,7 +319,7 @@ export default function HabitDetailPage() {
         <Stat label="Check-ins" value={String(stats.totalCheckins)} hint="all time" />
       </section>
 
-      <section className="card p-4 sm:p-5">
+      <section className="card-tactile p-4 sm:p-5">
         <div className="mb-4 flex items-baseline justify-between gap-2">
           <h2 className="text-sm font-semibold text-white">Last {WEEKS} weeks</h2>
           <p className="text-xs text-zinc-400">Tap a day to mark or unmark it</p>

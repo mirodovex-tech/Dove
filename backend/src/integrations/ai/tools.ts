@@ -1,15 +1,16 @@
 import { randomUUID } from 'node:crypto';
-import { and, asc, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { AppDatabase } from '../../db/client.js';
 import { checkins, habitOverrides, habits, type HabitRow } from '../../db/schema.js';
-import { isValidDateString, todayInTimezone } from '../../lib/dates.js';
+import { addDays, isValidDateString, todayInTimezone } from '../../lib/dates.js';
 import { AppError } from '../../lib/errors.js';
 import { describeSchedule } from '../../lib/schedules.js';
-import { calculateStreaks } from '../../lib/streaks.js';
+import { calculateStreaks, isScheduledOn } from '../../lib/streaks.js';
 import { assertCanCreateHabits } from '../../lib/subscriptions.js';
 import { createHabitSchema } from '../../schemas/habits.js';
-import { getCheckinDatesByHabit, toSchedule, toScheduleColumns } from '../../services/habits.js';
+import { buildStats, getCheckinDatesByHabit, toSchedule, toScheduleColumns } from '../../services/habits.js';
+import { buildDaySchedule } from '../../services/schedule.js';
 import type { AuthUser } from '../../types.js';
 import { toStrictJsonSchema } from './json-schema.js';
 import { modelScheduleSchema, toHabitProposal, toSchedule as toModelSchedule } from './proposals.js';
@@ -58,6 +59,10 @@ const dateArg = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD')
   .refine(isValidDateString, 'Not a real calendar date');
+
+const timeArg = z
+  .string()
+  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use 24-hour time HH:MM such as 09:00');
 
 /**
  * The actions the chat assistant can take. Every tool works only on the
@@ -146,7 +151,7 @@ export function createAssistantTools(db: AppDatabase, user: AuthUser) {
         icon: z.string().max(16).nullable().describe('A single emoji, or null.'),
         color: z.string().max(20).nullable().describe('A hex colour such as #4F46E5, or null.'),
         schedule: modelScheduleSchema,
-        reminderTime: z.string().max(5).nullable().describe('24-hour time HH:MM, or null.'),
+        reminderTime: timeArg.nullable().describe('24-hour time HH:MM, or null.'),
       }),
       run: (args) => {
         try {
@@ -312,7 +317,7 @@ export function createAssistantTools(db: AppDatabase, user: AuthUser) {
         habitId: z.string().describe("The habit's id from list_habits."),
         originalDate: dateArg.describe('Original date YYYY-MM-DD.'),
         movedToDate: dateArg.describe('Target date YYYY-MM-DD.'),
-        startTime: z.string().max(5).nullable().describe('Optional new HH:MM start time, or null.'),
+        startTime: timeArg.nullable().describe('Optional new HH:MM start time, or null.'),
       }),
       run: ({ habitId, originalDate, movedToDate, startTime }) => {
         const habit = resolveHabit(habitId);
@@ -335,6 +340,261 @@ export function createAssistantTools(db: AppDatabase, user: AuthUser) {
         return {
           summary: `Moved "${habit.name}" from ${originalDate} to ${movedToDate}${startTime ? ` at ${startTime}` : ''}`,
           data: { habitId: habit.id, originalDate, movedToDate, startTime },
+        };
+      },
+    }),
+
+    defineTool({
+      name: 'get_consistency_report',
+      description:
+        'Compute deep habit performance analytics: 7-day & 30-day Consistency Score, top streak, weakest/at-risk habit, today completion ratio, and schedule conflicts.',
+      parameters: z.object({
+        days: z.number().int().min(7).max(90).nullable().describe('Window in days (default 30), or null.'),
+      }),
+      run: ({ days }) => {
+        const windowDays = days ?? 30;
+        const rows = db
+          .select()
+          .from(habits)
+          .where(and(eq(habits.userId, user.id), isNull(habits.archivedAt)))
+          .orderBy(asc(habits.createdAt))
+          .all();
+        const datesByHabit = getCheckinDatesByHabit(db, user.id);
+        const daySchedule = buildDaySchedule(db, user, today);
+
+        if (rows.length === 0) {
+          return {
+            summary: 'No active habits yet for consistency analysis',
+            data: { today, activeCount: 0, consistencyScore: 0, habits: [] },
+          };
+        }
+
+        const habitMetrics = rows.map((row) => {
+          const dates = datesByHabit.get(row.id) ?? [];
+          const stats7 = buildStats(row, dates, today, user, 7);
+          const statsWindow = buildStats(row, dates, today, user, windowDays);
+          return {
+            id: row.id,
+            name: row.name,
+            completedToday: stats7.completedToday,
+            currentStreak: stats7.currentStreak,
+            longestStreak: stats7.longestStreak,
+            rate7d: Math.round(stats7.range.rate * 100),
+            rateWindow: Math.round(statsWindow.range.rate * 100),
+            timeOfDay: row.timeOfDay ?? 'anytime',
+          };
+        });
+
+        const avg7 = Math.round(
+          habitMetrics.reduce((acc, h) => acc + h.rate7d, 0) / habitMetrics.length,
+        );
+        const avgWindow = Math.round(
+          habitMetrics.reduce((acc, h) => acc + h.rateWindow, 0) / habitMetrics.length,
+        );
+        const sortedByStreak = [...habitMetrics].sort((a, b) => b.currentStreak - a.currentStreak);
+        const sortedByRisk = [...habitMetrics].sort((a, b) => a.rate7d - b.rate7d);
+
+        return {
+          summary: `Analyzed ${rows.length} habits (${avg7}% 7-day consistency)`,
+          data: {
+            today,
+            activeCount: rows.length,
+            consistencyScore7d: avg7,
+            consistencyScoreWindow: avgWindow,
+            windowDays,
+            todayCompleted: daySchedule.summary.completed,
+            todayTotal: daySchedule.summary.total,
+            todayRemaining: daySchedule.summary.remaining,
+            freeMinutesToday: daySchedule.availability.freeMinutes,
+            conflictsToday: daySchedule.conflicts.map((c: { message: string }) => c.message),
+            topHabit: sortedByStreak[0] ?? null,
+            atRiskHabit: sortedByRisk[0] ?? null,
+            habits: habitMetrics,
+          },
+        };
+      },
+    }),
+
+    defineTool({
+      name: 'batch_checkin',
+      description:
+        'Log check-ins for multiple habits at once (or all remaining pending habits today) in a single step.',
+      parameters: z.object({
+        habitIdsOrNames: z
+          .array(z.string().min(1))
+          .max(20)
+          .nullable()
+          .describe('Specific habit IDs or names to mark done, or null to mark ALL remaining due habits today.'),
+        date: dateArg.nullable().describe('Target date YYYY-MM-DD, or null for today.'),
+      }),
+      run: ({ habitIdsOrNames, date }) => {
+        const day = resolveDate(date);
+        const targetRows: HabitRow[] =
+          habitIdsOrNames && habitIdsOrNames.length > 0
+            ? habitIdsOrNames.map((item) => resolveHabit(item))
+            : db
+                .select()
+                .from(habits)
+                .where(and(eq(habits.userId, user.id), isNull(habits.archivedAt)))
+                .all()
+                .filter((row) =>
+                  isScheduledOn(toSchedule(row), day, {
+                    startDate: row.startDate,
+                    endDate: row.endDate,
+                    anchorDate: row.startDate ?? row.createdAt.slice(0, 10),
+                  }),
+                );
+
+        const now = new Date().toISOString();
+        const completedNames: string[] = [];
+        let alreadyDoneCount = 0;
+
+        db.transaction(() => {
+          for (const habit of targetRows) {
+            const existing = db
+              .select({ id: checkins.id })
+              .from(checkins)
+              .where(and(eq(checkins.habitId, habit.id), eq(checkins.date, day)))
+              .get();
+            if (existing) {
+              alreadyDoneCount += 1;
+              continue;
+            }
+            db.insert(checkins)
+              .values({
+                id: randomUUID(),
+                habitId: habit.id,
+                userId: user.id,
+                date: day,
+                note: null,
+                progressValue: habit.targetValue ?? null,
+                isMinimum: false,
+                status: 'completed',
+                createdAt: now,
+                updatedAt: now,
+              })
+              .run();
+            completedNames.push(habit.name);
+          }
+        });
+
+        return {
+          summary:
+            completedNames.length > 0
+              ? `Marked ${completedNames.length} ${completedNames.length === 1 ? 'habit' : 'habits'} done on ${day}`
+              : `All ${alreadyDoneCount} matching habits were already completed on ${day}`,
+          data: { date: day, completedNames, alreadyDoneCount },
+        };
+      },
+    }),
+
+    defineTool({
+      name: 'suggest_free_slot',
+      description:
+        'Find open time slots in the user schedule between wake/sleep hours, work windows, calendar busy blocks, and already-timed habits.',
+      parameters: z.object({
+        date: dateArg.nullable().describe('Target date YYYY-MM-DD (default today), or null.'),
+        durationMinutes: z.number().int().min(5).max(240).nullable().describe('Desired duration in minutes (default 30).'),
+      }),
+      run: ({ date, durationMinutes }) => {
+        const targetDate = date ?? today;
+        if (targetDate < addDays(today, -1)) {
+          throw new ToolError(`Choose today (${today}) or an upcoming date.`);
+        }
+        const duration = durationMinutes ?? 30;
+        const sched = buildDaySchedule(db, user, targetDate);
+
+        const parseMin = (hhmm: string) => {
+          const [h, m] = hhmm.split(':').map(Number);
+          return h * 60 + m;
+        };
+        const fmtMin = (mins: number) =>
+          `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
+
+        const wake = parseMin(user.wakeTime || '06:30');
+        const sleep = parseMin(user.sleepTime || '22:30');
+        const occupied: Array<{ start: number; end: number }> = [];
+
+        for (const b of sched.busyBlocks) {
+          occupied.push({ start: parseMin(b.startTime), end: parseMin(b.endTime) });
+        }
+        for (const h of sched.habits) {
+          if (h.startTime) {
+            const s = parseMin(h.startTime);
+            occupied.push({ start: s, end: s + (h.durationMinutes ?? 30) });
+          }
+        }
+        occupied.sort((a, b) => a.start - b.start);
+
+        const slots: Array<{ startTime: string; endTime: string; minutesAvailable: number }> = [];
+        let cursor = wake;
+        for (const block of occupied) {
+          if (block.start - cursor >= duration) {
+            slots.push({
+              startTime: fmtMin(cursor),
+              endTime: fmtMin(block.start),
+              minutesAvailable: block.start - cursor,
+            });
+          }
+          cursor = Math.max(cursor, block.end);
+        }
+        if (sleep - cursor >= duration) {
+          slots.push({
+            startTime: fmtMin(cursor),
+            endTime: fmtMin(sleep),
+            minutesAvailable: sleep - cursor,
+          });
+        }
+
+        return {
+          summary: `Found ${slots.length} open slot(s) of at least ${duration} min on ${targetDate}`,
+          data: {
+            date: targetDate,
+            requestedMinutes: duration,
+            freeMinutesTotal: sched.availability.freeMinutes,
+            conflicts: sched.conflicts.map((c: { message: string }) => c.message),
+            openSlots: slots.slice(0, 6),
+          },
+        };
+      },
+    }),
+
+    defineTool({
+      name: 'get_habit_history',
+      description:
+        'Retrieve recent check-in history, notes, partial progress, and streak details for one habit.',
+      parameters: z.object({
+        habitIdOrName: z.string().min(1).describe("The habit's id or exact name."),
+        limit: z.number().int().min(1).max(30).nullable().describe('How many recent check-ins to return (default 14).'),
+      }),
+      run: ({ habitIdOrName, limit }) => {
+        const habit = resolveHabit(habitIdOrName);
+        const rows = db
+          .select()
+          .from(checkins)
+          .where(and(eq(checkins.habitId, habit.id), eq(checkins.userId, user.id)))
+          .orderBy(desc(checkins.date))
+          .limit(limit ?? 14)
+          .all();
+        const allDates = getCheckinDatesByHabit(db, user.id).get(habit.id) ?? [];
+        const streaks = calculateStreaks(toSchedule(habit), allDates, today, user.weekStartsOn);
+
+        return {
+          summary: `Retrieved ${rows.length} recent check-ins for "${habit.name}"`,
+          data: {
+            id: habit.id,
+            name: habit.name,
+            schedule: describeSchedule(toSchedule(habit)),
+            currentStreak: streaks.currentStreak,
+            longestStreak: streaks.longestStreak,
+            recentCheckins: rows.map((r) => ({
+              date: r.date,
+              status: r.status,
+              progressValue: r.progressValue,
+              isMinimum: Boolean(r.isMinimum),
+              note: r.note,
+            })),
+          },
         };
       },
     }),

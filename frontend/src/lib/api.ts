@@ -1,3 +1,4 @@
+import { isNativeApkRuntime, offlineStore } from './offlineStore';
 import type {
   AiStatus,
   ApiErrorBody,
@@ -10,10 +11,8 @@ import type {
   CheckinPage,
   CheckinStatus,
   ChecklistHabitsResponse,
-  CrossAppTaskReceipt,
   CurrentSubscriptionResponse,
   CustomerTestResponse,
-  EcosystemApp,
   EnergyLevel,
   HabitProposal,
   HabitWithStats,
@@ -34,9 +33,31 @@ import type {
 
 /**
  * Where the API lives. Empty means "this origin", which is what the dev
- * server's proxy and a same-host deployment use.
+ * server's proxy and a same-host deployment use. On Android APK builds, a
+ * custom server URL can be saved in Settings (`dove.apiBaseUrl`).
  */
-const BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? '';
+const ENV_BASE = ((import.meta.env.VITE_API_URL as string | undefined) ?? '').replace(/\/+$/, '');
+const API_BASE_KEY = 'dove.apiBaseUrl';
+
+export function getApiBaseUrl(): string {
+  try {
+    const saved = localStorage.getItem(API_BASE_KEY)?.trim().replace(/\/+$/, '');
+    if (saved) return saved;
+  } catch {
+    // ignore storage errors
+  }
+  return ENV_BASE;
+}
+
+export function setApiBaseUrl(url: string): void {
+  const cleaned = url.trim().replace(/\/+$/, '');
+  try {
+    if (cleaned) localStorage.setItem(API_BASE_KEY, cleaned);
+    else localStorage.removeItem(API_BASE_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
 
 const ACCESS_KEY = 'habit-tracker.accessToken';
 const REFRESH_KEY = 'habit-tracker.refreshToken';
@@ -120,7 +141,7 @@ function refreshSession(): Promise<boolean> {
     const current = refreshToken;
     refreshInFlight = (async () => {
       try {
-        const response = await fetch(`${BASE}/api/v1/auth/refresh`, {
+        const response = await fetch(`${getApiBaseUrl()}/api/v1/auth/refresh`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ refreshToken: current }),
@@ -151,7 +172,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   const { method = 'GET', body, auth = true, signal } = options;
 
   const send = () =>
-    fetch(`${BASE}${path}`, {
+    fetch(`${getApiBaseUrl()}${path}`, {
       method,
       credentials: 'same-origin',
       headers: {
@@ -180,6 +201,14 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
 
   if (!response.ok) throw await toApiError(response);
   if (response.status === 204) return undefined as T;
+  const contentType = response.headers.get('content-type') ?? '';
+  if (!contentType.includes('application/json')) {
+    throw new ApiError(
+      response.status || 503,
+      'SERVER_UNAVAILABLE',
+      'Server returned an unexpected response. Check Settings → Mobile / Server Connection or use Offline Device Mode.',
+    );
+  }
   return (await response.json()) as T;
 }
 
@@ -190,7 +219,7 @@ async function requestResponse(
   const { method = 'POST', body, signal } = options;
 
   const send = () =>
-    fetch(`${BASE}${path}`, {
+    fetch(`${getApiBaseUrl()}${path}`, {
       method,
       credentials: 'same-origin',
       headers: {
@@ -286,17 +315,30 @@ export type CheckinPayload = {
   status?: CheckinStatus;
 };
 
+export function isOfflineStandalone(): boolean {
+  return isNativeApkRuntime() && getApiBaseUrl() === '';
+}
+
 export const api = {
   // Accounts
   register: (body: { email: string; password: string; name: string; timezone: string }) =>
-    request<AuthResponse>('/api/v1/auth/register', { method: 'POST', body, auth: false }),
+    isOfflineStandalone()
+      ? Promise.resolve(offlineStore.register(body))
+      : request<AuthResponse>('/api/v1/auth/register', { method: 'POST', body, auth: false }),
   login: (body: { email: string; password: string }) =>
-    request<AuthResponse>('/api/v1/auth/login', { method: 'POST', body, auth: false }),
+    isOfflineStandalone()
+      ? Promise.resolve(offlineStore.login(body))
+      : request<AuthResponse>('/api/v1/auth/login', { method: 'POST', body, auth: false }),
   logout: () =>
-    refreshToken
-      ? request<void>('/api/v1/auth/logout', { method: 'POST', body: { refreshToken } })
-      : Promise.resolve(),
-  me: (signal?: AbortSignal) => request<{ user: User }>('/api/v1/auth/me', { signal }),
+    isOfflineStandalone()
+      ? Promise.resolve()
+      : refreshToken
+        ? request<void>('/api/v1/auth/logout', { method: 'POST', body: { refreshToken } })
+        : Promise.resolve(),
+  me: (signal?: AbortSignal) =>
+    isOfflineStandalone()
+      ? Promise.resolve(offlineStore.me())
+      : request<{ user: User }>('/api/v1/auth/me', { signal }),
   updateProfile: (body: {
     name?: string;
     avatarId?: string | null;
@@ -308,29 +350,47 @@ export const api = {
     calendarIcsUrl?: string | null;
     vacationStart?: string | null;
     vacationEnd?: string | null;
-  }) => request<{ user: User }>('/api/v1/auth/me', { method: 'PATCH', body }),
+  }) =>
+    isOfflineStandalone()
+      ? Promise.resolve(offlineStore.updateProfile(body))
+      : request<{ user: User }>('/api/v1/auth/me', { method: 'PATCH', body }),
   changePassword: (body: { currentPassword: string; newPassword: string }) =>
-    request<void>('/api/v1/auth/change-password', { method: 'POST', body }),
+    isOfflineStandalone()
+      ? Promise.resolve()
+      : request<void>('/api/v1/auth/change-password', { method: 'POST', body }),
 
   // Onboarding
   getOnboarding: (signal?: AbortSignal) =>
-    request<OnboardingProfile>('/api/v1/onboarding', { signal }),
+    isOfflineStandalone()
+      ? Promise.resolve(offlineStore.getOnboarding())
+      : request<OnboardingProfile>('/api/v1/onboarding', { signal }),
   completeOnboarding: (body: OnboardingRequest) =>
-    request<OnboardingResponse>('/api/v1/onboarding', { method: 'POST', body }),
+    isOfflineStandalone()
+      ? Promise.resolve(offlineStore.completeOnboarding(body))
+      : request<OnboardingResponse>('/api/v1/onboarding', { method: 'POST', body }),
 
   // Subscriptions
   subscriptionPlans: (signal?: AbortSignal) =>
-    request<{ plans: SubscriptionPlan[] }>('/api/v1/subscriptions/plans', { auth: false, signal }),
+    isOfflineStandalone()
+      ? Promise.resolve(offlineStore.subscriptionPlans())
+      : request<{ plans: SubscriptionPlan[] }>('/api/v1/subscriptions/plans', { auth: false, signal }),
   subscription: (signal?: AbortSignal) =>
-    request<CurrentSubscriptionResponse>('/api/v1/subscriptions', { signal }),
+    isOfflineStandalone()
+      ? Promise.resolve(offlineStore.subscription())
+      : request<CurrentSubscriptionResponse>('/api/v1/subscriptions', { signal }),
   selectSubscription: (tier: SubscriptionTierId) =>
-    request<SelectSubscriptionResponse>('/api/v1/subscriptions/select', {
-      method: 'POST',
-      body: { tier },
-    }),
+    isOfflineStandalone()
+      ? Promise.resolve(offlineStore.selectSubscription(tier))
+      : request<SelectSubscriptionResponse>('/api/v1/subscriptions/select', {
+          method: 'POST',
+          body: { tier },
+        }),
 
   // Habits, check-ins, and scheduling
-  today: (signal?: AbortSignal) => request<TodayResponse>('/api/v1/today', { signal }),
+  today: (signal?: AbortSignal, date?: string) =>
+    isOfflineStandalone()
+      ? Promise.resolve(offlineStore.today(date))
+      : request<TodayResponse>(`/api/v1/today${query({ date })}`, { signal }),
   rescheduleToday: (body: {
     mode: 'single' | 'auto_missed';
     habitId?: string;
@@ -338,27 +398,41 @@ export const api = {
     movedToDate?: string;
     startTime?: string | null;
   }) =>
-    request<{ movedCount: number; schedule: TodayResponse }>('/api/v1/today/reschedule', {
-      method: 'POST',
-      body,
-    }),
+    isOfflineStandalone()
+      ? Promise.resolve({ movedCount: 0, schedule: offlineStore.today() })
+      : request<{ movedCount: number; schedule: TodayResponse }>('/api/v1/today/reschedule', {
+          method: 'POST',
+          body,
+        }),
   habits: (includeArchived: boolean, signal?: AbortSignal) =>
-    request<{ habits: HabitWithStats[] }>(
-      `/api/v1/habits${query({ includeArchived: includeArchived ? 'true' : undefined })}`,
-      { signal },
-    ),
+    isOfflineStandalone()
+      ? Promise.resolve(offlineStore.habits(includeArchived))
+      : request<{ habits: HabitWithStats[] }>(
+          `/api/v1/habits${query({ includeArchived: includeArchived ? 'true' : undefined })}`,
+          { signal },
+        ),
   habit: (habitId: string, days: number, signal?: AbortSignal) =>
-    request<HabitWithStats>(`/api/v1/habits/${habitId}${query({ days })}`, { signal }),
+    isOfflineStandalone()
+      ? Promise.resolve(offlineStore.habit(habitId))
+      : request<HabitWithStats>(`/api/v1/habits/${habitId}${query({ days })}`, { signal }),
   createHabit: (body: HabitInput) =>
-    request<HabitWithStats>('/api/v1/habits', { method: 'POST', body: toCreateInput(body) }),
+    isOfflineStandalone()
+      ? Promise.resolve(offlineStore.createHabit(toCreateInput(body)))
+      : request<HabitWithStats>('/api/v1/habits', { method: 'POST', body: toCreateInput(body) }),
   updateHabit: (habitId: string, body: Partial<HabitInput> & { archived?: boolean }) =>
-    request<HabitWithStats>(`/api/v1/habits/${habitId}`, { method: 'PATCH', body }),
+    isOfflineStandalone()
+      ? Promise.resolve(offlineStore.updateHabit(habitId, body as Partial<HabitWithStats>))
+      : request<HabitWithStats>(`/api/v1/habits/${habitId}`, { method: 'PATCH', body }),
   deleteHabit: (habitId: string) =>
-    request<void>(`/api/v1/habits/${habitId}`, { method: 'DELETE' }),
+    isOfflineStandalone()
+      ? Promise.resolve(offlineStore.deleteHabit(habitId))
+      : request<void>(`/api/v1/habits/${habitId}`, { method: 'DELETE' }),
   checkins: (habitId: string, from: string, to: string, signal?: AbortSignal) =>
-    request<CheckinPage>(`/api/v1/habits/${habitId}/checkins${query({ from, to, limit: 200 })}`, {
-      signal,
-    }),
+    isOfflineStandalone()
+      ? Promise.resolve(offlineStore.checkins(habitId))
+      : request<CheckinPage>(`/api/v1/habits/${habitId}/checkins${query({ from, to, limit: 200 })}`, {
+          signal,
+        }),
   checkin: (habitId: string, date: string, noteOrPayload?: string | null | CheckinPayload) => {
     const body =
       noteOrPayload === undefined
@@ -366,21 +440,28 @@ export const api = {
         : typeof noteOrPayload === 'string' || noteOrPayload === null
           ? { note: noteOrPayload }
           : noteOrPayload;
+    if (isOfflineStandalone()) {
+      return Promise.resolve(offlineStore.checkin(habitId, date, body));
+    }
     return request<Checkin>(`/api/v1/habits/${habitId}/checkins/${date}`, {
       method: 'PUT',
       body,
     });
   },
   uncheck: (habitId: string, date: string) =>
-    request<void>(`/api/v1/habits/${habitId}/checkins/${date}`, { method: 'DELETE' }),
+    isOfflineStandalone()
+      ? Promise.resolve(offlineStore.uncheck(habitId, date))
+      : request<void>(`/api/v1/habits/${habitId}/checkins/${date}`, { method: 'DELETE' }),
 
   // Calendar sync & busy blocks
   calendarFeedUrl: (token: string) =>
-    `${window.location.origin}/api/v1/calendar/feed.ics?token=${encodeURIComponent(token)}`,
+    `${getApiBaseUrl() || window.location.origin}/api/v1/calendar/feed.ics?token=${encodeURIComponent(token)}`,
   listBusyBlocks: (from?: string, to?: string, signal?: AbortSignal) =>
-    request<{ busyBlocks: BusyBlock[] }>(`/api/v1/calendar/busy${query({ from, to })}`, {
-      signal,
-    }),
+    isOfflineStandalone()
+      ? Promise.resolve({ busyBlocks: [] })
+      : request<{ busyBlocks: BusyBlock[] }>(`/api/v1/calendar/busy${query({ from, to })}`, {
+          signal,
+        }),
   createBusyBlock: (body: { title: string; date: string; startTime: string; endTime: string }) =>
     request<BusyBlock>('/api/v1/calendar/busy', { method: 'POST', body }),
   deleteBusyBlock: (blockId: string) =>
@@ -392,7 +473,10 @@ export const api = {
     }),
 
   // AI (Dove)
-  aiStatus: (signal?: AbortSignal) => request<AiStatus>('/api/v1/ai/status', { signal }),
+  aiStatus: (signal?: AbortSignal) =>
+    isOfflineStandalone()
+      ? Promise.resolve(offlineStore.aiStatus())
+      : request<AiStatus>('/api/v1/ai/status', { signal }),
   parseHabits: (text: string) =>
     request<ParseHabitsResponse>('/api/v1/ai/habits/from-text', { method: 'POST', body: { text } }),
   suggestHabits: (goal: string, count: number) =>
@@ -406,31 +490,20 @@ export const api = {
       body: { items },
     }),
   chat: (message: string, history: ChatTurn[], intent: ChatIntent = 'chat') =>
-    request<ChatResponse>('/api/v1/ai/chat', { method: 'POST', body: { message, history, intent } }),
+    isOfflineStandalone()
+      ? Promise.resolve(offlineStore.chat(message, history, intent))
+      : request<ChatResponse>('/api/v1/ai/chat', { method: 'POST', body: { message, history, intent } }),
   customerTest: (pitch: string, catalog?: string) =>
     request<CustomerTestResponse>('/api/v1/ai/customer-test', {
       method: 'POST',
       body: catalog?.trim() ? { pitch, catalog: catalog.trim() } : { pitch },
     }),
 
-  // Autonomous Cross-App Agent
-  agentApps: (signal?: AbortSignal) =>
-    request<{ apps: EcosystemApp[]; recentTasks: CrossAppTaskReceipt[] }>('/api/v1/agent/apps', {
-      signal,
-    }),
-  agentToggleApp: (appId: string, installed?: boolean) =>
-    request<{ app: EcosystemApp }>(`/api/v1/agent/apps/${encodeURIComponent(appId)}/toggle`, {
-      method: 'POST',
-      body: installed === undefined ? {} : { installed },
-    }),
-  agentExecute: (body: { query: string; appId?: string; confirmAction?: boolean }) =>
-    request<{ receipt: CrossAppTaskReceipt }>('/api/v1/agent/execute', {
-      method: 'POST',
-      body,
-    }),
-
   // Voice (Neural TTS + status)
-  voiceStatus: (signal?: AbortSignal) => request<VoiceStatus>('/api/v1/voice/status', { signal }),
+  voiceStatus: (signal?: AbortSignal) =>
+    isOfflineStandalone()
+      ? Promise.resolve(offlineStore.voiceStatus())
+      : request<VoiceStatus>('/api/v1/voice/status', { signal }),
   voiceSpeak: (
     body: {
       text: string;

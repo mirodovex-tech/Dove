@@ -50,7 +50,7 @@ function ProposalList({
         {items.map((item) => (
           <li
             key={item.key}
-            className="flex items-start gap-3 rounded-2xl border border-white/[0.08] bg-white/[0.03] p-3.5"
+            className="flex items-start gap-3 rounded-2xl border border-white/[0.14] bg-[#0c0c10] p-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]"
           >
             <HabitIcon
               icon={item.proposal.icon}

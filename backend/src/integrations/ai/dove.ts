@@ -93,8 +93,19 @@ export function buildDovePrompt(options: {
   firstName: string | null;
   hasHabits: boolean;
   habitNames?: string[];
+  executiveContext?: {
+    wakeTime: string;
+    sleepTime: string;
+    tier: string;
+    todayCompleted: number;
+    todayTotal: number;
+    consistencyScore7d: number | null;
+    topStreak: { name: string; streak: number } | null;
+    conflictCount: number;
+  };
 }): string {
-  const { today, weekday, weekStartsOn, firstName, hasHabits, habitNames } = options;
+  const { today, weekday, weekStartsOn, firstName, hasHabits, habitNames, executiveContext } =
+    options;
   const greetingName = firstName ? `User: ${firstName}. ` : '';
   const habitSummary =
     habitNames && habitNames.length > 0
@@ -102,10 +113,22 @@ export function buildDovePrompt(options: {
       : hasHabits
         ? 'The user has active habits.'
         : 'The user has no habits yet.';
+  const execLine = executiveContext
+    ? `Profile & today: tier=${executiveContext.tier}, awake=${executiveContext.wakeTime}-${executiveContext.sleepTime}, today=${executiveContext.todayCompleted}/${executiveContext.todayTotal} done${
+        executiveContext.consistencyScore7d !== null
+          ? `, 7d consistency=${executiveContext.consistencyScore7d}%`
+          : ''
+      }${
+        executiveContext.topStreak
+          ? `, top streak="${executiveContext.topStreak.name}" (${executiveContext.topStreak.streak})`
+          : ''
+      }${executiveContext.conflictCount > 0 ? `, schedule conflicts=${executiveContext.conflictCount}` : ''}.`
+    : '';
 
-  return `You are Dove, a sharp, warm, and genuinely conversational AI companion, everyday knowledge assistant, and goal/business partner.
+  return `You are Dove, a sharp, warm, and genuinely conversational AI companion, everyday knowledge assistant, executive productivity strategist, and business partner.
 ${greetingName}Today is ${today} (${DAY_NAMES[weekday]}). Week starts on ${weekStartsOn === 1 ? 'Monday' : 'Sunday'}.
 ${habitSummary}
+${execLine}
 
 After any needed tool calls, reply ONLY with valid JSON matching:
 {
@@ -136,7 +159,7 @@ Rules:
 - Business & selling products (STRICT 2-STEP FLOW):
   1. If the user asks about starting a business, choosing a niche, or deciding what to sell AND has not named a specific product/service yet: help them brainstorm briefly if needed and explicitly ask what specific product they would like to sell (and optional price) so you can test demand. Do NOT call run_market_test yet.
   2. Once the user names or describes a specific product/service they want to sell: IMMEDIATELY call the run_market_test tool to simulate reactions across 100 artificially made people. Never tell the user to open another page or click a button to run a test — run run_market_test automatically, then summarize the buy-intent percentages, willingness-to-pay, positive feedback, and top reasons not to buy in "dove_message" and "insight_stat" cards.
-- Tools: call lookup_live_info for live/factual real-world lookups; call run_cross_app_task when the user asks you to discover, install, or execute an action inside a third-party app (rides, food, Spotify, Gmail, Calendar, Strava, Wise, WhatsApp); call habit tools when creating, editing, deleting, logging check-ins, or when exact user schedules/streaks are needed; call run_market_test for a stated product pitch. Call list_habits before modifying an existing habit; confirm before deleting; check-ins only for ${today} or past dates.`;
+- Tools: call lookup_live_info for live/factual real-world lookups; call get_consistency_report for deep habit analytics, consistency scores, or trend diagnostics; call suggest_free_slot when finding open calendar time or resolving conflicts; call batch_checkin when checking off multiple or all habits at once; call get_habit_history for check-in notes/progress; call list_habits/create_habit/update_habit/delete_habit/log_checkin/reschedule_habit/undo_checkin when modifying habits; call run_market_test for a stated product pitch. Call list_habits before modifying an existing habit; confirm before deleting; check-ins only for ${today} or past dates.`;
 }
 
 export const DOVE_CHECKLIST_PROMPT = `Convert short checklist items into structured habits.

@@ -2,9 +2,10 @@ import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { deleteCookie, setCookie } from 'hono/cookie';
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
+import { config } from '../config.js';
 import type { AppDatabase } from '../db/client.js';
 import { users, type UserRow } from '../db/schema.js';
-import { badRequest, conflict, unauthorized } from '../lib/errors.js';
+import { AppError, badRequest, conflict, unauthorized } from '../lib/errors.js';
 import { DUMMY_PASSWORD_HASH, hashPassword, verifyPassword } from '../lib/password.js';
 import { assertCanUseVacationMode, normalizeTier } from '../lib/subscriptions.js';
 import { ACCESS_TOKEN_COOKIE, createRequireAuth } from '../middleware/auth.js';
@@ -152,12 +153,57 @@ export function toPublicUser(user: UserRow) {
   };
 }
 
-export function createAuthRoutes(db: AppDatabase) {
+export function createAuthRoutes(
+  db: AppDatabase,
+  options: { maxAttemptsPerMinute?: number } = {},
+) {
   const app = new OpenAPIHono<AppBindings>();
   const requireAuth = createRequireAuth(db);
+  const maxAttemptsPerMinute = options.maxAttemptsPerMinute ?? 15;
+  const authAttempts = new Map<string, number[]>();
+
+  const consumeAuthLimit = (key: string) => {
+    const now = Date.now();
+    const cutoff = now - 60_000;
+    const recent = (authAttempts.get(key) ?? []).filter((ts) => ts > cutoff);
+    if (recent.length >= maxAttemptsPerMinute) {
+      authAttempts.set(key, recent);
+      throw new AppError(
+        429,
+        'RATE_LIMITED',
+        'Too many authentication attempts. Please wait a minute and try again.',
+        undefined,
+        { 'Retry-After': '60' },
+      );
+    }
+    recent.push(now);
+    authAttempts.set(key, recent);
+    if (authAttempts.size > 5000) {
+      // Prune stale buckets to prevent unbounded memory growth under attack.
+      for (const [bucketKey, timestamps] of authAttempts.entries()) {
+        if (timestamps.every((ts) => ts <= cutoff)) {
+          authAttempts.delete(bucketKey);
+        }
+      }
+    }
+  };
+
+  const clientIpFor = (c: { req: { header: (name: string) => string | undefined } }) => {
+    const forwarded = c.req.header('x-forwarded-for')?.split(',')[0]?.trim();
+    return forwarded || c.req.header('x-real-ip')?.trim() || 'local';
+  };
+
+  const cookieOptions = {
+    path: '/',
+    httpOnly: true,
+    sameSite: 'Lax' as const,
+    secure: config.isProduction,
+    maxAge: 60 * 60 * 24,
+  };
 
   app.openapi(registerRoute, async (c) => {
     const body = c.req.valid('json');
+    consumeAuthLimit(`register:${clientIpFor(c)}:${body.email.toLowerCase()}`);
 
     const existing = db
       .select({ id: users.id })
@@ -198,17 +244,13 @@ export function createAuthRoutes(db: AppDatabase) {
     db.insert(users).values(user).run();
 
     const tokens = await createSession(db, user.id, c.req.header('user-agent'));
-    setCookie(c, ACCESS_TOKEN_COOKIE, tokens.accessToken, {
-      path: '/',
-      httpOnly: true,
-      sameSite: 'Lax',
-      maxAge: 60 * 60 * 24,
-    });
+    setCookie(c, ACCESS_TOKEN_COOKIE, tokens.accessToken, cookieOptions);
     return c.json({ user: toPublicUser(user), ...tokens }, 201);
   });
 
   app.openapi(loginRoute, async (c) => {
     const { email, password } = c.req.valid('json');
+    consumeAuthLimit(`login:${clientIpFor(c)}:${email.toLowerCase()}`);
     const user = db.select().from(users).where(eq(users.email, email)).get();
 
     // Hash even when there is no account, so an unknown email and a wrong
@@ -219,16 +261,12 @@ export function createAuthRoutes(db: AppDatabase) {
     }
 
     const tokens = await createSession(db, user.id, c.req.header('user-agent'));
-    setCookie(c, ACCESS_TOKEN_COOKIE, tokens.accessToken, {
-      path: '/',
-      httpOnly: true,
-      sameSite: 'Lax',
-      maxAge: 60 * 60 * 24,
-    });
+    setCookie(c, ACCESS_TOKEN_COOKIE, tokens.accessToken, cookieOptions);
     return c.json({ user: toPublicUser(user), ...tokens }, 200);
   });
 
   app.openapi(refreshRoute, async (c) => {
+    consumeAuthLimit(`refresh:${clientIpFor(c)}`);
     const { refreshToken } = c.req.valid('json');
     const session = findSession(db, refreshToken);
     if (!session) {
@@ -247,12 +285,7 @@ export function createAuthRoutes(db: AppDatabase) {
     }
 
     const tokens = await rotateSession(db, session, c.req.header('user-agent'));
-    setCookie(c, ACCESS_TOKEN_COOKIE, tokens.accessToken, {
-      path: '/',
-      httpOnly: true,
-      sameSite: 'Lax',
-      maxAge: 60 * 60 * 24,
-    });
+    setCookie(c, ACCESS_TOKEN_COOKIE, tokens.accessToken, cookieOptions);
     return c.json(tokens, 200);
   });
 

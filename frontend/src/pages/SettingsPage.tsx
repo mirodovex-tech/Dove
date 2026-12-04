@@ -15,13 +15,14 @@ import {
   Volume2,
 } from 'lucide-react';
 import { ProfileAvatarPicker } from '../components/ProfileAvatar';
-import { Badge, Button, ErrorAlert, PageHeader, TierBadge, cx } from '../components/ui';
+import { Badge, Button, ErrorAlert, PageHeader, StreakXpPill, TierBadge, cx } from '../components/ui';
 import { useAuth, useUser } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { useToast } from '../context/ToastContext';
 import { useVoice } from '../context/VoiceContext';
-import { ApiError, api, errorMessage } from '../lib/api';
+import { ApiError, api, errorMessage, getApiBaseUrl, setApiBaseUrl } from '../lib/api';
 import { WEEKDAYS, browserTimezone, orderedWeekdays, todayIn } from '../lib/dates';
+import { computeLevel, computeTopStreak, computeTotalXp } from '../lib/gamification';
 import { useAsync } from '../lib/hooks';
 import { getTierEntitlements } from '../lib/subscriptions';
 import type { WorkWindow } from '../lib/types';
@@ -37,6 +38,7 @@ export default function SettingsPage() {
   const [name, setName] = useState(user.name);
   const [avatarId, setAvatarId] = useState<string | null>(user.avatarId ?? null);
   const [savingAvatar, setSavingAvatar] = useState(false);
+  const [serverUrl, setServerUrl] = useState(() => getApiBaseUrl());
   const [timezone, setTimezone] = useState(user.timezone);
   const [weekStartsOn, setWeekStartsOn] = useState(user.weekStartsOn);
   const [savingProfile, setSavingProfile] = useState(false);
@@ -64,6 +66,11 @@ export default function SettingsPage() {
   const busyBlocksQuery = useAsync((signal) => api.listBusyBlocks(undefined, undefined, signal), [
     version,
   ]);
+  const habitsQuery = useAsync((signal) => api.habits(false, signal), [version]);
+  const habitList = habitsQuery.data?.habits ?? [];
+  const completedTodayCount = habitList.filter((h) => h.stats?.completedToday).length;
+  const topStreak = computeTopStreak(habitList, completedTodayCount);
+  const levelInfo = computeLevel(computeTotalXp(habitList, completedTodayCount, habitList.length));
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -241,7 +248,7 @@ export default function SettingsPage() {
 
       <nav
         aria-label="Settings sections"
-        className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-white/[0.08] bg-[#0c0c10] p-1.5"
+        className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-white/[0.14] bg-[#0c0c10] p-1.5"
       >
         {[
           { href: '#profile', label: 'Profile' },
@@ -260,8 +267,11 @@ export default function SettingsPage() {
         ))}
       </nav>
 
-      <section id="profile" className="card p-4 sm:p-5 scroll-mt-6">
-        <h2 className="mb-4 text-sm font-semibold text-white">Profile</h2>
+      <section id="profile" className="card-tactile p-4 sm:p-5 scroll-mt-6">
+        <div className="mb-4 flex items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold text-white">Profile</h2>
+          <StreakXpPill streak={topStreak} level={levelInfo.level} xp={levelInfo.totalXp} />
+        </div>
         <div className="mb-5">
           <ProfileAvatarPicker
             name={name || user.name}
@@ -1146,6 +1156,39 @@ export default function SettingsPage() {
               because great futures are built on ordinary days done right.
             </p>
           </div>
+        </div>
+      </section>
+
+      <section className="card p-4 sm:p-5 space-y-3">
+        <div>
+          <h2 className="text-sm font-semibold text-white">Mobile / Server Connection</h2>
+          <p className="text-xs text-zinc-400">
+            Leave blank in web browsers. When running the Android APK, enter your deployed Dove API URL (e.g. https://api.yourdomain.com).
+          </p>
+        </div>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <input
+            type="url"
+            value={serverUrl}
+            onChange={(e) => setServerUrl(e.target.value)}
+            placeholder="https://api.yourdomain.com (blank = local proxy)"
+            className="input flex-1"
+          />
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => {
+              setApiBaseUrl(serverUrl);
+              toast.show(
+                serverUrl.trim()
+                  ? `Saved API server URL: ${serverUrl.trim()}`
+                  : 'Cleared custom API server URL (using default origin).',
+                'success',
+              );
+            }}
+          >
+            Save URL
+          </Button>
         </div>
       </section>
 

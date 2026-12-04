@@ -561,10 +561,15 @@ export function buildDaySchedule(db: AppDatabase, user: AuthUser, date: string) 
 
 function escapeIcsText(value: string): string {
   return value
+    .replace(/\r\n?/g, '\n')
     .replace(/\\/g, '\\\\')
     .replace(/\n/g, '\\n')
     .replace(/;/g, '\\;')
     .replace(/,/g, '\\,');
+}
+
+function sanitizeIcsParam(value: string): string {
+  return value.replace(/[\r\n;:"]/g, '');
 }
 
 function formatIcsDateTime(date: string, hhmm: string): string {
@@ -635,8 +640,9 @@ export function generateUserIcsFeed(
       if (startTime) {
         const dur = habit.durationMinutes ?? 30;
         const end = minutesToTime(timeToMinutes(startTime) + dur);
-        lines.push(`DTSTART;TZID=${user.timezone}:${formatIcsDateTime(date, startTime)}`);
-        lines.push(`DTEND;TZID=${user.timezone}:${formatIcsDateTime(date, end)}`);
+        const safeTz = sanitizeIcsParam(user.timezone);
+        lines.push(`DTSTART;TZID=${safeTz}:${formatIcsDateTime(date, startTime)}`);
+        lines.push(`DTEND;TZID=${safeTz}:${formatIcsDateTime(date, end)}`);
       } else {
         const ymd = date.replace(/-/g, '');
         const nextYmd = addDays(date, 1).replace(/-/g, '');

@@ -236,7 +236,17 @@ export function createHabitRoutes(db: AppDatabase) {
       if (body.stackedAfterHabitId === habit.id) {
         throw badRequest('A habit cannot stack after itself', 'INVALID_STACK');
       }
-      getOwnedHabit(db, user.id, body.stackedAfterHabitId);
+      // Walk up the stack chain to prevent indirect cycles (A -> B -> A).
+      const visited = new Set<string>([habit.id]);
+      let cursorId: string | null = body.stackedAfterHabitId;
+      while (cursorId) {
+        if (visited.has(cursorId)) {
+          throw badRequest('Habit stacking cannot form a cycle', 'INVALID_STACK');
+        }
+        visited.add(cursorId);
+        const parent = getOwnedHabit(db, user.id, cursorId);
+        cursorId = parent.stackedAfterHabitId ?? null;
+      }
     }
 
     const updated = db

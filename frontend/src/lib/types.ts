@@ -392,60 +392,6 @@ export type VoiceStatus = {
   voices: { id: string; label: string; gender?: VoiceGender }[];
 };
 
-export type EcosystemCategory =
-  | 'mobility'
-  | 'food'
-  | 'audio'
-  | 'communication'
-  | 'calendar'
-  | 'fitness'
-  | 'finance';
-
-export type EcosystemApp = {
-  id: string;
-  name: string;
-  packageId: string;
-  category: EcosystemCategory;
-  tagline: string;
-  defaultInstalled: boolean;
-  installed: boolean;
-  bundleSizeKb: number;
-  executionMode: 'app-functions' | 'android-intent' | 'ui-bridge';
-  requiresBiometricForSpend: boolean;
-  scopes: string[];
-  keywords: string[];
-  sampleCommand: string;
-};
-
-export type AgentExecutionStep = {
-  phase: 'voice_parse' | 'discover' | 'sandbox_install' | 'execute' | 'verify';
-  label: string;
-  detail: string;
-  durationMs: number;
-  status: 'completed' | 'awaiting_biometric';
-};
-
-export type CrossAppTaskReceipt = {
-  id: string;
-  query: string;
-  app: {
-    id: string;
-    name: string;
-    packageId: string;
-    category: EcosystemCategory;
-    executionMode: EcosystemApp['executionMode'];
-  };
-  wasAutoInstalled: boolean;
-  totalLatencyMs: number;
-  offlineIntentMs: number;
-  requiresConfirmation: boolean;
-  confirmationPrompt: string | null;
-  summary: string;
-  scopesUsed: string[];
-  steps: AgentExecutionStep[];
-  createdAt: string;
-};
-
 export type ApiErrorBody = {
   error: {
     code: string;

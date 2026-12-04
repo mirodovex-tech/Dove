@@ -157,7 +157,7 @@ export default function PlansPage() {
         </div>
       ) : plans.length > 0 ? (
         <>
-          <section className="card grid gap-4 p-4 sm:grid-cols-2 lg:grid-cols-4 sm:p-5">
+          <section className="card-tactile grid gap-4 p-4 sm:grid-cols-2 lg:grid-cols-4 sm:p-5">
             <div>
               <p className="text-[11px] font-semibold tracking-wide text-zinc-500 uppercase">
                 Current plan

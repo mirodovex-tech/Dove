@@ -9,3 +9,7 @@ coverage/
 *.db-wal
 *.log
 .DS_Store
+frontend/android/.gradle/
+frontend/android/app/build/
+frontend/android/capacitor-cordova-android-plugins/build/
+frontend/android/local.properties

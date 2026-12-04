@@ -366,19 +366,19 @@ export default function OnboardingPage() {
             size="md"
             mood={submitting ? 'celebratory' : step === 5 ? 'focused' : 'encouraging'}
           />
-          <p className="mt-4 text-xs font-semibold tracking-wide text-sky-400 uppercase">
+          <p className="mt-4 text-xs font-semibold tracking-wide text-[#99a3ff] uppercase">
             Question {step} of {TOTAL_STEPS}
           </p>
-          <div className="mt-2 h-1.5 w-48 overflow-hidden rounded-full bg-white/10">
+          <div className="mt-2 h-2 w-48 overflow-hidden rounded-full bg-white/10">
             <div
-              className="h-full rounded-full bg-white transition-all duration-300"
+              className="xp-shimmer relative h-full rounded-full bg-gradient-to-r from-[#5E6AD2] to-emerald-400 transition-all duration-300"
               style={{ width: `${(step / TOTAL_STEPS) * 100}%` }}
             />
           </div>
         </div>
 
         {/* Question Card */}
-        <section className="card p-6 shadow-[0_24px_60px_-16px_rgba(0,0,0,0.95)] sm:p-7">
+        <section className="card-tactile p-6 shadow-[0_24px_60px_-16px_rgba(0,0,0,0.95)] sm:p-7">
           {submitting ? (
             <div className="flex flex-col items-center space-y-5 py-4 text-center">
               <TypingLoader label="Processing your dreams and goals" />

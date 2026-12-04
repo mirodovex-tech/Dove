@@ -1,16 +1,19 @@
-import { useId } from 'react';
-import { CalendarCheck, Cpu, Crown, Feather, ListChecks, Plus, Settings } from 'lucide-react';
+import { useState, useId } from 'react';
+import { CalendarCheck, Crown, Feather, ListChecks, Menu, Plus, Settings, X } from 'lucide-react';
 import { Link, NavLink, Outlet } from 'react-router-dom';
 import { useUser } from '../context/AuthContext';
+import { useData } from '../context/DataContext';
+import { api } from '../lib/api';
+import { computeLevel, computeTopStreak, computeTotalXp } from '../lib/gamification';
+import { useAsync } from '../lib/hooks';
 import { FloatingDoveWidget } from './DoveBubble3D';
 import { ProfileAvatar } from './ProfileAvatar';
-import { TierBadge, cx } from './ui';
+import { StreakXpPill, TierBadge, cx } from './ui';
 
 const PRIMARY_NAV = [
   { to: '/', label: 'Today', icon: CalendarCheck, end: true },
   { to: '/habits', label: 'Habits', icon: ListChecks, end: false },
   { to: '/chat', label: 'Dove', icon: Feather, end: false },
-  { to: '/ecosystem', label: 'Ecosystem', icon: Cpu, end: false },
 ];
 
 const ACCOUNT_NAV = [
@@ -120,6 +123,14 @@ export function Logo({ className = 'h-8 w-8' }: { className?: string }) {
 
 export default function Layout() {
   const user = useUser();
+  const { version } = useData();
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  const habitsQuery = useAsync((signal) => api.habits(false, signal), [version]);
+  const habitList = habitsQuery.data?.habits ?? [];
+  const completedTodayCount = habitList.filter((h) => h.stats?.completedToday).length;
+  const topStreak = computeTopStreak(habitList, completedTodayCount);
+  const levelInfo = computeLevel(computeTotalXp(habitList, completedTodayCount, habitList.length));
 
   return (
     <div className="min-h-screen bg-[#050507] text-zinc-100">
@@ -133,11 +144,14 @@ export default function Layout() {
           <TierBadge tier={user.subscriptionTier} />
         </Link>
 
-        <div className="px-4">
+        <div className="space-y-2.5 px-4">
           <Link to="/habits/new" className="btn btn-primary w-full">
             <Plus className="h-4 w-4" aria-hidden />
             New habit
           </Link>
+          <div className="flex justify-center">
+            <StreakXpPill streak={topStreak} level={levelInfo.level} xp={levelInfo.totalXp} />
+          </div>
         </div>
 
         <nav className="mt-6 flex-1 space-y-5 overflow-y-auto px-3">
@@ -209,37 +223,83 @@ export default function Layout() {
         </div>
       </aside>
 
-      {/* Top bar, on small screens */}
-      <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-white/[0.08] bg-[#08080b]/90 px-4 backdrop-blur md:hidden">
-        <Link to="/" className="flex items-center gap-2.5">
-          <Logo className="h-7 w-7" />
-          <span className="text-base font-bold tracking-tight text-white">Dove</span>
-        </Link>
-        <div className="flex items-center gap-2">
-          <Link to="/plans" aria-label="Manage subscription plan">
-            <TierBadge tier={user.subscriptionTier} />
+      {/* Minimal Executive Top Header on small screens */}
+      <header className="sticky top-0 z-20 border-b border-white/[0.11] bg-[#060609]/95 backdrop-blur md:hidden">
+        <div className="flex h-14 items-center justify-between px-4">
+          <Link to="/" className="flex items-center gap-2.5" onClick={() => setMenuOpen(false)}>
+            <Logo className="h-6 w-6" />
+            <span className="text-base font-bold tracking-[-0.03em] text-white">Dove</span>
           </Link>
-          <Link to="/settings#profile" aria-label="Profile settings" className="rounded-full">
-            <ProfileAvatar name={user.name} avatarId={user.avatarId} size="xs" animated />
-          </Link>
-          <Link to="/habits/new" className="btn btn-primary btn-sm">
-            <Plus className="h-4 w-4" aria-hidden />
-            New
-          </Link>
+
+          <div className="flex items-center gap-2">
+            <Link
+              to="/habits/new"
+              onClick={() => setMenuOpen(false)}
+              className="inline-flex items-center gap-1 rounded-lg border border-white/[0.14] bg-white/[0.04] px-2.5 py-1.5 text-xs font-semibold text-zinc-100 transition hover:border-white/25 hover:bg-white/[0.08]"
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden />
+              New
+            </Link>
+            <button
+              type="button"
+              onClick={() => setMenuOpen((v) => !v)}
+              aria-expanded={menuOpen}
+              aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/[0.14] bg-white/[0.04] text-zinc-200 transition hover:border-white/25 hover:text-white"
+            >
+              {menuOpen ? <X className="h-4 w-4" aria-hidden /> : <Menu className="h-4 w-4" aria-hidden />}
+            </button>
+          </div>
         </div>
+
+        {menuOpen && (
+          <div className="dove-pop-in border-t border-white/[0.1] bg-[#08080c] px-4 py-3 space-y-2">
+            <div className="flex items-center justify-between border-b border-white/[0.08] pb-2.5">
+              <div className="flex items-center gap-2.5">
+                <ProfileAvatar name={user.name} avatarId={user.avatarId} size="xs" />
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-bold text-white">{user.name}</p>
+                  <p className="truncate text-[11px] text-zinc-500">{user.email}</p>
+                </div>
+              </div>
+              <TierBadge tier={user.subscriptionTier} />
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              {[...PRIMARY_NAV, ...ACCOUNT_NAV].map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.end}
+                  onClick={() => setMenuOpen(false)}
+                  className={({ isActive }) =>
+                    cx(
+                      'flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition',
+                      isActive
+                        ? 'border-[#5E6AD2]/50 bg-[#5E6AD2]/15 text-white'
+                        : 'border-white/[0.08] bg-white/[0.02] text-zinc-300 hover:bg-white/[0.06]',
+                    )
+                  }
+                >
+                  <item.icon className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                  <span>{item.label}</span>
+                </NavLink>
+              ))}
+            </div>
+          </div>
+        )}
       </header>
 
       <div className="md:pr-64">
-        <main className="mx-auto w-full max-w-3xl px-4 pt-6 pb-32 sm:px-6 md:py-8 md:pb-24">
+        <main className="mx-auto w-full max-w-3xl px-4 pt-4 pb-28 sm:px-6 md:py-8 md:pb-24">
           <Outlet />
         </main>
       </div>
 
-      {/* Floating 3D Dove Orb */}
+      {/* Movable Floating 3D Dove AI Bubble (available on all screens including main Today screen) */}
       <FloatingDoveWidget />
 
       {/* Bottom navigation, on small screens */}
-      <nav className="fixed inset-x-0 bottom-0 z-20 flex border-t border-white/[0.08] bg-[#08080b]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-20 flex border-t border-white/[0.12] bg-[#08080b]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
         {MOBILE_NAV.map((item) => (
           <NavLink
             key={item.to}

@@ -1,4 +1,4 @@
-import { Check, CircleAlert, Info, LoaderCircle, X, type LucideIcon } from 'lucide-react';
+import { Check, CircleAlert, Flame, Info, LoaderCircle, Sparkles, X, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import type { ApiError } from '../lib/api';
@@ -90,12 +90,17 @@ const PLAN_ERROR_CODES = new Set([
 /** Shows an API error, including the per-field messages when there are any. */
 export function ErrorAlert({ error }: { error: ApiError | null }) {
   if (!error) return null;
+  const details = Array.isArray(error.details) ? error.details : [];
+  const message =
+    typeof error.message === 'string' && error.message.trim()
+      ? error.message
+      : 'Something went wrong. Please try again.';
   const showUpgradeLink = PLAN_ERROR_CODES.has(error.code);
   return (
-    <Alert tone="error" title={error.message}>
-      {error.details.length > 0 && (
+    <Alert tone="error" title={message}>
+      {details.length > 0 && (
         <ul className="list-inside list-disc space-y-0.5">
-          {error.details.map((detail, index) => (
+          {details.map((detail, index) => (
             <li key={`${detail.field}-${index}`}>{detail.message}</li>
           ))}
         </ul>
@@ -157,17 +162,32 @@ export function EmptyState({
   );
 }
 
+const RING_TONES = {
+  monochrome: 'stroke-zinc-100',
+  indigo: 'stroke-[#6E7BF2]',
+  emerald: 'stroke-emerald-400',
+  amber: 'stroke-amber-400',
+} as const;
+
 /** A circular progress indicator. `value` is between 0 and 1. */
 export function ProgressRing({
   value,
   size = 72,
   stroke = 7,
   label,
+  tone = 'indigo',
+  showText = true,
+  textClassName,
+  children,
 }: {
   value: number;
   size?: number;
   stroke?: number;
   label?: string;
+  tone?: keyof typeof RING_TONES;
+  showText?: boolean;
+  textClassName?: string;
+  children?: ReactNode;
 }) {
   const clamped = Math.max(0, Math.min(1, value));
   const radius = (size - stroke) / 2;
@@ -176,58 +196,75 @@ export function ProgressRing({
   const center = size / 2;
 
   return (
-    <svg
-      width={size}
-      height={size}
-      viewBox={`0 0 ${size} ${size}`}
-      className="shrink-0"
-      role="img"
-      aria-label={label ?? `${Math.round(clamped * 100)}% complete`}
+    <div
+      className="relative inline-flex shrink-0 items-center justify-center"
+      style={{ width: size, height: size }}
     >
-      <circle
-        cx={center}
-        cy={center}
-        r={radius}
-        fill="none"
-        strokeWidth={stroke}
-        className="stroke-white/10"
-      />
-      <circle
-        cx={center}
-        cy={center}
-        r={radius}
-        fill="none"
-        strokeWidth={stroke}
-        strokeLinecap="round"
-        strokeDasharray={circumference}
-        strokeDashoffset={offset}
-        transform={`rotate(-90 ${center} ${center})`}
-        className="stroke-emerald-400 transition-[stroke-dashoffset] duration-500"
-      />
-      <text
-        x="50%"
-        y="50%"
-        dominantBaseline="central"
-        textAnchor="middle"
-        className="fill-white text-[1.05rem] font-semibold"
+      <svg
+        width={size}
+        height={size}
+        viewBox={`0 0 ${size} ${size}`}
+        className="shrink-0"
+        role="img"
+        aria-label={label ?? `${Math.round(clamped * 100)}% complete`}
       >
-        {Math.round(clamped * 100)}%
-      </text>
-    </svg>
+        <circle
+          cx={center}
+          cy={center}
+          r={radius}
+          fill="none"
+          strokeWidth={stroke}
+          className="stroke-white/[0.11]"
+        />
+        <circle
+          cx={center}
+          cy={center}
+          r={radius}
+          fill="none"
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          strokeDashoffset={offset}
+          transform={`rotate(-90 ${center} ${center})`}
+          className={cx(
+            'transition-[stroke-dashoffset,stroke] duration-500 ease-out',
+            clamped >= 1 ? 'stroke-emerald-400' : RING_TONES[tone],
+          )}
+        />
+        {showText && !children && (
+          <text
+            x="50%"
+            y="50%"
+            dominantBaseline="central"
+            textAnchor="middle"
+            className={cx('fill-white text-[0.95rem] font-semibold', textClassName)}
+          >
+            {Math.round(clamped * 100)}%
+          </text>
+        )}
+      </svg>
+      {children && (
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+          {children}
+        </div>
+      )}
+    </div>
   );
 }
 
-/** The round "done" toggle used on habit rows. */
+/** The crisp executive toggle used on habit rows with subtle completion micro-interaction. */
 export function CheckButton({
   checked,
   onToggle,
   disabled = false,
   label,
+  celebrating = false,
 }: {
   checked: boolean;
   onToggle: () => void;
   disabled?: boolean;
   label: string;
+  celebrating?: boolean;
 }) {
   return (
     <button
@@ -237,14 +274,52 @@ export function CheckButton({
       aria-pressed={checked}
       aria-label={label}
       className={cx(
-        'flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#050507] disabled:opacity-50',
+        'relative flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition-all duration-150 active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E7BF2] focus-visible:ring-offset-2 focus-visible:ring-offset-[#050507] disabled:opacity-50',
         checked
-          ? 'border-emerald-400 bg-emerald-500 text-zinc-950 shadow-[0_0_16px_rgba(16,185,129,0.35)]'
-          : 'border-white/20 bg-white/[0.03] text-transparent hover:border-emerald-400/70 hover:text-emerald-300/60',
+          ? 'check-pop border-emerald-400/80 bg-emerald-500 text-zinc-950 shadow-[0_0_14px_-3px_rgba(16,185,129,0.6)]'
+          : 'border-white/[0.2] bg-white/[0.02] text-transparent hover:border-white/45 hover:bg-white/[0.06] hover:text-zinc-300',
       )}
     >
-      <Check className="h-5 w-5" strokeWidth={3} aria-hidden />
+      {celebrating && (
+        <span
+          className="sparkle-ring pointer-events-none absolute inset-0 rounded-lg border border-emerald-400/80"
+          aria-hidden
+        />
+      )}
+      <Check className="h-4 w-4" strokeWidth={2.75} aria-hidden />
     </button>
+  );
+}
+
+/** Compact Flame Streak + XP Level pill for app-wide headers and cards. */
+export function StreakXpPill({
+  streak,
+  level,
+  xp,
+  compact = false,
+}: {
+  streak: number;
+  level: number;
+  xp: number;
+  compact?: boolean;
+}) {
+  return (
+    <div className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.14] bg-[#101016] px-2.5 py-1 text-xs font-medium shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
+      <span className="inline-flex items-center gap-1 text-amber-300">
+        <Flame
+          className={cx('h-3.5 w-3.5 fill-amber-400/90 text-amber-400', streak > 0 && 'flame-flicker')}
+          aria-hidden
+        />
+        <span className="font-semibold tabular-nums">{streak}</span>
+      </span>
+      <span className="h-3 w-px bg-white/[0.14]" aria-hidden />
+      <span className="inline-flex items-center gap-1 text-[#99a3ff]">
+        <Sparkles className="h-3 w-3" aria-hidden />
+        <span className="font-semibold tabular-nums">
+          {compact ? `Lv.${level}` : `Lv.${level} · ${xp} XP`}
+        </span>
+      </span>
+    </div>
   );
 }
 

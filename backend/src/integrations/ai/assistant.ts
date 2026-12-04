@@ -5,7 +5,6 @@ import { habits } from '../../db/schema.js';
 import { dayOfWeek, todayInTimezone } from '../../lib/dates.js';
 import type { AuthUser } from '../../types.js';
 import { buildCoachInput } from './coach.js';
-import { executeAutonomousCrossAppTask } from './cross-app-agent.js';
 import {
   tryLocalAssistantReply,
   type AiCache,
@@ -103,33 +102,6 @@ const LOOKUP_LIVE_INFO_TOOL: ToolDefinition = {
     description:
       'Look up real-life, up-to-date information from live web/API sources: current city weather & forecast, live currency exchange rates, live crypto prices, or factual web/Wikipedia summaries for people, places, science, news, or general knowledge.',
     parameters: toStrictJsonSchema(lookupLiveInfoArgsSchema),
-  },
-};
-
-const runCrossAppTaskArgsSchema = z.object({
-  query: z
-    .string()
-    .trim()
-    .min(2, 'Describe the task to execute in a third-party app.')
-    .max(400)
-    .describe(
-      'Natural-language task such as booking a ride, ordering food, playing music, scheduling, or sending a message.',
-    ),
-  appId: z
-    .string()
-    .trim()
-    .max(80)
-    .nullable()
-    .describe('Optional specific app ID if known, otherwise null for automatic discovery.'),
-});
-
-const RUN_CROSS_APP_TASK_TOOL: ToolDefinition = {
-  type: 'function',
-  function: {
-    name: 'run_cross_app_task',
-    description:
-      'Autonomously discover, sandbox-install (if missing), and stage/execute a task inside a third-party Android ecosystem app (rides, food, Spotify, Gmail, Calendar, Strava, Wise, WhatsApp) on the user behalf.',
-    parameters: toStrictJsonSchema(runCrossAppTaskArgsSchema),
   },
 };
 
@@ -294,10 +266,49 @@ export async function runAssistant(options: {
     ...tools.definitions,
     RUN_MARKET_TEST_TOOL,
     LOOKUP_LIVE_INFO_TOOL,
-    RUN_CROSS_APP_TASK_TOOL,
   ];
   const actions: AssistantAction[] = [];
   let marketTestReport: MarketTestReport | undefined;
+
+  // Build compact executive snapshot so Dove always reasons with live user metrics.
+  let executiveContext:
+    | {
+        wakeTime: string;
+        sleepTime: string;
+        tier: string;
+        todayCompleted: number;
+        todayTotal: number;
+        consistencyScore7d: number | null;
+        topStreak: { name: string; streak: number } | null;
+        conflictCount: number;
+      }
+    | undefined;
+  if (hasHabits) {
+    try {
+      const report = tools.execute('get_consistency_report', { days: 7 }).data as {
+        consistencyScore7d?: number;
+        todayCompleted?: number;
+        todayTotal?: number;
+        conflictsToday?: string[];
+        topHabit?: { name: string; currentStreak: number } | null;
+      };
+      executiveContext = {
+        wakeTime: user.wakeTime ?? '06:30',
+        sleepTime: user.sleepTime ?? '22:30',
+        tier: user.subscriptionTier,
+        todayCompleted: report.todayCompleted ?? 0,
+        todayTotal: report.todayTotal ?? 0,
+        consistencyScore7d:
+          typeof report.consistencyScore7d === 'number' ? report.consistencyScore7d : null,
+        topStreak: report.topHabit
+          ? { name: report.topHabit.name, streak: report.topHabit.currentStreak }
+          : null,
+        conflictCount: report.conflictsToday?.length ?? 0,
+      };
+    } catch {
+      executiveContext = undefined;
+    }
+  }
   const meta: AiCallMeta = {
     task: intent === 'check_in' ? 'dove_check_in' : 'dove_chat',
     complexity: classifyChatComplexity({ message, historyCount: history.length, intent }),
@@ -316,6 +327,7 @@ export async function runAssistant(options: {
         firstName,
         hasHabits,
         habitNames: activeHabits.map((h) => h.name),
+        executiveContext,
       }),
     },
     ...(intent === 'check_in'
@@ -411,24 +423,6 @@ export async function runAssistant(options: {
             summary: `Checked live ${live.kind} data for "${live.query}"`,
           });
           content = JSON.stringify(live);
-        } else if (call.function.name === 'run_cross_app_task') {
-          const parsedArgs = runCrossAppTaskArgsSchema.safeParse(
-            parseArguments(call.function.arguments),
-          );
-          if (!parsedArgs.success) {
-            throw new ToolError(
-              parsedArgs.error.issues.map((i) => i.message).join('; ') ||
-                'Invalid task for cross-app agent.',
-            );
-          }
-          const receipt = executeAutonomousCrossAppTask(user.id, parsedArgs.data.query, {
-            appId: parsedArgs.data.appId ?? null,
-          });
-          actions.push({
-            tool: 'run_cross_app_task',
-            summary: receipt.summary,
-          });
-          content = JSON.stringify(receipt);
         } else if (call.function.name === 'run_market_test') {
           const parsedArgs = runMarketTestArgsSchema.safeParse(
             parseArguments(call.function.arguments),

@@ -99,7 +99,11 @@ async function fetchJson<T>(url: string): Promise<T> {
     if (!res.ok) {
       throw new Error(`HTTP ${res.status}`);
     }
-    return (await res.json()) as T;
+    const text = await res.text();
+    if (Buffer.byteLength(text, 'utf8') > 256 * 1024) {
+      throw new Error('Upstream response exceeded maximum size');
+    }
+    return JSON.parse(text) as T;
   } finally {
     clearTimeout(timer);
   }
@@ -119,7 +123,8 @@ async function fetchText(url: string): Promise<string> {
     if (!res.ok) {
       throw new Error(`HTTP ${res.status}`);
     }
-    return await res.text();
+    const text = await res.text();
+    return text.slice(0, 256 * 1024);
   } finally {
     clearTimeout(timer);
   }

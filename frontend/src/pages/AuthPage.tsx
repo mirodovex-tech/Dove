@@ -40,7 +40,17 @@ export default function AuthPage() {
     try {
       await action();
     } catch (caught) {
-      setError(caught as ApiError);
+      setError(
+        caught instanceof ApiError
+          ? caught
+          : new ApiError(
+              500,
+              'AUTH_ERROR',
+              caught instanceof Error && caught.message
+                ? caught.message
+                : 'Could not complete authentication.',
+            ),
+      );
     } finally {
       setBusy(false);
     }
@@ -87,7 +97,7 @@ export default function AuthPage() {
           <ul className="space-y-3 text-sm text-zinc-300">
             {HIGHLIGHTS.map((item) => (
               <li key={item.text} className="flex items-center gap-3">
-                <item.icon className="h-4 w-4 shrink-0 text-sky-400" aria-hidden />
+                <item.icon className="h-4 w-4 shrink-0 text-amber-400" aria-hidden />
                 {item.text}
               </li>
             ))}

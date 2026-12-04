@@ -192,6 +192,12 @@ const SIMPLE_GREETING_RE =
 const LIST_HABITS_RE =
   /^(?:list|show|view|what are|see)\s+(?:all\s+)?(?:my\s+)?habits[?!.\s]*$/i;
 
+const CONSISTENCY_RE =
+  /^(?:consistency\s+score|my\s+stats|my\s+analytics|streak\s+report|weekly\s+summary)[?!.\s]*$/i;
+
+const BATCH_COMPLETE_RE =
+  /^(?:complete|check\s*off|finish|mark)\s+(?:all|every)(?:\s+(?:remaining|pending|my))?(?:\s+habits)?(?:\s+today|\s+for\s+today)?[!.\s]*$/i;
+
 const CHECKIN_VERB_RE =
   /^(?:mark|check off|check|log|complete|finish|did)\s+(.+?)(?:\s+(?:as\s+)?(?:done|completed?|today|for today))?[!.\s]*$/i;
 
@@ -335,6 +341,111 @@ export function tryLocalAssistantReply(options: {
         quick_replies: ['Check my progress', 'Add a new habit'],
       },
       [{ tool: 'list_habits', summary: listed.summary }],
+      history,
+      message,
+    );
+  }
+
+  if (CONSISTENCY_RE.test(trimmed)) {
+    const report = tools.execute('get_consistency_report', { days: 30 });
+    const data = report.data as {
+      activeCount: number;
+      consistencyScore7d: number;
+      consistencyScoreWindow: number;
+      todayCompleted: number;
+      todayTotal: number;
+      topHabit: { name: string; currentStreak: number } | null;
+      atRiskHabit: { name: string; rate7d: number } | null;
+    };
+
+    if (data.activeCount === 0) {
+      return buildLocalReply(
+        {
+          bubble_mood: 'encouraging',
+          cards: [
+            {
+              type: 'dove_message',
+              title: 'Start your baseline',
+              body: 'Add your first habit so I can calculate your 7-day and 30-day Consistency Score.',
+              items: null,
+              video_query: null,
+              action_label: null,
+            },
+          ],
+          quick_replies: ['Build a morning routine', 'List my habits'],
+        },
+        [{ tool: 'get_consistency_report', summary: report.summary }],
+        history,
+        message,
+      );
+    }
+
+    const items = [
+      `7-day Consistency Score: ${data.consistencyScore7d}%`,
+      `30-day Consistency Score: ${data.consistencyScoreWindow}%`,
+      `Today completed: ${data.todayCompleted} of ${data.todayTotal}`,
+      ...(data.topHabit
+        ? [`Top streak: ${data.topHabit.name} (${data.topHabit.currentStreak}d)`]
+        : []),
+      ...(data.atRiskHabit
+        ? [`Needs focus: ${data.atRiskHabit.name} (${data.atRiskHabit.rate7d}% 7d)`]
+        : []),
+    ];
+
+    return buildLocalReply(
+      {
+        bubble_mood: data.consistencyScore7d >= 75 ? 'celebratory' : 'focused',
+        cards: [
+          {
+            type: 'dove_message',
+            title: `Consistency Score: ${data.consistencyScore7d}%`,
+            body: `You completed ${data.todayCompleted} of ${data.todayTotal} scheduled habits today. Here is your live execution breakdown.`,
+            items: null,
+            video_query: null,
+            action_label: null,
+          },
+          {
+            type: 'insight_stat',
+            title: 'Executive Habit Metrics',
+            body: 'Live 7-day and 30-day consistency telemetry.',
+            items,
+            video_query: null,
+            action_label: null,
+          },
+        ],
+        quick_replies: ['Complete all today', 'List my habits'],
+      },
+      [{ tool: 'get_consistency_report', summary: report.summary }],
+      history,
+      message,
+    );
+  }
+
+  if (BATCH_COMPLETE_RE.test(trimmed)) {
+    const batch = tools.execute('batch_checkin', { habitIdsOrNames: null, date: today });
+    const data = batch.data as { completedNames: string[]; alreadyDoneCount: number };
+    return buildLocalReply(
+      {
+        bubble_mood: 'celebratory',
+        cards: [
+          {
+            type: 'dove_message',
+            title:
+              data.completedNames.length > 0
+                ? `Completed ${data.completedNames.length} habits`
+                : 'All habits already complete',
+            body:
+              data.completedNames.length > 0
+                ? `Checked off ${data.completedNames.join(', ')} for today. Strong execution.`
+                : `All ${data.alreadyDoneCount} due habits for today were already marked complete.`,
+            items: data.completedNames.length > 0 ? data.completedNames.slice(0, 10) : null,
+            video_query: null,
+            action_label: null,
+          },
+        ],
+        quick_replies: ['Consistency score', 'List my habits'],
+      },
+      [{ tool: 'batch_checkin', summary: batch.summary }],
       history,
       message,
     );

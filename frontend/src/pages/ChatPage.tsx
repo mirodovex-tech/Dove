@@ -16,16 +16,27 @@ import {
 import { DoveCardList } from '../components/DoveCards';
 import { DoveMark } from '../components/Layout';
 import { MarketSimulationStage } from '../components/MarketSimulationStage';
-import { Alert, Badge, Button, ErrorAlert, PageHeader, cx } from '../components/ui';
+import { Alert, Badge, Button, ErrorAlert, PageHeader, StreakXpPill, cx } from '../components/ui';
 import { useUser } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { useVoice } from '../context/VoiceContext';
 import { ApiError, api } from '../lib/api';
 import { toDate } from '../lib/dates';
-import { useAiStatus } from '../lib/hooks';
+import { computeLevel, computeTopStreak, computeTotalXp } from '../lib/gamification';
+import { useAiStatus, useAsync } from '../lib/hooks';
 import { routeOfflineIntent } from '../lib/offlineAgent';
 import { getTierEntitlements } from '../lib/subscriptions';
 import type { ChatIntent, ChatResponse, ChatTurn } from '../lib/types';
+
+function ChatCoachStats() {
+  const { version } = useData();
+  const habitsQuery = useAsync((signal) => api.habits(false, signal), [version]);
+  const list = habitsQuery.data?.habits ?? [];
+  const doneToday = list.filter((h) => h.stats?.completedToday).length;
+  const topStreak = computeTopStreak(list, doneToday);
+  const level = computeLevel(computeTotalXp(list, doneToday, list.length));
+  return <StreakXpPill streak={topStreak} level={level.level} xp={level.totalXp} />;
+}
 
 /** The API keeps the last 20 turns. */
 const MAX_HISTORY = 20;
@@ -37,6 +48,8 @@ const CHANGING_TOOLS = new Set([
   'delete_habit',
   'log_checkin',
   'undo_checkin',
+  'batch_checkin',
+  'reschedule_habit',
 ]);
 
 const STORAGE_AUTO_SEND_VOICE = 'dove_voice_auto_send';
@@ -81,6 +94,11 @@ type ConversationEntry =
   | { role: 'assistant'; response: ChatResponse };
 
 const STARTERS: Array<{ label: string; message: string; intent: ChatIntent }> = [
+  {
+    label: 'Consistency score & audit',
+    message: 'Analyze my 7-day consistency score, streaks, and schedule conflicts.',
+    intent: 'chat',
+  },
   {
     label: 'Ask anything / Live info',
     message: 'What is the live weather in Ndola today and the current USD to ZMW exchange rate?',
@@ -156,8 +174,24 @@ export default function ChatPage() {
   const [autoSendVoice, setAutoSendVoiceState] = useState<boolean>(() => readAutoSendVoice());
   const [voiceInputError, setVoiceInputError] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (
+        e.key === '/' &&
+        document.activeElement?.tagName !== 'INPUT' &&
+        document.activeElement?.tagName !== 'TEXTAREA'
+      ) {
+        e.preventDefault();
+        inputRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   const transcriptRef = useRef('');
   const cancelVoiceRef = useRef(false);
   const autoSendRef = useRef(handsFreeAllowed && autoSendVoice);
@@ -230,7 +264,7 @@ export default function ChatPage() {
             action_label: null,
           },
         ],
-        quick_replies: ['Open Ecosystem Studio', 'Book a Bolt ride'],
+        quick_replies: ['Check my habits', 'Open Today'],
         actions: [],
         history: [...history, { role: 'user', content: message }],
       };
@@ -262,52 +296,6 @@ export default function ChatPage() {
     setSimulatingPitch(shouldSimulateVisual ? trimmed || message : null);
     setPendingMarketResult(null);
     setError(null);
-
-    if (offlineIntent?.kind === 'cross_app') {
-      try {
-        const { receipt } = await api.agentExecute({ query: message });
-        const stepLines = receipt.steps
-          .map((s) => `${s.label} (${s.durationMs}ms): ${s.detail}`);
-        const localAgentResponse: ChatResponse = {
-          bubble_mood: receipt.requiresConfirmation ? 'focused' : 'celebratory',
-          cards: [
-            {
-              type: 'action_draft',
-              title: `${receipt.app.name} · ${receipt.wasAutoInstalled ? 'Discovered & Sandboxed' : 'Executed'}`,
-              body: `${receipt.summary}${
-                receipt.requiresConfirmation && receipt.confirmationPrompt
-                  ? ` ${receipt.confirmationPrompt}`
-                  : ''
-              }`,
-              items: stepLines,
-              video_query: null,
-              action_label: receipt.requiresConfirmation ? 'Biometric Gate Required' : 'Verified Receipt',
-            },
-          ],
-          quick_replies: receipt.requiresConfirmation
-            ? ['Open Ecosystem']
-            : ['Show another app', 'Open Ecosystem'],
-          actions: [
-            {
-              tool: 'run_cross_app_task',
-              summary: `${receipt.app.name} (${receipt.totalLatencyMs}ms · ${receipt.offlineIntentMs}ms offline NPU)`,
-            },
-          ],
-          history: [...history, { role: 'user', content: message }],
-        };
-        const replyIndex = pendingEntries.length;
-        setEntries([...pendingEntries, { role: 'assistant', response: localAgentResponse }]);
-        setHistory(localAgentResponse.history);
-        if (voice.autoSpeak) {
-          voice.speakReply(`chat-${replyIndex}`, localAgentResponse);
-        }
-        setSimulatingPitch(null);
-        setSending(false);
-        return;
-      } catch {
-        // Fall through to standard chat if direct execution fails
-      }
-    }
 
     try {
       const result = await api.chat(message, history.slice(-MAX_HISTORY), intent);
@@ -590,20 +578,22 @@ export default function ChatPage() {
 
       <div className="mb-4 space-y-5">
         {entries.length === 0 && !sending && (
-          <div className="card p-5">
-            <div className="flex items-center gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-black text-white">
-                <DoveMark className="h-6 w-6" />
-              </span>
-              <div>
-                <p className="font-semibold text-white">
-                  Hello {user.name.trim().split(/\s+/)[0]}, I&apos;m Dove
-                </p>
-                <p className="text-sm text-zinc-400">
-                  Chat about anything, ask live real-world questions, build daily routines, or
-                  stress-test a business pitch.
-                </p>
+          <div className="card-tactile p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-[#5E6AD2]/40 bg-[#5E6AD2]/15 text-white">
+                  <DoveMark className="h-6 w-6" />
+                </span>
+                <div>
+                  <p className="font-semibold text-white">
+                    Hello {user.name.trim().split(/\s+/)[0]}, I&apos;m Dove
+                  </p>
+                  <p className="text-sm text-zinc-400">
+                    Your AI habit coach, live research assistant, and pitch validator.
+                  </p>
+                </div>
               </div>
+              <ChatCoachStats />
             </div>
             <div className="mt-4 flex flex-wrap gap-2">
               {STARTERS.map((starter) => (
@@ -799,6 +789,7 @@ export default function ChatPage() {
             {listening ? <MicOff className="h-4 w-4" aria-hidden /> : <Mic className="h-4 w-4" aria-hidden />}
           </Button>
           <input
+            ref={inputRef}
             className="min-w-0 flex-1 bg-transparent px-2 py-2 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none disabled:opacity-50"
             value={input}
             onChange={(event) => setInput(event.target.value)}

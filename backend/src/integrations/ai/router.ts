@@ -28,7 +28,7 @@ const RETRYABLE_ERROR_CODES = new Set([
 ]);
 
 const HIGH_COMPLEXITY_RE =
-  /\b(business|market|pricing|price|strategy|launch|revenue|roadmap|catalog|csv|competitor|customer|pitch|dream|curriculum|analyze|compare|financial|growth|outreach)\b/i;
+  /\b(business|market|pricing|price|strategy|launch|revenue|roadmap|catalog|csv|competitor|customer|pitch|dream|curriculum|analyze|compare|financial|growth|outreach|consistency|analytics|optimize|schedule|conflict|audit|routine|workout|architecture|debug|explain)\b/i;
 
 const LOW_COMPLEXITY_RE =
   /\b(hi|hello|hey|mark|done|check off|log|add|create|undo|remove|yes|no|ok|thanks|list)\b/i;

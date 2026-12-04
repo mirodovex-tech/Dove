@@ -1,11 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowRight,
-  CalendarClock,
   CalendarPlus,
-  Flame,
   Link2,
   ListChecks,
   MessageCircle,
@@ -17,9 +15,8 @@ import {
   ShieldCheck,
   Snowflake,
   Timer,
-  Zap,
 } from 'lucide-react';
-import { DoveHeroBubble } from '../components/DoveBubble3D';
+import { AiInsightsChartPanel, ExecutiveProfileCard } from '../components/ExecutiveAnalytics';
 import { HabitIcon } from '../components/HabitIcon';
 import {
   Alert,
@@ -27,9 +24,7 @@ import {
   CheckButton,
   EmptyState,
   Modal,
-  ProgressRing,
   Skeleton,
-  TierBadge,
   cx,
 } from '../components/ui';
 import { useUser } from '../context/AuthContext';
@@ -37,18 +32,34 @@ import { useData } from '../context/DataContext';
 import { useToast } from '../context/ToastContext';
 import { api, errorMessage } from '../lib/api';
 import {
+  WEEKDAYS,
+  addDays,
   describeSchedule,
-  describeStreak,
   formatDuration,
   formatLongDate,
+  formatShortDate,
   formatTimeBlock,
   googleCalendarUrl,
   greeting,
+  startOfWeek,
+  toDate,
   todayIn,
 } from '../lib/dates';
+import {
+  XP_ALL_DONE_BONUS,
+  XP_PER_HABIT,
+  addStoredBonusXp,
+  buildSevenDaySeries,
+  computeConsistencyScore,
+  computeLevel,
+  computeTopStreak,
+  computeTotalXp,
+  getExecutiveInsight,
+  triggerHaptic,
+} from '../lib/gamification';
 import { useAsync } from '../lib/hooks';
 import { getTierEntitlements } from '../lib/subscriptions';
-import type { TimeOfDay, TodayHabit } from '../lib/types';
+import type { Checkin, TimeOfDay, TodayHabit } from '../lib/types';
 
 const SECTION_META: Array<{ id: TimeOfDay; label: string }> = [
   { id: 'morning', label: 'Morning' },
@@ -57,16 +68,10 @@ const SECTION_META: Array<{ id: TimeOfDay; label: string }> = [
   { id: 'anytime', label: 'Anytime' },
 ];
 
-const ENERGY_STYLES: Record<string, string> = {
-  deep: 'border-indigo-500/30 bg-indigo-500/15 text-indigo-300',
-  medium: 'border-sky-500/30 bg-sky-500/15 text-sky-300',
-  low: 'border-white/10 bg-white/[0.06] text-zinc-300',
-};
-
 const ENERGY_LABELS: Record<string, string> = {
-  deep: 'Deep focus',
+  deep: 'Deep',
   medium: 'Steady',
-  low: 'Low energy',
+  low: 'Light',
 };
 
 function formatClock(totalSeconds: number): string {
@@ -81,6 +86,7 @@ function HabitRow({
   streak,
   weekStartsOn,
   pending,
+  celebrating,
   busyDayMode,
   onToggle,
   onMinimum,
@@ -93,6 +99,7 @@ function HabitRow({
   streak?: { currentStreak: number; streakUnit: 'days' | 'weeks' };
   weekStartsOn: number;
   pending: boolean;
+  celebrating?: boolean;
   busyDayMode: boolean;
   onToggle: () => void;
   onMinimum: () => void;
@@ -105,112 +112,108 @@ function HabitRow({
   const isDone = habit.status === 'completed';
   const isFrozen = habit.status === 'frozen';
   const isPartial = habit.status === 'partial';
-  const hasLongDescription = Boolean(habit.description && habit.description.length > 105);
+  const hasLongDescription = Boolean(habit.description && habit.description.length > 120);
   const targetRatio =
     habit.targetValue && habit.progressValue !== null
       ? Math.min(1, habit.progressValue / habit.targetValue)
       : 0;
 
+  const statusMeta = isDone
+    ? {
+        dot: 'bg-emerald-400',
+        pill: 'border-emerald-400/30 bg-emerald-500/10 text-emerald-300',
+        label: habit.isMinimum ? 'MIN' : 'DONE',
+      }
+    : isFrozen
+      ? {
+          dot: 'bg-sky-400',
+          pill: 'border-sky-400/30 bg-sky-500/10 text-sky-300',
+          label: 'FROZEN',
+        }
+      : isPartial
+        ? {
+            dot: 'bg-[#7c87f7]',
+            pill: 'border-[#5E6AD2]/40 bg-[#5E6AD2]/15 text-[#a9b2ff]',
+            label: 'PARTIAL',
+          }
+        : {
+            dot: 'bg-zinc-500',
+            pill: 'border-white/[0.12] bg-white/[0.03] text-zinc-400',
+            label: 'QUEUED',
+          };
+
   return (
-    <li className="rounded-2xl border border-white/[0.08] bg-[#0c0c10] p-3.5 shadow-[0_8px_24px_-12px_rgba(0,0,0,0.8)] transition hover:border-white/[0.16] hover:bg-[#101016]">
-      <div className="flex items-start gap-3">
-        <Link to={`/habits/${habit.id}`} className="flex min-w-0 flex-1 items-start gap-3">
-          <HabitIcon icon={habit.icon} color={habit.color} name={habit.name} />
+    <li
+      className={cx(
+        'relative rounded-xl border border-white/[0.11] bg-[#09090d] px-3 py-2.5 transition hover:border-white/[0.2] hover:bg-[#0d0d13]',
+        isDone && 'border-emerald-500/20 bg-[#080d0b]',
+        celebrating && 'ring-1 ring-emerald-400/45',
+      )}
+    >
+      <div className="flex items-center justify-between gap-2.5">
+        <Link to={`/habits/${habit.id}`} className="flex min-w-0 flex-1 items-center gap-2.5">
+          <span className={cx('h-2 w-2 shrink-0 rounded-full', statusMeta.dot)} aria-hidden />
+          <HabitIcon icon={habit.icon} color={habit.color} name={habit.name} size="sm" />
           <span className="min-w-0 flex-1">
-            <span className="flex flex-wrap items-center gap-2">
+            <span className="flex items-center gap-2">
               <span
                 className={cx(
-                  'truncate font-medium',
-                  isDone ? 'text-zinc-500 line-through' : 'text-white',
+                  'truncate text-[13.5px] font-semibold tracking-tight sm:text-sm',
+                  isDone ? 'text-zinc-400 line-through' : 'text-white',
                 )}
               >
                 {habit.name}
               </span>
-              {habit.isMinimum && isDone && (
-                <span className="rounded-full border border-amber-500/25 bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-300">
-                  Minimum done
-                </span>
-              )}
-              {isFrozen && (
-                <span className="inline-flex items-center gap-1 rounded-full border border-sky-500/25 bg-sky-500/15 px-2 py-0.5 text-[11px] font-medium text-sky-300">
-                  <Snowflake className="h-3 w-3" aria-hidden />
-                  Frozen
-                </span>
-              )}
-              {habit.isRescheduled && (
-                <span className="rounded-full border border-violet-500/25 bg-violet-500/15 px-2 py-0.5 text-[11px] font-medium text-violet-300">
-                  Rescheduled
-                </span>
-              )}
             </span>
-
-            <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-zinc-400">
-              <span>{describeSchedule(habit.schedule, weekStartsOn)}</span>
-              {timeBlock && (
-                <span className="inline-flex items-center gap-1 font-medium text-zinc-200">
-                  <CalendarClock className="h-3 w-3 text-zinc-400" aria-hidden />
-                  {timeBlock}
-                </span>
-              )}
+            <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-zinc-400">
+              <span className="truncate">{timeBlock ?? describeSchedule(habit.schedule, weekStartsOn)}</span>
               {habit.energyLevel && (
-                <span
-                  className={cx(
-                    'inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-medium',
-                    ENERGY_STYLES[habit.energyLevel],
-                  )}
-                >
-                  <Zap className="h-2.5 w-2.5" aria-hidden />
-                  {ENERGY_LABELS[habit.energyLevel]}
+                <span className="text-zinc-500">· {ENERGY_LABELS[habit.energyLevel]}</span>
+              )}
+              {streak && streak.currentStreak > 0 && (
+                <span className="font-semibold text-amber-300 tabular-nums">
+                  · {streak.currentStreak}d
                 </span>
               )}
               {habit.stackedAfterHabitName && (
-                <span className="inline-flex items-center gap-1 text-zinc-400">
-                  <Link2 className="h-3 w-3" aria-hidden />
-                  After {habit.stackedAfterHabitName}
-                </span>
-              )}
-              {streak && streak.currentStreak > 0 && (
-                <span className="inline-flex items-center gap-1 font-medium text-amber-400">
-                  <Flame className="h-3.5 w-3.5" aria-hidden />
-                  {describeStreak(streak.currentStreak, streak.streakUnit)}
+                <span className="inline-flex items-center gap-0.5 text-zinc-500">
+                  <Link2 className="h-2.5 w-2.5" aria-hidden />
+                  {habit.stackedAfterHabitName}
                 </span>
               )}
             </span>
-
-            {habit.description && !isDone && (
-              <span
-                className={cx(
-                  'mt-1.5 block text-xs leading-relaxed text-zinc-400',
-                  !showFullPlan && 'line-clamp-2',
-                )}
-              >
-                {habit.description}
-              </span>
-            )}
           </span>
         </Link>
 
         <div className="flex shrink-0 items-center gap-1.5">
+          <span
+            className={cx(
+              'hidden rounded px-1.5 py-0.5 text-[9px] font-bold tracking-wider uppercase border sm:inline-flex',
+              statusMeta.pill,
+            )}
+          >
+            {statusMeta.label}
+          </span>
           {!isDone && !isFrozen && (
             <>
               <button
                 type="button"
                 onClick={onStartTimer}
                 title={`Start ${habit.durationMinutes ?? 25}-minute focus timer`}
-                className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-zinc-300 transition hover:bg-white/[0.1] hover:text-white"
+                className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/[0.11] bg-white/[0.03] text-zinc-400 transition hover:border-white/25 hover:text-white"
                 aria-label={`Start focus timer for ${habit.name}`}
               >
-                <Timer className="h-4 w-4" aria-hidden />
+                <Timer className="h-3.5 w-3.5" aria-hidden />
               </button>
               <button
                 type="button"
                 onClick={onFreeze}
                 disabled={pending}
                 title="Freeze streak for today"
-                className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-sky-400 transition hover:bg-sky-500/15"
+                className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/[0.11] bg-white/[0.03] text-zinc-400 transition hover:border-white/25 hover:text-white"
                 aria-label={`Freeze streak for ${habit.name}`}
               >
-                <Snowflake className="h-4 w-4" aria-hidden />
+                <Snowflake className="h-3.5 w-3.5" aria-hidden />
               </button>
               <a
                 href={googleCalendarUrl({
@@ -223,10 +226,10 @@ function HabitRow({
                 target="_blank"
                 rel="noreferrer"
                 title="Add to Google Calendar"
-                className="hidden h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-zinc-400 transition hover:bg-white/[0.1] hover:text-white sm:flex"
+                className="hidden h-7 w-7 items-center justify-center rounded-lg border border-white/[0.11] bg-white/[0.03] text-zinc-400 transition hover:border-white/25 hover:text-white sm:flex"
                 aria-label={`Add ${habit.name} to Google Calendar`}
               >
-                <CalendarPlus className="h-4 w-4" aria-hidden />
+                <CalendarPlus className="h-3.5 w-3.5" aria-hidden />
               </a>
             </>
           )}
@@ -234,10 +237,22 @@ function HabitRow({
             checked={isDone || isFrozen}
             onToggle={onToggle}
             disabled={pending}
+            celebrating={celebrating}
             label={isDone || isFrozen ? `Undo ${habit.name}` : `Mark ${habit.name} as done`}
           />
         </div>
       </div>
+
+      {habit.description && !isDone && (
+        <p
+          className={cx(
+            'mt-1.5 pl-4.5 text-[11px] leading-relaxed text-zinc-500',
+            !showFullPlan && 'line-clamp-1',
+          )}
+        >
+          {habit.description}
+        </p>
+      )}
 
       {/* Target progress bar + quick log */}
       {habit.targetValue && !isDone && !isFrozen && (
@@ -328,10 +343,34 @@ export default function TodayPage() {
   const user = useUser();
   const { version, invalidate } = useData();
   const toast = useToast();
-  const today = useAsync((signal) => api.today(signal), [version]);
+  const realToday = todayIn(user.timezone);
+  const [selectedDate, setSelectedDate] = useState<string>(realToday);
+
+  const today = useAsync(
+    (signal) => api.today(signal, selectedDate === realToday ? undefined : selectedDate),
+    [version, selectedDate, realToday],
+  );
   const habits = useAsync((signal) => api.habits(false, signal), [version]);
 
+  const habitIdsKey = (habits.data?.habits ?? []).map((h) => h.id).join(',');
+  const checkinsHistory = useAsync(
+    async (signal) => {
+      const list = habits.data?.habits ?? [];
+      if (list.length === 0) return new Map<string, Checkin[]>();
+      const from = addDays(realToday, -6);
+      const entries = await Promise.all(
+        list.map(async (h) => {
+          const res = await api.checkins(h.id, from, realToday, signal);
+          return [h.id, res.checkins] as const;
+        }),
+      );
+      return new Map(entries);
+    },
+    [habitIdsKey, version, realToday],
+  );
+
   const [pending, setPending] = useState<string[]>([]);
+  const [celebratingId, setCelebratingId] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [busyDayMode, setBusyDayMode] = useState(false);
   const [rescheduling, setRescheduling] = useState(false);
@@ -342,7 +381,11 @@ export default function TodayPage() {
 
   const [timer, setTimer] = useState<FocusTimerState | null>(null);
 
-  const date = today.data?.date ?? todayIn(user.timezone);
+  const date = today.data?.date ?? selectedDate;
+  const weekDays = useMemo(() => {
+    const start = startOfWeek(realToday, user.weekStartsOn);
+    return Array.from({ length: 7 }, (_, i) => addDays(start, i));
+  }, [realToday, user.weekStartsOn]);
 
   // Countdown tick + auto-complete when reaching 0.
   useEffect(() => {
@@ -375,11 +418,6 @@ export default function TodayPage() {
   const dueCount = all.length;
   const doneCount = done.length + frozen.length;
 
-  const bestStreak = all
-    .map((habit) => ({ habit, stats: statsById.get(habit.id) }))
-    .filter((entry) => entry.stats && entry.stats.currentStreak > 0)
-    .sort((a, b) => (b.stats?.currentStreak ?? 0) - (a.stats?.currentStreak ?? 0))[0];
-
   const startFocusTimer = (habit: TodayHabit) => {
     const mins = habit.durationMinutes ?? 25;
     setTimer({
@@ -404,6 +442,14 @@ export default function TodayPage() {
     }
   };
 
+  const triggerCelebrate = (habitId: string, allJustCompleted: boolean) => {
+    setCelebratingId(habitId);
+    triggerHaptic(allJustCompleted ? 'celebrate' : 'tap');
+    window.setTimeout(() => {
+      setCelebratingId((curr) => (curr === habitId ? null : curr));
+    }, 1200);
+  };
+
   const toggle = async (habit: TodayHabit) => {
     if (pending.includes(habit.id)) return;
     setProblem(null);
@@ -411,8 +457,17 @@ export default function TodayPage() {
 
     const currentlyChecked = habit.status === 'completed' || habit.status === 'frozen';
     try {
-      if (currentlyChecked) await api.uncheck(habit.id, date);
-      else await api.checkin(habit.id, date);
+      if (currentlyChecked) {
+        await api.uncheck(habit.id, date);
+      } else {
+        await api.checkin(habit.id, date);
+        const willCompleteAll = dueCount > 0 && doneCount + 1 >= dueCount;
+        addStoredBonusXp(willCompleteAll ? XP_PER_HABIT + XP_ALL_DONE_BONUS : XP_PER_HABIT);
+        triggerCelebrate(habit.id, willCompleteAll);
+        if (willCompleteAll) {
+          toast.show(`All habits crushed! +${XP_ALL_DONE_BONUS} XP bonus unlocked`, 'success');
+        }
+      }
     } catch (error) {
       setProblem(errorMessage(error));
     } finally {
@@ -507,58 +562,132 @@ export default function TodayPage() {
 
   const firstName = user.name.trim().split(/\s+/)[0] || user.name;
   const entitlements = getTierEntitlements(user.subscriptionTier);
-  const progress = dueCount === 0 ? 0 : doneCount / dueCount;
   const availability = today.data?.availability;
   const conflicts = today.data?.conflicts ?? [];
   const missedSuggestions = today.data?.missedSuggestions ?? [];
   const busyBlocks = today.data?.busyBlocks ?? [];
 
+  const habitList = habits.data?.habits ?? [];
+  const topStreak = computeTopStreak(habitList, doneCount);
+  const totalXp = computeTotalXp(habitList, doneCount, dueCount);
+  const levelInfo = computeLevel(totalXp);
+  const consistencyScore = computeConsistencyScore(habitList, doneCount, dueCount);
+  const sevenDaySeries = useMemo(
+    () =>
+      buildSevenDaySeries(
+        habitList,
+        checkinsHistory.data ?? new Map(),
+        realToday,
+        selectedDate === realToday ? doneCount : undefined,
+        selectedDate === realToday ? dueCount : undefined,
+      ),
+    [habitList, checkinsHistory.data, realToday, selectedDate, doneCount, dueCount],
+  );
+  const executiveInsight = getExecutiveInsight(doneCount, dueCount, consistencyScore, topStreak);
+
   return (
-    <div className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="text-sm text-zinc-400">{formatLongDate(date)}</p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-white">
+    <div className="space-y-4">
+      {/* Executive Header: Bold Sans-Serif Typography */}
+      <header className="flex items-end justify-between gap-3">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <p className="text-[11px] font-bold tracking-[0.12em] text-zinc-500 uppercase">
+              {formatLongDate(date)}
+            </p>
+            {selectedDate !== realToday && (
+              <button
+                type="button"
+                onClick={() => setSelectedDate(realToday)}
+                className="rounded border border-[#5E6AD2]/40 bg-[#5E6AD2]/15 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-[#99a3ff] uppercase transition hover:bg-[#5E6AD2]/25"
+              >
+                Today
+              </button>
+            )}
+          </div>
+          <h1 className="mt-0.5 truncate text-xl font-bold tracking-[-0.03em] text-white sm:text-2xl">
             {greeting()}, {firstName}
           </h1>
         </div>
+
         {all.some((h) => h.minimumLabel) && (
           <button
             type="button"
             onClick={() => setBusyDayMode((v) => !v)}
             aria-pressed={busyDayMode}
             className={cx(
-              'inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition',
+              'inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold tracking-wide transition',
               busyDayMode
                 ? 'border-amber-500/40 bg-amber-500/15 text-amber-300'
-                : 'border-white/10 bg-white/[0.04] text-zinc-300 hover:bg-white/[0.08]',
+                : 'border-white/[0.12] bg-[#0a0a0e] text-zinc-300 hover:border-white/25 hover:text-white',
             )}
           >
             <ShieldCheck className="h-3.5 w-3.5" aria-hidden />
-            Busy day mode {busyDayMode ? 'on' : 'off'}
+            {busyDayMode ? 'Busy ON' : 'Busy day'}
           </button>
         )}
       </header>
 
-      <DoveHeroBubble
-        greeting={
-          dueCount > 0 && doneCount === dueCount
-            ? `All caught up for today, ${firstName}`
-            : `Let's build momentum today, ${firstName}`
-        }
-        message={
-          dueCount === 0
-            ? 'You have no habits scheduled yet. Ask Dove to craft a daily routine or build one manually.'
-            : `${doneCount} of ${dueCount} ${dueCount === 1 ? 'habit' : 'habits'} completed today. Ask Dove to review your streaks, adapt your schedule, or coach your next step.`
-        }
-        mood={dueCount > 0 && doneCount === dueCount ? 'celebratory' : 'encouraging'}
-        primaryAction={{ label: 'Ask Dove', to: '/chat' }}
-        secondaryActions={
-          <Link to="/plans" aria-label="Manage subscription plan">
-            <TierBadge tier={user.subscriptionTier} />
-          </Link>
-        }
+      {/* Professional User Profile Card with Consistency Score Metric */}
+      <ExecutiveProfileCard
+        user={user}
+        consistencyScore={consistencyScore}
+        doneCount={doneCount}
+        dueCount={dueCount}
+        streakDays={topStreak}
+        level={levelInfo.level}
       />
+
+      {/* High-Contrast AI Insights Panel with Sharp Data Analytics Line Graph */}
+      <AiInsightsChartPanel
+        statusLabel={executiveInsight.statusLabel}
+        headline={executiveInsight.headline}
+        summary={executiveInsight.summary}
+        series={sevenDaySeries}
+      />
+
+      {/* Minimalist 7-Day Date Bar */}
+      <nav
+        aria-label="Week schedule selector"
+        className="grid grid-cols-7 divide-x divide-white/[0.07] overflow-hidden rounded-xl border border-white/[0.11] bg-[#09090d]"
+      >
+        {weekDays.map((dayStr) => {
+          const d = toDate(dayStr);
+          const weekdayLabel = WEEKDAYS[d.getDay()].slice(0, 1);
+          const dayNum = d.getDate();
+          const isSelected = dayStr === date;
+          const isToday = dayStr === realToday;
+          const isFuture = dayStr > realToday;
+
+          return (
+            <button
+              key={dayStr}
+              type="button"
+              disabled={isFuture}
+              onClick={() => setSelectedDate(dayStr)}
+              aria-current={isSelected ? 'date' : undefined}
+              aria-label={`${formatShortDate(dayStr)}${isToday ? ' (Today)' : ''}`}
+              className={cx(
+                'flex flex-col items-center justify-center py-2 transition',
+                isSelected
+                  ? 'bg-[#5E6AD2]/18 text-white'
+                  : isFuture
+                    ? 'cursor-not-allowed text-zinc-600 opacity-45'
+                    : 'text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-200',
+              )}
+            >
+              <span className="text-[9px] font-bold tracking-wider uppercase">{weekdayLabel}</span>
+              <span
+                className={cx(
+                  'mt-0.5 text-xs font-bold tabular-nums',
+                  isSelected ? 'text-white' : isToday ? 'text-[#99a3ff]' : 'text-zinc-300',
+                )}
+              >
+                {dayNum}
+              </span>
+            </button>
+          );
+        })}
+      </nav>
 
       {/* Active Focus Countdown Timer */}
       {timer && (
@@ -740,70 +869,25 @@ export default function TodayPage() {
         />
       ) : (
         <>
-          {/* Progress + Capacity Summary */}
-          <section className="card p-4 sm:p-5 space-y-4">
-            <div className="flex items-center gap-4 sm:gap-5">
-              <ProgressRing value={progress} label={`${doneCount} of ${dueCount} done`} />
-              <div className="min-w-0 flex-1">
-                <p className="font-semibold text-white">
-                  {dueCount === 0
-                    ? 'Nothing is scheduled today'
-                    : doneCount === dueCount
-                      ? 'All done for today'
-                      : `${dueCount - doneCount} to go`}
-                </p>
-                <p className="mt-0.5 text-sm text-zinc-400">
-                  {dueCount === 0
-                    ? 'Enjoy the rest day.'
-                    : doneCount === dueCount
-                      ? 'Every habit due today is handled.'
-                      : `${doneCount} of ${dueCount} ${dueCount === 1 ? 'habit' : 'habits'} due today ${dueCount === 1 ? 'is' : 'are'} done.`}
-                </p>
-                {bestStreak?.stats && (
-                  <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-amber-400">
-                    <Flame className="h-3.5 w-3.5" aria-hidden />
-                    Longest streak: {bestStreak.habit.name},{' '}
-                    {describeStreak(bestStreak.stats.currentStreak, bestStreak.stats.streakUnit)}
-                  </p>
-                )}
-              </div>
-            </div>
+          {/* Capacity & Conflict Alerts (compact, non-redundant) */}
+          {(availability?.overbooked || conflicts.length > 0) && (
+            <section className="space-y-2">
+              {availability?.overbooked && (
+                <Alert tone="error" title="Overbooked today">
+                  Your remaining habits ({formatDuration(availability.plannedMinutes)}) exceed your
+                  available free time ({formatDuration(availability.totalAvailableMinutes)}). Consider
+                  using <strong>Busy day mode</strong> or freezing a lower-priority habit.
+                </Alert>
+              )}
 
-            {availability && (
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.07] pt-3 text-xs text-zinc-400">
-                <span>
-                  Awake {availability.wakeTime}–{availability.sleepTime} ·{' '}
-                  <strong className="text-zinc-200">
-                    {formatDuration(availability.plannedMinutes)}
-                  </strong>{' '}
-                  remaining planned ·{' '}
-                  <strong className="text-zinc-200">
-                    {formatDuration(availability.freeMinutes)}
-                  </strong>{' '}
-                  free
-                  {busyBlocks.length > 0 && ` · ${busyBlocks.length} calendar event(s)`}
-                </span>
-                <Link to="/settings" className="font-medium text-zinc-200 hover:underline">
-                  Availability &amp; calendar
-                </Link>
-              </div>
-            )}
-
-            {availability?.overbooked && (
-              <Alert tone="error" title="Overbooked today">
-                Your remaining habits ({formatDuration(availability.plannedMinutes)}) exceed your
-                available free time ({formatDuration(availability.totalAvailableMinutes)}). Consider
-                using <strong>Busy day mode</strong> or freezing a lower-priority habit.
-              </Alert>
-            )}
-
-            {conflicts.length > 0 && !availability?.overbooked && (
-              <div className="rounded-xl border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
-                <strong>{conflicts.length}</strong> time{' '}
-                {conflicts.length === 1 ? 'conflict' : 'conflicts'} detected on today’s blocks.
-              </div>
-            )}
-          </section>
+              {conflicts.length > 0 && !availability?.overbooked && (
+                <div className="rounded-xl border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
+                  <strong>{conflicts.length}</strong> time{' '}
+                  {conflicts.length === 1 ? 'conflict' : 'conflicts'} detected on today’s blocks.
+                </div>
+              )}
+            </section>
+          )}
 
           {problem && <Alert tone="error">{problem}</Alert>}
 
@@ -814,7 +898,7 @@ export default function TodayPage() {
               if (items.length === 0) return null;
               return (
                 <section key={section.id}>
-                  <h2 className="mb-2.5 text-xs font-semibold tracking-wide text-zinc-500 uppercase">
+                  <h2 className="mb-2 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">
                     {section.label}
                   </h2>
                   <ul className="space-y-2.5">
@@ -826,6 +910,7 @@ export default function TodayPage() {
                         streak={statsById.get(habit.id)}
                         weekStartsOn={user.weekStartsOn}
                         pending={pending.includes(habit.id)}
+                        celebrating={celebratingId === habit.id}
                         busyDayMode={busyDayMode}
                         onToggle={() => void toggle(habit)}
                         onMinimum={() => void markMinimum(habit)}
@@ -871,25 +956,26 @@ export default function TodayPage() {
                 Completed &amp; protected
               </h2>
               <ul className="space-y-2.5">
-                {[...done, ...frozen].map((habit) => (
-                  <HabitRow
-                    key={habit.id}
-                    habit={habit}
-                    date={date}
-                    streak={statsById.get(habit.id)}
-                    weekStartsOn={user.weekStartsOn}
-                    pending={pending.includes(habit.id)}
-                    busyDayMode={busyDayMode}
-                    onToggle={() => void toggle(habit)}
-                    onMinimum={() => void markMinimum(habit)}
-                    onFreeze={() => void freezeHabit(habit)}
-                    onStartTimer={() => startFocusTimer(habit)}
-                    onOpenProgress={() => {
-                      setProgressModalHabit(habit);
-                      setProgressDraft(String(habit.progressValue ?? 0));
-                    }}
-                  />
-                ))}
+                  {[...done, ...frozen].map((habit) => (
+                    <HabitRow
+                      key={habit.id}
+                      habit={habit}
+                      date={date}
+                      streak={statsById.get(habit.id)}
+                      weekStartsOn={user.weekStartsOn}
+                      pending={pending.includes(habit.id)}
+                      celebrating={celebratingId === habit.id}
+                      busyDayMode={busyDayMode}
+                      onToggle={() => void toggle(habit)}
+                      onMinimum={() => void markMinimum(habit)}
+                      onFreeze={() => void freezeHabit(habit)}
+                      onStartTimer={() => startFocusTimer(habit)}
+                      onOpenProgress={() => {
+                        setProgressModalHabit(habit);
+                        setProgressDraft(String(habit.progressValue ?? 0));
+                      }}
+                    />
+                  ))}
               </ul>
             </section>
           )}
