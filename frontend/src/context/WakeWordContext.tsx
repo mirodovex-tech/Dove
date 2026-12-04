@@ -50,7 +50,7 @@ type NativeDoveWakePlugin = {
   addListener: (
     eventName: 'doveWakeDetected',
     cb: (data: { transcript?: string; timestamp?: number }) => void,
-  ) => Promise<{ remove: () => Promise<void> }>;
+  ) => { remove: () => Promise<void> } | Promise<{ remove: () => Promise<void> }>;
 };
 
 function getNativeWakePlugin(): NativeDoveWakePlugin | null {
@@ -236,23 +236,35 @@ export function WakeWordProvider({ children }: { children: ReactNode }) {
     let active = true;
     let removeFn: (() => Promise<void>) | null = null;
 
-    nativePlugin
-      .checkLaunchWakeIntent()
-      .then((res) => {
-        if (active && res.shouldOpenBubble) {
-          openBubble(res.transcript || 'Dove');
-        }
-      })
-      .catch(() => {});
+    if (typeof nativePlugin.checkLaunchWakeIntent === 'function') {
+      Promise.resolve(nativePlugin.checkLaunchWakeIntent())
+        .then((res) => {
+          if (active && res?.shouldOpenBubble) {
+            openBubble(res.transcript || 'Dove');
+          }
+        })
+        .catch(() => {});
+    }
 
-    nativePlugin
-      .addListener('doveWakeDetected', (data) => {
-        if (active) openBubble(data.transcript || 'Dove');
-      })
-      .then((handle) => {
-        removeFn = handle.remove;
-      })
-      .catch(() => {});
+    if (typeof nativePlugin.addListener === 'function') {
+      try {
+        const handleOrPromise = nativePlugin.addListener('doveWakeDetected', (data) => {
+          if (active) openBubble(data?.transcript || 'Dove');
+        });
+        Promise.resolve(handleOrPromise)
+          .then((handle) => {
+            if (!handle || typeof handle.remove !== 'function') return;
+            if (!active) {
+              void handle.remove();
+            } else {
+              removeFn = handle.remove;
+            }
+          })
+          .catch(() => {});
+      } catch {
+        // Ignore bridge listener errors
+      }
+    }
 
     return () => {
       active = false;
