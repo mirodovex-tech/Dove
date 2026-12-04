@@ -23,9 +23,11 @@ export function createDatabase(target: string = ':memory:'): AppDatabase {
     }
 
     const useSsl =
-      !target.includes('localhost') &&
-      !target.includes('127.0.0.1') &&
-      !target.includes('sslmode=disable');
+      target.includes('sslmode=require') ||
+      (!target.includes('localhost') &&
+        !target.includes('127.0.0.1') &&
+        !target.includes('.svc.cluster.local') &&
+        !target.includes('sslmode=disable'));
 
     const pool = new pg.Pool({
       connectionString: target,
