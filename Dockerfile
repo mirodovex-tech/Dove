@@ -4,9 +4,7 @@ FROM node:20-bookworm-slim AS frontend-builder
 
 WORKDIR /app/frontend
 ARG VITE_API_URL=
-ARG VITE_CLERK_PUBLISHABLE_KEY=
-ENV VITE_API_URL=$VITE_API_URL \
-    VITE_CLERK_PUBLISHABLE_KEY=$VITE_CLERK_PUBLISHABLE_KEY
+ENV VITE_API_URL=$VITE_API_URL
 
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
