@@ -79,6 +79,7 @@ type SpeechRecognitionLike = {
   onend: (() => void) | null;
   start: () => void;
   stop: () => void;
+  abort?: () => void;
 };
 
 function getSpeechRecognitionCtor(): (new () => SpeechRecognitionLike) | null {
@@ -501,6 +502,20 @@ export function WakeWordProvider({ children }: { children: ReactNode }) {
     };
   }, [wakeWordEnabled, pausedExternal, voice.isSpeaking, permissions.microphone, openBubble]);
 
+  const pauseWakeListener = useCallback((paused: boolean) => {
+    if (paused && recognitionRef.current) {
+      try {
+        if (recognitionRef.current.abort) recognitionRef.current.abort();
+        else recognitionRef.current.stop();
+      } catch {
+        // ignore
+      }
+      recognitionRef.current = null;
+      setListening(false);
+    }
+    setPausedExternal(paused);
+  }, []);
+
   const openOverlaySettings = useCallback(async () => {
     try {
       if (nativePlugin) await nativePlugin.openOverlaySettings();
@@ -536,7 +551,7 @@ export function WakeWordProvider({ children }: { children: ReactNode }) {
       openOverlaySettings,
       openBatterySettings,
       refreshPermissions,
-      pauseWakeListener: setPausedExternal,
+      pauseWakeListener,
     }),
     [
       permissions,

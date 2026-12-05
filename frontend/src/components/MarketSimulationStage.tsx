@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Briefcase, CheckCircle2, Layers, MapPin, Send, Sparkles, Users } from 'lucide-react';
+import { SafetyActionMenu } from './SafetyActions';
 import { cx } from './ui';
 
 export type IncomeClass = 'Low' | 'Modest' | 'Middle' | 'Upper-middle' | 'High';
@@ -450,6 +451,14 @@ export function MarketSimulationStage({
                       'Ready'
                     )}
                   </span>
+                  <SafetyActionMenu
+                    compact
+                    targetType="persona_post"
+                    targetId={`sim-persona-${person.id}`}
+                    reportedUserId={`sim-persona-${person.id}`}
+                    authorLabel={person.name}
+                    contentSnapshot={`${person.name}, ${person.role} in ${person.location}`}
+                  />
                 </div>
               );
             })}

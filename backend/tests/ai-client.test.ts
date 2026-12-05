@@ -173,6 +173,7 @@ describe('AiClient.chat', () => {
   });
 
   it.each([
+    [402, 503, 'AI_QUOTA_EXCEEDED'],
     [429, 503, 'AI_RATE_LIMITED'],
     [400, 502, 'AI_PROVIDER_ERROR'],
     [500, 503, 'AI_UNAVAILABLE'],
@@ -183,6 +184,26 @@ describe('AiClient.chat', () => {
     const error = await client.chat({ messages: [{ role: 'user', content: 'Hi' }] }).catch((e: unknown) => e);
 
     expect(error).toMatchObject({ status, code });
+  });
+
+  it('retries once on transient 503 when maxRetries is enabled', async () => {
+    const retryingClient = createAiClient({
+      apiKey: API_KEY,
+      baseUrl: 'https://api.example.com/v1/',
+      model: 'test-model',
+      timeoutMs: 5000,
+      maxRetries: 1,
+    });
+    let attempt = 0;
+    mockFetch(() => {
+      attempt += 1;
+      if (attempt === 1) return { status: 503, body: { error: { message: 'busy' } } };
+      return { body: completion('Recovered!') };
+    });
+
+    const result = await retryingClient.chat({ messages: [{ role: 'user', content: 'Hi' }] });
+    expect(attempt).toBe(2);
+    expect(result.message.content).toBe('Recovered!');
   });
 
   it('reports a network failure as unavailable', async () => {

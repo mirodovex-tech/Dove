@@ -3,6 +3,10 @@ import { SUBSCRIPTION_TIER_IDS } from '../lib/subscriptions.js';
 import { userSchema } from './auth.js';
 
 export const subscriptionTierSchema = z.enum(SUBSCRIPTION_TIER_IDS).openapi('SubscriptionTier');
+export const billingCycleSchema = z.enum(['monthly', 'annual']).openapi('BillingCycle');
+export const paymentGatewayProviderSchema = z
+  .enum(['stripe', 'flutterwave'])
+  .openapi('PaymentGatewayProvider');
 
 export const subscriptionPlanSchema = z
   .object({
@@ -10,12 +14,17 @@ export const subscriptionPlanSchema = z
     name: z.string(),
     tagline: z.string(),
     priceMonthly: z.number().int(),
+    priceAnnual: z.number().int(),
     priceLabel: z.string(),
+    annualPriceLabel: z.string(),
     description: z.string(),
     limits: z.object({
       maxActiveHabits: z.number().int().nullable(),
       aiDailyLimit: z.number().int(),
+      dailyTokenLimit: z.number().int(),
+      deepTurnsPerDay: z.number().int(),
       customerTestDailyLimit: z.number().int(),
+      customerTestMonthlyLimit: z.number().int().nullable(),
       voiceDailyLimit: z.number().int(),
       streakFreezesPerMonth: z.number().int().nullable(),
       autoReschedulesPerWeek: z.number().int().nullable(),
@@ -45,6 +54,9 @@ export const subscriptionUsageSchema = z
 export const subscriptionAllowancesSchema = z
   .object({
     voiceDailyLimit: z.number().int(),
+    dailyTokenLimit: z.number().int(),
+    deepTurnsPerDay: z.number().int(),
+    customerTestMonthlyLimit: z.number().int().nullable(),
     streakFreezesUsedThisMonth: z.number().int(),
     streakFreezesPerMonth: z.number().int().nullable(),
     autoReschedulesUsedThisWeek: z.number().int(),
@@ -62,6 +74,15 @@ export const plansListResponseSchema = z
   })
   .openapi('PlansListResponse');
 
+export const gatewayStatusResponseSchema = z
+  .object({
+    stripe: z.boolean(),
+    flutterwave: z.boolean(),
+    sandboxAllowed: z.boolean(),
+    strictProduction: z.boolean(),
+  })
+  .openapi('PaymentGatewayStatus');
+
 export const currentSubscriptionResponseSchema = z
   .object({
     currentTier: subscriptionTierSchema,
@@ -74,7 +95,9 @@ export const currentSubscriptionResponseSchema = z
 
 export const selectSubscriptionRequestSchema = z
   .object({
-    tier: subscriptionTierSchema,
+    tier: z
+      .enum(['free', 'mid', 'plus', 'ultra', 'business'])
+      .transform((v) => (v === 'business' ? 'ultra' : v)),
   })
   .openapi('SelectSubscriptionRequest');
 
@@ -87,3 +110,64 @@ export const selectSubscriptionResponseSchema = z
     allowances: subscriptionAllowancesSchema,
   })
   .openapi('SelectSubscriptionResponse');
+
+export const checkoutRequestSchema = z
+  .object({
+    tier: z
+      .enum(['mid', 'plus', 'ultra', 'business'])
+      .transform((v) => (v === 'business' ? 'ultra' : v)),
+    billingCycle: billingCycleSchema.default('monthly'),
+    provider: paymentGatewayProviderSchema.default('stripe'),
+  })
+  .openapi('CheckoutRequest');
+
+export const checkoutResponseSchema = z
+  .object({
+    mode: z.enum(['stripe', 'flutterwave', 'sandbox']),
+    provider: z.enum(['stripe', 'flutterwave', 'sandbox']),
+    txRef: z.string(),
+    checkoutUrl: z.string().nullable(),
+    user: userSchema.optional(),
+    currentTier: subscriptionTierSchema.optional(),
+    plan: subscriptionPlanSchema.optional(),
+    usage: subscriptionUsageSchema.optional(),
+    allowances: subscriptionAllowancesSchema.optional(),
+    message: z.string(),
+  })
+  .openapi('CheckoutResponse');
+
+export const verifyCheckoutRequestSchema = z
+  .object({
+    provider: paymentGatewayProviderSchema,
+    sessionId: z.string().trim().min(1).optional(),
+    transactionId: z.string().trim().min(1).optional(),
+    txRef: z.string().trim().min(1).optional(),
+  })
+  .openapi('VerifyCheckoutRequest');
+
+export const paymentInvoiceSchema = z
+  .object({
+    id: z.string(),
+    provider: z.string(),
+    txRef: z.string(),
+    tier: z.string(),
+    billingCycle: z.string(),
+    amountCents: z.number().int(),
+    currency: z.string(),
+    status: z.string(),
+    receiptUrl: z.string().nullable(),
+    paidAt: z.string().nullable(),
+    createdAt: z.string(),
+  })
+  .openapi('PaymentInvoice');
+
+export const cancelSubscriptionResponseSchema = z
+  .object({
+    user: userSchema,
+    currentTier: subscriptionTierSchema,
+    plan: subscriptionPlanSchema,
+    usage: subscriptionUsageSchema,
+    allowances: subscriptionAllowancesSchema,
+    message: z.string(),
+  })
+  .openapi('CancelSubscriptionResponse');

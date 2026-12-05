@@ -11,6 +11,7 @@ import {
   Timer,
 } from 'lucide-react';
 import { WorkoutPlayer } from '../components/WorkoutPlayer';
+import { AiDisclaimerBanner } from '../components/ComplianceChrome';
 import { Button, ErrorAlert, PageHeader, cx } from '../components/ui';
 import { useUser } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
@@ -178,6 +179,7 @@ export default function WorkoutsPage() {
       />
 
       {/* Section Tabs */}
+      <AiDisclaimerBanner compact />
       <div className="grid grid-cols-3 gap-1 rounded-xl border border-white/[0.1] bg-white/[0.03] p-1">
         {[
           { id: 'schedule' as const, label: 'Daily Schedule', icon: Calendar },

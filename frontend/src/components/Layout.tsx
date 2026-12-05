@@ -26,6 +26,7 @@ import { useAsync } from '../lib/hooks';
 import { getModeOption, getThinkingPowerInfo } from '../lib/modes';
 import type { PrimaryModeId } from '../lib/types';
 import { FloatingDoveWidget } from './DoveBubble3D';
+import { LegalFooter } from './ComplianceChrome';
 import { ProfileAvatar } from './ProfileAvatar';
 import { StreakXpPill, TierBadge, cx } from './ui';
 
@@ -162,6 +163,9 @@ export default function Layout() {
   if (primaryMode === 'chat') {
     return (
       <div className="min-h-screen bg-[#fafafa] text-zinc-900 dark:bg-[#050507] dark:text-zinc-100">
+        <a href="#main-content" className="skip-link">
+          Skip to main content
+        </a>
         <header className="sticky top-0 z-20 border-b border-zinc-200 bg-white/95 backdrop-blur dark:border-white/[0.08] dark:bg-[#08080b]/95">
           <div className="mx-auto flex h-14 max-w-3xl items-center justify-between px-4 sm:px-6">
             <Link to="/" className="flex items-center gap-2.5">
@@ -206,8 +210,9 @@ export default function Layout() {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-3xl px-4 py-6 pb-24 sm:px-6">
+        <main id="main-content" className="mx-auto w-full max-w-3xl px-4 py-6 pb-24 sm:px-6">
           <Outlet />
+          <LegalFooter />
         </main>
         <FloatingDoveWidget />
       </div>
@@ -216,6 +221,9 @@ export default function Layout() {
 
   return (
     <div className="min-h-screen bg-[#fafafa] text-zinc-900 dark:bg-[#050507] dark:text-zinc-100">
+      <a href="#main-content" className="skip-link">
+        Skip to main content
+      </a>
       {/* Sidebar, on wide screens (right-docked Copilot-style panel) */}
       <aside className="fixed inset-y-0 right-0 z-20 hidden w-64 flex-col border-l border-zinc-200 bg-white dark:border-white/[0.08] dark:bg-[#08080b] md:flex">
         <div className="flex h-16 items-center justify-between px-5">
@@ -399,8 +407,9 @@ export default function Layout() {
       </header>
 
       <div className="md:pr-64">
-        <main className="mx-auto w-full max-w-3xl px-4 pt-4 pb-28 sm:px-6 md:py-8 md:pb-24">
+        <main id="main-content" className="mx-auto w-full max-w-3xl px-4 pt-4 pb-28 sm:px-6 md:py-8 md:pb-24">
           <Outlet />
+          <LegalFooter />
         </main>
       </div>
 

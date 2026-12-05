@@ -86,7 +86,7 @@ describe('Mode-based onboarding, mandatory Business 100-AI personas & intelligen
       useCases: ['business_market', 'finance_hustle', 'personal_secretary'],
       dreamsText: 'Launch my SaaS product and validate pricing with customers.',
     });
-    expect(businessTier.tier).toBe('business');
+    expect(businessTier.tier).toBe('ultra');
   });
 
   it('always enables 100-AI-persona Market Test in Business mode across all tiers while scaling thinking power', () => {
@@ -100,8 +100,9 @@ describe('Mode-based onboarding, mandatory Business 100-AI personas & intelligen
     );
 
     expect(getThinkingPowerForTier('free').complexity).toBe('low');
+    expect(getThinkingPowerForTier('mid').complexity).toBe('medium');
     expect(getThinkingPowerForTier('plus').complexity).toBe('medium');
-    expect(getThinkingPowerForTier('business').complexity).toBe('high');
+    expect(getThinkingPowerForTier('ultra').complexity).toBe('high');
   });
 
   it('persists primaryMode and 10-option useCases on register and allocates tier on onboarding', async () => {
@@ -143,8 +144,8 @@ describe('Mode-based onboarding, mandatory Business 100-AI personas & intelligen
       },
     });
     expect(onboard.status).toBe(200);
-    expect(onboard.body.allocatedTier).toBe('business');
-    expect(onboard.body.user.subscriptionTier).toBe('business');
+    expect(onboard.body.allocatedTier).toBe('ultra');
+    expect(onboard.body.user.subscriptionTier).toBe('ultra');
     expect(onboard.body.tierAllocationReason).toBeTruthy();
   });
 

@@ -65,11 +65,11 @@ describe('deep scheduling engine', () => {
       },
     });
 
-    // Upgrade to business so we can create 4+ habits cleanly.
+    // Upgrade to ultra so we can create 4+ habits cleanly.
     await request(app, '/api/v1/subscriptions/select', {
       method: 'POST',
       token,
-      body: { tier: 'business' },
+      body: { tier: 'ultra' },
     });
 
     const morningAnchor = await request(app, '/api/v1/habits', {

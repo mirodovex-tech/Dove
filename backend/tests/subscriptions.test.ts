@@ -77,15 +77,16 @@ function createMinimalAi(): AiClient {
 }
 
 describe('subscriptions and tier enforcement', () => {
-  it('lists all 3 Dove subscription plans publicly', async () => {
+  it('lists all 4 Dove subscription plans publicly', async () => {
     const { app } = await createTestApp();
     const res = await request(app, '/api/v1/subscriptions/plans');
 
     expect(res.status).toBe(200);
     expect(res.body.plans.map((p: { id: string; priceMonthly: number }) => [p.id, p.priceMonthly])).toEqual([
       ['free', 0],
-      ['plus', 9],
-      ['business', 29],
+      ['mid', 10],
+      ['plus', 15],
+      ['ultra', 39],
     ]);
   });
 
@@ -171,7 +172,7 @@ describe('subscriptions and tier enforcement', () => {
     expect(restored.status).toBe(200);
   });
 
-  it('restricts 100-Customer Market Test to Business and enforces Free AI daily cap', async () => {
+  it('gates 100-Customer Market Test on Free/Mid outside Business mode and allows Plus (2/day) & Ultra (15/day)', async () => {
     const { app } = await createTestApp({ ai: createMinimalAi(), aiLimits: { perMinute: 50 } });
     const { token } = await registerTestUser(app);
 
@@ -186,28 +187,37 @@ describe('subscriptions and tier enforcement', () => {
     await request(app, '/api/v1/subscriptions/select', {
       method: 'POST',
       token,
-      body: { tier: 'plus' },
+      body: { tier: 'mid' },
     });
-    const deniedPlus = await request(app, '/api/v1/ai/customer-test', {
+    const deniedMid = await request(app, '/api/v1/ai/customer-test', {
       method: 'POST',
       token,
       body: { pitch: 'Fresh organic honey delivered weekly.' },
     });
-    expect(deniedPlus.status).toBe(403);
-    expect(deniedPlus.body.error.code).toBe('PLAN_UPGRADE_REQUIRED');
+    expect(deniedMid.status).toBe(403);
+    expect(deniedMid.body.error.code).toBe('PLAN_UPGRADE_REQUIRED');
 
     await request(app, '/api/v1/subscriptions/select', {
       method: 'POST',
       token,
-      body: { tier: 'business' },
+      body: { tier: 'plus' },
     });
-    const allowedBusiness = await request(app, '/api/v1/ai/customer-test', {
+    const allowedPlus = await request(app, '/api/v1/ai/customer-test', {
       method: 'POST',
       token,
       body: { pitch: 'Fresh organic honey delivered weekly.' },
     });
-    expect(allowedBusiness.status).toBe(200);
-    expect(allowedBusiness.body.personas).toHaveLength(100);
+    expect(allowedPlus.status).toBe(200);
+    expect(allowedPlus.body.personas).toHaveLength(100);
+
+    // Legacy "business" tier selection maps cleanly to "ultra"
+    const ultraRes = await request(app, '/api/v1/subscriptions/select', {
+      method: 'POST',
+      token,
+      body: { tier: 'business' },
+    });
+    expect(ultraRes.status).toBe(200);
+    expect(ultraRes.body.currentTier).toBe('ultra');
   });
 
   it('enforces the Free tier 10/day Dove AI chat limit', async () => {
@@ -396,7 +406,21 @@ describe('subscriptions and tier enforcement', () => {
     const v21Body = (await v21.json()) as { error: { code: string } };
     expect(v21Body.error.code).toBe('VOICE_DAILY_LIMIT');
 
-    // Upgrading to Plus unlocks Vacation Mode, unlimited Freezes/Reschedules/Busy/Sync, and 150 voice clips/day
+    // Mid unlocks 80 voice clips/day, Vacation Mode, and unlimited freezes/reschedules/.ics
+    const mid = await request(app, '/api/v1/subscriptions/select', {
+      method: 'POST',
+      token,
+      body: { tier: 'mid' },
+    });
+    expect(mid.status).toBe(200);
+    expect(mid.body.allowances.voiceDailyLimit).toBe(80);
+    expect(mid.body.allowances.dailyTokenLimit).toBe(65_000);
+    expect(mid.body.allowances.deepTurnsPerDay).toBe(5);
+    expect(mid.body.allowances.capabilities.vacationMode).toBe(true);
+    expect(mid.body.allowances.capabilities.voiceboxStudio).toBe(false);
+    expect(mid.body.allowances.capabilities.handsFreeAutoSend).toBe(false);
+
+    // Upgrading to Plus unlocks Voicebox Studio, Hands-free, 150 voice clips/day, and 2 Market Tests/day
     const plus = await request(app, '/api/v1/subscriptions/select', {
       method: 'POST',
       token,
@@ -404,7 +428,10 @@ describe('subscriptions and tier enforcement', () => {
     });
     expect(plus.status).toBe(200);
     expect(plus.body.allowances.voiceDailyLimit).toBe(150);
+    expect(plus.body.allowances.dailyTokenLimit).toBe(100_000);
+    expect(plus.body.allowances.deepTurnsPerDay).toBe(15);
     expect(plus.body.allowances.capabilities.vacationMode).toBe(true);
+    expect(plus.body.allowances.capabilities.voiceboxStudio).toBe(true);
     expect(plus.body.allowances.capabilities.handsFreeAutoSend).toBe(true);
 
     const vacPlus = await request(app, '/api/v1/auth/me', {
@@ -424,14 +451,75 @@ describe('subscriptions and tier enforcement', () => {
     const v21Plus = await speak('Clip 21 on Plus');
     expect(v21Plus.status).toBe(200);
 
-    // Business unlocks 500 voice clips/day + Customer Test
-    const biz = await request(app, '/api/v1/subscriptions/select', {
+    // Ultra unlocks 600 voice clips/day, 400K tokens/day, 100 deep turns/day + 15 Market Tests/day
+    const ultra = await request(app, '/api/v1/subscriptions/select', {
       method: 'POST',
       token,
-      body: { tier: 'business' },
+      body: { tier: 'ultra' },
     });
-    expect(biz.status).toBe(200);
-    expect(biz.body.allowances.voiceDailyLimit).toBe(500);
-    expect(biz.body.allowances.capabilities.customerTest).toBe(true);
+    expect(ultra.status).toBe(200);
+    expect(ultra.body.allowances.voiceDailyLimit).toBe(600);
+    expect(ultra.body.allowances.dailyTokenLimit).toBe(400_000);
+    expect(ultra.body.allowances.deepTurnsPerDay).toBe(100);
+    expect(ultra.body.allowances.capabilities.customerTest).toBe(true);
+  });
+
+  it('caps Free Business-mode Market Tests at 1/month and uses Hybrid medium-batch + high-summary routing on Plus', async () => {
+    const recordedMetas: Array<{ name: string; complexity?: string }> = [];
+    const ai: AiClient = {
+      ...createMinimalAi(),
+      generateObject: async <T>(options: GenerateObjectOptions<T>): Promise<T> => {
+        recordedMetas.push({ name: options.name, complexity: options.meta?.complexity });
+        return createMinimalAi().generateObject(options);
+      },
+    };
+
+    const { app } = await createTestApp({ ai, aiLimits: { perMinute: 100 } });
+    const { token } = await registerTestUser(app, {
+      email: 'biz-trial@example.com',
+      primaryMode: 'business',
+    });
+
+    // Free in Business mode gets 1 Market Test trial/month
+    const trial1 = await request(app, '/api/v1/ai/customer-test', {
+      method: 'POST',
+      token,
+      body: { pitch: 'Cold-pressed moringa juice bottles.' },
+    });
+    expect(trial1.status).toBe(200);
+
+    const trial2 = await request(app, '/api/v1/ai/customer-test', {
+      method: 'POST',
+      token,
+      body: { pitch: 'Handmade leather sandals in Ndola.' },
+    });
+    expect(trial2.status).toBe(403);
+    expect(trial2.body.error.code).toBe('PLAN_LIMIT_REACHED');
+
+    // Plus uses Hybrid routing: 10 batches on medium + 1 executive summary on high
+    await request(app, '/api/v1/subscriptions/select', {
+      method: 'POST',
+      token,
+      body: { tier: 'plus' },
+    });
+    recordedMetas.length = 0;
+
+    const plusSim = await request(app, '/api/v1/ai/customer-test', {
+      method: 'POST',
+      token,
+      body: { pitch: 'Solar phone-charging kiosks for bus stations.' },
+    });
+    expect(plusSim.status).toBe(200);
+
+    const batchComplexities = recordedMetas
+      .filter((m) => m.name.startsWith('customer_batch_'))
+      .map((m) => m.complexity);
+    const summaryComplexity = recordedMetas.find(
+      (m) => m.name === 'customer_test_summary',
+    )?.complexity;
+
+    expect(batchComplexities).toHaveLength(4);
+    expect(new Set(batchComplexities)).toEqual(new Set(['medium']));
+    expect(summaryComplexity).toBe('high');
   });
 });

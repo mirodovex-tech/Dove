@@ -1,4 +1,7 @@
+import { randomUUID } from 'node:crypto';
 import { config } from '../../config.js';
+import type { AppDatabase } from '../../db/client.js';
+import { auditEmailLog } from '../../db/schema.js';
 
 export type SendEmailInput = {
   to: string | string[];
@@ -95,6 +98,78 @@ export async function sendWelcomeEmail(
     },
     overrides,
   );
+}
+
+export type SecurityEmailEvent =
+  | 'password_changed'
+  | 'email_changed'
+  | 'billing_updated'
+  | 'subscription_cancelled'
+  | 'account_deleted';
+
+/**
+ * Sends an automated confirmation email whenever a user changes their password,
+ * email address, or billing details (and logs every dispatch in `audit_email_log`).
+ */
+export async function sendAccountSecurityEmail(
+  db: AppDatabase,
+  params: {
+    userId: string | null;
+    to: string;
+    name: string;
+    event: SecurityEmailEvent;
+    summary: string;
+  },
+  overrides?: { apiKey?: string; fromEmail?: string },
+): Promise<SendEmailResult> {
+  const firstName = params.name.trim().split(/\s+/)[0] || 'there';
+  const titles: Record<SecurityEmailEvent, string> = {
+    password_changed: 'Security alert: Your Dove password was changed',
+    email_changed: 'Security alert: Your Dove email address was updated',
+    billing_updated: 'Confirmation: Your Dove subscription & billing plan changed',
+    subscription_cancelled: 'Confirmation: Your Dove subscription has been cancelled',
+    account_deleted: 'Confirmation: Your Dove account and data have been deleted',
+  };
+  const subject = titles[params.event];
+  const timestamp = new Date().toISOString();
+
+  const result = await sendEmail(
+    {
+      to: params.to,
+      subject,
+      text: `Hi ${firstName},\n\n${params.summary}\n\nTimestamp (UTC): ${timestamp}\n\nIf you did not authorize this change, please contact security@mirodove.app immediately.\n\n— Dove Security & Billing`,
+      html: `
+        <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 520px; margin: 0 auto; padding: 24px; color: #0f172a;">
+          <h2 style="margin: 0 0 12px; color: #0f172a;">${escapeHtml(subject)}</h2>
+          <p style="line-height: 1.6; color: #334155;">Hi ${escapeHtml(firstName)},</p>
+          <p style="line-height: 1.6; color: #334155;">${escapeHtml(params.summary)}</p>
+          <p style="font-size: 12px; color: #475569;">Timestamp (UTC): ${escapeHtml(timestamp)}</p>
+          <p style="font-size: 13px; color: #334155;">
+            If you did not make this change, contact our security team immediately.
+          </p>
+          <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 24px 0;" />
+          <p style="font-size: 12px; color: #64748b;">Dove Account Security &amp; Billing</p>
+        </div>
+      `,
+    },
+    overrides,
+  );
+
+  try {
+    await db.insert(auditEmailLog).values({
+      id: randomUUID(),
+      userId: params.userId,
+      eventType: params.event,
+      recipientEmail: params.to,
+      subject,
+      delivered: result.sent,
+      createdAt: timestamp,
+    });
+  } catch {
+    // Never fail an auth/billing request if audit logging hits a transient error.
+  }
+
+  return result;
 }
 
 function escapeHtml(text: string): string {

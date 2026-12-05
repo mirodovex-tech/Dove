@@ -39,8 +39,8 @@ export const badRequest = (message: string, code = 'BAD_REQUEST', details?: Erro
 export const unauthorized = (message = 'Authentication required', code = 'UNAUTHORIZED') =>
   new AppError(401, code, message);
 
-export const forbidden = (message = 'You do not have access to this resource') =>
-  new AppError(403, 'FORBIDDEN', message);
+export const forbidden = (message = 'You do not have access to this resource', code = 'FORBIDDEN') =>
+  new AppError(403, code, message);
 
 export const notFound = (message = 'Resource not found', code = 'NOT_FOUND') =>
   new AppError(404, code, message);

@@ -8,6 +8,27 @@
       "when": 1796370513935,
       "tag": "0000_tiny_lord_hawal",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796470513935,
+      "tag": "0001_legal_security_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796570513935,
+      "tag": "0002_payment_system",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796670513935,
+      "tag": "0003_four_tiers",
+      "breakpoints": true
     }
   ]
 }

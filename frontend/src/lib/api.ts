@@ -3,6 +3,8 @@ import type {
   AiStatus,
   ApiErrorBody,
   AuthResponse,
+  BillingCycle,
+  BlockedUserItem,
   BusyBlock,
   ChatIntent,
   ChatResponse,
@@ -12,6 +14,7 @@ import type {
   CheckinStatus,
   ChecklistHabitsResponse,
   CompleteWorkoutResponse,
+  ContentReportItem,
   CurrentSubscriptionResponse,
   CustomerTestResponse,
   DraftWorkoutRequest,
@@ -25,6 +28,10 @@ import type {
   OnboardingRequest,
   OnboardingResponse,
   ParseHabitsResponse,
+  PaidSubscriptionTierId,
+  PaymentGatewayProvider,
+  PaymentGatewayStatus,
+  PaymentInvoiceItem,
   PrimaryModeId,
   SelectSubscriptionResponse,
   SubscriptionPlan,
@@ -50,6 +57,9 @@ const ENV_BASE = ((import.meta.env.VITE_API_URL as string | undefined) ?? '').re
 const LEGACY_API_BASE_KEY = 'dove.apiBaseUrl';
 const SYNC_QUEUE_KEY = 'dove.syncQueue.v1';
 const REQUEST_TIMEOUT_MS = 15_000;
+const VOICE_TIMEOUT_MS = 30_000;
+const AI_TIMEOUT_MS = 60_000;
+const RETRYABLE_HTTP_STATUSES = new Set([429, 502, 503, 504]);
 
 try {
   localStorage.removeItem(LEGACY_API_BASE_KEY);
@@ -104,12 +114,17 @@ function isNetworkFailure(err: unknown): boolean {
   return err instanceof TypeError || (err instanceof DOMException && err.name === 'AbortError');
 }
 
-function withTimeoutSignal(callerSignal?: AbortSignal): {
+function withTimeoutSignal(callerSignal?: AbortSignal, timeoutMs = REQUEST_TIMEOUT_MS): {
   signal: AbortSignal;
+  timedOut: () => boolean;
   cleanup: () => void;
 } {
   const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  let didTimeout = false;
+  const timer = window.setTimeout(() => {
+    didTimeout = true;
+    controller.abort();
+  }, timeoutMs);
   const onAbort = () => controller.abort();
   if (callerSignal) {
     if (callerSignal.aborted) controller.abort();
@@ -117,11 +132,44 @@ function withTimeoutSignal(callerSignal?: AbortSignal): {
   }
   return {
     signal: controller.signal,
+    timedOut: () => didTimeout,
     cleanup: () => {
       window.clearTimeout(timer);
       callerSignal?.removeEventListener('abort', onAbort);
     },
   };
+}
+
+function sleepWithSignal(ms: number, signal?: AbortSignal): Promise<void> {
+  if (ms <= 0) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new DOMException('The operation was aborted.', 'AbortError'));
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      window.clearTimeout(timer);
+      reject(new DOMException('The operation was aborted.', 'AbortError'));
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
+function retryDelayMs(response: Response | null, attempt: number): number {
+  if (response) {
+    const raw = response.headers.get('retry-after');
+    const sec = raw ? Number(raw) : NaN;
+    if (Number.isFinite(sec) && sec > 0) {
+      return Math.min(3500, Math.round(sec * 1000));
+    }
+  }
+  const base = 280 * Math.pow(2, attempt);
+  const jitter = Math.round(Math.random() * 180);
+  return Math.min(3000, base + jitter);
 }
 
 const ACCESS_KEY = 'habit-tracker.accessToken';
@@ -216,14 +264,14 @@ async function toApiError(response: Response): Promise<ApiError> {
   );
 }
 
-let refreshInFlight: Promise<boolean> | null = null;
+let refreshInFlight: Promise<'ok' | 'rejected' | 'transient'> | null = null;
 
-function refreshSession(): Promise<boolean> {
-  if (!refreshToken) return Promise.resolve(false);
+function refreshSession(): Promise<'ok' | 'rejected' | 'transient'> {
+  if (!refreshToken) return Promise.resolve('rejected');
   if (!refreshInFlight) {
     const current = refreshToken;
     refreshInFlight = (async () => {
-      const { signal, cleanup } = withTimeoutSignal();
+      const { signal, cleanup } = withTimeoutSignal(undefined, REQUEST_TIMEOUT_MS);
       try {
         const response = await fetch(`${getApiBaseUrl()}/api/v1/auth/refresh`, {
           method: 'POST',
@@ -232,12 +280,13 @@ function refreshSession(): Promise<boolean> {
           body: JSON.stringify({ refreshToken: current }),
           signal,
         });
-        if (!response.ok) return false;
+        if (response.status === 401 || response.status === 403) return 'rejected' as const;
+        if (!response.ok) return 'transient' as const;
         const tokens = (await response.json()) as { accessToken: string; refreshToken: string };
         setSession(tokens);
-        return true;
+        return 'ok' as const;
       } catch {
-        return false;
+        return 'transient' as const;
       } finally {
         cleanup();
         refreshInFlight = null;
@@ -253,68 +302,155 @@ type RequestOptions = {
   /** Send the access token. Defaults to true. */
   auth?: boolean;
   signal?: AbortSignal;
+  timeoutMs?: number;
+  retries?: number;
 };
 
-async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { method = 'GET', body, auth = true, signal } = options;
+const inFlightGets = new Map<string, Promise<unknown>>();
 
-  const send = async () => {
-    const token = auth ? await resolveAuthToken() : null;
-    const { signal: timedSignal, cleanup } = withTimeoutSignal(signal);
-    try {
-      return await fetch(`${getApiBaseUrl()}${path}`, {
-        method,
-        credentials: isNativeApkRuntime() ? 'omit' : 'same-origin',
-        headers: {
-          ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-          ...(token
-            ? {
-                Authorization: `Bearer ${token}`,
-                'X-Access-Token': token,
-              }
-            : {}),
-        },
-        body: body !== undefined ? JSON.stringify(body) : undefined,
-        signal: timedSignal,
-      });
-    } finally {
-      cleanup();
+function raceWithAbort<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (!signal) return promise;
+  if (signal.aborted) {
+    return Promise.reject(new DOMException('The operation was aborted.', 'AbortError'));
+  }
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(new DOMException('The operation was aborted.', 'AbortError'));
+    signal.addEventListener('abort', onAbort, { once: true });
+    promise.then(
+      (val) => {
+        signal.removeEventListener('abort', onAbort);
+        resolve(val);
+      },
+      (err) => {
+        signal.removeEventListener('abort', onAbort);
+        reject(err);
+      },
+    );
+  });
+}
+
+async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const {
+    method = 'GET',
+    body,
+    auth = true,
+    signal,
+    timeoutMs = REQUEST_TIMEOUT_MS,
+    retries = method === 'GET' ? 2 : 0,
+  } = options;
+
+  const dedupeKey = method === 'GET' ? `${auth ? '1' : '0'}:${getApiBaseUrl()}${path}` : null;
+  if (dedupeKey && inFlightGets.has(dedupeKey)) {
+    return raceWithAbort(inFlightGets.get(dedupeKey) as Promise<T>, signal);
+  }
+
+  const execute = async (): Promise<T> => {
+    const send = async () => {
+      const token = auth ? await resolveAuthToken() : null;
+      const { signal: timedSignal, timedOut, cleanup } = withTimeoutSignal(
+        dedupeKey ? undefined : signal,
+        timeoutMs,
+      );
+      try {
+        return await fetch(`${getApiBaseUrl()}${path}`, {
+          method,
+          credentials: isNativeApkRuntime() ? 'omit' : 'same-origin',
+          headers: {
+            ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+            ...(token
+              ? {
+                  Authorization: `Bearer ${token}`,
+                  'X-Access-Token': token,
+                }
+              : {}),
+          },
+          body: body !== undefined ? JSON.stringify(body) : undefined,
+          signal: timedSignal,
+        });
+      } catch (err) {
+        if (timedOut()) {
+          throw new ApiError(504, 'REQUEST_TIMEOUT', 'The request took too long. Please try again.');
+        }
+        throw err;
+      } finally {
+        cleanup();
+      }
+    };
+
+    let lastError: unknown;
+    for (let attempt = 0; attempt <= retries; attempt += 1) {
+      try {
+        let response = await send();
+
+        if (response.status === 401 && auth && refreshToken) {
+          const refreshed = await refreshSession();
+          if (refreshed === 'ok') {
+            response = await send();
+          } else if (refreshed === 'rejected') {
+            setSession(null);
+            onSessionExpired?.();
+          }
+        }
+
+        if (!response.ok) {
+          if (RETRYABLE_HTTP_STATUSES.has(response.status) && attempt < retries) {
+            await sleepWithSignal(retryDelayMs(response, attempt), dedupeKey ? undefined : signal);
+            continue;
+          }
+          throw await toApiError(response);
+        }
+
+        if (response.status === 204) return undefined as T;
+        const contentType = response.headers.get('content-type') ?? '';
+        if (!contentType.includes('application/json')) {
+          if (attempt < retries) {
+            await sleepWithSignal(retryDelayMs(response, attempt), dedupeKey ? undefined : signal);
+            continue;
+          }
+          throw new ApiError(
+            response.status || 503,
+            'SERVER_UNAVAILABLE',
+            'Unable to reach Dove Cloud sync right now. Please check your internet connection.',
+          );
+        }
+        return (await response.json()) as T;
+      } catch (err) {
+        lastError = err;
+        const isCallerAbort =
+          !dedupeKey && signal?.aborted && err instanceof DOMException && err.name === 'AbortError';
+        if (isCallerAbort) throw err;
+
+        const retryableError =
+          err instanceof TypeError ||
+          (err instanceof ApiError && RETRYABLE_HTTP_STATUSES.has(err.status));
+        if (retryableError && attempt < retries) {
+          await sleepWithSignal(retryDelayMs(null, attempt), dedupeKey ? undefined : signal);
+          continue;
+        }
+        throw err;
+      }
     }
+    throw lastError;
   };
 
-  let response = await send();
+  if (!dedupeKey) return execute();
 
-  if (response.status === 401 && auth && refreshToken) {
-    if (await refreshSession()) {
-      response = await send();
-    } else {
-      setSession(null);
-      onSessionExpired?.();
-    }
-  }
-
-  if (!response.ok) throw await toApiError(response);
-  if (response.status === 204) return undefined as T;
-  const contentType = response.headers.get('content-type') ?? '';
-  if (!contentType.includes('application/json')) {
-    throw new ApiError(
-      response.status || 503,
-      'SERVER_UNAVAILABLE',
-      'Unable to reach Dove Cloud sync right now. Please check your internet connection.',
-    );
-  }
-  return (await response.json()) as T;
+  const shared = execute().finally(() => {
+    inFlightGets.delete(dedupeKey);
+  });
+  inFlightGets.set(dedupeKey, shared);
+  return raceWithAbort(shared, signal);
 }
 
 async function requestResponse(
   path: string,
-  options: { method?: string; body?: unknown; signal?: AbortSignal } = {},
+  options: { method?: string; body?: unknown; signal?: AbortSignal; timeoutMs?: number } = {},
 ): Promise<Response> {
-  const { method = 'POST', body, signal } = options;
+  const { method = 'POST', body, signal, timeoutMs = VOICE_TIMEOUT_MS } = options;
 
   const send = async () => {
     const token = await resolveAuthToken();
-    const { signal: timedSignal, cleanup } = withTimeoutSignal(signal);
+    const { signal: timedSignal, timedOut, cleanup } = withTimeoutSignal(signal, timeoutMs);
     try {
       return await fetch(`${getApiBaseUrl()}${path}`, {
         method,
@@ -331,6 +467,11 @@ async function requestResponse(
         body: body !== undefined ? JSON.stringify(body) : undefined,
         signal: timedSignal,
       });
+    } catch (err) {
+      if (timedOut()) {
+        throw new ApiError(504, 'REQUEST_TIMEOUT', 'Voice request timed out. Please try again.');
+      }
+      throw err;
     } finally {
       cleanup();
     }
@@ -339,9 +480,10 @@ async function requestResponse(
   let response = await send();
 
   if (response.status === 401 && refreshToken) {
-    if (await refreshSession()) {
+    const refreshed = await refreshSession();
+    if (refreshed === 'ok') {
       response = await send();
-    } else {
+    } else if (refreshed === 'rejected') {
       setSession(null);
       onSessionExpired?.();
     }
@@ -353,7 +495,7 @@ async function requestResponse(
 
 async function requestBlob(
   path: string,
-  options: { method?: string; body?: unknown; signal?: AbortSignal } = {},
+  options: { method?: string; body?: unknown; signal?: AbortSignal; timeoutMs?: number } = {},
 ): Promise<Blob> {
   const response = await requestResponse(path, options);
   return response.blob();
@@ -475,6 +617,10 @@ export const api = {
     heightCm?: number | null;
     primaryMode?: PrimaryModeId;
     useCases?: string[];
+    acceptedTerms?: boolean;
+    termsVersion?: string;
+    isAtLeast13?: boolean;
+    birthYear?: number;
   }) =>
     isOfflineStandalone()
       ? Promise.resolve(offlineStore.register(body))
@@ -521,6 +667,12 @@ export const api = {
     isOfflineStandalone()
       ? Promise.resolve()
       : request<void>('/api/v1/auth/change-password', { method: 'POST', body }),
+  changeEmail: (body: { newEmail: string; currentPassword?: string }) =>
+    request<{ user: User }>('/api/v1/auth/change-email', { method: 'POST', body }),
+  exportMyData: (format: 'json' | 'csv') =>
+    requestBlob(`/api/v1/auth/export${query({ format })}`, { method: 'GET', timeoutMs: VOICE_TIMEOUT_MS }),
+  deleteAccount: (body: { password?: string; confirmText?: string }) =>
+    request<void>('/api/v1/auth/delete-account', { method: 'POST', body }),
 
   // Onboarding
   getOnboarding: (signal?: AbortSignal) =>
@@ -533,17 +685,24 @@ export const api = {
       : request<DreamAnalysisResponse>('/api/v1/onboarding/analyze-dream', {
           method: 'POST',
           body,
+          timeoutMs: AI_TIMEOUT_MS,
         }),
   completeOnboarding: (body: OnboardingRequest) =>
     isOfflineStandalone()
       ? Promise.resolve(offlineStore.completeOnboarding(body))
-      : request<OnboardingResponse>('/api/v1/onboarding', { method: 'POST', body }),
+      : request<OnboardingResponse>('/api/v1/onboarding', {
+          method: 'POST',
+          body,
+          timeoutMs: AI_TIMEOUT_MS,
+        }),
 
-  // Subscriptions
+  // Subscriptions & Dual-Gateway Payments (Stripe + Flutterwave)
   subscriptionPlans: (signal?: AbortSignal) =>
     isOfflineStandalone()
       ? Promise.resolve(offlineStore.subscriptionPlans())
       : request<{ plans: SubscriptionPlan[] }>('/api/v1/subscriptions/plans', { auth: false, signal }),
+  paymentGateways: (signal?: AbortSignal) =>
+    request<PaymentGatewayStatus>('/api/v1/subscriptions/gateways', { auth: false, signal }),
   subscription: (signal?: AbortSignal) =>
     isOfflineStandalone()
       ? Promise.resolve(offlineStore.subscription())
@@ -555,6 +714,50 @@ export const api = {
           method: 'POST',
           body: { tier },
         }),
+  checkoutSubscription: (
+    tier: PaidSubscriptionTierId,
+    billingCycle: BillingCycle = 'monthly',
+    provider: PaymentGatewayProvider = 'stripe',
+  ) =>
+    request<{
+      mode: 'stripe' | 'flutterwave' | 'sandbox';
+      provider: 'stripe' | 'flutterwave' | 'sandbox';
+      txRef: string;
+      checkoutUrl: string | null;
+      user?: User;
+      currentTier?: SubscriptionTierId;
+      message: string;
+    }>('/api/v1/subscriptions/checkout', {
+      method: 'POST',
+      body: { tier, billingCycle, provider },
+    }),
+  verifyCheckout: (body: {
+    provider: PaymentGatewayProvider;
+    sessionId?: string;
+    transactionId?: string;
+    txRef?: string;
+  }) =>
+    request<
+      SelectSubscriptionResponse & { alreadyProcessed: boolean; invoice?: PaymentInvoiceItem }
+    >('/api/v1/subscriptions/verify', {
+      method: 'POST',
+      body,
+    }),
+  cancelSubscription: () =>
+    request<SelectSubscriptionResponse & { message: string }>('/api/v1/subscriptions/cancel', {
+      method: 'POST',
+    }),
+  resumeSubscription: () =>
+    request<SelectSubscriptionResponse & { message: string }>('/api/v1/subscriptions/resume', {
+      method: 'POST',
+    }),
+  listInvoices: (signal?: AbortSignal) =>
+    request<{ invoices: PaymentInvoiceItem[] }>('/api/v1/subscriptions/invoices', { signal }),
+  billingPortal: () =>
+    request<{ mode: 'stripe' | 'sandbox'; portalUrl: string | null }>(
+      '/api/v1/subscriptions/portal',
+      { method: 'POST' },
+    ),
 
   // Habits, check-ins, and scheduling
   today: (signal?: AbortSignal, date?: string) =>
@@ -690,16 +893,22 @@ export const api = {
   aiUsage: (signal?: AbortSignal) =>
     request<import('./types').AiUsageResponse>('/api/v1/ai/usage', { signal }),
   parseHabits: (text: string) =>
-    request<ParseHabitsResponse>('/api/v1/ai/habits/from-text', { method: 'POST', body: { text } }),
+    request<ParseHabitsResponse>('/api/v1/ai/habits/from-text', {
+      method: 'POST',
+      body: { text },
+      timeoutMs: AI_TIMEOUT_MS,
+    }),
   suggestHabits: (goal: string, count: number) =>
     request<SuggestionsResponse>('/api/v1/ai/habits/suggestions', {
       method: 'POST',
       body: { goal, count },
+      timeoutMs: AI_TIMEOUT_MS,
     }),
   createHabitsFromChecklist: (items: string[]) =>
     request<ChecklistHabitsResponse>('/api/v1/ai/habits/from-checklist', {
       method: 'POST',
       body: { items },
+      timeoutMs: AI_TIMEOUT_MS,
     }),
   chat: (
     message: string,
@@ -712,14 +921,16 @@ export const api = {
       : request<ChatResponse>('/api/v1/ai/chat', {
           method: 'POST',
           body: { message, history, intent, thinkingMode },
+          timeoutMs: AI_TIMEOUT_MS,
         }),
   customerTest: (pitch: string, catalog?: string) =>
     request<CustomerTestResponse>('/api/v1/ai/customer-test', {
       method: 'POST',
       body: catalog?.trim() ? { pitch, catalog: catalog.trim() } : { pitch },
+      timeoutMs: AI_TIMEOUT_MS,
     }),
 
-  // Voice (Neural TTS + status)
+  // Voice (Neural TTS + STT + status)
   voiceStatus: (signal?: AbortSignal) =>
     isOfflineStandalone()
       ? Promise.resolve(offlineStore.voiceStatus())
@@ -733,7 +944,7 @@ export const api = {
       rate?: number;
     },
     signal?: AbortSignal,
-  ) => requestBlob('/api/v1/voice/speak', { method: 'POST', body, signal }),
+  ) => requestBlob('/api/v1/voice/speak', { method: 'POST', body, signal, timeoutMs: VOICE_TIMEOUT_MS }),
   voiceSpeakStream: (
     body: {
       text: string;
@@ -743,7 +954,21 @@ export const api = {
       rate?: number;
     },
     signal?: AbortSignal,
-  ) => requestResponse('/api/v1/voice/stream', { method: 'POST', body, signal }),
+  ) => requestResponse('/api/v1/voice/stream', { method: 'POST', body, signal, timeoutMs: VOICE_TIMEOUT_MS }),
+  voiceTranscribeStatus: (signal?: AbortSignal) =>
+    isOfflineStandalone()
+      ? Promise.resolve({ configured: false, provider: null as string | null })
+      : request<{ configured: boolean; provider: string | null }>('/api/v1/voice/transcribe/status', { signal }),
+  voiceTranscribe: (
+    body: { audioBase64: string; mimeType?: string; language?: string },
+    signal?: AbortSignal,
+  ) =>
+    request<{ text: string; provider: string }>('/api/v1/voice/transcribe', {
+      method: 'POST',
+      body,
+      signal,
+      timeoutMs: VOICE_TIMEOUT_MS,
+    }),
 
   // Workouts (Anatomy Study, AI Schedule Drafter, Guided Workout Completion)
   workoutLibrary: (signal?: AbortSignal) =>
@@ -757,7 +982,11 @@ export const api = {
   draftWorkout: (body: DraftWorkoutRequest) =>
     isOfflineStandalone()
       ? Promise.resolve(offlineStore.draftWorkout(body))
-      : request<DraftWorkoutResponse>('/api/v1/workouts/draft', { method: 'POST', body }),
+      : request<DraftWorkoutResponse>('/api/v1/workouts/draft', {
+          method: 'POST',
+          body,
+          timeoutMs: AI_TIMEOUT_MS,
+        }),
   completeWorkout: (body: {
     planId?: string | null;
     dayIndex: number;
@@ -788,6 +1017,45 @@ export const api = {
       '/api/v1/storage/upload',
       { method: 'POST', body },
     ),
+
+  // Safety, Moderation & DMCA
+  reportContent: (body: {
+    targetType: 'ai_message' | 'card' | 'persona_post' | 'workout' | 'user' | 'other';
+    targetId: string;
+    reportedUserId?: string;
+    reason:
+      | 'harassment'
+      | 'hate_speech'
+      | 'illegal_content'
+      | 'spam'
+      | 'misinformation'
+      | 'copyright'
+      | 'other';
+    details?: string;
+    contentSnapshot?: string;
+  }) => request<{ report: ContentReportItem }>('/api/v1/safety/report', { method: 'POST', body }),
+  listReports: (signal?: AbortSignal) =>
+    request<{ reports: ContentReportItem[] }>('/api/v1/safety/reports', { signal }),
+  blockUser: (body: { blockedTargetId: string; blockedLabel?: string; reason?: string }) =>
+    request<{ block: BlockedUserItem }>('/api/v1/safety/block', { method: 'POST', body }),
+  unblockUser: (targetId: string) =>
+    request<void>(`/api/v1/safety/block/${encodeURIComponent(targetId)}`, { method: 'DELETE' }),
+  listBlockedUsers: (signal?: AbortSignal) =>
+    request<{ blocks: BlockedUserItem[] }>('/api/v1/safety/blocks', { signal }),
+  submitDmca: (body: {
+    claimantName: string;
+    claimantEmail: string;
+    workDescription: string;
+    infringingLocation: string;
+    goodFaithStatement: true;
+    accuracyStatement: true;
+    signature: string;
+  }) =>
+    request<{ referenceId: string; status: string; createdAt: string }>('/api/v1/safety/dmca', {
+      method: 'POST',
+      body,
+      auth: false,
+    }),
 };
 
 /** Turns any thrown value into a message that is safe to show. */

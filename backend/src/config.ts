@@ -139,8 +139,8 @@ const envSchema = z.object({
   AI_SIMULATION_DAILY_LIMIT: z.coerce.number().int().min(1).max(1000).default(5),
   // Global monthly USD spend cap; when reached, router auto-downgrades to cheap/template mode.
   AI_MONTHLY_BUDGET_USD: z.coerce.number().min(0).max(100_000).default(25),
-  // Per-user daily token budget (scaled up on Plus/Business).
-  AI_USER_DAILY_TOKEN_LIMIT: z.coerce.number().int().min(1000).max(10_000_000).default(50_000),
+  // Per-user daily token budget (Free 20K, Mid 65K, Plus 100K, Ultra 400K).
+  AI_USER_DAILY_TOKEN_LIMIT: z.coerce.number().int().min(1000).max(10_000_000).default(20_000),
   // Response cache TTL in hours for parsing, goal suggestions, and simulations.
   AI_CACHE_TTL_HOURS: z.coerce.number().int().min(1).max(720).default(168),
 
@@ -182,6 +182,31 @@ const envSchema = z.object({
   // AWS project connection (Agent Toolkit / STS identity verification)
   AWS_PROFILE: z.string().trim().min(1).optional(),
   AWS_REGION: z.string().trim().min(1).default('eu-north-1'),
+
+  // PCI-compliant Stripe billing (server-side secret only, never exposed to frontend)
+  STRIPE_SECRET_KEY: z.string().trim().min(1).optional(),
+  STRIPE_WEBHOOK_SECRET: z.string().trim().min(1).optional(),
+  STRIPE_PRICE_MID_MONTHLY: z.string().trim().min(1).optional(),
+  STRIPE_PRICE_MID_ANNUAL: z.string().trim().min(1).optional(),
+  STRIPE_PRICE_PLUS_MONTHLY: z.string().trim().min(1).optional(),
+  STRIPE_PRICE_PLUS_ANNUAL: z.string().trim().min(1).optional(),
+  STRIPE_PRICE_ULTRA_MONTHLY: z.string().trim().min(1).optional(),
+  STRIPE_PRICE_ULTRA_ANNUAL: z.string().trim().min(1).optional(),
+  STRIPE_PRICE_BUSINESS_MONTHLY: z.string().trim().min(1).optional(),
+  STRIPE_PRICE_BUSINESS_ANNUAL: z.string().trim().min(1).optional(),
+  FLUTTERWAVE_SECRET_KEY: z.string().trim().min(1).optional(),
+  FLUTTERWAVE_PUBLIC_KEY: z.string().trim().min(1).optional(),
+  FLUTTERWAVE_WEBHOOK_HASH: z.string().trim().min(1).optional(),
+  FLUTTERWAVE_PLAN_MID_MONTHLY: z.string().trim().min(1).optional(),
+  FLUTTERWAVE_PLAN_MID_ANNUAL: z.string().trim().min(1).optional(),
+  FLUTTERWAVE_PLAN_PLUS_MONTHLY: z.string().trim().min(1).optional(),
+  FLUTTERWAVE_PLAN_PLUS_ANNUAL: z.string().trim().min(1).optional(),
+  FLUTTERWAVE_PLAN_ULTRA_MONTHLY: z.string().trim().min(1).optional(),
+  FLUTTERWAVE_PLAN_ULTRA_ANNUAL: z.string().trim().min(1).optional(),
+  FLUTTERWAVE_PLAN_BUSINESS_MONTHLY: z.string().trim().min(1).optional(),
+  FLUTTERWAVE_PLAN_BUSINESS_ANNUAL: z.string().trim().min(1).optional(),
+  APP_PUBLIC_URL: z.string().url().optional(),
+  ENFORCE_HTTPS: z.enum(['true', 'false']).optional(),
 });
 
 export type Config = {
@@ -253,6 +278,33 @@ export type Config = {
     profile?: string;
     region: string;
   };
+  stripe: {
+    secretKey?: string;
+    webhookSecret?: string;
+    priceIds: {
+      midMonthly?: string;
+      midAnnual?: string;
+      plusMonthly?: string;
+      plusAnnual?: string;
+      ultraMonthly?: string;
+      ultraAnnual?: string;
+    };
+  };
+  flutterwave: {
+    secretKey?: string;
+    publicKey?: string;
+    webhookHash?: string;
+    planIds: {
+      midMonthly?: string;
+      midAnnual?: string;
+      plusMonthly?: string;
+      plusAnnual?: string;
+      ultraMonthly?: string;
+      ultraAnnual?: string;
+    };
+  };
+  appPublicUrl?: string;
+  enforceHttps: boolean;
 };
 
 function loadAiSlots(env: Record<string, string | undefined>, defaultTimeoutMs: number): AiSlotConfig[] {
@@ -492,6 +544,37 @@ export function loadConfig(env: Record<string, string | undefined> = typeof proc
       profile: data.AWS_PROFILE,
       region: data.AWS_REGION,
     },
+    stripe: {
+      secretKey: data.STRIPE_SECRET_KEY,
+      webhookSecret: data.STRIPE_WEBHOOK_SECRET,
+      priceIds: {
+        midMonthly: data.STRIPE_PRICE_MID_MONTHLY,
+        midAnnual: data.STRIPE_PRICE_MID_ANNUAL,
+        plusMonthly: data.STRIPE_PRICE_PLUS_MONTHLY,
+        plusAnnual: data.STRIPE_PRICE_PLUS_ANNUAL,
+        ultraMonthly: data.STRIPE_PRICE_ULTRA_MONTHLY ?? data.STRIPE_PRICE_BUSINESS_MONTHLY,
+        ultraAnnual: data.STRIPE_PRICE_ULTRA_ANNUAL ?? data.STRIPE_PRICE_BUSINESS_ANNUAL,
+      },
+    },
+    flutterwave: {
+      secretKey: data.FLUTTERWAVE_SECRET_KEY,
+      publicKey: data.FLUTTERWAVE_PUBLIC_KEY,
+      webhookHash: data.FLUTTERWAVE_WEBHOOK_HASH,
+      planIds: {
+        midMonthly: data.FLUTTERWAVE_PLAN_MID_MONTHLY,
+        midAnnual: data.FLUTTERWAVE_PLAN_MID_ANNUAL,
+        plusMonthly: data.FLUTTERWAVE_PLAN_PLUS_MONTHLY,
+        plusAnnual: data.FLUTTERWAVE_PLAN_PLUS_ANNUAL,
+        ultraMonthly:
+          data.FLUTTERWAVE_PLAN_ULTRA_MONTHLY ?? data.FLUTTERWAVE_PLAN_BUSINESS_MONTHLY,
+        ultraAnnual: data.FLUTTERWAVE_PLAN_ULTRA_ANNUAL ?? data.FLUTTERWAVE_PLAN_BUSINESS_ANNUAL,
+      },
+    },
+    appPublicUrl: data.APP_PUBLIC_URL?.replace(/\/+$/, ''),
+    enforceHttps:
+      data.ENFORCE_HTTPS !== undefined
+        ? data.ENFORCE_HTTPS === 'true'
+        : data.NODE_ENV === 'production',
   };
 }
 

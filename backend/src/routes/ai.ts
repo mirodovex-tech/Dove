@@ -185,8 +185,10 @@ export function createAiRoutes({
   const app = new OpenAPIHono<AppBindings>();
   const limiter = createAiRateLimiter({ perMinute, perDay });
   const simulationLimiter = createAiRateLimiter({ perMinute, perDay: simulationPerDay });
+  const monthlySimulationCounts = new Map<string, number>();
   const lookup = videoLookup ?? createVideoLookup(youtubeApiKey);
-  const inFlightUsers = new Set<string>();
+  const IN_FLIGHT_STALE_MS = 65_000;
+  const inFlightUsers = new Map<string, number>();
 
   app.use('*', createRequireAuth(db));
 
@@ -236,7 +238,7 @@ export function createAiRoutes({
   });
 
   // Every route below spends money when it calls the AI, so each user gets a
-  // tier-aware budget, token cap, and in-flight double-click lock.
+  // tier-aware budget, token cap, and in-flight double-click lock (with stale-lock recovery).
   app.use('*', async (c, next) => {
     if (!ai) {
       await next();
@@ -244,7 +246,8 @@ export function createAiRoutes({
     }
 
     const user = c.get('user');
-    if (inFlightUsers.has(user.id)) {
+    const startedAt = inFlightUsers.get(user.id);
+    if (startedAt !== undefined && Date.now() - startedAt < IN_FLIGHT_STALE_MS) {
       throw new AppError(
         429,
         'AI_RATE_LIMITED',
@@ -257,6 +260,19 @@ export function createAiRoutes({
     const plan = getPlan(user.subscriptionTier, user.primaryMode);
     if (c.req.path.endsWith('/customer-test')) {
       assertCanRunCustomerTest(user);
+      const monthlyCap = plan.limits.customerTestMonthlyLimit;
+      if (monthlyCap !== null) {
+        const monthKey = `${user.id}:${new Date().toISOString().slice(0, 7)}`;
+        const usedThisMonth = monthlySimulationCounts.get(monthKey) ?? 0;
+        if (usedThisMonth >= monthlyCap) {
+          throw new AppError(
+            403,
+            'PLAN_LIMIT_REACHED',
+            `Your ${plan.name} plan includes ${monthlyCap} Market Test${monthlyCap === 1 ? '' : 's'} per month. Upgrade to Plus (2/day) or Ultra (15/day) for daily simulations.`,
+          );
+        }
+        monthlySimulationCounts.set(monthKey, usedThisMonth + 1);
+      }
       simulationLimiter.consume(user.id, {
         perDay: limits.simulationPerDay ?? plan.limits.customerTestDailyLimit,
       });
@@ -267,11 +283,19 @@ export function createAiRoutes({
     }
     await costTracker?.assertUserWithinTokenBudget(user.id, user.subscriptionTier);
 
-    inFlightUsers.add(user.id);
+    const lockTimestamp = Date.now();
+    inFlightUsers.set(user.id, lockTimestamp);
+    const releaseIfMine = () => {
+      if (inFlightUsers.get(user.id) === lockTimestamp) {
+        inFlightUsers.delete(user.id);
+      }
+    };
+    c.req.raw.signal?.addEventListener('abort', releaseIfMine, { once: true });
     try {
       await next();
     } finally {
-      inFlightUsers.delete(user.id);
+      c.req.raw.signal?.removeEventListener('abort', releaseIfMine);
+      releaseIfMine();
     }
   });
 

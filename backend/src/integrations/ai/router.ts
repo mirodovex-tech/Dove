@@ -1,5 +1,5 @@
 import { AppError } from '../../lib/errors.js';
-import type { SubscriptionTierId } from '../../lib/subscriptions.js';
+import { normalizeTier, type SubscriptionTierId } from '../../lib/subscriptions.js';
 import type {
   AiCallMeta,
   AiClient,
@@ -98,8 +98,10 @@ export function laneOrderFor(
     thinkingMode?: ThinkingMode;
   } = {},
 ): AiComplexity[] {
+  const normalizedTier = normalizeTier(tier);
   const thinkingMode = options.thinkingMode ?? 'auto';
-  const cheapOnly = options.cheapOnly ?? (tier === 'free' && thinkingMode !== 'deep');
+  // Free tier is strictly locked away from flagship `high` models at all times.
+  const cheapOnly = options.cheapOnly ?? normalizedTier === 'free';
 
   if (cheapOnly) {
     const base: AiComplexity[] =
@@ -107,16 +109,20 @@ export function laneOrderFor(
     return options.allowHighFallback ? [...base, 'high'] : base;
   }
 
-  // Smooth soft-throttle (e.g. 80%+ budget used): try cheaper lanes first,
-  // keeping higher lanes available as automatic escalation fallback.
+  // Smooth soft-throttle (e.g. 80%+ budget used or daily deep cap reached):
+  // route via cheaper lanes first, keeping higher lanes as fallback only when not deep-capped.
   if (options.softThrottled && thinkingMode !== 'deep') {
     if (complexity === 'high') return ['medium', 'low', 'high'];
     if (complexity === 'medium') return ['low', 'medium', 'high'];
     return ['low', 'medium'];
   }
 
-  if (thinkingMode === 'deep' || complexity === 'high') {
+  if (thinkingMode === 'deep' || (complexity === 'high' && normalizedTier === 'ultra')) {
     return ['high', 'medium', 'low'];
+  }
+  if (complexity === 'high') {
+    // Mid / Plus auto-mode handles complex tasks on smart medium lane first, escalating if needed
+    return ['medium', 'low', 'high'];
   }
   if (complexity === 'low') {
     return ['low', 'medium', 'high'];
@@ -201,10 +207,9 @@ export function createRoutedAiClient(
   const orderedSlots = (meta?: AiCallMeta, budget?: BudgetThrottleState): RoutedSlot[] => {
     const complexity = meta?.complexity ?? 'medium';
     const thinkingMode = meta?.thinkingMode ?? 'auto';
-    const tier = meta?.tier ?? 'free';
+    const tier = normalizeTier(meta?.tier ?? 'free');
     const state = budget ?? readSyncBudgetState();
-    const cheapOnly =
-      state.downgraded || (tier === 'free' && thinkingMode !== 'deep');
+    const cheapOnly = state.downgraded || tier === 'free';
     const lanes = laneOrderFor(complexity, tier, {
       cheapOnly,
       softThrottled: state.softThrottled,

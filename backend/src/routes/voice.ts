@@ -9,6 +9,7 @@ import {
   defaultVoiceForProvider,
   fetchVoiceboxVoices,
   isTtsConfigured,
+  prewarmEdgeConnection,
   resolveEffectiveTtsConfig,
   splitTextForTts,
   synthesizeSpeech,
@@ -47,6 +48,28 @@ const speakRequestSchema = z.object({
   voice: z.string().trim().min(1).max(120).optional(),
   gender: z.enum(['female', 'male']).optional(),
   rate: z.number().min(0.75).max(1.5).optional().default(1),
+});
+
+const transcribeRequestSchema = z.object({
+  audioBase64: z.string().min(8).max(8_000_000),
+  mimeType: z
+    .string()
+    .trim()
+    .min(3)
+    .max(80)
+    .optional()
+    .default('audio/webm'),
+  language: z.string().trim().min(2).max(16).optional(),
+});
+
+const transcribeResponseSchema = z.object({
+  text: z.string(),
+  provider: z.string(),
+});
+
+const transcribeStatusSchema = z.object({
+  configured: z.boolean(),
+  provider: z.string().nullable(),
 });
 
 const statusRoute = createRoute({
@@ -112,6 +135,75 @@ const streamRoute = createRoute({
     503: errorResponse('No neural voice API key is configured'),
   },
 });
+
+const transcribeStatusRoute = createRoute({
+  method: 'get',
+  path: '/transcribe/status',
+  tags: TAGS,
+  summary: 'Is server-side voice transcription (STT) configured?',
+  security: [{ bearerAuth: [] }],
+  responses: {
+    200: { description: 'Speech-to-text configuration status', ...jsonContent(transcribeStatusSchema) },
+    401: errorResponse('Missing, invalid or expired credentials'),
+  },
+});
+
+const transcribeRoute = createRoute({
+  method: 'post',
+  path: '/transcribe',
+  tags: TAGS,
+  summary: 'Transcribe recorded voice audio to text',
+  description:
+    'Provides low-latency server speech-to-text fallback when browser Web Speech API is unavailable or throttled.',
+  security: [{ bearerAuth: [] }],
+  request: { body: { required: true, ...jsonContent(transcribeRequestSchema) } },
+  responses: {
+    200: { description: 'Transcribed speech text', ...jsonContent(transcribeResponseSchema) },
+    400: errorResponse('The audio payload was invalid'),
+    401: errorResponse('Missing, invalid or expired credentials'),
+    429: errorResponse('Too many transcription requests'),
+    502: errorResponse('The speech transcription provider returned an error'),
+    503: errorResponse('No speech-to-text provider is configured'),
+  },
+});
+
+function resolveSttConfig(ttsConfig: TtsConfig): {
+  provider: 'groq' | 'openai';
+  apiKey: string;
+  endpoint: string;
+  model: string;
+} | null {
+  const groqKey =
+    process.env.STT_GROQ_API_KEY?.trim() ||
+    (ttsConfig.provider === 'groq' ? ttsConfig.apiKey : undefined) ||
+    process.env.GROQ_TTS_API_KEY?.trim() ||
+    process.env.AI_SLOT_1_API_KEY?.trim() ||
+    process.env.AI_SLOT_5_API_KEY?.trim();
+  if (groqKey) {
+    return {
+      provider: 'groq',
+      apiKey: groqKey,
+      endpoint: 'https://api.groq.com/openai/v1/audio/transcriptions',
+      model: 'whisper-large-v3-turbo',
+    };
+  }
+  const openaiKey =
+    process.env.STT_API_KEY?.trim() ||
+    (ttsConfig.provider === 'openai' ? ttsConfig.apiKey : undefined) ||
+    process.env.OPENAI_TTS_API_KEY?.trim() ||
+    process.env.AI_SLOT_3_API_KEY?.trim() ||
+    process.env.AI_SLOT_8_API_KEY?.trim() ||
+    (config.ai.baseUrl.includes('api.openai.com') ? config.ai.apiKey : undefined);
+  if (openaiKey) {
+    return {
+      provider: 'openai',
+      apiKey: openaiKey,
+      endpoint: 'https://api.openai.com/v1/audio/transcriptions',
+      model: 'whisper-1',
+    };
+  }
+  return null;
+}
 
 type CachedAudio = {
   base64: string;
@@ -394,12 +486,17 @@ export function createVoiceRoutes({
         ? await fetchVoiceboxVoices(ttsConfig, fetchFn)
         : PROVIDER_VOICES[provider];
 
+    const defaultVoice = defaultVoiceForProvider(provider, ttsConfig.voice);
+    if (provider === 'edge') {
+      prewarmEdgeConnection(defaultVoice);
+    }
+
     return c.json(
       {
         configured: true,
         provider,
         providerLabel: PROVIDER_LABELS[provider],
-        defaultVoice: defaultVoiceForProvider(provider, ttsConfig.voice),
+        defaultVoice,
         voices,
       },
       200,
@@ -468,6 +565,81 @@ export function createVoiceRoutes({
         'X-Voice-Cached': result.cached ? 'true' : 'false',
       },
     });
+  });
+
+  router.openapi(transcribeStatusRoute, (c) => {
+    const stt = resolveSttConfig(ttsConfig);
+    return c.json(
+      {
+        configured: Boolean(stt),
+        provider: stt?.provider ?? null,
+      },
+      200,
+    );
+  });
+
+  router.openapi(transcribeRoute, async (c) => {
+    const user = c.get('user');
+    const plan = getPlan(user.subscriptionTier);
+    rateLimit.consume(user.id, {
+      perDay: limits?.perDay ?? plan.limits.voiceDailyLimit,
+    });
+
+    const stt = resolveSttConfig(ttsConfig);
+    if (!stt) {
+      throw new AppError(
+        503,
+        'STT_NOT_CONFIGURED',
+        'Server voice transcription is not configured. Use browser voice input or type your message.',
+      );
+    }
+
+    const { audioBase64, mimeType, language } = c.req.valid('json');
+    const cleanBase64 = audioBase64.replace(/^data:[^;]+;base64,/i, '').trim();
+    const audioBuffer = Buffer.from(cleanBase64, 'base64');
+    if (audioBuffer.length < 32 || audioBuffer.length > 6 * 1024 * 1024) {
+      throw new AppError(400, 'INVALID_AUDIO', 'Recorded audio clip is empty or exceeds 6 MB.');
+    }
+
+    const ext = mimeType.includes('mp4') || mimeType.includes('m4a')
+      ? 'm4a'
+      : mimeType.includes('ogg')
+        ? 'ogg'
+        : mimeType.includes('wav')
+          ? 'wav'
+          : 'webm';
+
+    const form = new FormData();
+    form.append('file', new Blob([audioBuffer], { type: mimeType }), `voice.${ext}`);
+    form.append('model', stt.model);
+    form.append('response_format', 'json');
+    if (language) {
+      form.append('language', language.split('-')[0].toLowerCase());
+    }
+
+    const activeFetch = fetchFn ?? fetch;
+    const res = await activeFetch(stt.endpoint, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${stt.apiKey}` },
+      body: form,
+      signal: AbortSignal.timeout(20_000),
+    });
+    if (!res.ok) {
+      const errText = await res.text().catch(() => '');
+      throw new AppError(
+        502,
+        'STT_UPSTREAM_ERROR',
+        `Voice transcription failed (${res.status})${errText ? `: ${errText.slice(0, 120)}` : ''}`,
+      );
+    }
+    const parsed = (await res.json()) as { text?: string };
+    return c.json(
+      {
+        text: (parsed.text ?? '').trim(),
+        provider: stt.provider,
+      },
+      200,
+    );
   });
 
   return router;

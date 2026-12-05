@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { getThinkingPowerForTier, type SubscriptionTierId } from '../../lib/subscriptions.js';
+import { normalizeTier, type SubscriptionTierId } from '../../lib/subscriptions.js';
 import type { AiCache, CostTracker } from './cost-control.js';
 import {
   DOVE_CUSTOMER_BATCH_PROMPT,
@@ -275,15 +275,18 @@ export async function simulateMarketPersonas(options: {
   cache?: AiCache;
   costTracker?: CostTracker;
 }): Promise<MarketSimulationResult> {
-  const { ai, pitch, catalog, tier = 'business', userId, cache, costTracker } = options;
+  const { ai, pitch, catalog, tier = 'ultra', userId, cache, costTracker } = options;
 
   const trimmedPitch = pitch.trim();
   const trimmedCatalog = catalog?.trim().slice(0, MAX_CATALOG_CHARS) || undefined;
-  const thinking = getThinkingPowerForTier(tier);
+  const normalizedTier = normalizeTier(tier);
+  // Hybrid Market Test routing: run 10 persona batches on medium (low on Free trial)
+  // to cut per-test API cost by ~85% while keeping executive synthesis sharp.
+  const batchComplexity = normalizedTier === 'free' ? 'low' : 'medium';
   const cacheKey = JSON.stringify({
     pitch: trimmedPitch.toLowerCase(),
     catalog: trimmedCatalog?.toLowerCase() ?? '',
-    tier,
+    tier: normalizedTier,
   });
 
   if (cache) {
@@ -313,7 +316,7 @@ export async function simulateMarketPersonas(options: {
       name: `customer_batch_${batchNumber}`,
       schema: customerBatchSchema,
       maxTokens: 2200,
-      meta: { task: 'customer_test_batch', complexity: thinking.complexity, tier, userId },
+      meta: { task: 'customer_test_batch', complexity: batchComplexity, tier: normalizedTier, userId },
       messages: [
         { role: 'system', content: DOVE_CUSTOMER_BATCH_PROMPT },
         {
@@ -390,18 +393,19 @@ export async function runCustomerTest(options: {
     pitch,
     catalog,
     videoLookup,
-    tier = 'business',
+    tier = 'ultra',
     userId,
     cache,
     costTracker,
   } = options;
 
+  const normalizedTier = normalizeTier(tier);
   const trimmedPitch = pitch.trim();
   const trimmedCatalog = catalog?.trim().slice(0, MAX_CATALOG_CHARS) || undefined;
   const cacheKey = JSON.stringify({
     pitch: trimmedPitch.toLowerCase(),
     catalog: trimmedCatalog?.toLowerCase() ?? '',
-    tier,
+    tier: normalizedTier,
   });
 
   if (cache) {
@@ -440,12 +444,22 @@ export async function runCustomerTest(options: {
     .slice(0, 10)
     .map((p) => `${p.role} (${p.income}, ${p.location}): ${p.objection}`);
 
-  const summaryThinking = getThinkingPowerForTier(tier);
+  const summaryComplexity =
+    normalizedTier === 'ultra' || normalizedTier === 'plus'
+      ? 'high'
+      : normalizedTier === 'mid'
+        ? 'medium'
+        : 'low';
   const rawSummary = await ai.generateObject({
     name: 'customer_test_summary',
     schema: modelDoveReplySchema,
     maxTokens: 650,
-    meta: { task: 'customer_test_summary', complexity: summaryThinking.complexity, tier, userId },
+    meta: {
+      task: 'customer_test_summary',
+      complexity: summaryComplexity,
+      tier: normalizedTier,
+      userId,
+    },
     messages: [
       { role: 'system', content: DOVE_CUSTOMER_SUMMARY_PROMPT },
       {

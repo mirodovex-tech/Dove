@@ -26,6 +26,7 @@ import type { BubbleMood, DoveCard, DoveReply, MarketTestReport } from '../lib/t
 import { Badge, Button, cx } from './ui';
 import { DoveMark } from './Layout';
 import { getClassBadgeClass } from './MarketSimulationStage';
+import { SafetyActionMenu } from './SafetyActions';
 
 const MOOD_STYLES: Record<BubbleMood, { label: string; badge: string; border: string }> = {
   encouraging: {
@@ -273,6 +274,7 @@ function ActionDraftCard({ card }: { card: DoveCard }) {
 function MarketTestInlineCard({ report }: { report: MarketTestReport }) {
   const [expanded, setExpanded] = useState(false);
   const [filter, setFilter] = useState<'all' | 'yes' | 'maybe' | 'no'>('all');
+  const [blockedIds, setBlockedIds] = useState<string[]>([]);
 
   const { stats, topPositiveFeedback, topReasonsNotToBuy, personas } = report;
   const total = Math.max(1, stats.tested);
@@ -281,9 +283,11 @@ function MarketTestInlineCard({ report }: { report: MarketTestReport }) {
   const noPct = Math.max(0, 100 - buyPct - maybePct);
 
   const filteredPersonas = useMemo(() => {
-    if (filter === 'all') return personas;
-    return personas.filter((p) => p.wouldBuy === filter);
-  }, [personas, filter]);
+    const blockedSet = new Set(blockedIds);
+    const visible = personas.filter((p) => !blockedSet.has(`persona-${p.id}`));
+    if (filter === 'all') return visible;
+    return visible.filter((p) => p.wouldBuy === filter);
+  }, [personas, filter, blockedIds]);
 
   const classBreakdown = useMemo(() => {
     const order = ['Low', 'Modest', 'Middle', 'Upper-middle', 'High'];
@@ -532,6 +536,17 @@ function MarketTestInlineCard({ report }: { report: MarketTestReport }) {
                     <span className="text-rose-300">Concern:</span> {p.objection}
                     {p.maxPrice !== null ? ` · Max price: ${stats.currency} ${p.maxPrice}` : ''}
                   </p>
+                  <div className="mt-2 flex justify-end">
+                    <SafetyActionMenu
+                      compact
+                      targetType="persona_post"
+                      targetId={`persona-${p.id}`}
+                      reportedUserId={`persona-${p.id}`}
+                      authorLabel={p.name}
+                      contentSnapshot={`${p.liked} | ${p.objection}`}
+                      onBlocked={(id) => setBlockedIds((prev) => [...prev, id])}
+                    />
+                  </div>
                 </div>
               ))}
             </div>
@@ -565,6 +580,12 @@ export function DoveCardList({
           </span>
           <span className="text-xs font-semibold tracking-wide text-zinc-300 uppercase">Dove</span>
         </div>
+        <SafetyActionMenu
+          compact
+          targetType="ai_message"
+          targetId={reply.cards[0]?.title?.slice(0, 80) || 'dove-reply'}
+          contentSnapshot={reply.cards.map((c) => `${c.title}: ${c.body}`).join(' | ')}
+        />
       </div>
 
       <div className="space-y-2.5">

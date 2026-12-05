@@ -25,6 +25,7 @@ import {
   Volume2,
 } from 'lucide-react';
 import { CountryFlag } from '../components/CountryFlag';
+import { AiDisclaimerBanner } from '../components/ComplianceChrome';
 import { HabitIcon } from '../components/HabitIcon';
 import { Logo } from '../components/Layout';
 import { RingLoader } from '../components/RingLoader';
@@ -51,6 +52,7 @@ import {
   getModeOption,
   getThinkingPowerInfo,
 } from '../lib/modes';
+import { useSpeechInput } from '../lib/useSpeechInput';
 import type {
   DreamAnalysisResponse,
   DreamClarificationAnswer,
@@ -58,32 +60,6 @@ import type {
   PrimaryModeId,
   SubscriptionTierId,
 } from '../lib/types';
-
-type SpeechRecognitionEventLike = {
-  resultIndex: number;
-  results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }>;
-};
-
-type SpeechRecognitionLike = {
-  continuous: boolean;
-  interimResults: boolean;
-  lang: string;
-  onresult: ((event: SpeechRecognitionEventLike) => void) | null;
-  onerror: ((event: { error?: string }) => void) | null;
-  onend: (() => void) | null;
-  start: () => void;
-  stop: () => void;
-};
-
-type SpeechRecognitionCtor = new () => SpeechRecognitionLike;
-
-function getSpeechRecognitionCtor(): SpeechRecognitionCtor | null {
-  const win = window as unknown as {
-    SpeechRecognition?: SpeechRecognitionCtor;
-    webkitSpeechRecognition?: SpeechRecognitionCtor;
-  };
-  return win.SpeechRecognition ?? win.webkitSpeechRecognition ?? null;
-}
 
 const MODE_ICONS: Record<PrimaryModeId, typeof MessageCircleHeart> = {
   chat: MessageCircleHeart,
@@ -203,9 +179,6 @@ export default function OnboardingPage() {
   // Step 4: Dream input (grumpy-impala-60) & Critical Review
   const [dreamsText, setDreamsText] = useState('');
   const [interimTranscript, setInterimTranscript] = useState('');
-  const [listening, setListening] = useState(false);
-  const [voiceError, setVoiceError] = useState<string | null>(null);
-  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const dreamSpokenRef = useRef(false);
 
   const [analyzingDream, setAnalyzingDream] = useState(false);
@@ -216,15 +189,19 @@ export default function OnboardingPage() {
   const [error, setError] = useState<ApiError | null>(null);
   const [result, setResult] = useState<OnboardingResponse | null>(null);
 
-  useEffect(() => {
-    return () => {
-      try {
-        recognitionRef.current?.stop();
-      } catch {
-        // Ignore cleanup errors.
-      }
-    };
-  }, []);
+  const speech = useSpeechInput({
+    lang: selectedLangCode || 'en-US',
+    continuous: true,
+    onBeforeStart: () => voice.stop(),
+    onPauseWake: (paused) => wake.pauseWakeListener(paused),
+    onTranscript: (_fullText, meta) => {
+      setDreamsText(meta.finalText);
+      setInterimTranscript(meta.interimText);
+    },
+  });
+
+  const listening = speech.listening;
+  const voiceError = speech.error;
 
   const firstName = user.name.trim().split(/\s+/)[0] || user.name;
   const effectiveGender = gender === 'Other' ? customGender.trim() : gender;
@@ -381,14 +358,25 @@ export default function OnboardingPage() {
     }
   };
 
-  const handleSelectTier = async (tier: SubscriptionTierId, _billing: BillingCycle) => {
+  const handleSelectTier = async (tier: SubscriptionTierId, billing: BillingCycle) => {
     setBusyTier(tier);
     setChosenTier(tier);
     try {
-      const updated = await api.selectSubscription(tier);
-      updateUser(updated.user);
+      if (tier === 'free') {
+        const updated = await api.selectSubscription('free');
+        updateUser(updated.user);
+      } else {
+        const checkout = await api.checkoutSubscription(tier, billing, 'stripe');
+        if (checkout.checkoutUrl) {
+          window.location.href = checkout.checkoutUrl;
+          return;
+        }
+        if (checkout.user) {
+          updateUser(checkout.user);
+        }
+      }
     } catch {
-      // Allow continuing smoothly even if network glitches
+      // Allow continuing onboarding on Free and upgrading later in Plans
     } finally {
       setBusyTier(null);
       setStage('permissions');
@@ -416,75 +404,11 @@ export default function OnboardingPage() {
   };
 
   const toggleVoice = () => {
-    setVoiceError(null);
     if (listening) {
-      try {
-        recognitionRef.current?.stop();
-      } catch {
-        // Ignore stop errors.
-      }
-      setListening(false);
-      setInterimTranscript('');
+      speech.stop(false);
       return;
     }
-
-    const Ctor = getSpeechRecognitionCtor();
-    if (!Ctor) {
-      setVoiceError(
-        'Speech recognition is unavailable in this browser. Type your dream in the box below.',
-      );
-      return;
-    }
-
-    try {
-      voice.stop();
-      const recognition = new Ctor();
-      recognition.continuous = true;
-      recognition.interimResults = true;
-      recognition.lang = selectedLangCode || 'en-US';
-
-      recognition.onresult = (event) => {
-        let finalChunk = '';
-        let interimChunk = '';
-        for (let i = event.resultIndex; i < event.results.length; i += 1) {
-          const piece = event.results[i]?.[0]?.transcript ?? '';
-          if (event.results[i]?.isFinal) {
-            finalChunk += piece;
-          } else {
-            interimChunk += piece;
-          }
-        }
-        if (finalChunk.trim()) {
-          setDreamsText((prev) => {
-            const base = prev.trim();
-            return base ? `${base} ${finalChunk.trim()}` : finalChunk.trim();
-          });
-        }
-        setInterimTranscript(interimChunk.trim());
-      };
-
-      recognition.onerror = (event) => {
-        setListening(false);
-        setInterimTranscript('');
-        if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
-          setVoiceError('Microphone permission was blocked. Allow mic access or type below.');
-        } else if (event.error && event.error !== 'aborted') {
-          setVoiceError('Could not capture voice cleanly. Keep speaking or edit below.');
-        }
-      };
-
-      recognition.onend = () => {
-        setListening(false);
-        setInterimTranscript('');
-      };
-
-      recognitionRef.current = recognition;
-      recognition.start();
-      setListening(true);
-    } catch {
-      setListening(false);
-      setVoiceError('Could not start speech input. Type your dream below.');
-    }
+    speech.start(dreamsText);
   };
 
   const buildClarificationsPayload = (): DreamClarificationAnswer[] => {
@@ -502,12 +426,7 @@ export default function OnboardingPage() {
   const analyzeDreamInput = async (customClarifications?: DreamClarificationAnswer[]) => {
     if (analyzingDream || dreamsText.trim().length < 5) return;
     if (listening) {
-      try {
-        recognitionRef.current?.stop();
-      } catch {
-        // Ignore stop errors.
-      }
-      setListening(false);
+      speech.stop(false);
     }
 
     setAnalyzingDream(true);
@@ -1500,6 +1419,7 @@ export default function OnboardingPage() {
               </div>
             ) : (
               <>
+                <AiDisclaimerBanner compact />
                 {/* Dove's Voice Message */}
                 <div className="rounded-2xl border border-zinc-200 bg-zinc-50 p-4 dark:border-white/12 dark:bg-white/[0.04]">
                   <div className="flex items-start justify-between gap-3">

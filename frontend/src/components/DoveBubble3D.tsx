@@ -30,8 +30,10 @@ import { useData } from '../context/DataContext';
 import { useVoice } from '../context/VoiceContext';
 import { useWakeWord } from '../context/WakeWordContext';
 import { api, errorMessage } from '../lib/api';
+import { useSpeechInput } from '../lib/useSpeechInput';
 import type { ChatTurn } from '../lib/types';
 import { DoveMark } from './Layout';
+import { AiDisclaimerBanner } from './ComplianceChrome';
 import { cx } from './ui';
 
 type OrbSize = 'sm' | 'md' | 'lg';
@@ -282,26 +284,6 @@ function readStoredBubblePosition(): { pos: BubblePoint; customized: boolean } {
 
 type BubbleChatMsg = { role: 'user' | 'assistant'; text: string };
 
-type BubbleSpeechRecognition = {
-  continuous: boolean;
-  interimResults: boolean;
-  lang: string;
-  onresult: ((event: { results: ArrayLike<{ 0: { transcript: string } }> }) => void) | null;
-  onerror: (() => void) | null;
-  onend: (() => void) | null;
-  start: () => void;
-  stop: () => void;
-};
-
-function getBubbleSpeechCtor(): (new () => BubbleSpeechRecognition) | null {
-  if (typeof window === 'undefined') return null;
-  const w = window as unknown as {
-    SpeechRecognition?: new () => BubbleSpeechRecognition;
-    webkitSpeechRecognition?: new () => BubbleSpeechRecognition;
-  };
-  return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
-}
-
 type CharacterPersona = {
   id: string;
   label: string;
@@ -447,11 +429,20 @@ export function FloatingDoveWidget() {
   const [history, setHistory] = useState<ChatTurn[]>([]);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
-  const [listening, setListening] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const recognitionRef = useRef<BubbleSpeechRecognition | null>(null);
   const greetedRef = useRef(false);
+
+  const speech = useSpeechInput({
+    lang: 'en-US',
+    continuous: true,
+    onBeforeStart: () => voice.stop(),
+    onPauseWake: (paused) => wake.pauseWakeListener(paused),
+    onTranscript: (fullText) => {
+      setInput(fullText);
+    },
+  });
+  const listening = speech.listening;
 
   const dragRef = useRef<{
     active: boolean;
@@ -489,16 +480,6 @@ export function FloatingDoveWidget() {
       window.setTimeout(() => inputRef.current?.focus(), 60);
     }
   }, [open, messages.length, sending, activePersona, voice]);
-
-  useEffect(() => {
-    return () => {
-      try {
-        recognitionRef.current?.stop();
-      } catch {
-        // ignore
-      }
-    };
-  }, []);
 
   const persistPosition = useCallback((next: BubblePoint, nextCustomized: boolean) => {
     try {
@@ -568,12 +549,7 @@ export function FloatingDoveWidget() {
     const trimmed = text.trim();
     if (!trimmed || sending) return;
     if (listening) {
-      try {
-        recognitionRef.current?.stop();
-      } catch {
-        // ignore
-      }
-      setListening(false);
+      speech.stop(true);
     }
 
     setMessages((prev) => [...prev, { role: 'user', text: trimmed }]);
@@ -601,44 +577,11 @@ export function FloatingDoveWidget() {
 
   const toggleMic = () => {
     if (listening) {
-      try {
-        recognitionRef.current?.stop();
-      } catch {
-        // ignore
-      }
-      setListening(false);
+      speech.stop(false);
       return;
     }
-
-    const Ctor = getBubbleSpeechCtor();
-    if (!Ctor || sending) return;
-
-    const recognition = new Ctor();
-    recognition.continuous = false;
-    recognition.interimResults = true;
-    recognition.lang = 'en-US';
-    const base = input.trim();
-
-    recognition.onresult = (event) => {
-      let transcript = '';
-      for (let i = 0; i < event.results.length; i += 1) {
-        transcript += event.results[i]?.[0]?.transcript ?? '';
-      }
-      const combined = (base ? `${base} ${transcript.trim()}` : transcript.trim()).slice(0, 2000);
-      setInput(combined);
-    };
-    recognition.onerror = () => setListening(false);
-    recognition.onend = () => {
-      setListening(false);
-      recognitionRef.current = null;
-    };
-    recognitionRef.current = recognition;
-    setListening(true);
-    try {
-      recognition.start();
-    } catch {
-      setListening(false);
-    }
+    if (sending) return;
+    speech.start(input);
   };
 
   const handleSubmit = (event: FormEvent) => {
@@ -740,6 +683,7 @@ export function FloatingDoveWidget() {
 
           {/* Chat Messages */}
           <div className="flex-1 space-y-3 overflow-y-auto px-3.5 py-3">
+            <AiDisclaimerBanner compact />
             {messages.map((msg, idx) => (
               <div
                 key={idx}
@@ -808,7 +752,13 @@ export function FloatingDoveWidget() {
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder={listening ? 'Listening…' : 'Message Dove…'}
+              placeholder={
+                speech.transcribing
+                  ? 'Transcribing…'
+                  : listening
+                    ? 'Listening…'
+                    : 'Message Dove…'
+              }
               maxLength={2000}
               disabled={sending}
               className="min-w-0 flex-1 bg-transparent px-1.5 py-1.5 text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-none dark:text-white dark:placeholder:text-zinc-500"

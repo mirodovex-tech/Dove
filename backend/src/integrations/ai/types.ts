@@ -16,7 +16,7 @@ export type AiCallMeta = {
   reasoningEffort?: ReasoningEffort;
   /** When true, empty/weak cheap responses smoothly escalate up to stronger lanes. */
   escalateOnLowConfidence?: boolean;
-  /** User's subscription tier ("free" | "plus" | "business"). */
+  /** User's subscription tier ("free" | "mid" | "plus" | "ultra"). */
   tier?: SubscriptionTierId;
   /** Requesting user's ID for token & spend telemetry. */
   userId?: string;

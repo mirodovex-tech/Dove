@@ -1,5 +1,6 @@
 import { z } from '@hono/zod-openapi';
 import { isValidDateString } from '../lib/dates.js';
+import { sanitizeText } from '../lib/sanitize.js';
 
 const colorSchema = z
   .string()
@@ -52,8 +53,8 @@ export const scheduleSchema = z
 
 export const createHabitSchema = z
   .object({
-    name: z.string().trim().min(1, 'Name is required').max(80),
-    description: z.string().trim().max(1200).optional(),
+    name: z.string().trim().transform(sanitizeText).pipe(z.string().min(1, 'Name is required').max(80)),
+    description: z.string().trim().transform(sanitizeText).pipe(z.string().max(1200)).optional(),
     color: colorSchema.optional(),
     icon: iconSchema.optional(),
     schedule: scheduleSchema,
@@ -65,8 +66,8 @@ export const createHabitSchema = z
     energyLevel: z.enum(ENERGY_LEVEL_VALUES).optional(),
     stackedAfterHabitId: z.string().min(1).optional(),
     targetValue: z.number().int().min(1).max(100_000).optional(),
-    targetUnit: z.string().trim().min(1).max(24).optional(),
-    minimumLabel: z.string().trim().min(1).max(80).optional(),
+    targetUnit: z.string().trim().transform(sanitizeText).pipe(z.string().min(1).max(24)).optional(),
+    minimumLabel: z.string().trim().transform(sanitizeText).pipe(z.string().min(1).max(80)).optional(),
     reminderTime: timeSchema.optional(),
   })
   .openapi('CreateHabitRequest');
@@ -77,8 +78,10 @@ export const createHabitSchema = z
  */
 export const updateHabitSchema = z
   .object({
-    name: z.string().trim().min(1, 'Name is required').max(80).optional(),
-    description: z.string().trim().max(1200).nullable().optional(),
+    name: z.string().trim().transform(sanitizeText).pipe(z.string().min(1, 'Name is required').max(80)).optional(),
+    description: z
+      .union([z.string().trim().transform(sanitizeText).pipe(z.string().max(1200)), z.null()])
+      .optional(),
     color: colorSchema.nullable().optional(),
     icon: iconSchema.nullable().optional(),
     schedule: scheduleSchema.optional(),
@@ -90,8 +93,12 @@ export const updateHabitSchema = z
     energyLevel: z.enum(ENERGY_LEVEL_VALUES).nullable().optional(),
     stackedAfterHabitId: z.string().min(1).nullable().optional(),
     targetValue: z.number().int().min(1).max(100_000).nullable().optional(),
-    targetUnit: z.string().trim().min(1).max(24).nullable().optional(),
-    minimumLabel: z.string().trim().min(1).max(80).nullable().optional(),
+    targetUnit: z
+      .union([z.string().trim().transform(sanitizeText).pipe(z.string().min(1).max(24)), z.null()])
+      .optional(),
+    minimumLabel: z
+      .union([z.string().trim().transform(sanitizeText).pipe(z.string().min(1).max(80)), z.null()])
+      .optional(),
     reminderTime: timeSchema.nullable().optional(),
     archived: z.boolean().optional(),
   })

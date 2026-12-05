@@ -20,8 +20,9 @@ import { createDocsRoutes } from './routes/docs.js';
 import { createHabitRoutes } from './routes/habits.js';
 import { createOnboardingRoutes } from './routes/onboarding.js';
 import { createOverviewRoutes } from './routes/overview.js';
+import { createSafetyRoutes } from './routes/safety.js';
 import { createStorageRoutes } from './routes/storage.js';
-import { createSubscriptionRoutes } from './routes/subscriptions.js';
+import { createSubscriptionRoutes, type SubscriptionRouteOptions } from './routes/subscriptions.js';
 import { createVoiceRoutes, createVoiceService } from './routes/voice.js';
 import { createWorkoutRoutes } from './routes/workouts.js';
 import type { AppBindings } from './types.js';
@@ -113,6 +114,7 @@ export function createApp({
   ttsConfig,
   ttsFetch,
   edgeSynthesizer,
+  subscriptionOptions,
 }: {
   db: AppDatabase;
   ai?: AiClient | null;
@@ -121,6 +123,7 @@ export function createApp({
   ttsConfig?: TtsConfig;
   ttsFetch?: TtsFetch;
   edgeSynthesizer?: EdgeSynthesizeFn;
+  subscriptionOptions?: SubscriptionRouteOptions;
 }) {
   const aiCache = createAiCache(db);
   const costTracker = createCostTracker(db, {
@@ -163,6 +166,20 @@ export function createApp({
   });
 
   app.use('*', requestId());
+  // Enforce HTTPS on forwarded production requests (excluding local health checks)
+  app.use('*', async (c, next) => {
+    if (config.enforceHttps) {
+      const proto = c.req.header('x-forwarded-proto');
+      const host = c.req.header('host') ?? '';
+      const isLocal = host.startsWith('localhost') || host.startsWith('127.0.0.1');
+      if (proto === 'http' && !isLocal && c.req.path !== '/health') {
+        const url = new URL(c.req.url);
+        url.protocol = 'https:';
+        return c.redirect(url.toString(), 301);
+      }
+    }
+    await next();
+  });
   // Every payload this API accepts is a small JSON document.
   app.use('*', bodyLimit({ maxSize: 100 * 1024 }));
   if (config.nodeEnv !== 'test') {
@@ -176,6 +193,27 @@ export function createApp({
       xFrameOptions: false,
       xContentTypeOptions: 'nosniff',
       referrerPolicy: 'no-referrer',
+      strictTransportSecurity: 'max-age=31536000; includeSubDomains; preload',
+      contentSecurityPolicy: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'", "'unsafe-inline'", 'https://*.clerk.accounts.dev'],
+        styleSrc: ["'self'", "'unsafe-inline'"],
+        imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
+        mediaSrc: ["'self'", 'blob:', 'data:'],
+        connectSrc: ["'self'", 'https:', 'wss:'],
+        fontSrc: ["'self'", 'data:'],
+        objectSrc: ["'none'"],
+        baseUri: ["'self'"],
+        frameAncestors: ["'self'"],
+        upgradeInsecureRequests: config.enforceHttps ? [] : undefined,
+      },
+      permissionsPolicy: {
+        camera: [],
+        geolocation: [],
+        payment: [],
+        usb: [],
+        microphone: ['self'],
+      },
       // Let a frontend on another origin read the responses it is allowed to.
       crossOriginResourcePolicy: 'cross-origin',
     }),
@@ -304,12 +342,13 @@ export function createApp({
   });
 
   app.route('/api/v1/auth', createAuthRoutes(db));
+  app.route('/api/v1/safety', createSafetyRoutes(db));
   app.route('/api/v1/storage', createStorageRoutes(db));
   app.route(
     '/api/v1/onboarding',
     createOnboardingRoutes({ db, ai: aiClient, costTracker }),
   );
-  app.route('/api/v1/subscriptions', createSubscriptionRoutes(db));
+  app.route('/api/v1/subscriptions', createSubscriptionRoutes(db, subscriptionOptions));
   app.route('/api/v1/habits', createHabitRoutes(db));
   app.route('/api/v1/habits', createCheckinRoutes(db));
   app.route('/api/v1/today', createOverviewRoutes(db));
@@ -365,6 +404,7 @@ export function createApp({
     tags: [
       { name: 'System', description: 'Service information' },
       { name: 'Auth', description: 'Accounts and sessions' },
+      { name: 'Safety', description: 'Content reporting, user blocking, and DMCA takedowns' },
       { name: 'Onboarding', description: 'Sign-up discovery cards and dream schedule' },
       { name: 'Subscriptions', description: 'Free, Plus, and Business tiers' },
       { name: 'Habits', description: 'Habits and their stats' },

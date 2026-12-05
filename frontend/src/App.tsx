@@ -1,6 +1,7 @@
 import { Component, useEffect, useState, type ReactNode } from 'react';
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { AppLoadingSplash } from './components/AppLoadingSplash';
+import { CookieConsentBanner } from './components/ComplianceChrome';
 import Layout from './components/Layout';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { DataProvider } from './context/DataContext';
@@ -13,6 +14,7 @@ import ChatPage from './pages/ChatPage';
 import CoachPage from './pages/CoachPage';
 import HabitDetailPage from './pages/HabitDetailPage';
 import HabitsPage from './pages/HabitsPage';
+import { DmcaPolicyPage, PrivacyPolicyPage, TermsOfServicePage } from './pages/LegalPages';
 import NewHabitPage from './pages/NewHabitPage';
 import OnboardingPage from './pages/OnboardingPage';
 import PlansPage from './pages/PlansPage';
@@ -108,6 +110,9 @@ function AppRoutes() {
     <BrowserRouter>
       <Routes>
         <Route path="/login" element={<AuthPage />} />
+        <Route path="/terms" element={<TermsOfServicePage />} />
+        <Route path="/privacy" element={<PrivacyPolicyPage />} />
+        <Route path="/dmca" element={<DmcaPolicyPage />} />
         <Route element={<RequireAuth />}>
           <Route path="onboarding" element={<OnboardingPage />} />
           <Route element={<AuthenticatedLayout />}>
@@ -168,6 +173,7 @@ function AppRoutes() {
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      <CookieConsentBanner />
     </BrowserRouter>
   );
 }

@@ -133,15 +133,15 @@ describe('Multi-API AI router (10 slots)', () => {
       messages: [{ role: 'user', content: 'Plan my business launch' }],
       meta: { task: 'dove_chat', complexity: 'high', tier: 'free' },
     });
-    // Business + high complexity routes straight to high lane
+    // Ultra + high complexity routes straight to high lane
     await router.chat({
       messages: [{ role: 'user', content: 'Plan my business launch' }],
-      meta: { task: 'dove_chat', complexity: 'high', tier: 'business' },
+      meta: { task: 'dove_chat', complexity: 'high', tier: 'ultra' },
     });
-    // Business + low complexity still uses fast low lane
+    // Ultra + low complexity still uses fast low lane
     await router.chat({
       messages: [{ role: 'user', content: 'Hi' }],
-      meta: { task: 'parse_habits', complexity: 'low', tier: 'business' },
+      meta: { task: 'parse_habits', complexity: 'low', tier: 'ultra' },
     });
 
     expect(calls).toEqual(['med-slot', 'high-slot', 'low-slot']);
@@ -363,7 +363,7 @@ describe('Multi-API AI router (10 slots)', () => {
     ).toBe('low');
     await router.chat({
       messages: [{ role: 'user', content: 'Quick check' }],
-      meta: { complexity: 'low', thinkingMode: 'fast', tier: 'business' },
+      meta: { complexity: 'low', thinkingMode: 'fast', tier: 'ultra' },
     });
     expect(calls[0]).toEqual({ slot: 'low-fast', effort: 'low' });
 
@@ -374,7 +374,7 @@ describe('Multi-API AI router (10 slots)', () => {
       meta: {
         complexity: classifyChatComplexity({ message: 'Hi', historyCount: 0, thinkingMode: 'deep' }),
         thinkingMode: 'deep',
-        tier: 'business',
+        tier: 'ultra',
       },
     });
     expect(deep.message.content).toBe('Deep flagship answer');
@@ -427,7 +427,7 @@ describe('Multi-API AI router (10 slots)', () => {
     });
     const res = await softRouter.chat({
       messages: [{ role: 'user', content: 'Analyze strategy' }],
-      meta: { complexity: 'high', thinkingMode: 'auto', tier: 'business' },
+      meta: { complexity: 'high', thinkingMode: 'auto', tier: 'ultra' },
     });
     expect(order).toEqual(['med']);
     expect(res.routing?.downgraded).toBe(true);

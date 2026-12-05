@@ -717,7 +717,7 @@ describe('POST /api/v1/ai/customer-test', () => {
     await request(app, '/api/v1/subscriptions/select', {
       method: 'POST',
       token,
-      body: { tier: 'business' },
+      body: { tier: 'ultra' },
     });
 
     const result = await request(app, '/api/v1/ai/customer-test', {
@@ -771,7 +771,7 @@ describe('POST /api/v1/ai/customer-test', () => {
     await request(app, '/api/v1/subscriptions/select', {
       method: 'POST',
       token,
-      body: { tier: 'business' },
+      body: { tier: 'ultra' },
     });
 
     const first = await request(app, '/api/v1/ai/customer-test', {
@@ -911,6 +911,11 @@ describe('Conversational in-chat 100-person market test', () => {
 
     const { app } = await createTestApp({ ai, aiLimits: { perMinute: 50, perDay: 100 } });
     const { token } = await registerTestUser(app);
+    await request(app, '/api/v1/subscriptions/select', {
+      method: 'POST',
+      token,
+      body: { tier: 'plus' },
+    });
 
     const turn1 = await request(app, '/api/v1/ai/chat', {
       method: 'POST',

@@ -450,15 +450,17 @@ export function TierBadge({
   tier,
   className,
 }: {
-  tier: 'free' | 'plus' | 'business';
+  tier: 'free' | 'mid' | 'plus' | 'ultra' | string;
   className?: string;
 }) {
   const meta =
-    tier === 'business'
-      ? { label: 'Business', tone: 'emerald' as const }
+    tier === 'ultra' || tier === 'business'
+      ? { label: 'Ultra', tone: 'emerald' as const }
       : tier === 'plus'
         ? { label: 'Plus', tone: 'sky' as const }
-        : { label: 'Free', tone: 'neutral' as const };
+        : tier === 'mid'
+          ? { label: 'Mid', tone: 'amber' as const }
+          : { label: 'Free', tone: 'neutral' as const };
   return (
     <Badge tone={meta.tone} className={className}>
       {meta.label}

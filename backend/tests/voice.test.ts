@@ -450,4 +450,47 @@ describe('Voice TTS routes & synthesis', () => {
     expect(bytes2.length).toBe(4);
     expect(edgeCalls).toBe(1);
   });
+
+  it('reports STT transcribe status and transcribes audio via Groq Whisper when configured', async () => {
+    let seenUrl = '';
+    const mockFetch: TtsFetch = async (url) => {
+      seenUrl = String(url);
+      return new Response(JSON.stringify({ text: 'Launch my design studio' }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    };
+
+    const { app } = await createTestApp({
+      ttsConfig: { provider: 'groq', apiKey: 'gsk_stt_test' },
+      ttsFetch: mockFetch,
+    });
+    const session = await registerTestUser(app);
+
+    const statusRes = await request(app, '/api/v1/voice/transcribe/status', {
+      token: session.token,
+    });
+    expect(statusRes.status).toBe(200);
+    expect(statusRes.body).toEqual({ configured: true, provider: 'groq' });
+
+    const audioBase64 = Buffer.alloc(64, 1).toString('base64');
+    const sttRes = await app.request('/api/v1/voice/transcribe', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${session.token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        audioBase64: `data:audio/webm;base64,${audioBase64}`,
+        mimeType: 'audio/webm',
+        language: 'en-US',
+      }),
+    });
+    expect(sttRes.status).toBe(200);
+    expect(seenUrl).toBe('https://api.groq.com/openai/v1/audio/transcriptions');
+    expect(await sttRes.json()).toEqual({
+      text: 'Launch my design studio',
+      provider: 'groq',
+    });
+  });
 });

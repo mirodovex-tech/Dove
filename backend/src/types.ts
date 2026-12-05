@@ -27,6 +27,13 @@ export type AuthUser = {
   calendarIcsUrl: string | null;
   vacationStart: string | null;
   vacationEnd: string | null;
+  acceptedTermsAt?: string | null;
+  termsVersion?: string | null;
+  subscriptionCancelAtPeriodEnd?: boolean;
+  stripeManaged?: boolean;
+  paymentProvider?: string | null;
+  billingCycle?: string | null;
+  subscriptionCurrentPeriodEnd?: string | null;
   calendarFeedToken: string;
   createdAt: string;
 };

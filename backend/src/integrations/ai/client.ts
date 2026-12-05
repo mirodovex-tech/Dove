@@ -17,10 +17,13 @@ export type AiClientConfig = {
   model: string;
   /** How long to wait for the provider before giving up. */
   timeoutMs: number;
+  /** Transient retry budget (defaults to 1 in production/dev, 0 in test). */
+  maxRetries?: number;
   onUsage?: (report: AiUsageReport) => void;
 };
 
 const DEFAULT_MAX_TOKENS = 800;
+const RETRYABLE_STATUSES = new Set([429, 502, 503, 504]);
 
 type ProviderResponse = {
   choices?: Array<{ message?: { content?: unknown; tool_calls?: unknown } }>;
@@ -55,6 +58,13 @@ function toProviderError(status: number, bodyText: string): AppError {
       502,
       'AI_AUTH_ERROR',
       'The AI service rejected the API key. Check AI_API_KEY in the server settings.',
+    );
+  }
+  if (status === 402) {
+    return new AppError(
+      503,
+      'AI_QUOTA_EXCEEDED',
+      'The AI provider credits are exhausted. Add credits or switch to another slot.',
     );
   }
   if (status === 429) {
@@ -108,7 +118,10 @@ export function createAiClient(config: AiClientConfig): AiClient {
     config.model,
   );
 
-  async function send(body: Record<string, unknown>): Promise<{ response: Response; text: string }> {
+  const maxRetries =
+    config.maxRetries ?? (process.env.NODE_ENV === 'test' ? 0 : 1);
+
+  async function sendOnce(body: Record<string, unknown>): Promise<{ response: Response; text: string }> {
     try {
       const response = await fetch(endpoint, {
         method: 'POST',
@@ -129,6 +142,30 @@ export function createAiClient(config: AiClientConfig): AiClient {
         'The AI service could not be reached. Try again shortly.',
       );
     }
+  }
+
+  async function send(body: Record<string, unknown>): Promise<{ response: Response; text: string }> {
+    let lastError: unknown;
+    for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+      try {
+        const res = await sendOnce(body);
+        if (!res.response.ok && RETRYABLE_STATUSES.has(res.response.status) && attempt < maxRetries) {
+          const retryAfter = Number(res.response.headers.get('retry-after'));
+          const waitMs =
+            Number.isFinite(retryAfter) && retryAfter > 0
+              ? Math.min(2500, retryAfter * 1000)
+              : 250 + Math.round(Math.random() * 200);
+          await new Promise((r) => setTimeout(r, waitMs));
+          continue;
+        }
+        return res;
+      } catch (err) {
+        lastError = err;
+        if (attempt >= maxRetries) throw err;
+        await new Promise((r) => setTimeout(r, 250 + Math.round(Math.random() * 200)));
+      }
+    }
+    throw lastError;
   }
 
   async function post(body: Record<string, unknown>): Promise<ProviderResponse> {

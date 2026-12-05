@@ -9,6 +9,7 @@ import {
   Users,
 } from 'lucide-react';
 import { DoveCardList } from '../components/DoveCards';
+import { AiDisclaimerBanner } from '../components/ComplianceChrome';
 import { DoveMark } from '../components/Layout';
 import { MarketSimulationStage } from '../components/MarketSimulationStage';
 import { Alert, Badge, Button, ErrorAlert, PageHeader, cx } from '../components/ui';
@@ -21,6 +22,7 @@ import { toDate } from '../lib/dates';
 import { useAiStatus } from '../lib/hooks';
 import { routeOfflineIntent } from '../lib/offlineAgent';
 import { getTierEntitlements } from '../lib/subscriptions';
+import { useSpeechInput } from '../lib/useSpeechInput';
 import type { ChatIntent, ChatResponse, ChatTurn } from '../lib/types';
 
 /** The API keeps the last 20 turns. */
@@ -45,27 +47,6 @@ function readAutoSendVoice(): boolean {
   } catch {
     return true;
   }
-}
-
-type BrowserSpeechRecognition = {
-  continuous: boolean;
-  interimResults: boolean;
-  lang: string;
-  onresult: ((event: { resultIndex: number; results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null;
-  onerror: ((event: { error: string }) => void) | null;
-  onend: (() => void) | null;
-  start: () => void;
-  stop: () => void;
-  abort?: () => void;
-};
-
-function getSpeechRecognitionCtor(): (new () => BrowserSpeechRecognition) | null {
-  if (typeof window === 'undefined') return null;
-  const w = window as unknown as {
-    SpeechRecognition?: new () => BrowserSpeechRecognition;
-    webkitSpeechRecognition?: new () => BrowserSpeechRecognition;
-  };
-  return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 }
 
 function friendlySummary(summary: string): string {
@@ -158,12 +139,9 @@ export default function ChatPage() {
     result: ChatResponse;
   } | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
-  const [listening, setListening] = useState(false);
   const [autoSendVoice] = useState<boolean>(() => readAutoSendVoice());
-  const [voiceInputError, setVoiceInputError] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -179,33 +157,34 @@ export default function ChatPage() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
-  const transcriptRef = useRef('');
-  const cancelVoiceRef = useRef(false);
-  const autoSendRef = useRef(handsFreeAllowed && autoSendVoice);
-  autoSendRef.current = handsFreeAllowed && autoSendVoice;
+
+  const autoSendEnabled = handsFreeAllowed && autoSendVoice;
   const sendLatestRef = useRef<(text: string, intent?: ChatIntent) => Promise<void>>(async () => {});
   const autoTriggeredRef = useRef(false);
 
-  const speechInputSupported = getSpeechRecognitionCtor() !== null;
+  const speech = useSpeechInput({
+    lang: 'en-US',
+    continuous: true,
+    autoSendSilenceMs: autoSendEnabled ? 1350 : null,
+    onBeforeStart: () => voice.stop(),
+    onPauseWake: (paused) => wake.pauseWakeListener(paused),
+    onTranscript: (fullText) => {
+      setInput(fullText);
+    },
+    onComplete: (finalText) => {
+      if (autoSendEnabled && finalText.trim()) {
+        void sendLatestRef.current(finalText);
+      }
+    },
+  });
 
-  useEffect(() => {
-    wake.pauseWakeListener(listening);
-    return () => wake.pauseWakeListener(false);
-  }, [listening, wake]);
+  const listening = speech.listening;
+  const voiceInputError = speech.error;
+  const speechInputSupported = speech.supported;
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }, [entries, sending]);
-
-  useEffect(() => {
-    return () => {
-      try {
-        recognitionRef.current?.stop();
-      } catch {
-        // ignore
-      }
-    };
-  }, []);
 
   const send = async (text: string, intent: ChatIntent = 'chat') => {
     const trimmed = text.trim();
@@ -216,12 +195,7 @@ export default function ChatPage() {
     if (!message || sending) return;
 
     if (listening) {
-      try {
-        recognitionRef.current?.stop();
-      } catch {
-        // ignore
-      }
-      setListening(false);
+      speech.stop(true);
     }
 
     const shouldSimulateVisual = isMarketPitchTurn(message, entries, Boolean(attachedFile));
@@ -321,83 +295,12 @@ export default function ChatPage() {
   };
 
   const startVoiceInput = () => {
-    const Ctor = getSpeechRecognitionCtor();
-    if (!Ctor) {
-      setVoiceInputError(
-        'Voice input is not supported in this browser. Try Chrome, Edge, or Safari with microphone access enabled.',
-      );
-      return;
-    }
     if (!aiReady || sending) return;
-
-    voice.stop();
-    setVoiceInputError(null);
-    cancelVoiceRef.current = false;
-
-    const recognition = new Ctor();
-    recognition.continuous = false;
-    recognition.interimResults = true;
-    recognition.lang = 'en-US';
-
-    const baseInput = input.trim();
-    transcriptRef.current = baseInput;
-
-    recognition.onresult = (event) => {
-      let transcript = '';
-      for (let i = 0; i < event.results.length; i += 1) {
-        transcript += event.results[i]?.[0]?.transcript ?? '';
-      }
-      const next = (baseInput ? `${baseInput} ${transcript.trim()}` : transcript.trim()).slice(0, 2000);
-      transcriptRef.current = next;
-      setInput(next);
-    };
-
-    recognition.onerror = (event) => {
-      setListening(false);
-      if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
-        setVoiceInputError('Microphone permission was blocked. Allow microphone access in your browser.');
-      } else if (event.error === 'audio-capture') {
-        setVoiceInputError('No microphone detected on this device.');
-      } else if (event.error === 'network') {
-        setVoiceInputError('Browser speech recognition could not reach the speech service.');
-      } else if (event.error !== 'no-speech' && event.error !== 'aborted') {
-        setVoiceInputError(`Voice input stopped (${event.error}).`);
-      }
-    };
-
-    recognition.onend = () => {
-      setListening(false);
-      recognitionRef.current = null;
-      const spoken = transcriptRef.current.trim();
-      if (!cancelVoiceRef.current && autoSendRef.current && spoken) {
-        transcriptRef.current = '';
-        void sendLatestRef.current(spoken);
-      }
-    };
-
-    recognitionRef.current = recognition;
-    setListening(true);
-    try {
-      recognition.start();
-    } catch {
-      setListening(false);
-      setVoiceInputError('Could not start microphone listening.');
-    }
+    speech.start(input);
   };
 
   const stopVoiceInput = (cancel = false) => {
-    cancelVoiceRef.current = cancel;
-    if (cancel) {
-      transcriptRef.current = '';
-      setInput('');
-    }
-    try {
-      if (cancel && recognitionRef.current?.abort) recognitionRef.current.abort();
-      else recognitionRef.current?.stop();
-    } catch {
-      // ignore
-    }
-    setListening(false);
+    speech.stop(cancel);
   };
 
   useEffect(() => {
@@ -664,38 +567,43 @@ export default function ChatPage() {
       )}
 
       <div className="sticky bottom-16 z-10 -mx-1 space-y-2 bg-[#050507]/95 px-1 pt-2 pb-2 backdrop-blur md:bottom-0 md:pb-4">
-        {listening && (
+        <AiDisclaimerBanner compact />
+        {(listening || speech.transcribing) && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-100 shadow-sm">
             <div className="flex min-w-0 items-center gap-2">
               <span className="h-2.5 w-2.5 shrink-0 animate-ping rounded-full bg-emerald-400" />
               <span className="truncate font-medium">
-                {input.trim()
-                  ? `Transcript: "${input.trim()}"`
-                  : 'Listening… speak your message to Dove'}
+                {speech.transcribing
+                  ? 'Transcribing voice…'
+                  : input.trim()
+                    ? `Transcript: "${input.trim()}"`
+                    : 'Listening… speak your message to Dove'}
               </span>
             </div>
-            <div className="flex items-center gap-1.5">
-              {input.trim() && (
-                <Button
+            {listening && (
+              <div className="flex items-center gap-1.5">
+                {input.trim() && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => {
+                      const textToSend = input.trim();
+                      stopVoiceInput(true);
+                      void send(textToSend);
+                    }}
+                  >
+                    Send now
+                  </Button>
+                )}
+                <button
                   type="button"
-                  size="sm"
-                  onClick={() => {
-                    cancelVoiceRef.current = true;
-                    stopVoiceInput(false);
-                    void send(input);
-                  }}
+                  onClick={() => stopVoiceInput(true)}
+                  className="rounded-lg border border-white/15 bg-white/[0.05] px-2 py-1 text-[11px] font-medium text-zinc-300 hover:text-white"
                 >
-                  Send now
-                </Button>
-              )}
-              <button
-                type="button"
-                onClick={() => stopVoiceInput(true)}
-                className="rounded-lg border border-white/15 bg-white/[0.05] px-2 py-1 text-[11px] font-medium text-zinc-300 hover:text-white"
-              >
-                Cancel
-              </button>
-            </div>
+                  Cancel
+                </button>
+              </div>
+            )}
           </div>
         )}
 

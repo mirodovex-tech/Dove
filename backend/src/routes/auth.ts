@@ -4,9 +4,26 @@ import { deleteCookie, setCookie } from 'hono/cookie';
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
 import { config } from '../config.js';
 import type { AppDatabase } from '../db/client.js';
-import { users, type UserRow } from '../db/schema.js';
-import { sendWelcomeEmail } from '../integrations/email/resend.js';
-import { AppError, badRequest, conflict, unauthorized } from '../lib/errors.js';
+import { withRlsContext } from '../db/rls.js';
+import {
+  aiUsageLogs,
+  auditEmailLog,
+  blockedUsers,
+  calendarBusyBlocks,
+  checkins,
+  contentReports,
+  habitOverrides,
+  habits,
+  oauthAccounts,
+  paymentTransactions,
+  refreshTokens,
+  users,
+  workoutLogs,
+  workoutPlans,
+  type UserRow,
+} from '../db/schema.js';
+import { sendAccountSecurityEmail, sendWelcomeEmail } from '../integrations/email/resend.js';
+import { AppError, badRequest, conflict, forbidden, unauthorized } from '../lib/errors.js';
 import { DUMMY_PASSWORD_HASH, hashPassword, verifyPassword } from '../lib/password.js';
 import {
   assertCanUseVacationMode,
@@ -18,7 +35,9 @@ import { signCalendarFeedToken } from '../lib/tokens.js';
 import { commonErrors, errorResponse, jsonContent } from '../openapi.js';
 import {
   authResponseSchema,
+  changeEmailSchema,
   changePasswordSchema,
+  deleteAccountSchema,
   loginSchema,
   refreshSchema,
   registerSchema,
@@ -128,11 +147,70 @@ const changePasswordRoute = createRoute({
   tags: TAGS,
   summary: 'Change the password',
   description:
-    'Changes the password and signs the account out on every device, including this one. Sign in again with the new password.',
+    'Changes the password, sends a security confirmation email, and signs the account out on every device.',
   security: [{ bearerAuth: [] }],
   request: { body: { required: true, ...jsonContent(changePasswordSchema) } },
   responses: {
     204: { description: 'Password changed' },
+    ...commonErrors,
+  },
+});
+
+const changeEmailRoute = createRoute({
+  method: 'post',
+  path: '/change-email',
+  tags: TAGS,
+  summary: 'Change account email address',
+  description:
+    'Updates the account email address and sends confirmation notifications to both the previous and new email addresses.',
+  security: [{ bearerAuth: [] }],
+  request: { body: { required: true, ...jsonContent(changeEmailSchema) } },
+  responses: {
+    200: userResponse('The updated user'),
+    ...commonErrors,
+  },
+});
+
+const exportDataRoute = createRoute({
+  method: 'get',
+  path: '/export',
+  tags: TAGS,
+  summary: 'Download personal data (GDPR/CCPA)',
+  description: 'Exports all user profile, habit, check-in, workout, calendar, and safety records in JSON or CSV.',
+  security: [{ bearerAuth: [] }],
+  request: {
+    query: z.object({
+      format: z.enum(['json', 'csv']).default('json'),
+    }),
+  },
+  responses: {
+    200: { description: 'Exported personal data file' },
+    ...commonErrors,
+  },
+});
+
+const deleteAccountRoute = createRoute({
+  method: 'post',
+  path: '/delete-account',
+  tags: TAGS,
+  summary: 'Permanently delete account and all personal records',
+  description: 'Permanently erases the user account and all personal data from the database (GDPR/CCPA).',
+  security: [{ bearerAuth: [] }],
+  request: { body: { required: true, ...jsonContent(deleteAccountSchema) } },
+  responses: {
+    204: { description: 'Account permanently deleted' },
+    ...commonErrors,
+  },
+});
+
+const deleteMeRoute = createRoute({
+  method: 'delete',
+  path: '/me',
+  tags: TAGS,
+  summary: 'Permanently delete the current user account',
+  security: [{ bearerAuth: [] }],
+  responses: {
+    204: { description: 'Account permanently deleted' },
     ...commonErrors,
   },
 });
@@ -158,6 +236,13 @@ export function toPublicUser(user: UserRow) {
     calendarIcsUrl: user.calendarIcsUrl ?? null,
     vacationStart: user.vacationStart ?? null,
     vacationEnd: user.vacationEnd ?? null,
+    acceptedTermsAt: user.acceptedTermsAt ?? null,
+    termsVersion: user.termsVersion ?? null,
+    subscriptionCancelAtPeriodEnd: Boolean(user.subscriptionCancelAtPeriodEnd),
+    stripeManaged: Boolean(user.stripeSubscriptionId),
+    paymentProvider: user.paymentProvider ?? null,
+    billingCycle: user.billingCycle ?? null,
+    subscriptionCurrentPeriodEnd: user.subscriptionCurrentPeriodEnd ?? null,
     calendarFeedToken: signCalendarFeedToken(user.id),
     createdAt: user.createdAt,
   };
@@ -227,6 +312,20 @@ export function createAuthRoutes(
     const body = c.req.valid('json');
     consumeAuthLimit(`register:${clientIpFor(c)}:${body.email.toLowerCase()}`);
 
+    const currentYear = new Date().getUTCFullYear();
+    if (body.isAtLeast13 === false || (body.birthYear !== undefined && currentYear - body.birthYear < 13)) {
+      throw forbidden(
+        'Users under 13 years of age are not eligible to register under COPPA.',
+        'COPPA_AGE_RESTRICTED',
+      );
+    }
+    if (body.acceptedTerms === false) {
+      throw badRequest(
+        'You must agree to the Terms of Service and Privacy Policy before creating an account.',
+        'TERMS_NOT_ACCEPTED',
+      );
+    }
+
     const [existing] = await db
       .select({ id: users.id })
       .from(users)
@@ -253,7 +352,7 @@ export function createAuthRoutes(
       useCasesJson: body.useCases ?? [],
       tierAllocationReason: null,
       gender: null,
-      age: null,
+      age: body.birthYear !== undefined ? Math.max(13, currentYear - body.birthYear) : null,
       educationLevel: null,
       interestedSkills: null,
       dreamsText: null,
@@ -265,6 +364,18 @@ export function createAuthRoutes(
       calendarIcsUrl: null,
       vacationStart: null,
       vacationEnd: null,
+      acceptedTermsAt: body.acceptedTerms ? now : null,
+      termsVersion: body.acceptedTerms ? (body.termsVersion ?? '2026-12') : null,
+      ageVerifiedAt: body.isAtLeast13 || body.birthYear !== undefined ? now : null,
+      birthYear: body.birthYear ?? null,
+      stripeCustomerId: null,
+      stripeSubscriptionId: null,
+      paymentProvider: null,
+      billingCycle: null,
+      flutterwaveCustomerId: null,
+      flutterwaveSubscriptionId: null,
+      subscriptionCurrentPeriodEnd: null,
+      subscriptionCancelAtPeriodEnd: false,
       createdAt: now,
       updatedAt: now,
     };
@@ -345,6 +456,9 @@ export function createAuthRoutes(
 
   app.use('/me', requireAuth);
   app.use('/change-password', requireAuth);
+  app.use('/change-email', requireAuth);
+  app.use('/export', requireAuth);
+  app.use('/delete-account', requireAuth);
 
   app.openapi(meRoute, (c) => c.json({ user: c.get('user') }, 200));
 
@@ -363,33 +477,36 @@ export function createAuthRoutes(
       assertCanUseVacationMode(user);
     }
 
-    const [updated] = await db
-      .update(users)
-      .set({
-        ...(body.name !== undefined ? { name: body.name } : {}),
-        ...(body.avatarId !== undefined ? { avatarId: body.avatarId } : {}),
-        ...(body.bodyWeightKg !== undefined ? { bodyWeightKg: body.bodyWeightKg } : {}),
-        ...(body.heightCm !== undefined ? { heightCm: body.heightCm } : {}),
-        ...(body.primaryMode !== undefined ? { primaryMode: normalizeMode(body.primaryMode) } : {}),
-        ...(body.useCases !== undefined ? { useCasesJson: body.useCases } : {}),
-        ...(body.timezone !== undefined ? { timezone: body.timezone } : {}),
-        ...(body.weekStartsOn !== undefined ? { weekStartsOn: body.weekStartsOn } : {}),
-        ...(body.wakeTime !== undefined ? { wakeTime: body.wakeTime } : {}),
-        ...(body.sleepTime !== undefined ? { sleepTime: body.sleepTime } : {}),
-        ...(body.workHoursJson !== undefined ? { workHoursJson: body.workHoursJson } : {}),
-        ...(body.calendarIcsUrl !== undefined ? { calendarIcsUrl: body.calendarIcsUrl } : {}),
-        ...(body.vacationStart !== undefined ? { vacationStart: body.vacationStart } : {}),
-        ...(body.vacationEnd !== undefined ? { vacationEnd: body.vacationEnd } : {}),
-        updatedAt: new Date().toISOString(),
-      })
-      .where(eq(users.id, user.id))
-      .returning();
+    const [updated] = await withRlsContext(db, user.id, (tx) =>
+      tx
+        .update(users)
+        .set({
+          ...(body.name !== undefined ? { name: body.name } : {}),
+          ...(body.avatarId !== undefined ? { avatarId: body.avatarId } : {}),
+          ...(body.bodyWeightKg !== undefined ? { bodyWeightKg: body.bodyWeightKg } : {}),
+          ...(body.heightCm !== undefined ? { heightCm: body.heightCm } : {}),
+          ...(body.primaryMode !== undefined ? { primaryMode: normalizeMode(body.primaryMode) } : {}),
+          ...(body.useCases !== undefined ? { useCasesJson: body.useCases } : {}),
+          ...(body.timezone !== undefined ? { timezone: body.timezone } : {}),
+          ...(body.weekStartsOn !== undefined ? { weekStartsOn: body.weekStartsOn } : {}),
+          ...(body.wakeTime !== undefined ? { wakeTime: body.wakeTime } : {}),
+          ...(body.sleepTime !== undefined ? { sleepTime: body.sleepTime } : {}),
+          ...(body.workHoursJson !== undefined ? { workHoursJson: body.workHoursJson } : {}),
+          ...(body.calendarIcsUrl !== undefined ? { calendarIcsUrl: body.calendarIcsUrl } : {}),
+          ...(body.vacationStart !== undefined ? { vacationStart: body.vacationStart } : {}),
+          ...(body.vacationEnd !== undefined ? { vacationEnd: body.vacationEnd } : {}),
+          updatedAt: new Date().toISOString(),
+        })
+        .where(eq(users.id, user.id))
+        .returning(),
+    );
 
     return c.json({ user: toPublicUser(updated) }, 200);
   });
 
   app.openapi(changePasswordRoute, async (c) => {
     const user = c.get('user');
+    consumeAuthLimit(`change-password:${clientIpFor(c)}:${user.id}`);
     const { currentPassword, newPassword } = c.req.valid('json');
 
     const [row] = await db.select().from(users).where(eq(users.id, user.id)).limit(1);
@@ -406,6 +523,242 @@ export function createAuthRoutes(
       .where(eq(users.id, user.id));
 
     await revokeAllSessions(db, user.id);
+    await sendAccountSecurityEmail(db, {
+      userId: user.id,
+      to: user.email,
+      name: user.name,
+      event: 'password_changed',
+      summary: 'Your account password was changed and all active sessions were signed out.',
+    });
+    return c.body(null, 204);
+  });
+
+  app.openapi(changeEmailRoute, async (c) => {
+    const user = c.get('user');
+    consumeAuthLimit(`change-email:${clientIpFor(c)}:${user.id}`);
+    const { newEmail, currentPassword } = c.req.valid('json');
+
+    const [row] = await db.select().from(users).where(eq(users.id, user.id)).limit(1);
+    if (!row) {
+      throw unauthorized('Account no longer exists');
+    }
+    if (row.passwordHash) {
+      if (!currentPassword || !(await verifyPassword(currentPassword, row.passwordHash))) {
+        throw unauthorized('Current password is incorrect', 'INVALID_CREDENTIALS');
+      }
+    }
+
+    if (newEmail !== row.email) {
+      const [taken] = await db
+        .select({ id: users.id })
+        .from(users)
+        .where(eq(users.email, newEmail))
+        .limit(1);
+      if (taken && taken.id !== user.id) {
+        throw conflict('An account with this email already exists', 'EMAIL_TAKEN');
+      }
+    }
+
+    const oldEmail = row.email;
+    const [updated] = await db
+      .update(users)
+      .set({ email: newEmail, updatedAt: new Date().toISOString() })
+      .where(eq(users.id, user.id))
+      .returning();
+
+    const summary = `Your Dove email address was updated from ${oldEmail} to ${newEmail}.`;
+    await sendAccountSecurityEmail(db, {
+      userId: user.id,
+      to: newEmail,
+      name: updated.name,
+      event: 'email_changed',
+      summary,
+    });
+    if (oldEmail !== newEmail) {
+      await sendAccountSecurityEmail(db, {
+        userId: user.id,
+        to: oldEmail,
+        name: updated.name,
+        event: 'email_changed',
+        summary,
+      });
+    }
+
+    return c.json({ user: toPublicUser(updated) }, 200);
+  });
+
+  app.openapi(exportDataRoute, async (c) => {
+    const user = c.get('user');
+    consumeAuthLimit(`export:${user.id}`);
+    const { format } = c.req.valid('query');
+
+    const payload = await withRlsContext(db, user.id, async (tx) => {
+      const [
+        [profile],
+        userHabits,
+        userCheckins,
+        userOverrides,
+        userBusyBlocks,
+        userWorkoutPlans,
+        userWorkoutLogs,
+        userAiUsage,
+        userReports,
+        userBlocks,
+      ] = await Promise.all([
+        tx.select().from(users).where(eq(users.id, user.id)).limit(1),
+        tx.select().from(habits).where(eq(habits.userId, user.id)),
+        tx.select().from(checkins).where(eq(checkins.userId, user.id)),
+        tx.select().from(habitOverrides).where(eq(habitOverrides.userId, user.id)),
+        tx.select().from(calendarBusyBlocks).where(eq(calendarBusyBlocks.userId, user.id)),
+        tx.select().from(workoutPlans).where(eq(workoutPlans.userId, user.id)),
+        tx.select().from(workoutLogs).where(eq(workoutLogs.userId, user.id)),
+        tx.select().from(aiUsageLogs).where(eq(aiUsageLogs.userId, user.id)),
+        tx.select().from(contentReports).where(eq(contentReports.reporterUserId, user.id)),
+        tx.select().from(blockedUsers).where(eq(blockedUsers.userId, user.id)),
+      ]);
+
+      return {
+        exportedAt: new Date().toISOString(),
+        profile: profile
+          ? {
+              ...toPublicUser(profile),
+              gender: profile.gender,
+              age: profile.age,
+              educationLevel: profile.educationLevel,
+              interestedSkills: profile.interestedSkills,
+              dreamsText: profile.dreamsText,
+              onboardingPlanNote: profile.onboardingPlanNote,
+            }
+          : null,
+        habits: userHabits,
+        checkins: userCheckins,
+        habitOverrides: userOverrides,
+        calendarBusyBlocks: userBusyBlocks,
+        workoutPlans: userWorkoutPlans,
+        workoutLogs: userWorkoutLogs,
+        aiUsageLogs: userAiUsage,
+        contentReports: userReports,
+        blockedUsers: userBlocks,
+      };
+    });
+
+    if (format === 'csv') {
+      const csvCell = (val: unknown) => {
+        const s = val === null || val === undefined ? '' : typeof val === 'string' ? val : JSON.stringify(val);
+        return `"${s.replace(/"/g, '""')}"`;
+      };
+      const lines = ['section,id,summary,date_or_timestamp,details'];
+      if (payload.profile) {
+        lines.push(
+          [
+            'profile',
+            payload.profile.id,
+            payload.profile.name,
+            payload.profile.createdAt,
+            `${payload.profile.email} | tier=${payload.profile.subscriptionTier} | tz=${payload.profile.timezone}`,
+          ]
+            .map(csvCell)
+            .join(','),
+        );
+      }
+      for (const h of payload.habits) {
+        lines.push(
+          ['habit', h.id, h.name, h.createdAt, `${h.scheduleType} | ${h.description ?? ''}`]
+            .map(csvCell)
+            .join(','),
+        );
+      }
+      for (const ch of payload.checkins) {
+        lines.push(
+          ['checkin', ch.id, ch.status, ch.date, `habitId=${ch.habitId} | note=${ch.note ?? ''}`]
+            .map(csvCell)
+            .join(','),
+        );
+      }
+      for (const b of payload.calendarBusyBlocks) {
+        lines.push(
+          ['calendar_busy', b.id, b.title, b.date, `${b.startTime}-${b.endTime}`]
+            .map(csvCell)
+            .join(','),
+        );
+      }
+      for (const w of payload.workoutLogs) {
+        lines.push(
+          ['workout_log', w.id, w.focusTitle, w.completedAt, `exercises=${w.exercisesCompleted}`]
+            .map(csvCell)
+            .join(','),
+        );
+      }
+      c.header('Content-Type', 'text/csv; charset=utf-8');
+      c.header('Content-Disposition', 'attachment; filename="dove-my-data.csv"');
+      return c.body(lines.join('\n'), 200);
+    }
+
+    c.header('Content-Type', 'application/json; charset=utf-8');
+    c.header('Content-Disposition', 'attachment; filename="dove-my-data.json"');
+    return c.body(JSON.stringify(payload, null, 2), 200);
+  });
+
+  const performAccountDeletion = async (userId: string) => {
+    const [row] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
+    if (!row) {
+      throw unauthorized('Account no longer exists');
+    }
+
+    await sendAccountSecurityEmail(db, {
+      userId: null,
+      to: row.email,
+      name: row.name,
+      event: 'account_deleted',
+      summary: 'Your Dove account and all associated personal data have been permanently deleted.',
+    });
+
+    await withRlsContext(db, userId, async (tx) => {
+      await tx.delete(paymentTransactions).where(eq(paymentTransactions.userId, userId));
+      await tx.delete(aiUsageLogs).where(eq(aiUsageLogs.userId, userId));
+      await tx.delete(auditEmailLog).where(eq(auditEmailLog.userId, userId));
+      await tx.delete(contentReports).where(eq(contentReports.reporterUserId, userId));
+      await tx.delete(blockedUsers).where(eq(blockedUsers.userId, userId));
+      await tx.delete(workoutLogs).where(eq(workoutLogs.userId, userId));
+      await tx.delete(workoutPlans).where(eq(workoutPlans.userId, userId));
+      await tx.delete(calendarBusyBlocks).where(eq(calendarBusyBlocks.userId, userId));
+      await tx.delete(habitOverrides).where(eq(habitOverrides.userId, userId));
+      await tx.delete(checkins).where(eq(checkins.userId, userId));
+      await tx.delete(habits).where(eq(habits.userId, userId));
+      await tx.delete(oauthAccounts).where(eq(oauthAccounts.userId, userId));
+      await tx.delete(refreshTokens).where(eq(refreshTokens.userId, userId));
+      await tx.delete(users).where(eq(users.id, userId));
+    });
+  };
+
+  app.openapi(deleteAccountRoute, async (c) => {
+    const user = c.get('user');
+    consumeAuthLimit(`delete:${clientIpFor(c)}:${user.id}`);
+    const body = c.req.valid('json');
+    const [row] = await db.select().from(users).where(eq(users.id, user.id)).limit(1);
+    if (!row) throw unauthorized('Account no longer exists');
+
+    if (row.passwordHash) {
+      if (!body.password && body.confirmText !== 'DELETE') {
+        throw badRequest('Provide your current password or type DELETE to confirm permanent deletion', 'CONFIRMATION_REQUIRED');
+      }
+      if (body.password && !(await verifyPassword(body.password, row.passwordHash))) {
+        throw unauthorized('Password is incorrect', 'INVALID_CREDENTIALS');
+      }
+    } else if (body.confirmText !== 'DELETE') {
+      throw badRequest('Type DELETE to confirm permanent account deletion', 'CONFIRMATION_REQUIRED');
+    }
+
+    await performAccountDeletion(user.id);
+    deleteCookie(c, ACCESS_TOKEN_COOKIE, { path: '/' });
+    return c.body(null, 204);
+  });
+
+  app.openapi(deleteMeRoute, async (c) => {
+    const user = c.get('user');
+    consumeAuthLimit(`delete:${clientIpFor(c)}:${user.id}`);
+    await performAccountDeletion(user.id);
+    deleteCookie(c, ACCESS_TOKEN_COOKIE, { path: '/' });
     return c.body(null, 204);
   });
 

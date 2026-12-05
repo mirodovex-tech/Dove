@@ -34,6 +34,13 @@ const USER_SELECT = {
   calendarIcsUrl: users.calendarIcsUrl,
   vacationStart: users.vacationStart,
   vacationEnd: users.vacationEnd,
+  acceptedTermsAt: users.acceptedTermsAt,
+  termsVersion: users.termsVersion,
+  subscriptionCancelAtPeriodEnd: users.subscriptionCancelAtPeriodEnd,
+  stripeSubscriptionId: users.stripeSubscriptionId,
+  paymentProvider: users.paymentProvider,
+  billingCycle: users.billingCycle,
+  subscriptionCurrentPeriodEnd: users.subscriptionCurrentPeriodEnd,
   createdAt: users.createdAt,
 };
 
@@ -186,6 +193,13 @@ export function createRequireAuth(db: AppDatabase) {
           calendarIcsUrl: string | null;
           vacationStart: string | null;
           vacationEnd: string | null;
+          acceptedTermsAt: string | null;
+          termsVersion: string | null;
+          subscriptionCancelAtPeriodEnd: boolean;
+          stripeSubscriptionId: string | null;
+          paymentProvider: string | null;
+          billingCycle: string | null;
+          subscriptionCurrentPeriodEnd: string | null;
           createdAt: string;
         }
       | undefined;
@@ -223,6 +237,37 @@ export function createRequireAuth(db: AppDatabase) {
       throw unauthorized('Account no longer exists');
     }
 
+    // Automatically finalize cancel-at-period-end subscriptions once the paid period has elapsed.
+    if (
+      row.subscriptionCancelAtPeriodEnd &&
+      row.subscriptionCurrentPeriodEnd &&
+      normalizeTier(row.subscriptionTier) !== 'free'
+    ) {
+      const endMs = Date.parse(row.subscriptionCurrentPeriodEnd);
+      if (Number.isFinite(endMs) && endMs <= Date.now()) {
+        const now = new Date().toISOString();
+        await db
+          .update(users)
+          .set({
+            subscriptionTier: 'free',
+            stripeSubscriptionId: null,
+            flutterwaveSubscriptionId: null,
+            subscriptionCancelAtPeriodEnd: false,
+            subscriptionCurrentPeriodEnd: null,
+            subscriptionUpdatedAt: now,
+            updatedAt: now,
+          })
+          .where(eq(users.id, row.id));
+        row = {
+          ...row,
+          subscriptionTier: 'free',
+          stripeSubscriptionId: null,
+          subscriptionCancelAtPeriodEnd: false,
+          subscriptionCurrentPeriodEnd: null,
+        };
+      }
+    }
+
     c.set('user', {
       ...row,
       avatarId: row.avatarId ?? null,
@@ -239,6 +284,13 @@ export function createRequireAuth(db: AppDatabase) {
       calendarIcsUrl: row.calendarIcsUrl ?? null,
       vacationStart: row.vacationStart ?? null,
       vacationEnd: row.vacationEnd ?? null,
+      acceptedTermsAt: row.acceptedTermsAt ?? null,
+      termsVersion: row.termsVersion ?? null,
+      subscriptionCancelAtPeriodEnd: Boolean(row.subscriptionCancelAtPeriodEnd),
+      stripeManaged: Boolean(row.stripeSubscriptionId),
+      paymentProvider: row.paymentProvider ?? null,
+      billingCycle: row.billingCycle ?? null,
+      subscriptionCurrentPeriodEnd: row.subscriptionCurrentPeriodEnd ?? null,
       calendarFeedToken: signCalendarFeedToken(row.id),
     });
     await next();

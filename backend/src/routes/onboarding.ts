@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
+import { config } from '../config.js';
 import type { AppDatabase } from '../db/client.js';
 import { habits, users, type HabitRow } from '../db/schema.js';
 import { analyzeDreamSpecificity, generateDreamSchedule } from '../integrations/ai/onboarding.js';
@@ -205,6 +206,12 @@ export function createOnboardingRoutes({
     const today = todayInTimezone(authUser.timezone);
 
     const { updatedUser, insertedHabits } = await db.transaction(async (tx) => {
+      // Strict production guard: do not auto-grant unpaid Plus/Business tiers in production;
+      // retain the user's verified tier while saving the intelligent recommendation reason.
+      const effectiveTier = config.isProduction
+        ? normalizeTier(authUser.subscriptionTier)
+        : allocation.tier;
+
       const [updated] = await tx
         .update(users)
         .set({
@@ -215,7 +222,7 @@ export function createOnboardingRoutes({
           dreamsText: enrichedDreamText,
           primaryMode: resolvedMode,
           useCasesJson: resolvedUseCases,
-          subscriptionTier: allocation.tier,
+          subscriptionTier: effectiveTier,
           subscriptionUpdatedAt: now,
           tierAllocationReason: allocation.reason,
           onboardingPlanNote: schedule.strategyNote,

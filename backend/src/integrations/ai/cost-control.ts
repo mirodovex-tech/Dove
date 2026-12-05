@@ -3,7 +3,7 @@ import { and, eq, gt, sql } from 'drizzle-orm';
 import type { AppDatabase } from '../../db/client.js';
 import { aiCache, aiUsageLogs } from '../../db/schema.js';
 import { AppError } from '../../lib/errors.js';
-import type { SubscriptionTierId } from '../../lib/subscriptions.js';
+import { normalizeTier, type SubscriptionTierId } from '../../lib/subscriptions.js';
 import type { AuthUser } from '../../types.js';
 import type { AssistantAction, AssistantReply, ChatTurn } from './assistant.js';
 import type { ModelDoveReply } from './dove.js';
@@ -160,8 +160,10 @@ export function createCostTracker(
   };
 
   const dailyTokenLimitFor = (tier: SubscriptionTierId): number => {
-    if (tier === 'business') return userDailyTokenLimit * 10;
-    if (tier === 'plus') return userDailyTokenLimit * 4;
+    const normalized = normalizeTier(tier);
+    if (normalized === 'ultra') return userDailyTokenLimit * 20;
+    if (normalized === 'plus') return userDailyTokenLimit * 5;
+    if (normalized === 'mid') return Math.round(userDailyTokenLimit * 3.25);
     return userDailyTokenLimit;
   };
 

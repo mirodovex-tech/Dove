@@ -126,26 +126,34 @@ export function getModeOption(mode: PrimaryModeId | string | null | undefined): 
   return PRIMARY_MODE_OPTIONS.find((m) => m.id === mode) ?? PRIMARY_MODE_OPTIONS[1];
 }
 
-export function getThinkingPowerInfo(tier: SubscriptionTierId | null | undefined): {
+export function getThinkingPowerInfo(tier: SubscriptionTierId | string | null | undefined): {
   label: string;
   shortLabel: string;
   multiplier: string;
   description: string;
 } {
-  if (tier === 'business') {
+  if (tier === 'ultra' || tier === 'business') {
     return {
-      label: 'Maximum Flagship Thinking (10x)',
-      shortLabel: '10x Thinking',
-      multiplier: '10x',
-      description: 'Flagship multi-step reasoning across all conversations and 100-persona runs.',
+      label: 'Maximum Flagship Thinking (20x)',
+      shortLabel: '20x Thinking',
+      multiplier: '20x',
+      description: 'Priority flagship reasoning across 500 chats/day and 15 Market Tests/day.',
     };
   }
   if (tier === 'plus') {
     return {
-      label: 'Enhanced Smart Thinking (4x)',
-      shortLabel: '4x Thinking',
-      multiplier: '4x',
-      description: 'Deep, context-aware coaching, scheduling, and balanced reasoning power.',
+      label: 'Value Pro Smart Thinking (5x)',
+      shortLabel: '5x Thinking',
+      multiplier: '5x',
+      description: 'Smart reasoning + 15 deep flagship turns/day, Voicebox Studio, and 2 Market Tests/day.',
+    };
+  }
+  if (tier === 'mid') {
+    return {
+      label: 'Essential Smart Thinking (3.25x)',
+      shortLabel: '3.25x Thinking',
+      multiplier: '3.25x',
+      description: 'Smart daily coaching + 5 deep flagship turns/day, Vacation Mode, and full .ics sync.',
     };
   }
   return {
@@ -183,10 +191,10 @@ export function allocateTierClient(input: {
     ticked.size >= 7
   ) {
     return {
-      tier: 'business',
-      thinkingPower: getThinkingPowerInfo('business').label,
+      tier: 'ultra',
+      thinkingPower: getThinkingPowerInfo('ultra').label,
       reason:
-        'Allocated Business tier because your selections require maximum Dove thinking depth, 100-persona market validation, and multi-domain execution.',
+        'Allocated Ultra tier because your selections require maximum Dove thinking depth, high-volume 100-persona market validation, and multi-domain execution.',
     };
   }
 
@@ -203,7 +211,16 @@ export function allocateTierClient(input: {
       tier: 'plus',
       thinkingPower: getThinkingPowerInfo('plus').label,
       reason:
-        'Allocated Plus tier for smart Dove coaching, unlimited scheduling & habits, full neural voice, and calendar intelligence.',
+        'Allocated Plus tier for smart Dove coaching, Voicebox Studio, hands-free voice, unlimited scheduling, and daily Market Tests.',
+    };
+  }
+
+  if (ticked.size >= 2) {
+    return {
+      tier: 'mid',
+      thinkingPower: getThinkingPowerInfo('mid').label,
+      reason:
+        'Allocated Mid tier for unlimited habits, smart reasoning, all neural accents, Vacation Mode, and full calendar sync.',
     };
   }
 

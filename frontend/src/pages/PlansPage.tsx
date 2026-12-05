@@ -1,6 +1,18 @@
-import { Fragment, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { BarChart3, Check, Crown, Feather, Layers, Minus } from 'lucide-react';
+import { Fragment, useEffect, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import {
+  BarChart3,
+  Check,
+  CreditCard,
+  Crown,
+  ExternalLink,
+  Feather,
+  Layers,
+  Minus,
+  Receipt,
+  RefreshCw,
+  Smartphone,
+} from 'lucide-react';
 import { Alert, Badge, Button, ErrorAlert, PageHeader, Skeleton, TierBadge, cx } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
@@ -8,12 +20,13 @@ import { useToast } from '../context/ToastContext';
 import { ApiError, api } from '../lib/api';
 import { useAsync } from '../lib/hooks';
 import { getTierEntitlements } from '../lib/subscriptions';
-import type { SubscriptionTierId } from '../lib/types';
+import type { BillingCycle, PaymentGatewayProvider, SubscriptionTierId } from '../lib/types';
 
 const TIER_ICONS = {
   free: Feather,
-  plus: Layers,
-  business: BarChart3,
+  mid: Layers,
+  plus: Crown,
+  ultra: BarChart3,
 } as const;
 
 type MatrixCell = string | true | false;
@@ -23,78 +36,73 @@ const MATRIX_GROUPS: Array<{
   rows: Array<{
     feature: string;
     free: MatrixCell;
+    mid: MatrixCell;
     plus: MatrixCell;
-    business: MatrixCell;
+    ultra: MatrixCell;
   }>;
 }> = [
   {
-    category: 'Habits & Scheduling',
+    category: 'Habits & Tracking',
     rows: [
-      { feature: 'Active habits & focus timer', free: 'Up to 5', plus: 'Unlimited', business: 'Unlimited' },
-      { feature: 'Streak Freezes', free: '2 / month', plus: 'Unlimited', business: 'Unlimited' },
-      { feature: 'Missed-habit auto-reschedule', free: '2 / week', plus: 'Unlimited', business: 'Unlimited' },
-      { feature: 'Vacation / Away Mode protection', free: false, plus: true, business: true },
-      {
-        feature: 'Calendar sync (.ics) & busy blocks',
-        free: 'Export + 1 sync/day · 5 blocks',
-        plus: 'Unlimited',
-        business: 'Unlimited',
-      },
+      { feature: 'Active habits', free: 'Up to 5', mid: 'Unlimited', plus: 'Unlimited', ultra: 'Unlimited' },
+      { feature: 'Habit stacking & sprint bounds', free: false, mid: true, plus: true, ultra: true },
+      { feature: 'Streak Freezes', free: '2 / month', mid: 'Unlimited', plus: 'Unlimited', ultra: 'Unlimited' },
+      { feature: 'Vacation / away mode', free: false, mid: true, plus: true, ultra: true },
+      { feature: 'Focus timer & XP progress', free: true, mid: true, plus: true, ultra: true },
     ],
   },
   {
-    category: 'Dove & Voice',
+    category: 'Dove AI & Intelligence',
     rows: [
+      { feature: 'Daily Dove chats', free: '10 / day', mid: '50 / day', plus: '100 / day', ultra: '500 / day' },
+      { feature: 'Daily token allowance', free: '20K / day', mid: '65K / day', plus: '100K / day', ultra: '400K / day' },
       {
-        feature: 'Dove chats & model tier',
-        free: '10 / day · Starter',
-        plus: '100 / day · Smart + Flagship',
-        business: '250 / day · Priority Flagship',
+        feature: 'Deep flagship turns / day',
+        free: 'Locked (fast lane)',
+        mid: '5 / day + smart',
+        plus: '15 / day + smart',
+        ultra: '100 / day (priority)',
       },
+      { feature: 'Skill video guides & checklists', free: false, mid: false, plus: true, ultra: true },
       {
-        feature: 'Neural Voice clips (Ava & Andrew)',
-        free: '20 / day + Instant',
-        plus: '150 / day + Instant',
-        business: '500 / day + Instant',
+        feature: '100-Customer Market Test',
+        free: '1 trial / mo (Biz mode)',
+        mid: '5 / mo (Biz mode)',
+        plus: '2 runs / day',
+        ultra: '15 runs / day',
       },
-      { feature: 'Female (Ava) / Male (Andrew) voice toggle', free: true, plus: true, business: true },
-      { feature: 'All 7+ regional Neural accents & Voicebox Studio', free: false, plus: true, business: true },
-      {
-        feature: 'Voice input & hands-free Auto-send',
-        free: 'Tap-to-dictate',
-        plus: 'Hands-free Auto-send',
-        business: 'Hands-free Auto-send',
-      },
+      { feature: 'CSV catalog & outreach drafts', free: false, mid: false, plus: false, ultra: true },
     ],
   },
   {
-    category: 'Growth & Market Validation',
+    category: 'Voice & Hands-Free',
     rows: [
-      { feature: 'Skill video guides & checklist imports', free: 'Starter', plus: true, business: true },
+      { feature: 'Daily Neural Voice clips', free: '20 / day', mid: '80 / day', plus: '150 / day', ultra: '600 / day' },
       {
-        feature: 'Dove Thinking Power',
-        free: 'Standard Fast (1x)',
-        plus: 'Enhanced Smart (4x)',
-        business: 'Maximum Flagship (10x)',
+        feature: 'Available neural voices',
+        free: 'Ava & Andrew',
+        mid: 'All 7+ accents',
+        plus: 'All accents & Voicebox',
+        ultra: 'All accents & Voicebox',
       },
-      {
-        feature: '100 Dove Personas Market Test',
-        free: 'Always on in Business mode',
-        plus: 'Always on in Business mode',
-        business: 'Always on + 10 API runs/day',
-      },
+      { feature: 'Tap-to-speak mic dictation', free: true, mid: true, plus: true, ultra: true },
+      { feature: 'Hands-free Auto-send & Talk mode', free: false, mid: false, plus: true, ultra: true },
+    ],
+  },
+  {
+    category: 'Scheduling & Calendar',
+    rows: [
+      { feature: 'Missed-habit auto-reschedules', free: '2 / week', mid: 'Unlimited', plus: 'Unlimited', ultra: 'Unlimited' },
+      { feature: 'Manual busy blocks', free: 'Up to 5', mid: 'Unlimited', plus: 'Unlimited', ultra: 'Unlimited' },
+      { feature: 'External .ics calendar syncs', free: '1 / day', mid: 'Unlimited', plus: 'Unlimited', ultra: 'Unlimited' },
+      { feature: 'Personal .ics export feed', free: true, mid: true, plus: true, ultra: true },
     ],
   },
 ];
 
 function MatrixValue({ value }: { value: MatrixCell }) {
   if (value === true) {
-    return (
-      <span className="inline-flex items-center gap-1.5 text-emerald-300">
-        <Check className="h-3.5 w-3.5" aria-hidden />
-        <span>Included</span>
-      </span>
-    );
+    return <Check className="h-4 w-4 text-emerald-400" aria-label="Included" />;
   }
   if (value === false) {
     return <Minus className="h-3.5 w-3.5 text-zinc-600" aria-label="Not included" />;
@@ -106,10 +114,19 @@ export default function PlansPage() {
   const { user, updateUser } = useAuth();
   const { version, invalidate } = useData();
   const toast = useToast();
+  const [searchParams, setSearchParams] = useSearchParams();
+
   const sub = useAsync((signal) => api.subscription(signal), [version]);
   const publicPlans = useAsync((signal) => api.subscriptionPlans(signal), []);
+  const gatewaysQuery = useAsync((signal) => api.paymentGateways(signal), []);
+  const invoicesQuery = useAsync((signal) => api.listInvoices(signal), [version]);
 
+  const [billingCycle, setBillingCycle] = useState<BillingCycle>('monthly');
+  const [provider, setProvider] = useState<PaymentGatewayProvider>('stripe');
   const [switching, setSwitching] = useState<SubscriptionTierId | null>(null);
+  const [cancelling, setCancelling] = useState(false);
+  const [resuming, setResuming] = useState(false);
+  const [verifyingReturn, setVerifyingReturn] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
 
   const plans = sub.data?.plans ?? publicPlans.data?.plans ?? [];
@@ -117,16 +134,76 @@ export default function PlansPage() {
   const currentPlan = sub.data?.plan ?? plans.find((p) => p.id === currentTier) ?? null;
   const fallbackEntitlements = getTierEntitlements(currentTier, user?.primaryMode);
   const allowances = sub.data?.allowances;
+  const gateways = gatewaysQuery.data;
+
+  // Verify redirect back from Stripe Checkout or Flutterwave Hosted Checkout
+  useEffect(() => {
+    const checkoutState = searchParams.get('checkout');
+    if (!checkoutState) return;
+
+    if (checkoutState === 'cancelled') {
+      toast.show('Checkout was cancelled — your plan was not changed.', 'info');
+      setSearchParams({}, { replace: true });
+      return;
+    }
+
+    if (checkoutState === 'success') {
+      const returnProvider =
+        searchParams.get('provider') === 'flutterwave' ? 'flutterwave' : 'stripe';
+      const sessionId = searchParams.get('session_id') ?? undefined;
+      const transactionId = searchParams.get('transaction_id') ?? undefined;
+      const txRef = searchParams.get('tx_ref') ?? undefined;
+
+      if ((returnProvider === 'stripe' && sessionId) || (returnProvider === 'flutterwave' && transactionId)) {
+        setVerifyingReturn(true);
+        void api
+          .verifyCheckout({
+            provider: returnProvider,
+            sessionId,
+            transactionId,
+            txRef,
+          })
+          .then((result) => {
+            updateUser(result.user);
+            invalidate();
+            toast.show(
+              `Payment verified! Welcome to Dove ${result.plan.name}.`,
+              'success',
+            );
+          })
+          .catch((caught) => {
+            setError(caught as ApiError);
+          })
+          .finally(() => {
+            setVerifyingReturn(false);
+            setSearchParams({}, { replace: true });
+          });
+      }
+    }
+  }, [searchParams, setSearchParams, invalidate, toast, updateUser]);
 
   const selectPlan = async (tier: SubscriptionTierId) => {
     if (switching) return;
     setSwitching(tier);
     setError(null);
     try {
-      const result = await api.selectSubscription(tier);
-      updateUser(result.user);
-      invalidate();
-      toast.show(`Switched to Dove ${result.plan.name} (${result.plan.priceLabel})`, 'success');
+      if (tier === 'free') {
+        if (currentTier !== 'free') {
+          const cancelled = await api.cancelSubscription();
+          updateUser(cancelled.user);
+          invalidate();
+          toast.show(cancelled.message, 'info');
+        }
+      } else {
+        const checkout = await api.checkoutSubscription(tier, billingCycle, provider);
+        if (checkout.checkoutUrl) {
+          window.location.href = checkout.checkoutUrl;
+          return;
+        }
+        if (checkout.user) updateUser(checkout.user);
+        invalidate();
+        toast.show(checkout.message, 'success');
+      }
     } catch (caught) {
       setError(caught as ApiError);
     } finally {
@@ -134,12 +211,75 @@ export default function PlansPage() {
     }
   };
 
+  const cancelPaidSubscription = async () => {
+    if (cancelling || currentTier === 'free') return;
+    setCancelling(true);
+    setError(null);
+    try {
+      const result = await api.cancelSubscription();
+      updateUser(result.user);
+      invalidate();
+      toast.show(result.message, 'info');
+    } catch (caught) {
+      setError(caught as ApiError);
+    } finally {
+      setCancelling(false);
+    }
+  };
+
+  const resumePaidSubscription = async () => {
+    if (resuming || currentTier === 'free') return;
+    setResuming(true);
+    setError(null);
+    try {
+      const result = await api.resumeSubscription();
+      updateUser(result.user);
+      invalidate();
+      toast.show(result.message, 'success');
+    } catch (caught) {
+      setError(caught as ApiError);
+    } finally {
+      setResuming(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Plans & Allowances"
-        subtitle="Compare capabilities and quotas across Starter, Personal, and Business workspaces."
+        title="Plans & Billing"
+        subtitle="Compare capabilities and subscribe securely via Stripe (Cards/Apple Pay) or Flutterwave (Cards & Mobile Money)."
       />
+
+      {verifyingReturn && (
+        <Alert tone="info" title="Verifying your payment…">
+          <p>Confirming transaction with the payment gateway and activating your plan.</p>
+        </Alert>
+      )}
+
+      {user?.subscriptionCancelAtPeriodEnd && currentTier !== 'free' && (
+        <Alert tone="warning" title="Cancellation Scheduled at Period End">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-xs">
+              Your <strong>{currentPlan?.name}</strong> subscription will remain active until{' '}
+              <strong>
+                {user.subscriptionCurrentPeriodEnd
+                  ? user.subscriptionCurrentPeriodEnd.slice(0, 10)
+                  : 'the end of your billing cycle'}
+              </strong>
+              , then automatically return to Free.
+            </p>
+            <Button
+              type="button"
+              size="sm"
+              loading={resuming}
+              onClick={() => void resumePaidSubscription()}
+            >
+              <RefreshCw className="h-3.5 w-3.5" aria-hidden />
+              Resume Subscription
+            </Button>
+          </div>
+        </Alert>
+      )}
 
       <ErrorAlert error={error} />
 
@@ -155,7 +295,8 @@ export default function PlansPage() {
       {sub.loading && !plans.length ? (
         <div className="space-y-4">
           <Skeleton className="h-24" />
-          <div className="grid gap-4 md:grid-cols-3">
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+            <Skeleton className="h-80" />
             <Skeleton className="h-80" />
             <Skeleton className="h-80" />
             <Skeleton className="h-80" />
@@ -175,6 +316,14 @@ export default function PlansPage() {
                 </span>
                 <TierBadge tier={currentTier} />
               </div>
+              {user?.paymentProvider && currentTier !== 'free' && (
+                <p className="mt-1 text-[11px] text-zinc-400 capitalize">
+                  {user.paymentProvider} · {user.billingCycle ?? 'monthly'}
+                  {user.subscriptionCurrentPeriodEnd
+                    ? ` · ${user.subscriptionCancelAtPeriodEnd ? 'Ends' : 'Renews'} ${user.subscriptionCurrentPeriodEnd.slice(0, 10)}`
+                    : ''}
+                </p>
+              )}
             </div>
             <div>
               <p className="text-[11px] font-semibold tracking-wide text-zinc-500 uppercase">
@@ -226,11 +375,94 @@ export default function PlansPage() {
             </div>
           </section>
 
-          <section className="grid gap-4 md:grid-cols-3">
+          {/* Billing Cycle + Dual Payment Gateway Controls */}
+          <section className="card flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-1">
+              <p className="text-xs font-semibold text-white">Billing Cycle &amp; Payment Method</p>
+              <p className="text-[11px] text-zinc-400">
+                Choose monthly or annual billing, then pick Stripe or Flutterwave (Cards + Mobile Money).
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <div
+                role="group"
+                aria-label="Billing cycle"
+                className="inline-flex rounded-xl border border-white/15 bg-white/[0.04] p-1 text-xs"
+              >
+                <button
+                  type="button"
+                  onClick={() => setBillingCycle('monthly')}
+                  className={cx(
+                    'rounded-lg px-3 py-1.5 font-semibold transition',
+                    billingCycle === 'monthly'
+                      ? 'bg-white text-zinc-950'
+                      : 'text-zinc-300 hover:text-white',
+                  )}
+                >
+                  Monthly
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBillingCycle('annual')}
+                  className={cx(
+                    'rounded-lg px-3 py-1.5 font-semibold transition',
+                    billingCycle === 'annual'
+                      ? 'bg-white text-zinc-950'
+                      : 'text-zinc-300 hover:text-white',
+                  )}
+                >
+                  Annual (Save 22%)
+                </button>
+              </div>
+
+              <div
+                role="group"
+                aria-label="Payment gateway"
+                className="inline-flex rounded-xl border border-white/15 bg-white/[0.04] p-1 text-xs"
+              >
+                <button
+                  type="button"
+                  onClick={() => setProvider('stripe')}
+                  className={cx(
+                    'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold transition',
+                    provider === 'stripe'
+                      ? 'bg-sky-500 text-white'
+                      : 'text-zinc-300 hover:text-white',
+                  )}
+                >
+                  <CreditCard className="h-3.5 w-3.5" aria-hidden />
+                  Stripe
+                  {gateways && !gateways.stripe && !gateways.sandboxAllowed && (
+                    <span className="text-[10px] opacity-75">(Off)</span>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setProvider('flutterwave')}
+                  className={cx(
+                    'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold transition',
+                    provider === 'flutterwave'
+                      ? 'bg-amber-500 text-zinc-950'
+                      : 'text-zinc-300 hover:text-white',
+                  )}
+                >
+                  <Smartphone className="h-3.5 w-3.5" aria-hidden />
+                  Flutterwave (Mobile Money)
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
             {plans.map((plan) => {
               const isCurrent = plan.id === currentTier;
               const isPopular = plan.id === 'plus';
               const Icon = TIER_ICONS[plan.id];
+              const displayPrice =
+                billingCycle === 'annual' && typeof plan.priceAnnual === 'number'
+                  ? plan.priceAnnual
+                  : plan.priceMonthly;
+              const displayUnit = billingCycle === 'annual' ? '/ year' : '/ month';
 
               return (
                 <article
@@ -261,9 +493,9 @@ export default function PlansPage() {
                     <h2 className="mt-4 text-xl font-semibold text-white">{plan.name}</h2>
                     <p className="mt-1 flex items-baseline gap-1 tabular-nums">
                       <span className="text-3xl font-bold tracking-tight text-white">
-                        ${plan.priceMonthly}
+                        ${displayPrice}
                       </span>
-                      <span className="text-sm text-zinc-400">/ month</span>
+                      <span className="text-sm text-zinc-400">{displayUnit}</span>
                     </p>
                     <p className="mt-2 text-sm leading-relaxed text-zinc-400">{plan.description}</p>
 
@@ -293,7 +525,7 @@ export default function PlansPage() {
                         ? 'Active plan'
                         : plan.priceMonthly === 0
                           ? `Switch to ${plan.name}`
-                          : `Upgrade to ${plan.name}`}
+                          : `Subscribe via ${provider === 'flutterwave' ? 'Flutterwave' : 'Stripe'}`}
                     </Button>
                   </div>
                 </article>
@@ -314,10 +546,11 @@ export default function PlansPage() {
                   <tr className="border-b border-white/[0.08] bg-white/[0.025] text-zinc-400">
                     <th className="px-4 py-3 font-semibold sm:px-5">Capability</th>
                     <th className="px-4 py-3 font-semibold">Free ($0)</th>
+                    <th className="px-4 py-3 font-semibold text-amber-300">Mid ($10/mo)</th>
                     <th className="bg-sky-500/[0.05] px-4 py-3 font-semibold text-sky-300">
-                      Plus ($9)
+                      Plus ($15/mo)
                     </th>
-                    <th className="px-4 py-3 font-semibold text-emerald-300">Business ($29)</th>
+                    <th className="px-4 py-3 font-semibold text-emerald-300">Ultra ($39/mo)</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/[0.06] text-zinc-300">
@@ -325,7 +558,7 @@ export default function PlansPage() {
                     <Fragment key={group.category}>
                       <tr className="bg-white/[0.02]">
                         <td
-                          colSpan={4}
+                          colSpan={5}
                           className="px-4 py-2 text-[10px] font-semibold tracking-wider text-zinc-500 uppercase sm:px-5"
                         >
                           {group.category}
@@ -339,11 +572,14 @@ export default function PlansPage() {
                           <td className="px-4 py-3 text-zinc-400">
                             <MatrixValue value={row.free} />
                           </td>
+                          <td className="px-4 py-3 text-zinc-300">
+                            <MatrixValue value={row.mid} />
+                          </td>
                           <td className="bg-sky-500/[0.03] px-4 py-3">
                             <MatrixValue value={row.plus} />
                           </td>
                           <td className="px-4 py-3">
-                            <MatrixValue value={row.business} />
+                            <MatrixValue value={row.ultra} />
                           </td>
                         </tr>
                       ))}
@@ -354,10 +590,94 @@ export default function PlansPage() {
             </div>
           </section>
 
+          {/* Payment History */}
+          {invoicesQuery.data?.invoices && invoicesQuery.data.invoices.length > 0 && (
+            <section className="card overflow-hidden">
+              <div className="flex items-center gap-2 border-b border-white/[0.08] px-4 py-3.5 sm:px-5">
+                <Receipt className="h-4 w-4 text-zinc-300" aria-hidden />
+                <h2 className="text-sm font-semibold text-white">Payment History &amp; Receipts</h2>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-white/[0.08] bg-white/[0.02] text-zinc-400">
+                      <th className="px-4 py-2.5">Date</th>
+                      <th className="px-4 py-2.5">Plan</th>
+                      <th className="px-4 py-2.5">Gateway</th>
+                      <th className="px-4 py-2.5">Amount</th>
+                      <th className="px-4 py-2.5">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/[0.06] text-zinc-200">
+                    {invoicesQuery.data.invoices.map((inv) => (
+                      <tr key={inv.id}>
+                        <td className="px-4 py-2.5 tabular-nums">
+                          {(inv.paidAt ?? inv.createdAt).slice(0, 10)}
+                        </td>
+                        <td className="px-4 py-2.5 capitalize">
+                          {inv.tier} ({inv.billingCycle})
+                        </td>
+                        <td className="px-4 py-2.5 capitalize">{inv.provider}</td>
+                        <td className="px-4 py-2.5 tabular-nums">
+                          ${(inv.amountCents / 100).toFixed(2)} {inv.currency}
+                        </td>
+                        <td className="px-4 py-2.5">
+                          <span className="inline-flex items-center gap-1.5">
+                            <Badge tone={inv.status === 'paid' ? 'emerald' : 'neutral'}>
+                              {inv.status}
+                            </Badge>
+                            {inv.receiptUrl && (
+                              <a
+                                href={inv.receiptUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-0.5 text-sky-400 hover:underline"
+                              >
+                                Receipt <ExternalLink className="h-3 w-3" aria-hidden />
+                              </a>
+                            )}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+
+          <section className="rounded-2xl border border-amber-500/25 bg-amber-500/[0.06] p-4 text-xs text-zinc-200">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-1">
+                <p className="font-semibold text-white">
+                  Recurring Billing &amp; PCI-Compliant Checkout (Stripe &amp; Flutterwave)
+                </p>
+                <p className="leading-relaxed text-zinc-300">
+                  Paid subscriptions renew automatically each monthly or annual cycle until
+                  cancelled. All card and mobile money payments are processed exclusively through
+                  PCI-DSS compliant gateways (Stripe &amp; Flutterwave)—card numbers never touch
+                  Dove servers. Cancelling keeps your paid access active through the end of your
+                  current billing period.
+                </p>
+              </div>
+              {currentTier !== 'free' && !user?.subscriptionCancelAtPeriodEnd && (
+                <Button
+                  type="button"
+                  variant="danger"
+                  size="sm"
+                  loading={cancelling}
+                  onClick={() => void cancelPaidSubscription()}
+                >
+                  Cancel Subscription
+                </Button>
+              )}
+            </div>
+          </section>
+
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/[0.08] bg-[#0c0c10] px-4 py-3 text-xs text-zinc-400">
-            <span>Plan changes take effect immediately across your Dove workspace.</span>
+            <span>Plan changes take effect immediately once payment is verified.</span>
             <Link to="/" className="font-medium text-white hover:underline">
-              Back to Today
+              Back to workspace →
             </Link>
           </div>
         </>

@@ -37,7 +37,7 @@ export const users = pgTable('users', {
   timezone: text('timezone').notNull().default('UTC'),
   /** 0 = weeks start on Sunday, 1 = weeks start on Monday. */
   weekStartsOn: integer('week_starts_on').notNull().default(1),
-  /** "free" | "plus" | "business". */
+  /** "free" | "mid" | "plus" | "ultra". */
   subscriptionTier: text('subscription_tier').notNull().default('free'),
   subscriptionUpdatedAt: text('subscription_updated_at'),
   /** "chat" | "coach" | "business" | "secretary" */
@@ -61,6 +61,19 @@ export const users = pgTable('users', {
   calendarIcsUrl: text('calendar_ics_url'),
   vacationStart: text('vacation_start'),
   vacationEnd: text('vacation_end'),
+  /** Legal, COPPA & billing compliance fields. */
+  acceptedTermsAt: text('accepted_terms_at'),
+  termsVersion: text('terms_version'),
+  ageVerifiedAt: text('age_verified_at'),
+  birthYear: integer('birth_year'),
+  stripeCustomerId: text('stripe_customer_id'),
+  stripeSubscriptionId: text('stripe_subscription_id'),
+  paymentProvider: text('payment_provider'),
+  billingCycle: text('billing_cycle'),
+  flutterwaveCustomerId: text('flutterwave_customer_id'),
+  flutterwaveSubscriptionId: text('flutterwave_subscription_id'),
+  subscriptionCurrentPeriodEnd: text('subscription_current_period_end'),
+  subscriptionCancelAtPeriodEnd: boolean('subscription_cancel_at_period_end').notNull().default(false),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
 });
@@ -274,6 +287,107 @@ export const workoutLogs = pgTable(
   (table) => [index('workout_logs_user_date_idx').on(table.userId, table.completedAt)],
 );
 
+export const contentReports = pgTable(
+  'content_reports',
+  {
+    id: text('id').primaryKey(),
+    reporterUserId: text('reporter_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    targetType: text('target_type').notNull(),
+    targetId: text('target_id').notNull(),
+    reportedUserId: text('reported_user_id'),
+    reason: text('reason').notNull(),
+    details: text('details'),
+    contentSnapshot: text('content_snapshot'),
+    status: text('status').notNull().default('open'),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => [index('content_reports_reporter_idx').on(table.reporterUserId)],
+);
+
+export const blockedUsers = pgTable(
+  'blocked_users',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    blockedTargetId: text('blocked_target_id').notNull(),
+    blockedLabel: text('blocked_label'),
+    reason: text('reason'),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => [uniqueIndex('blocked_users_pair_idx').on(table.userId, table.blockedTargetId)],
+);
+
+export const dmcaNotices = pgTable('dmca_notices', {
+  id: text('id').primaryKey(),
+  claimantName: text('claimant_name').notNull(),
+  claimantEmail: text('claimant_email').notNull(),
+  workDescription: text('work_description').notNull(),
+  infringingLocation: text('infringing_location').notNull(),
+  goodFaithStatement: boolean('good_faith_statement').notNull(),
+  accuracyStatement: boolean('accuracy_statement').notNull(),
+  signature: text('signature').notNull(),
+  status: text('status').notNull().default('received'),
+  createdAt: text('created_at').notNull(),
+});
+
+export const auditEmailLog = pgTable(
+  'audit_email_log',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id').references(() => users.id, { onDelete: 'set null' }),
+    eventType: text('event_type').notNull(),
+    recipientEmail: text('recipient_email').notNull(),
+    subject: text('subject').notNull(),
+    delivered: boolean('delivered').notNull().default(false),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => [index('audit_email_user_idx').on(table.userId)],
+);
+
+export const paymentTransactions = pgTable(
+  'payment_transactions',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    provider: text('provider').notNull(), // 'stripe' | 'flutterwave' | 'sandbox'
+    providerSessionId: text('provider_session_id'),
+    providerTransactionId: text('provider_transaction_id'),
+    txRef: text('tx_ref').notNull().unique(),
+    tier: text('tier').notNull(), // 'mid' | 'plus' | 'ultra'
+    billingCycle: text('billing_cycle').notNull(), // 'monthly' | 'annual'
+    amountCents: integer('amount_cents').notNull(),
+    currency: text('currency').notNull().default('USD'),
+    status: text('status').notNull().default('pending'), // 'pending' | 'paid' | 'failed' | 'cancelled'
+    receiptUrl: text('receipt_url'),
+    failureReason: text('failure_reason'),
+    paidAt: text('paid_at'),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (table) => [
+    index('payment_transactions_user_idx').on(table.userId, table.createdAt),
+    index('payment_transactions_session_idx').on(table.providerSessionId),
+  ],
+);
+
+export const paymentWebhookEvents = pgTable(
+  'payment_webhook_events',
+  {
+    id: text('id').primaryKey(),
+    provider: text('provider').notNull(),
+    eventId: text('event_id').notNull(),
+    eventType: text('event_type').notNull(),
+    processedAt: text('processed_at').notNull(),
+  },
+  (table) => [uniqueIndex('payment_webhook_provider_event_idx').on(table.provider, table.eventId)],
+);
+
 export type UserRow = typeof users.$inferSelect;
 export type RefreshTokenRow = typeof refreshTokens.$inferSelect;
 export type HabitRow = typeof habits.$inferSelect;
@@ -284,3 +398,9 @@ export type WorkoutLogRow = typeof workoutLogs.$inferSelect;
 export type CalendarBusyBlockRow = typeof calendarBusyBlocks.$inferSelect;
 export type AiCacheRow = typeof aiCache.$inferSelect;
 export type AiUsageLogRow = typeof aiUsageLogs.$inferSelect;
+export type ContentReportRow = typeof contentReports.$inferSelect;
+export type BlockedUserRow = typeof blockedUsers.$inferSelect;
+export type DmcaNoticeRow = typeof dmcaNotices.$inferSelect;
+export type AuditEmailLogRow = typeof auditEmailLog.$inferSelect;
+export type PaymentTransactionRow = typeof paymentTransactions.$inferSelect;
+export type PaymentWebhookEventRow = typeof paymentWebhookEvents.$inferSelect;

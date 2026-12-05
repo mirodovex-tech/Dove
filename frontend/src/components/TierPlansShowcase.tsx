@@ -29,47 +29,63 @@ export const DOVE_TIER_CARDS: TierCardDef[] = [
     annualSavingsLabel: null,
     items: [
       'Up to 5 active habits & focus timer',
-      '10 Dove messages/day (1× fast)',
-      '20 Neural Voice clips/day + mic input',
-      '2 Streak Freezes/month & .ics feed',
+      '10 Dove chats/day (fast lane, 20K tokens)',
+      '20 Edge neural voice clips/day',
+      '2 Streak Freezes/mo & 1 .ics sync/day',
     ],
     ctaLabel: 'Continue with Free',
+  },
+  {
+    id: 'mid',
+    name: 'Mid',
+    tagline: 'Essential',
+    monthlyPrice: 10,
+    annualPrice: 96,
+    annualEquivalentMonthly: 8,
+    annualSavingsLabel: 'Save 20% · $8/mo billed yearly',
+    items: [
+      'Unlimited habits, freezes & Vacation Mode',
+      '50 Dove chats/day (smart + 5 deep/day)',
+      '80 voice clips/day across all accents',
+      'Unlimited .ics sync · 5 Market Tests/mo',
+    ],
+    ctaLabel: 'Choose Mid',
   },
   {
     id: 'plus',
     name: 'Plus',
     tagline: 'Most popular',
     featured: true,
-    monthlyPrice: 9,
-    annualPrice: 84,
-    annualEquivalentMonthly: 7,
-    annualSavingsLabel: 'Save 22% · $7/mo billed yearly',
+    monthlyPrice: 15,
+    annualPrice: 144,
+    annualEquivalentMonthly: 12,
+    annualSavingsLabel: 'Save 20% · $12/mo billed yearly',
     items: [
-      'Unlimited habits, stacking & sprint bounds',
-      '100 Dove messages/day (4× smart)',
-      '150 Neural Voice clips/day + all accents',
-      'Voicebox Studio & hands-free voice',
-      'Unlimited Streak Freezes & Vacation Mode',
-      'Unlimited 2-way .ics calendar sync',
+      'Everything in Mid',
+      '100 Dove chats/day (smart + 15 deep/day)',
+      '150 voice clips/day + Voicebox Studio',
+      'Hands-free Auto-send & Talk mode',
+      '2 × 100-Customer Market Tests/day',
+      'Skill video guides & checklists',
     ],
     ctaLabel: 'Choose Plus',
   },
   {
-    id: 'business',
-    name: 'Business',
-    tagline: '10× Flagship Dove',
-    monthlyPrice: 29,
-    annualPrice: 276,
-    annualEquivalentMonthly: 23,
-    annualSavingsLabel: 'Save 21% · $23/mo billed yearly',
+    id: 'ultra',
+    name: 'Ultra',
+    tagline: '20× Flagship',
+    monthlyPrice: 39,
+    annualPrice: 372,
+    annualEquivalentMonthly: 31,
+    annualSavingsLabel: 'Save 21% · $31/mo billed yearly',
     items: [
       'Everything in Plus',
-      '250 Dove messages/day (10× flagship)',
-      '500 Neural Voice clips/day',
-      '100-Customer Market Test (10 runs/day)',
-      'CSV catalog analysis & outreach drafts',
+      '500 Dove chats/day (100 deep flagship/day)',
+      '600 neural voice clips/day',
+      '15 × 100-Customer Market Tests/day',
+      'CSV product catalog & outreach drafts',
     ],
-    ctaLabel: 'Choose Business',
+    ctaLabel: 'Choose Ultra',
   },
 ];
 
@@ -89,19 +105,19 @@ export function TierPlansShowcase({
   const [billing, setBilling] = useState<BillingCycle>('monthly');
 
   return (
-    <div className="mx-auto flex w-full max-w-[920px] flex-col items-center">
+    <div className="mx-auto flex w-full max-w-[1140px] flex-col items-center">
       <h1 className="text-center text-[32px] font-semibold tracking-tight text-[#111] sm:text-[36px] dark:text-white">
         Pick your plan
       </h1>
       <p className="mt-2 mb-6 text-center text-[15px] text-[#777] sm:mb-8 dark:text-zinc-400">
-        {subtitle ?? 'Start free or unlock full Dove & voice power. Switch monthly or annual anytime.'}
+        {subtitle ?? 'Start free or unlock smart Dove & voice power. Switch monthly or annual anytime.'}
       </p>
 
       {/* Monochrome Monthly / Annual Toggle */}
       <div
         role="tablist"
         aria-label="Billing cycle"
-        className="relative mb-10 inline-grid grid-cols-2 rounded-xl border border-[#e5e7eb] bg-[#f4f4f5] p-1 sm:mb-14 dark:border-white/15 dark:bg-white/[0.06]"
+        className="relative mb-10 inline-grid grid-cols-2 rounded-xl border border-[#e5e7eb] bg-[#f4f4f5] p-1 sm:mb-12 dark:border-white/15 dark:bg-white/[0.06]"
       >
         <div
           aria-hidden
@@ -136,12 +152,12 @@ export function TierPlansShowcase({
               : 'text-[#666] hover:text-[#111] dark:text-zinc-400 dark:hover:text-white',
           )}
         >
-          Annual <span className="ml-1 text-[10px] font-medium text-[#777]">Save 22%</span>
+          Annual <span className="ml-1 text-[10px] font-medium text-[#777]">Save 20%+</span>
         </button>
       </div>
 
-      {/* Spotlight Elevated Cards: mobile featured first, tablet 2-col, desktop 3 flex items-end */}
-      <div className="grid w-full grid-cols-1 gap-5 sm:grid-cols-2 lg:flex lg:items-end lg:gap-5">
+      {/* 4-Column Responsive Tier Grid */}
+      <div className="grid w-full grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4 xl:items-end">
         {DOVE_TIER_CARDS.map((tier, idx) => {
           const isFeatured = Boolean(tier.featured);
           const isCurrent = currentTier === tier.id;
@@ -153,12 +169,12 @@ export function TierPlansShowcase({
           return (
             <div
               key={tier.id}
-              style={{ animationDelay: `${0.12 + idx * 0.08}s` }}
+              style={{ animationDelay: `${0.08 + idx * 0.06}s` }}
               className={cx(
-                'spotlight-card-enter flex flex-1 flex-col justify-between bg-white text-[#111] dark:bg-[#0e0e13] dark:text-zinc-100',
+                'spotlight-card-enter flex h-full flex-col justify-between bg-white text-[#111] dark:bg-[#0e0e13] dark:text-zinc-100',
                 isFeatured
-                  ? 'order-first rounded-2xl border border-[#e2e8f0] p-8 shadow-xl shadow-black/[0.06] sm:col-span-2 lg:order-none lg:-mt-4 dark:border-white/25 dark:shadow-[0_24px_60px_-16px_rgba(0,0,0,0.8)]'
-                  : 'rounded-2xl border border-[#e5e7eb] p-7 shadow-sm dark:border-white/12',
+                  ? 'order-first rounded-2xl border border-[#e2e8f0] p-7 shadow-xl shadow-black/[0.06] sm:order-none xl:-mt-3 dark:border-white/25 dark:shadow-[0_24px_60px_-16px_rgba(0,0,0,0.8)]'
+                  : 'rounded-2xl border border-[#e5e7eb] p-6 shadow-sm dark:border-white/12',
               )}
             >
               <div>
@@ -166,7 +182,7 @@ export function TierPlansShowcase({
                   <h2 className="text-base font-semibold text-[#111] dark:text-white">
                     {tier.name}
                   </h2>
-                  {(isFeatured || isRecommended) && (
+                  {(isFeatured || isRecommended || tier.id === 'ultra') && (
                     <span className="rounded-full border border-[#e5e7eb] bg-[#f4f4f5] px-2.5 py-1 text-[11px] font-semibold text-[#111] dark:border-white/15 dark:bg-white/10 dark:text-zinc-100">
                       {isRecommended ? 'Recommended' : tier.tagline}
                     </span>
@@ -177,7 +193,7 @@ export function TierPlansShowcase({
                   <span
                     className={cx(
                       'font-bold tracking-tight text-[#111] tabular-nums dark:text-white',
-                      isFeatured ? 'text-[48px] leading-none' : 'text-[40px] leading-none',
+                      isFeatured ? 'text-[44px] leading-none' : 'text-[38px] leading-none',
                     )}
                   >
                     ${price}
@@ -195,7 +211,7 @@ export function TierPlansShowcase({
                       : 'Billed monthly · cancel anytime'}
                 </p>
 
-                <ul className="mt-6 space-y-3">
+                <ul className="mt-5 space-y-2.5">
                   {tier.items.map((item) => (
                     <li key={item} className="flex items-start gap-2.5">
                       <Check
@@ -213,18 +229,16 @@ export function TierPlansShowcase({
 
               <button
                 type="button"
-                disabled={Boolean(busyTier)}
+                disabled={isCurrent || Boolean(busyTier)}
                 onClick={() => onSelectTier(tier.id, billing)}
                 className={cx(
-                  'mt-7 flex h-11 w-full cursor-pointer items-center justify-center rounded-lg px-4 text-[13px] font-semibold transition-all duration-150 hover:scale-[1.015] active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-55',
-                  isCurrent
-                    ? 'border border-[#18181b] bg-[#f4f4f5] text-[#111] hover:bg-[#e4e4e7] dark:border-white/40 dark:bg-white/15 dark:text-white'
-                    : isFeatured
-                      ? 'border border-[#d4d4d8] bg-[#f4f4f5] text-[#111] hover:bg-[#e4e4e7] dark:border-white/25 dark:bg-white/15 dark:text-white dark:hover:bg-white/20'
-                      : 'border border-[#e2e8f0] bg-[#f8fafc] text-[#333] hover:bg-[#f1f5f9] dark:border-white/15 dark:bg-white/[0.06] dark:text-zinc-100 dark:hover:bg-white/[0.12]',
+                  'mt-7 w-full cursor-pointer rounded-xl px-4 py-2.5 text-[13px] font-semibold transition active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-55',
+                  isFeatured
+                    ? 'bg-[#111] text-white shadow-sm hover:bg-[#222] dark:bg-white dark:text-[#111] dark:hover:bg-zinc-200'
+                    : 'border border-[#e2e8f0] bg-white text-[#111] hover:bg-[#f4f4f5] dark:border-white/15 dark:bg-white/[0.04] dark:text-white dark:hover:bg-white/[0.1]',
                 )}
               >
-                {isBusy ? 'Saving…' : isCurrent ? 'Current / Continue' : tier.ctaLabel}
+                {isBusy ? 'Processing…' : isCurrent ? 'Current plan' : tier.ctaLabel}
               </button>
             </div>
           );

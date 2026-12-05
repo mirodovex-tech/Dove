@@ -32,6 +32,10 @@ type OptionalProfileExtras = {
   heightCm?: number | null;
   primaryMode?: PrimaryModeId;
   useCases?: string[];
+  acceptedTerms?: boolean;
+  termsVersion?: string;
+  isAtLeast13?: boolean;
+  birthYear?: number;
 };
 
 type AuthValue = {

@@ -4,8 +4,9 @@ import { calendarBusyBlocks, checkins, habitOverrides, habits } from '../db/sche
 import type { AuthUser } from '../types.js';
 import { AppError } from './errors.js';
 
-export const SUBSCRIPTION_TIER_IDS = ['free', 'plus', 'business'] as const;
+export const SUBSCRIPTION_TIER_IDS = ['free', 'mid', 'plus', 'ultra'] as const;
 export type SubscriptionTierId = (typeof SUBSCRIPTION_TIER_IDS)[number];
+export type PaidSubscriptionTierId = 'mid' | 'plus' | 'ultra';
 
 export const PRIMARY_MODES = ['chat', 'coach', 'business', 'secretary'] as const;
 export type PrimaryModeId = (typeof PRIMARY_MODES)[number];
@@ -24,17 +25,25 @@ export const USE_CASE_IDS = [
 ] as const;
 export type UseCaseId = (typeof USE_CASE_IDS)[number];
 
+export type BillingCycle = 'monthly' | 'annual';
+export type PaymentProviderId = 'stripe' | 'flutterwave' | 'sandbox';
+
 export type SubscriptionPlan = {
   id: SubscriptionTierId;
   name: string;
   tagline: string;
   priceMonthly: number;
+  priceAnnual: number;
   priceLabel: string;
+  annualPriceLabel: string;
   description: string;
   limits: {
     maxActiveHabits: number | null;
     aiDailyLimit: number;
+    dailyTokenLimit: number;
+    deepTurnsPerDay: number;
     customerTestDailyLimit: number;
+    customerTestMonthlyLimit: number | null;
     voiceDailyLimit: number;
     streakFreezesPerMonth: number | null;
     autoReschedulesPerWeek: number | null;
@@ -57,13 +66,18 @@ export const SUBSCRIPTION_PLANS: Record<SubscriptionTierId, SubscriptionPlan> = 
     name: 'Free',
     tagline: 'Starter',
     priceMonthly: 0,
+    priceAnnual: 0,
     priceLabel: '$0/month',
+    annualPriceLabel: '$0/year',
     description:
-      'Essential daily habit tracking, starter Dove coaching, and built-in Ava & Andrew voices.',
+      'Essential daily habit tracking, fast starter Dove chat, and built-in Ava & Andrew voices.',
     limits: {
       maxActiveHabits: 5,
       aiDailyLimit: 10,
+      dailyTokenLimit: 20_000,
+      deepTurnsPerDay: 0,
       customerTestDailyLimit: 0,
+      customerTestMonthlyLimit: 0,
       voiceDailyLimit: 20,
       streakFreezesPerMonth: 2,
       autoReschedulesPerWeek: 2,
@@ -79,26 +93,31 @@ export const SUBSCRIPTION_PLANS: Record<SubscriptionTierId, SubscriptionPlan> = 
     },
     features: [
       'Up to 5 active habits & focus timer',
-      '10 Dove messages/day (starter models)',
-      '20 Neural Voice clips/day (Female Ava & Male Andrew) + Instant voice',
+      '10 Dove chats/day (fast lane, 20K tokens/day)',
+      '20 Edge neural voice clips/day (Ava & Andrew)',
       'Tap-to-speak mic dictation in Chat & Onboarding',
-      '2 Streak Freezes/month & 2 missed-habit reschedules/week',
-      'Daily availability, .ics export feed & 1 external sync/day',
+      '2 Streak Freezes/month & 2 auto-reschedules/week',
+      '1 .ics calendar sync/day & up to 5 manual busy blocks',
     ],
   },
-  plus: {
-    id: 'plus',
-    name: 'Plus',
-    tagline: 'Personal',
-    priceMonthly: 9,
-    priceLabel: '$9/month',
+  mid: {
+    id: 'mid',
+    name: 'Mid',
+    tagline: 'Essential',
+    priceMonthly: 10,
+    priceAnnual: 96,
+    priceLabel: '$10/month',
+    annualPriceLabel: '$96/year ($8/mo)',
     description:
-      'Unlimited habits, hands-free Dove Voice, all accents & Voicebox, Vacation Mode, and full calendar sync.',
+      'Unlimited habits, smart Dove reasoning, all neural accents, Vacation Mode, and full .ics calendar sync.',
     limits: {
       maxActiveHabits: null,
-      aiDailyLimit: 100,
+      aiDailyLimit: 50,
+      dailyTokenLimit: 65_000,
+      deepTurnsPerDay: 5,
       customerTestDailyLimit: 0,
-      voiceDailyLimit: 150,
+      customerTestMonthlyLimit: 0,
+      voiceDailyLimit: 80,
       streakFreezesPerMonth: null,
       autoReschedulesPerWeek: null,
       calendarSyncDailyLimit: null,
@@ -106,33 +125,38 @@ export const SUBSCRIPTION_PLANS: Record<SubscriptionTierId, SubscriptionPlan> = 
     },
     capabilities: {
       allNeuralVoices: true,
-      voiceboxStudio: true,
-      handsFreeAutoSend: true,
+      voiceboxStudio: false,
+      handsFreeAutoSend: false,
       vacationMode: true,
       customerTest: false,
     },
     features: [
       'Unlimited active habits, stacking & sprint bounds',
-      '100 Dove messages/day (smart + flagship models, 4× tokens)',
-      '150 Neural Voice clips/day + all 7+ accents & Voicebox Studio',
-      'Hands-free Auto-send voice & Talk to Dove mode',
+      '50 Dove chats/day (smart lane + 5 deep flagship turns/day, 65K tokens/day)',
+      '80 neural voice clips/day across all 7+ accents',
       'Unlimited Streak Freezes, Vacation Mode & auto-reschedules',
-      'Unlimited 2-way .ics calendar sync & skill video guides',
+      'Unlimited 2-way .ics calendar sync & busy blocks',
+      '5 Business-mode 100-Customer Market Tests/month',
     ],
   },
-  business: {
-    id: 'business',
-    name: 'Business',
-    tagline: 'Growth',
-    priceMonthly: 29,
-    priceLabel: '$29/month',
+  plus: {
+    id: 'plus',
+    name: 'Plus',
+    tagline: 'Value Pro',
+    priceMonthly: 15,
+    priceAnnual: 144,
+    priceLabel: '$15/month',
+    annualPriceLabel: '$144/year ($12/mo)',
     description:
-      'Everything in Plus, plus high-volume priority Dove & voice and the 100-Customer Market Test.',
+      'Hands-free Dove Voice & Voicebox Studio, deeper flagship reasoning, skill guides, and daily Market Tests.',
     limits: {
       maxActiveHabits: null,
-      aiDailyLimit: 250,
-      customerTestDailyLimit: 10,
-      voiceDailyLimit: 500,
+      aiDailyLimit: 100,
+      dailyTokenLimit: 100_000,
+      deepTurnsPerDay: 15,
+      customerTestDailyLimit: 2,
+      customerTestMonthlyLimit: null,
+      voiceDailyLimit: 150,
       streakFreezesPerMonth: null,
       autoReschedulesPerWeek: null,
       calendarSyncDailyLimit: null,
@@ -146,23 +170,86 @@ export const SUBSCRIPTION_PLANS: Record<SubscriptionTierId, SubscriptionPlan> = 
       customerTest: true,
     },
     features: [
-      'Everything in Plus (unlimited habits, voice & scheduling)',
-      '250 Dove messages/day (priority flagship models, 10× tokens)',
-      '500 Neural Voice clips/day for heavy briefings & reviews',
-      '100-Customer Market Test (10 runs/day)',
+      'Everything in Mid (unlimited habits, freezes, Vacation Mode & .ics sync)',
+      '100 Dove chats/day (smart lane + 15 deep flagship turns/day, 100K tokens/day)',
+      '150 neural voice clips/day + Voicebox Studio & all accents',
+      'Hands-free Auto-send voice & Talk to Dove mode',
+      '2 × 100-Customer Market Tests/day (hybrid AI routing)',
+      'Skill video guides & AI checklist habit builder',
+    ],
+  },
+  ultra: {
+    id: 'ultra',
+    name: 'Ultra',
+    tagline: 'Maximum Cap',
+    priceMonthly: 39,
+    priceAnnual: 372,
+    priceLabel: '$39/month',
+    annualPriceLabel: '$372/year ($31/mo)',
+    description:
+      'Priority flagship Dove intelligence, massive daily capacity, 15 Market Tests/day, and catalog analysis.',
+    limits: {
+      maxActiveHabits: null,
+      aiDailyLimit: 500,
+      dailyTokenLimit: 400_000,
+      deepTurnsPerDay: 100,
+      customerTestDailyLimit: 15,
+      customerTestMonthlyLimit: null,
+      voiceDailyLimit: 600,
+      streakFreezesPerMonth: null,
+      autoReschedulesPerWeek: null,
+      calendarSyncDailyLimit: null,
+      maxManualBusyBlocks: null,
+    },
+    capabilities: {
+      allNeuralVoices: true,
+      voiceboxStudio: true,
+      handsFreeAutoSend: true,
+      vacationMode: true,
+      customerTest: true,
+    },
+    features: [
+      'Everything in Plus (Voicebox Studio, Hands-free Talk & scheduling)',
+      '500 Dove chats/day (priority flagship up to 100 deep turns/day, 400K tokens/day)',
+      '600 neural voice clips/day for heavy briefings & reviews',
+      '15 × 100-Customer Market Tests/day (hybrid AI routing)',
       'CSV product catalog analysis & opt-in outreach drafts',
     ],
   },
 };
 
+export function getTierAmountCents(
+  tier: PaidSubscriptionTierId,
+  billingCycle: BillingCycle,
+): number {
+  const plan = SUBSCRIPTION_PLANS[tier];
+  const dollars = billingCycle === 'annual' ? plan.priceAnnual : plan.priceMonthly;
+  return dollars * 100;
+}
+
+export function computeNextPeriodEndIso(
+  billingCycle: BillingCycle,
+  fromDate: Date = new Date(),
+): string {
+  const next = new Date(fromDate.getTime());
+  if (billingCycle === 'annual') {
+    next.setUTCFullYear(next.getUTCFullYear() + 1);
+  } else {
+    next.setUTCMonth(next.getUTCMonth() + 1);
+  }
+  return next.toISOString();
+}
+
 export const ALL_SUBSCRIPTION_PLANS: SubscriptionPlan[] = [
   SUBSCRIPTION_PLANS.free,
+  SUBSCRIPTION_PLANS.mid,
   SUBSCRIPTION_PLANS.plus,
-  SUBSCRIPTION_PLANS.business,
+  SUBSCRIPTION_PLANS.ultra,
 ];
 
 export function normalizeTier(tier: string | null | undefined): SubscriptionTierId {
-  if (tier === 'plus' || tier === 'business' || tier === 'free') return tier;
+  if (tier === 'free' || tier === 'mid' || tier === 'plus' || tier === 'ultra') return tier;
+  if (tier === 'business') return 'ultra';
   return 'free';
 }
 
@@ -173,15 +260,19 @@ export function normalizeMode(mode: string | null | undefined): PrimaryModeId {
   return 'coach';
 }
 
-export function getThinkingPowerForTier(tier: SubscriptionTierId): {
+export function getThinkingPowerForTier(tier: SubscriptionTierId | string): {
   label: string;
   complexity: 'low' | 'medium' | 'high';
 } {
-  if (tier === 'business') {
-    return { label: 'Maximum Flagship Thinking (10x)', complexity: 'high' };
+  const normalized = normalizeTier(tier);
+  if (normalized === 'ultra') {
+    return { label: 'Maximum Flagship Thinking (20x)', complexity: 'high' };
   }
-  if (tier === 'plus') {
-    return { label: 'Enhanced Smart Thinking (4x)', complexity: 'medium' };
+  if (normalized === 'plus') {
+    return { label: 'Value Pro Smart Thinking (5x)', complexity: 'medium' };
+  }
+  if (normalized === 'mid') {
+    return { label: 'Essential Smart Thinking (3.25x)', complexity: 'medium' };
   }
   return { label: 'Standard Fast Thinking (1x)', complexity: 'low' };
 }
@@ -193,21 +284,36 @@ export function getPlan(
   const normalized = normalizeTier(tier);
   const base = SUBSCRIPTION_PLANS[normalized];
   if (normalizeMode(primaryMode) === 'business') {
-    // 100 AI customer simulation is mandatory for Business mode across all tiers;
-    // thinking depth & daily allowance scale by tier.
-    const businessLimit =
-      normalized === 'business' ? 10 : normalized === 'plus' ? 6 : 3;
-    return {
-      ...base,
-      limits: {
-        ...base.limits,
-        customerTestDailyLimit: businessLimit,
-      },
-      capabilities: {
-        ...base.capabilities,
-        customerTest: true,
-      },
-    };
+    // 100 AI customer simulation is accessible in Business mode across all tiers;
+    // Free gets 1 trial/month, Mid gets 5/month, Plus gets 2/day, Ultra gets 15/day.
+    if (normalized === 'free') {
+      return {
+        ...base,
+        limits: {
+          ...base.limits,
+          customerTestDailyLimit: 1,
+          customerTestMonthlyLimit: 1,
+        },
+        capabilities: {
+          ...base.capabilities,
+          customerTest: true,
+        },
+      };
+    }
+    if (normalized === 'mid') {
+      return {
+        ...base,
+        limits: {
+          ...base.limits,
+          customerTestDailyLimit: 5,
+          customerTestMonthlyLimit: 5,
+        },
+        capabilities: {
+          ...base.capabilities,
+          customerTest: true,
+        },
+      };
+    }
   }
   return base;
 }
@@ -239,18 +345,18 @@ export function allocateIntelligentTier(input: {
     ticked.has('finance_hustle') ||
     BUSINESS_DREAM_RE.test(dreamsText ?? '');
 
-  // High-intent business, multi-domain, or 100-AI-persona workflows receive Business tier
+  // High-intent business, multi-domain, or 100-AI-persona workflows receive Ultra tier
   if (
     primaryMode === 'business' ||
     (hasBusinessIntent && (ticked.size >= 3 || BUSINESS_DREAM_RE.test(dreamsText ?? ''))) ||
     ticked.size >= 7
   ) {
-    const power = getThinkingPowerForTier('business');
+    const power = getThinkingPowerForTier('ultra');
     return {
-      tier: 'business',
+      tier: 'ultra',
       thinkingPower: power.label,
       reason:
-        'Allocated Business tier because your selections require maximum Dove thinking depth, 100-persona market validation, and multi-domain execution.',
+        'Allocated Ultra tier because your selections require maximum Dove thinking depth, high-volume 100-persona market validation, and multi-domain execution.',
     };
   }
 
@@ -269,7 +375,18 @@ export function allocateIntelligentTier(input: {
       tier: 'plus',
       thinkingPower: power.label,
       reason:
-        'Allocated Plus tier for smart Dove coaching, unlimited scheduling & habits, full neural voice, and calendar intelligence.',
+        'Allocated Plus tier for smart Dove coaching, Voicebox Studio, hands-free voice, unlimited scheduling, and daily Market Tests.',
+    };
+  }
+
+  // Moderate multi-goal companion use receives Mid tier
+  if (ticked.size >= 2) {
+    const power = getThinkingPowerForTier('mid');
+    return {
+      tier: 'mid',
+      thinkingPower: power.label,
+      reason:
+        'Allocated Mid tier for unlimited habits, smart reasoning, all neural accents, Vacation Mode, and full calendar sync.',
     };
   }
 
@@ -340,15 +457,10 @@ export async function assertCanCreateHabits(
 
   const active = await countActiveHabits(db, user.id);
   if (active + addingCount > max) {
-    const remaining = Math.max(0, max - active);
-    const detail =
-      addingCount > 1 && remaining > 0
-        ? `You can only add ${remaining} more active ${remaining === 1 ? 'habit' : 'habits'} on the Free plan.`
-        : `The Free plan includes up to ${max} active habits.`;
     throw new AppError(
       403,
       'PLAN_LIMIT_REACHED',
-      `${detail} Upgrade to Plus ($9/month) or Business ($29/month) for unlimited habits.`,
+      `Your ${plan.name} plan allows up to ${max} active habits. Upgrade to Mid, Plus, or Ultra for unlimited habits.`,
     );
   }
 }
@@ -368,7 +480,7 @@ export async function assertCanUseStreakFreeze(
     throw new AppError(
       403,
       'PLAN_LIMIT_REACHED',
-      `The Free plan includes up to ${max} Streak Freezes per month. Upgrade to Plus ($9/month) for unlimited Streak Freezes.`,
+      `Your ${plan.name} plan includes ${max} Streak Freezes per month. Upgrade to Mid, Plus, or Ultra for unlimited freezes.`,
     );
   }
 }
@@ -383,7 +495,7 @@ export async function assertCanReschedule(db: AppDatabase, user: AuthUser): Prom
     throw new AppError(
       403,
       'PLAN_LIMIT_REACHED',
-      `The Free plan includes up to ${max} habit reschedules per week. Upgrade to Plus ($9/month) for unlimited smart rescheduling.`,
+      `Your ${plan.name} plan includes ${max} habit reschedules per week. Upgrade to Mid, Plus, or Ultra for unlimited auto-reschedules.`,
     );
   }
 }
@@ -393,12 +505,12 @@ export async function assertCanCreateBusyBlock(db: AppDatabase, user: AuthUser):
   const max = plan.limits.maxManualBusyBlocks;
   if (max === null) return;
 
-  const used = await countManualBusyBlocks(db, user.id);
-  if (used >= max) {
+  const existing = await countManualBusyBlocks(db, user.id);
+  if (existing >= max) {
     throw new AppError(
       403,
       'PLAN_LIMIT_REACHED',
-      `The Free plan includes up to ${max} manual calendar busy blocks. Upgrade to Plus ($9/month) for unlimited calendar blocking.`,
+      `Your ${plan.name} plan supports up to ${max} manual busy blocks. Upgrade to Mid, Plus, or Ultra for unlimited calendar blocks.`,
     );
   }
 }
@@ -409,18 +521,40 @@ export function assertCanUseVacationMode(user: AuthUser): void {
     throw new AppError(
       403,
       'PLAN_UPGRADE_REQUIRED',
-      'Vacation & Away Mode streak protection is included on Plus ($9/month) and Business ($29/month). Upgrade to unlock it.',
+      `Vacation Mode is available on Mid, Plus, and Ultra plans. Upgrade from ${plan.name} to pause streaks while away.`,
+    );
+  }
+}
+
+export function assertCanUseVoiceboxStudio(user: AuthUser): void {
+  const plan = getPlan(user.subscriptionTier);
+  if (!plan.capabilities.voiceboxStudio) {
+    throw new AppError(
+      403,
+      'PLAN_UPGRADE_REQUIRED',
+      `Voicebox Studio & custom voice cloning require Plus or Ultra. Upgrade from ${plan.name} to unlock Voicebox.`,
+    );
+  }
+}
+
+export function assertCanUseAllNeuralVoices(user: AuthUser): void {
+  const plan = getPlan(user.subscriptionTier);
+  if (!plan.capabilities.allNeuralVoices) {
+    throw new AppError(
+      403,
+      'PLAN_UPGRADE_REQUIRED',
+      `All regional accents require Mid, Plus, or Ultra. Free includes Female (Ava) & Male (Andrew).`,
     );
   }
 }
 
 export function assertCanRunCustomerTest(user: AuthUser): void {
   const plan = getPlan(user.subscriptionTier, user.primaryMode);
-  if (plan.limits.customerTestDailyLimit <= 0) {
+  if (!plan.capabilities.customerTest || plan.limits.customerTestDailyLimit <= 0) {
     throw new AppError(
       403,
       'PLAN_UPGRADE_REQUIRED',
-      'The 100-Customer Market Test is included on the Business plan ($29/month) or when Business Mode is selected.',
+      `The 100-Customer Market Test requires Plus or Ultra (or Business mode for monthly trials). Upgrade from ${plan.name} to run full market simulations.`,
     );
   }
 }

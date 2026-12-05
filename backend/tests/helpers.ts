@@ -20,7 +20,7 @@ async function getSharedTestDb(): Promise<AppDatabase> {
   }
   const db = await sharedDbPromise;
   await db.execute(
-    sql`TRUNCATE TABLE workout_logs, workout_plans, ai_cache, ai_usage_logs, calendar_busy_blocks, habit_overrides, checkins, habits, oauth_accounts, refresh_tokens, users CASCADE`,
+    sql`TRUNCATE TABLE payment_webhook_events, payment_transactions, audit_email_log, dmca_notices, blocked_users, content_reports, workout_logs, workout_plans, ai_cache, ai_usage_logs, calendar_busy_blocks, habit_overrides, checkins, habits, oauth_accounts, refresh_tokens, users CASCADE`,
   );
   return db;
 }
@@ -37,6 +37,7 @@ export async function createTestApp(
     ttsConfig?: TtsConfig;
     ttsFetch?: TtsFetch;
     edgeSynthesizer?: EdgeSynthesizeFn;
+    subscriptionOptions?: { fetchImpl?: typeof fetch; isProduction?: boolean };
   } = {},
 ): Promise<{
   app: TestApp;
@@ -52,6 +53,7 @@ export async function createTestApp(
       ttsConfig: options.ttsConfig ?? { provider: null },
       ttsFetch: options.ttsFetch,
       edgeSynthesizer: options.edgeSynthesizer,
+      subscriptionOptions: options.subscriptionOptions,
     }),
     db,
   };

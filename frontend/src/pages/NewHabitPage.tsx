@@ -253,7 +253,7 @@ export default function NewHabitPage() {
       {freeAtCap && (
         <Alert tone="info" title="Free plan limit reached (5 of 5 active habits)">
           <p>
-            Archive an existing habit or upgrade to <strong>Plus ($9/month)</strong> for unlimited
+            Archive an existing habit or upgrade to <strong>Mid ($10/month)</strong> for unlimited
             habits.
           </p>
           <div className="mt-2.5">

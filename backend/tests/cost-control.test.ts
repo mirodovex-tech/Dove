@@ -260,7 +260,7 @@ describe('AI Cost-Control Suite', () => {
     await request(app, '/api/v1/subscriptions/select', {
       method: 'POST',
       token,
-      body: { tier: 'business' },
+      body: { tier: 'ultra' },
     });
 
     const r1 = await request(app, '/api/v1/ai/customer-test', {
@@ -320,27 +320,27 @@ describe('AI Cost-Control Suite', () => {
       isBudgetDowngraded: () => budgetHit,
     });
 
-    // Free user on high complexity tries medium -> fails -> falls back to low (NEVER touches expensive-high!)
+    // Free user on high complexity AND even deep thinkingMode NEVER touches expensive-high!
     await router.chat({
       messages: [{ role: 'user', content: 'Build my business strategy' }],
-      meta: { task: 'dove_chat', complexity: 'high', tier: 'free' },
+      meta: { task: 'dove_chat', complexity: 'high', thinkingMode: 'deep', tier: 'free' },
     });
     expect(calls).toEqual(['cheap-med', 'cheap-low']);
 
-    // Business user normally goes straight to expensive-high
+    // Ultra user normally goes straight to expensive-high
     calls.length = 0;
     await router.chat({
       messages: [{ role: 'user', content: 'Build my business strategy' }],
-      meta: { task: 'dove_chat', complexity: 'high', tier: 'business' },
+      meta: { task: 'dove_chat', complexity: 'high', tier: 'ultra' },
     });
     expect(calls).toEqual(['expensive-high']);
 
-    // Once monthly budget cap is reached, even Business auto-downgrades away from expensive-high
+    // Once monthly budget cap is reached, even Ultra auto-downgrades away from expensive-high
     budgetHit = true;
     calls.length = 0;
     await router.chat({
       messages: [{ role: 'user', content: 'Build my business strategy' }],
-      meta: { task: 'dove_chat', complexity: 'high', tier: 'business' },
+      meta: { task: 'dove_chat', complexity: 'high', tier: 'ultra' },
     });
     expect(calls).toEqual(['cheap-low']);
   });

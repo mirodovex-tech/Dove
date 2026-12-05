@@ -209,7 +209,7 @@ export async function seedDatabase(db: AppDatabase): Promise<boolean> {
         avatarId: 'preset:aurora-dove',
         timezone: TIMEZONE,
         weekStartsOn: 1,
-        subscriptionTier: 'business',
+        subscriptionTier: 'ultra',
         subscriptionUpdatedAt: now,
         gender: 'Prefer not to say',
         age: 28,

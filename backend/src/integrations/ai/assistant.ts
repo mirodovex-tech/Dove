@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { AppDatabase } from '../../db/client.js';
 import { habits, workoutPlans } from '../../db/schema.js';
 import { dayOfWeek, todayInTimezone } from '../../lib/dates.js';
+import { assertCanRunCustomerTest, getPlan, normalizeTier } from '../../lib/subscriptions.js';
 import type { AuthUser } from '../../types.js';
 import { buildCoachInput } from './coach.js';
 import {
@@ -247,6 +248,22 @@ function compressHistory(
   });
 }
 
+const deepTurnUsage = new Map<string, number>();
+
+function consumeDeepTurnAllowance(userId: string, day: string, maxPerDay: number): boolean {
+  if (maxPerDay <= 0) return false;
+  const key = `${userId}:${day}`;
+  const used = deepTurnUsage.get(key) ?? 0;
+  if (used >= maxPerDay) return false;
+  deepTurnUsage.set(key, used + 1);
+  if (deepTurnUsage.size > 5000) {
+    for (const entryKey of deepTurnUsage.keys()) {
+      if (!entryKey.endsWith(`:${day}`)) deepTurnUsage.delete(entryKey);
+    }
+  }
+  return true;
+}
+
 export async function runAssistant(options: {
   ai: AiClient;
   db: AppDatabase;
@@ -266,16 +283,32 @@ export async function runAssistant(options: {
     message,
     history,
     intent = 'chat',
-    thinkingMode = 'auto',
+    thinkingMode: requestedThinkingMode = 'auto',
     videoLookup = createVideoLookup(),
     cache,
     costTracker,
   } = options;
 
   const today = todayInTimezone(user.timezone);
+  const normalizedTier = normalizeTier(user.subscriptionTier);
+  const plan = getPlan(normalizedTier, user.primaryMode);
+
+  let thinkingMode: ThinkingMode = requestedThinkingMode;
+  let deepCapped = false;
+  if (requestedThinkingMode === 'deep') {
+    if (normalizedTier === 'free') {
+      // Free tier runs strictly on the fast low lane and never routes to deep flagship models.
+      thinkingMode = 'fast';
+      deepCapped = true;
+    } else if (!consumeDeepTurnAllowance(user.id, today, plan.limits.deepTurnsPerDay)) {
+      // Smooth fallback to smart medium lane once daily deep flagship turns are exhausted.
+      thinkingMode = 'auto';
+      deepCapped = true;
+    }
+  }
 
   // 1. $0 local handler for greetings, habit lists, and unambiguous check-offs
-  // (skipped only if the user explicitly forces Deep Think mode).
+  // (skipped only if the user has an active Deep Think turn).
   if (thinkingMode !== 'deep') {
     const localReply = await tryLocalAssistantReply({ db, user, message, history, today, intent });
     if (localReply) {
@@ -412,11 +445,15 @@ export async function runAssistant(options: {
     intent,
     thinkingMode,
   });
-  let userSoftThrottled = false;
+  if (normalizedTier === 'free') {
+    complexity = 'low';
+  }
+  let userSoftThrottled = deepCapped;
   if (costTracker && thinkingMode !== 'deep') {
     try {
-      userSoftThrottled = await costTracker.isUserSoftThrottled(user.id, user.subscriptionTier);
-      if (userSoftThrottled) {
+      const tokenSoftThrottled = await costTracker.isUserSoftThrottled(user.id, normalizedTier);
+      userSoftThrottled = userSoftThrottled || tokenSoftThrottled;
+      if (tokenSoftThrottled) {
         if (complexity === 'high') complexity = 'medium';
         else if (complexity === 'medium') complexity = 'low';
       }
@@ -429,8 +466,8 @@ export async function runAssistant(options: {
     task: intent === 'check_in' ? 'dove_check_in' : 'dove_chat',
     complexity,
     thinkingMode,
-    escalateOnLowConfidence: thinkingMode !== 'fast',
-    tier: user.subscriptionTier,
+    escalateOnLowConfidence: normalizedTier !== 'free' && thinkingMode !== 'fast',
+    tier: normalizedTier,
     userId: user.id,
   };
 
@@ -572,6 +609,15 @@ export async function runAssistant(options: {
           });
           content = JSON.stringify(live);
         } else if (call.function.name === 'run_market_test') {
+          try {
+            assertCanRunCustomerTest(user);
+          } catch (err) {
+            throw new ToolError(
+              err instanceof Error
+                ? err.message
+                : '100-Customer Market Test requires Plus or Ultra (or Business mode).',
+            );
+          }
           const parsedArgs = runMarketTestArgsSchema.safeParse(
             parseArguments(call.function.arguments),
           );

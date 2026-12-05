@@ -1,16 +1,20 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  Ban,
   Briefcase,
   Calendar,
   CalendarClock,
   Check,
   Cloud,
   Cpu,
+  CreditCard,
   Download,
+  FileDown,
   HardDrive,
   Heart,
   LogOut,
+  Mail,
   MessageCircleHeart,
   Mic,
   Moon,
@@ -18,6 +22,7 @@ import {
   Plus,
   Radio,
   RefreshCw,
+  ShieldAlert,
   ShieldCheck,
   Sparkles,
   Square,
@@ -38,6 +43,7 @@ import { WEEKDAYS, browserTimezone, orderedWeekdays, todayIn } from '../lib/date
 import { computeLevel, computeTopStreak, computeTotalXp } from '../lib/gamification';
 import { useAsync } from '../lib/hooks';
 import { PRIMARY_MODE_OPTIONS, PURPOSE_OPTIONS, getThinkingPowerInfo } from '../lib/modes';
+import { sanitizePlainText, validatePasswordStrength } from '../lib/sanitize';
 import { getTierEntitlements } from '../lib/subscriptions';
 import type { PrimaryModeId, WorkWindow } from '../lib/types';
 
@@ -103,6 +109,24 @@ export default function SettingsPage() {
   const [savingPassword, setSavingPassword] = useState(false);
   const [passwordError, setPasswordError] = useState<ApiError | null>(null);
 
+  // Email change, billing cancel, GDPR data export & deletion, blocked list
+  const [newEmail, setNewEmail] = useState(user.email);
+  const [emailPassword, setEmailPassword] = useState('');
+  const [savingEmail, setSavingEmail] = useState(false);
+  const [emailError, setEmailError] = useState<ApiError | null>(null);
+
+  const [cancellingSub, setCancellingSub] = useState(false);
+  const [resumingSub, setResumingSub] = useState(false);
+  const [exportingFormat, setExportingFormat] = useState<'json' | 'csv' | null>(null);
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState('');
+  const [deletePassword, setDeletePassword] = useState('');
+  const [deletingAccount, setDeletingAccount] = useState(false);
+  const [deleteError, setDeleteError] = useState<ApiError | null>(null);
+
+  const blockedUsersQuery = useAsync((signal) => api.listBlockedUsers(signal), [version]);
+  const invoicesQuery = useAsync((signal) => api.listInvoices(signal), [version]);
+
   const feedUrl = api.calendarFeedUrl(user.calendarFeedToken);
 
   const parsedWeight = bodyWeightKg.trim() ? Number(bodyWeightKg) : null;
@@ -123,7 +147,7 @@ export default function SettingsPage() {
     setProfileError(null);
     try {
       const result = await api.updateProfile({
-        name: name.trim(),
+        name: sanitizePlainText(name),
         avatarId,
         bodyWeightKg:
           parsedWeight != null && Number.isFinite(parsedWeight) ? parsedWeight : null,
@@ -254,15 +278,142 @@ export default function SettingsPage() {
       setPasswordError(new ApiError(400, 'VALIDATION_ERROR', 'The new passwords do not match.'));
       return;
     }
+    if (!validatePasswordStrength(newPassword).valid) {
+      setPasswordError(
+        new ApiError(
+          400,
+          'WEAK_PASSWORD',
+          'Password must be at least 8 characters and include uppercase, lowercase, number, and special character.',
+        ),
+      );
+      return;
+    }
 
     setSavingPassword(true);
     try {
       await api.changePassword({ currentPassword, newPassword });
-      toast.show('Password changed. Sign in again with your new password.', 'success');
+      toast.show('Password changed and confirmation email sent. Sign in again.', 'success');
       await logout();
     } catch (caught) {
       setPasswordError(caught as ApiError);
       setSavingPassword(false);
+    }
+  };
+
+  const changeEmail = async (event: FormEvent) => {
+    event.preventDefault();
+    setEmailError(null);
+    if (!newEmail.trim()) return;
+    setSavingEmail(true);
+    try {
+      const res = await api.changeEmail({
+        newEmail: newEmail.trim(),
+        currentPassword: emailPassword || undefined,
+      });
+      updateUser(res.user);
+      setEmailPassword('');
+      toast.show('Email updated and security confirmation email sent.', 'success');
+    } catch (caught) {
+      setEmailError(caught as ApiError);
+    } finally {
+      setSavingEmail(false);
+    }
+  };
+
+  const handleCancelSubscription = async () => {
+    if (cancellingSub || user.subscriptionTier === 'free') return;
+    setCancellingSub(true);
+    try {
+      const res = await api.cancelSubscription();
+      updateUser(res.user);
+      invalidate();
+      toast.show(res.message, 'info');
+    } catch (caught) {
+      toast.show(errorMessage(caught), 'error');
+    } finally {
+      setCancellingSub(false);
+    }
+  };
+
+  const handleResumeSubscription = async () => {
+    if (resumingSub || user.subscriptionTier === 'free') return;
+    setResumingSub(true);
+    try {
+      const res = await api.resumeSubscription();
+      updateUser(res.user);
+      invalidate();
+      toast.show(res.message, 'success');
+    } catch (caught) {
+      toast.show(errorMessage(caught), 'error');
+    } finally {
+      setResumingSub(false);
+    }
+  };
+
+  const handleOpenBillingPortal = async () => {
+    try {
+      const portal = await api.billingPortal();
+      if (portal.mode === 'stripe' && portal.portalUrl) {
+        window.location.href = portal.portalUrl;
+        return;
+      }
+      toast.show('Payments are managed via Stripe in production; use Plans or Cancel below.', 'info');
+    } catch (caught) {
+      toast.show(errorMessage(caught), 'error');
+    }
+  };
+
+  const handleExportData = async (format: 'json' | 'csv') => {
+    if (exportingFormat) return;
+    setExportingFormat(format);
+    try {
+      const blob = await api.exportMyData(format);
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = `dove-my-data-${new Date().toISOString().slice(0, 10)}.${format}`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+      toast.show(`Downloaded your personal data (${format.toUpperCase()})`, 'success');
+    } catch (caught) {
+      toast.show(errorMessage(caught), 'error');
+    } finally {
+      setExportingFormat(null);
+    }
+  };
+
+  const handleDeleteAccount = async (event: FormEvent) => {
+    event.preventDefault();
+    setDeleteError(null);
+    if (deleteConfirmText.trim().toUpperCase() !== 'DELETE') {
+      setDeleteError(
+        new ApiError(400, 'CONFIRMATION_REQUIRED', 'Type DELETE in the confirmation box to proceed.'),
+      );
+      return;
+    }
+    setDeletingAccount(true);
+    try {
+      await api.deleteAccount({
+        confirmText: 'DELETE',
+        ...(deletePassword ? { password: deletePassword } : {}),
+      });
+      toast.show('Your account and all personal data have been permanently deleted.', 'info');
+      await logout();
+    } catch (caught) {
+      setDeleteError(caught as ApiError);
+      setDeletingAccount(false);
+    }
+  };
+
+  const handleUnblockTarget = async (targetId: string) => {
+    try {
+      await api.unblockUser(targetId);
+      invalidate();
+      toast.show('Unblocked successfully', 'success');
+    } catch (caught) {
+      toast.show(errorMessage(caught), 'error');
     }
   };
 
@@ -805,9 +956,9 @@ export default function SettingsPage() {
             </p>
             {!entitlements.capabilities.vacationMode ? (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-[#08080b] px-3 py-2 text-xs text-zinc-300">
-                <span>Vacation &amp; Away Mode streak protection is included on Plus ($9/mo).</span>
+                <span>Vacation &amp; Away Mode streak protection starts on Mid ($10/mo).</span>
                 <Link to="/plans" className="font-semibold text-sky-300 hover:underline">
-                  Upgrade to Plus
+                  Upgrade plan
                 </Link>
               </div>
             ) : (
@@ -1023,7 +1174,8 @@ export default function SettingsPage() {
           </div>
 
           <p className="text-xs text-zinc-400">
-            Changing your password signs you out on every device.
+            Requires 8+ chars with uppercase, lowercase, number, and special symbol. Changing your
+            password sends an automated security confirmation email and signs you out everywhere.
           </p>
 
           <ErrorAlert error={passwordError} />
@@ -1036,23 +1188,306 @@ export default function SettingsPage() {
         </form>
       </section>
 
-      <section id="account" className="card flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5 scroll-mt-6">
-        <div>
-          <div className="flex items-center gap-2">
-            <h2 className="text-sm font-semibold text-white">Subscription plan</h2>
-            <TierBadge tier={user.subscriptionTier} />
+      {/* Email Address Change */}
+      <section className="card p-4 sm:p-5 space-y-4">
+        <div className="flex items-start gap-3">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.05] text-zinc-200">
+            <Mail className="h-4 w-4" aria-hidden />
+          </span>
+          <div>
+            <h2 className="text-sm font-semibold text-white">Email address</h2>
+            <p className="text-xs text-zinc-400">
+              Updating your email triggers an automated confirmation email to both your previous and
+              new addresses.
+            </p>
           </div>
-          <p className="mt-0.5 text-sm text-zinc-400">
-            {user.subscriptionTier === 'free'
-              ? '$0/month · 5 habits · 10 Dove chats · 20 voice clips/day'
-              : user.subscriptionTier === 'plus'
-                ? '$9/month · unlimited habits & voice accents · 100 Dove chats · 150 voice clips/day'
-                : '$29/month · 250 Dove chats · 500 voice clips/day · 100-Customer Test'}
-          </p>
         </div>
-        <Link to="/plans" className="btn btn-secondary">
-          Manage plans
-        </Link>
+        <form onSubmit={changeEmail} className="space-y-3">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="label" htmlFor="new-email">
+                Email address
+              </label>
+              <input
+                id="new-email"
+                type="email"
+                className="input"
+                value={newEmail}
+                onChange={(e) => setNewEmail(e.target.value)}
+                required
+              />
+            </div>
+            <div>
+              <label className="label" htmlFor="email-password">
+                Current password (required for password accounts)
+              </label>
+              <input
+                id="email-password"
+                type="password"
+                className="input"
+                value={emailPassword}
+                onChange={(e) => setEmailPassword(e.target.value)}
+                autoComplete="current-password"
+                placeholder="Confirm password"
+              />
+            </div>
+          </div>
+          <ErrorAlert error={emailError} />
+          <div className="flex justify-end">
+            <Button type="submit" loading={savingEmail}>
+              Update email
+            </Button>
+          </div>
+        </form>
+      </section>
+
+      <section id="account" className="card space-y-4 p-4 sm:p-5 scroll-mt-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2">
+              <CreditCard className="h-4 w-4 text-zinc-300" aria-hidden />
+              <h2 className="text-sm font-semibold text-white">
+                Subscription &amp; Recurring Billing
+              </h2>
+              <TierBadge tier={user.subscriptionTier} />
+            </div>
+            <p className="mt-1 text-sm text-zinc-400">
+              {user.subscriptionTier === 'free'
+                ? '$0/month · 5 habits · 10 Dove chats (20K tokens) · 20 voice clips/day'
+                : user.subscriptionTier === 'mid'
+                  ? '$10/month or $96/year · unlimited habits & accents · 50 Dove chats (5 deep/day) · Vacation Mode'
+                  : user.subscriptionTier === 'plus'
+                    ? '$15/month or $144/year · 100 Dove chats (15 deep/day) · Voicebox Studio · 2 Market Tests/day'
+                    : '$39/month or $372/year · 500 Dove chats (100 deep/day) · 600 voice clips/day · 15 Market Tests/day'}
+            </p>
+            {user.subscriptionTier !== 'free' && (
+              <p className="mt-1 text-xs text-zinc-400">
+                Gateway: <span className="capitalize">{user.paymentProvider ?? 'stripe'}</span> ·{' '}
+                Cycle: <span className="capitalize">{user.billingCycle ?? 'monthly'}</span>
+                {user.subscriptionCurrentPeriodEnd
+                  ? ` · ${user.subscriptionCancelAtPeriodEnd ? 'Ends' : 'Renews'} on ${user.subscriptionCurrentPeriodEnd.slice(0, 10)}`
+                  : ''}
+              </p>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link to="/plans" className="btn btn-secondary">
+              Manage plans
+            </Link>
+            {user.stripeManaged && (
+              <Button type="button" variant="secondary" onClick={() => void handleOpenBillingPortal()}>
+                Stripe Portal
+              </Button>
+            )}
+            {user.subscriptionTier !== 'free' && user.subscriptionCancelAtPeriodEnd && (
+              <Button
+                type="button"
+                variant="primary"
+                loading={resumingSub}
+                onClick={() => void handleResumeSubscription()}
+              >
+                Resume Subscription
+              </Button>
+            )}
+            {user.subscriptionTier !== 'free' && !user.subscriptionCancelAtPeriodEnd && (
+              <Button
+                type="button"
+                variant="danger"
+                loading={cancellingSub}
+                onClick={() => void handleCancelSubscription()}
+              >
+                Cancel Subscription
+              </Button>
+            )}
+          </div>
+        </div>
+        <div className="rounded-xl border border-white/[0.08] bg-white/[0.03] px-3.5 py-2.5 text-xs text-zinc-300">
+          <strong>Billing &amp; PCI Notice:</strong> Paid plans renew automatically until cancelled.
+          All card and mobile money payments are processed exclusively through Stripe or Flutterwave
+          (PCI-DSS compliant)—card numbers never touch Dove servers. Cancelling keeps paid access
+          active through the end of your current billing period.
+        </div>
+        {invoicesQuery.data?.invoices && invoicesQuery.data.invoices.length > 0 && (
+          <div className="space-y-2 border-t border-white/[0.08] pt-3">
+            <p className="text-xs font-semibold text-white">Recent Payments</p>
+            <ul className="space-y-1.5 text-xs">
+              {invoicesQuery.data.invoices.slice(0, 5).map((inv) => (
+                <li
+                  key={inv.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2"
+                >
+                  <span className="capitalize text-zinc-200">
+                    {(inv.paidAt ?? inv.createdAt).slice(0, 10)} · {inv.tier} ({inv.billingCycle}) ·{' '}
+                    {inv.provider}
+                  </span>
+                  <span className="font-semibold text-white tabular-nums">
+                    ${(inv.amountCents / 100).toFixed(2)} {inv.currency} · {inv.status}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </section>
+
+      {/* GDPR / CCPA Privacy & Data Controls */}
+      <section id="privacy-data" className="card space-y-4 p-4 sm:p-5 scroll-mt-6">
+        <div className="flex items-start gap-3">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.05] text-emerald-400">
+            <FileDown className="h-4 w-4" aria-hidden />
+          </span>
+          <div>
+            <h2 className="text-sm font-semibold text-white">
+              Privacy &amp; Your Data Rights (GDPR / CCPA)
+            </h2>
+            <p className="text-xs text-zinc-400">
+              Export a complete portable copy of your personal data or permanently erase your
+              account and all associated records.
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-white/[0.03] p-3.5">
+          <div>
+            <p className="text-xs font-semibold text-white">Download My Data</p>
+            <p className="text-[11px] text-zinc-400">
+              Includes profile, habits, check-ins, workout logs, busy blocks, and safety records.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              loading={exportingFormat === 'json'}
+              onClick={() => void handleExportData('json')}
+            >
+              <Download className="h-3.5 w-3.5" aria-hidden />
+              Download JSON
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              loading={exportingFormat === 'csv'}
+              onClick={() => void handleExportData('csv')}
+            >
+              <Download className="h-3.5 w-3.5" aria-hidden />
+              Download CSV
+            </Button>
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-red-500/30 bg-red-500/[0.06] p-3.5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-start gap-2.5">
+              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-red-400" aria-hidden />
+              <div>
+                <p className="text-xs font-semibold text-red-200">
+                  Delete My Account and All Data
+                </p>
+                <p className="text-[11px] text-red-200/80">
+                  Permanently deletes your user account, habits, check-ins, workout plans, and
+                  database records. This action cannot be undone.
+                </p>
+              </div>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant="danger"
+              onClick={() => setDeleteConfirmOpen((prev) => !prev)}
+            >
+              <Trash2 className="h-3.5 w-3.5" aria-hidden />
+              Delete My Account and All Data
+            </Button>
+          </div>
+
+          {deleteConfirmOpen && (
+            <form
+              onSubmit={handleDeleteAccount}
+              className="space-y-3 border-t border-red-500/20 pt-3"
+            >
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="label" htmlFor="delete-confirm-text">
+                    Type DELETE to confirm
+                  </label>
+                  <input
+                    id="delete-confirm-text"
+                    className="input"
+                    value={deleteConfirmText}
+                    onChange={(e) => setDeleteConfirmText(e.target.value)}
+                    placeholder="DELETE"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="label" htmlFor="delete-password">
+                    Password (if set)
+                  </label>
+                  <input
+                    id="delete-password"
+                    type="password"
+                    className="input"
+                    value={deletePassword}
+                    onChange={(e) => setDeletePassword(e.target.value)}
+                    placeholder="Current password"
+                  />
+                </div>
+              </div>
+              <ErrorAlert error={deleteError} />
+              <div className="flex justify-end gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => setDeleteConfirmOpen(false)}
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" size="sm" variant="danger" loading={deletingAccount}>
+                  Permanently Delete Everything
+                </Button>
+              </div>
+            </form>
+          )}
+        </div>
+      </section>
+
+      {/* Safety & Blocked Accounts */}
+      <section className="card space-y-3 p-4 sm:p-5">
+        <div className="flex items-center gap-2">
+          <Ban className="h-4 w-4 text-zinc-300" aria-hidden />
+          <h2 className="text-sm font-semibold text-white">Blocked Users &amp; Content Sources</h2>
+        </div>
+        {blockedUsersQuery.data?.blocks?.length ? (
+          <ul className="space-y-2">
+            {blockedUsersQuery.data.blocks.map((block) => (
+              <li
+                key={block.id}
+                className="flex items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-xs"
+              >
+                <span className="truncate text-zinc-200">
+                  {block.blockedLabel || block.blockedTargetId}
+                </span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => void handleUnblockTarget(block.blockedTargetId)}
+                >
+                  Unblock
+                </Button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-xs text-zinc-400">
+            No blocked accounts or personas. Use &ldquo;Report&rdquo; or &ldquo;Block&rdquo; on any
+            AI output or customer test persona to filter content immediately.
+          </p>
+        )}
       </section>
 
       <section className="card flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">

@@ -1,6 +1,7 @@
 /** Shapes returned by the API. They mirror backend/src/schemas. */
 
-export type SubscriptionTierId = 'free' | 'plus' | 'business';
+export type SubscriptionTierId = 'free' | 'mid' | 'plus' | 'ultra';
+export type PaidSubscriptionTierId = 'mid' | 'plus' | 'ultra';
 
 export type PrimaryModeId = 'chat' | 'coach' | 'business' | 'secretary';
 
@@ -12,17 +13,46 @@ export type SubscriptionCapabilities = {
   customerTest: boolean;
 };
 
+export type BillingCycle = 'monthly' | 'annual';
+export type PaymentGatewayProvider = 'stripe' | 'flutterwave';
+
+export type PaymentGatewayStatus = {
+  stripe: boolean;
+  flutterwave: boolean;
+  sandboxAllowed: boolean;
+  strictProduction: boolean;
+};
+
+export type PaymentInvoiceItem = {
+  id: string;
+  provider: string;
+  txRef: string;
+  tier: string;
+  billingCycle: string;
+  amountCents: number;
+  currency: string;
+  status: string;
+  receiptUrl: string | null;
+  paidAt: string | null;
+  createdAt: string;
+};
+
 export type SubscriptionPlan = {
   id: SubscriptionTierId;
   name: string;
   tagline: string;
   priceMonthly: number;
+  priceAnnual?: number;
   priceLabel: string;
+  annualPriceLabel?: string;
   description: string;
   limits: {
     maxActiveHabits: number | null;
     aiDailyLimit: number;
+    dailyTokenLimit?: number;
+    deepTurnsPerDay?: number;
     customerTestDailyLimit: number;
+    customerTestMonthlyLimit?: number | null;
     voiceDailyLimit: number;
     streakFreezesPerMonth: number | null;
     autoReschedulesPerWeek: number | null;
@@ -42,6 +72,9 @@ export type SubscriptionUsage = {
 
 export type SubscriptionAllowances = {
   voiceDailyLimit: number;
+  dailyTokenLimit?: number;
+  deepTurnsPerDay?: number;
+  customerTestMonthlyLimit?: number | null;
   streakFreezesUsedThisMonth: number;
   streakFreezesPerMonth: number | null;
   autoReschedulesUsedThisWeek: number;
@@ -95,7 +128,33 @@ export type User = {
   calendarIcsUrl: string | null;
   vacationStart: string | null;
   vacationEnd: string | null;
+  acceptedTermsAt?: string | null;
+  termsVersion?: string | null;
+  subscriptionCancelAtPeriodEnd?: boolean;
+  stripeManaged?: boolean;
+  paymentProvider?: string | null;
+  billingCycle?: string | null;
+  subscriptionCurrentPeriodEnd?: string | null;
   calendarFeedToken: string;
+  createdAt: string;
+};
+
+export type ContentReportItem = {
+  id: string;
+  targetType: string;
+  targetId: string;
+  reportedUserId: string | null;
+  reason: string;
+  details: string | null;
+  status: string;
+  createdAt: string;
+};
+
+export type BlockedUserItem = {
+  id: string;
+  blockedTargetId: string;
+  blockedLabel: string | null;
+  reason: string | null;
   createdAt: string;
 };
 

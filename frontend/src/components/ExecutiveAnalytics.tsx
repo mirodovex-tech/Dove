@@ -29,11 +29,13 @@ export function ExecutiveProfileCard({
   levelTitle?: string;
 }) {
   const tierLabel =
-    user.subscriptionTier === 'business'
-      ? 'BUSINESS'
+    user.subscriptionTier === 'ultra' || (user.subscriptionTier as string) === 'business'
+      ? 'ULTRA'
       : user.subscriptionTier === 'plus'
         ? 'PLUS'
-        : 'STARTER';
+        : user.subscriptionTier === 'mid'
+          ? 'MID'
+          : 'STARTER';
 
   const xpPct = Math.max(0, Math.min(100, Math.round((currentLevelXp / Math.max(1, nextLevelXp)) * 100)));
 

@@ -3,14 +3,16 @@
  * MIT License, Copyright (c) JohnnyCSilva (João Silva)
  */
 import { useEffect, useState, type FormEvent } from 'react';
-import { Navigate, useLocation } from 'react-router-dom';
+import { Link, Navigate, useLocation } from 'react-router-dom';
 import { SignInButton } from '@clerk/clerk-react';
-import { Eye, EyeOff } from 'lucide-react';
+import { Check, Eye, EyeOff, Globe, KeyRound, ShieldAlert } from 'lucide-react';
+import { LegalFooter } from '../components/ComplianceChrome';
 import { Logo } from '../components/Layout';
 import { RingLoader } from '../components/RingLoader';
-import { ErrorAlert } from '../components/ui';
+import { Alert, ErrorAlert } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { ApiError } from '../lib/api';
+import { sanitizePlainText, validatePasswordStrength } from '../lib/sanitize';
 
 const DEMO = { email: 'demo@example.com', password: 'Demo1234!' };
 const REMEMBERED_EMAIL_KEY = 'dove.rememberedEmail';
@@ -22,6 +24,9 @@ export default function AuthPage() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [birthYear, setBirthYear] = useState('');
+  const [ageConfirmed, setAgeConfirmed] = useState(false);
+  const [agreedToTerms, setAgreedToTerms] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -83,13 +88,64 @@ export default function AuthPage() {
     }
   };
 
+  const currentYear = new Date().getUTCFullYear();
+  const parsedBirthYear = birthYear.trim() ? Number.parseInt(birthYear.trim(), 10) : undefined;
+  const isUnder13ByYear =
+    parsedBirthYear !== undefined && Number.isFinite(parsedBirthYear) && currentYear - parsedBirthYear < 13;
+  const strength = validatePasswordStrength(password);
+
   const submit = (event: FormEvent) => {
     event.preventDefault();
     persistRememberedEmail(email);
+
+    if (mode === 'register') {
+      if (isUnder13ByYear || !ageConfirmed) {
+        setError(
+          new ApiError(
+            403,
+            'COPPA_AGE_RESTRICTED',
+            isUnder13ByYear
+              ? 'Registration blocked: Users under 13 years of age are not permitted under COPPA.'
+              : 'Please complete the Age Gate verification confirming you are 13 years or older.',
+          ),
+        );
+        return;
+      }
+      if (!agreedToTerms) {
+        setError(
+          new ApiError(
+            400,
+            'TERMS_NOT_ACCEPTED',
+            'You must check "I Agree" to accept the Terms of Service and Privacy Policy before creating an account.',
+          ),
+        );
+        return;
+      }
+      if (!strength.valid) {
+        setError(
+          new ApiError(
+            400,
+            'WEAK_PASSWORD',
+            'Password must be at least 8 characters and include uppercase, lowercase, number, and special character.',
+          ),
+        );
+        return;
+      }
+    }
+
     void run(() =>
       mode === 'login'
-        ? login(email, password, { primaryMode: 'coach' })
-        : register({ email, password, name, primaryMode: 'coach' }),
+        ? login(email.trim(), password, { primaryMode: 'coach' })
+        : register({
+            email: email.trim(),
+            password,
+            name: sanitizePlainText(name),
+            primaryMode: 'coach',
+            acceptedTerms: true,
+            termsVersion: '2026-12',
+            isAtLeast13: true,
+            ...(parsedBirthYear ? { birthYear: parsedBirthYear } : {}),
+          }),
     );
   };
 
@@ -109,13 +165,19 @@ export default function AuthPage() {
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-[#f4f4f5] px-4 py-8 text-zinc-900 dark:bg-[#050507] dark:text-zinc-100">
+      <a href="#auth-form" className="skip-link">
+        Skip to sign-in form
+      </a>
+
       {/* Subtle brand wordmark */}
       <div className="mb-6 flex items-center gap-2.5">
         <Logo className="h-9 w-9 shadow-sm" />
-        <span className="text-lg font-semibold tracking-tight text-[#151717] dark:text-white">Dove</span>
+        <span className="text-lg font-semibold tracking-tight text-[#151717] dark:text-white">
+          Dove
+        </span>
       </div>
 
-      <form className="uiverse-cheetah-form" onSubmit={submit}>
+      <form id="auth-form" className="uiverse-cheetah-form" onSubmit={submit} noValidate={false}>
         {mode === 'register' && (
           <>
             <div className="uiverse-cheetah-label-col">
@@ -198,7 +260,7 @@ export default function AuthPage() {
             id="auth-password"
             type={showPassword ? 'text' : 'password'}
             className="uiverse-cheetah-input"
-            placeholder={mode === 'register' ? 'Create a Password (8+ chars)' : 'Enter your Password'}
+            placeholder={mode === 'register' ? 'Strong Password (8+ chars, A-z, 0-9, !@#)' : 'Enter your Password'}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
@@ -209,12 +271,97 @@ export default function AuthPage() {
           <button
             type="button"
             onClick={() => setShowPassword((prev) => !prev)}
-            className="ml-2 shrink-0 rounded-md p-1 text-zinc-400 transition hover:text-zinc-700"
+            className="ml-2 shrink-0 rounded-md p-1 text-zinc-500 transition hover:text-zinc-800"
             aria-label={showPassword ? 'Hide password' : 'Show password'}
           >
-            {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            {showPassword ? <EyeOff className="h-4 w-4" aria-hidden /> : <Eye className="h-4 w-4" aria-hidden />}
           </button>
         </div>
+
+        {mode === 'register' && (
+          <div className="space-y-3 rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-xs text-zinc-700">
+            <div>
+              <p className="font-semibold text-zinc-900">Password requirements:</p>
+              <ul className="mt-1 grid grid-cols-2 gap-1 text-[11px]">
+                {[
+                  { ok: strength.checks.length, label: '8+ characters' },
+                  { ok: strength.checks.upper, label: 'Uppercase (A-Z)' },
+                  { ok: strength.checks.lower, label: 'Lowercase (a-z)' },
+                  { ok: strength.checks.number, label: 'Number (0-9)' },
+                  { ok: strength.checks.special, label: 'Symbol (!@#$...)' },
+                ].map((rule) => (
+                  <li
+                    key={rule.label}
+                    className={`flex items-center gap-1 ${rule.ok ? 'font-semibold text-emerald-700' : 'text-zinc-600'}`}
+                  >
+                    <Check className={`h-3 w-3 ${rule.ok ? 'opacity-100' : 'opacity-30'}`} aria-hidden />
+                    {rule.label}
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="border-t border-zinc-200 pt-2.5 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <label htmlFor="auth-birth-year" className="font-semibold text-zinc-900">
+                  Age Gate (COPPA): Birth Year
+                </label>
+                <input
+                  id="auth-birth-year"
+                  type="number"
+                  min={1900}
+                  max={currentYear}
+                  placeholder="e.g. 1998"
+                  value={birthYear}
+                  onChange={(e) => setBirthYear(e.target.value)}
+                  className="w-24 rounded-lg border border-zinc-300 bg-white px-2 py-1 text-xs text-zinc-900"
+                  required
+                />
+              </div>
+              {isUnder13ByYear && (
+                <Alert tone="error" title="Age Restriction (COPPA)">
+                  <p className="text-[11px]">
+                    Dove cannot register users under 13 years old. Access is blocked for compliance
+                    with COPPA.
+                  </p>
+                </Alert>
+              )}
+              <label className="flex items-start gap-2 text-[11px] leading-snug text-zinc-800">
+                <input
+                  id="auth-age-confirm"
+                  type="checkbox"
+                  checked={ageConfirmed}
+                  onChange={(e) => setAgeConfirmed(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 accent-[#151717]"
+                  required
+                />
+                <span>I confirm that I am at least 13 years of age.</span>
+              </label>
+
+              <label className="flex items-start gap-2 text-[11px] leading-snug text-zinc-800">
+                <input
+                  id="auth-terms-agree"
+                  type="checkbox"
+                  checked={agreedToTerms}
+                  onChange={(e) => setAgreedToTerms(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 accent-[#151717]"
+                  required
+                />
+                <span>
+                  <strong>I Agree</strong> to the{' '}
+                  <Link to="/terms" className="font-semibold underline">
+                    Terms of Service
+                  </Link>{' '}
+                  and{' '}
+                  <Link to="/privacy" className="font-semibold underline">
+                    Privacy Policy
+                  </Link>
+                  .
+                </span>
+              </label>
+            </div>
+          </div>
+        )}
 
         <div className="uiverse-cheetah-row mt-1">
           <div className="uiverse-cheetah-remember">
@@ -233,14 +380,16 @@ export default function AuthPage() {
               className="uiverse-cheetah-span"
               onClick={() =>
                 setNotice(
-                  'Use your email & password, Google sign-in, or Try Demo Account below to enter right away.',
+                  'Use your email & password, SSO sign-in, or Try Demo Account below to enter right away.',
                 )
               }
             >
               Forgot password?
             </button>
           ) : (
-            <span className="text-xs text-zinc-400">Min 8 characters</span>
+            <span className="flex items-center gap-1 text-[11px] text-zinc-600">
+              <ShieldAlert className="h-3 w-3" aria-hidden /> 13+ required
+            </span>
           )}
         </div>
 
@@ -261,8 +410,12 @@ export default function AuthPage() {
             <RingLoader label={mode === 'login' ? 'Signing in' : 'Creating account'} className="scale-75" />
           </div>
         ) : (
-          <button type="submit" className="uiverse-cheetah-submit">
-            {mode === 'login' ? 'Sign In' : 'Sign Up'}
+          <button
+            type="submit"
+            disabled={mode === 'register' && isUnder13ByYear}
+            className="uiverse-cheetah-submit disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {mode === 'login' ? 'Sign In' : 'Create Account'}
           </button>
         )}
 
@@ -278,38 +431,15 @@ export default function AuthPage() {
           </button>
         </p>
 
-        <p className="uiverse-cheetah-p">Or With</p>
+        <p className="uiverse-cheetah-p">Or Continue With</p>
 
+        {/* Open-source lucide-react icons only — zero copyrighted brand logos */}
         <div className="uiverse-cheetah-row">
           {clerkEnabled ? (
             <SignInButton mode="modal">
               <button type="button" className="uiverse-cheetah-btn" disabled={busy}>
-                <svg
-                  version="1.1"
-                  width="20"
-                  id="Layer_1"
-                  xmlns="http://www.w3.org/2000/svg"
-                  viewBox="0 0 512 512"
-                  aria-hidden
-                >
-                  <path
-                    style={{ fill: '#FBBB00' }}
-                    d="M113.47,309.408L95.648,375.94l-65.139,1.378C11.042,341.211,0,299.9,0,256 c0-42.451,10.324-82.483,28.624-117.732h0.014l57.992,10.632l25.404,57.644c-5.317,15.501-8.215,32.141-8.215,49.456 C103.821,274.792,107.225,292.797,113.47,309.408z"
-                  />
-                  <path
-                    style={{ fill: '#518EF8' }}
-                    d="M507.527,208.176C510.467,223.662,512,239.655,512,256c0,18.328-1.927,36.206-5.598,53.451 c-12.462,58.683-45.025,109.925-90.134,146.187l-0.014-0.014l-73.044-3.727l-10.338-64.535 c29.932-17.554,53.324-45.025,65.646-77.911h-136.89V208.176h138.887L507.527,208.176L507.527,208.176z"
-                  />
-                  <path
-                    style={{ fill: '#28B446' }}
-                    d="M416.253,455.624l0.014,0.014C372.396,490.901,316.666,512,256,512 c-97.491,0-182.252-54.491-225.491-134.681l82.961-67.91c21.619,57.698,77.278,98.771,142.53,98.771 c28.047,0,54.323-7.582,76.87-20.818L416.253,455.624z"
-                  />
-                  <path
-                    style={{ fill: '#F14336' }}
-                    d="M419.404,58.936l-82.933,67.896c-23.335-14.586-50.919-23.012-80.471-23.012 c-66.729,0-123.429,42.957-143.965,102.724l-83.397-68.276h-0.014C71.23,56.123,157.06,0,256,0 C318.115,0,375.068,22.126,419.404,58.936z"
-                  />
-                </svg>
-                Google
+                <Globe className="h-4 w-4" aria-hidden />
+                Single Sign-On
               </button>
             </SignInButton>
           ) : (
@@ -318,58 +448,19 @@ export default function AuthPage() {
               className="uiverse-cheetah-btn"
               disabled={busy}
               onClick={() =>
-                setNotice('Google sign-in uses Clerk SSO when enabled, or sign in with email & password above.')
+                setNotice('Single Sign-On uses Clerk SSO when enabled, or sign in with email & password above.')
               }
             >
-              <svg
-                version="1.1"
-                width="20"
-                id="Layer_1"
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 512 512"
-                aria-hidden
-              >
-                <path
-                  style={{ fill: '#FBBB00' }}
-                  d="M113.47,309.408L95.648,375.94l-65.139,1.378C11.042,341.211,0,299.9,0,256 c0-42.451,10.324-82.483,28.624-117.732h0.014l57.992,10.632l25.404,57.644c-5.317,15.501-8.215,32.141-8.215,49.456 C103.821,274.792,107.225,292.797,113.47,309.408z"
-                />
-                <path
-                  style={{ fill: '#518EF8' }}
-                  d="M507.527,208.176C510.467,223.662,512,239.655,512,256c0,18.328-1.927,36.206-5.598,53.451 c-12.462,58.683-45.025,109.925-90.134,146.187l-0.014-0.014l-73.044-3.727l-10.338-64.535 c29.932-17.554,53.324-45.025,65.646-77.911h-136.89V208.176h138.887L507.527,208.176L507.527,208.176z"
-                />
-                <path
-                  style={{ fill: '#28B446' }}
-                  d="M416.253,455.624l0.014,0.014C372.396,490.901,316.666,512,256,512 c-97.491,0-182.252-54.491-225.491-134.681l82.961-67.91c21.619,57.698,77.278,98.771,142.53,98.771 c28.047,0,54.323-7.582,76.87-20.818L416.253,455.624z"
-                />
-                <path
-                  style={{ fill: '#F14336' }}
-                  d="M419.404,58.936l-82.933,67.896c-23.335-14.586-50.919-23.012-80.471-23.012 c-66.729,0-123.429,42.957-143.965,102.724l-83.397-68.276h-0.014C71.23,56.123,157.06,0,256,0 C318.115,0,375.068,22.126,419.404,58.936z"
-                />
-              </svg>
-              Google
+              <Globe className="h-4 w-4" aria-hidden />
+              SSO Account
             </button>
           )}
 
           {clerkEnabled ? (
             <SignInButton mode="modal">
               <button type="button" className="uiverse-cheetah-btn" disabled={busy}>
-                <svg
-                  version="1.1"
-                  height="20"
-                  width="20"
-                  id="Capa_1"
-                  xmlns="http://www.w3.org/2000/svg"
-                  viewBox="0 0 22.773 22.773"
-                  aria-hidden
-                >
-                  <g>
-                    <g>
-                      <path d="M15.769,0c0.053,0,0.106,0,0.162,0c0.13,1.606-0.483,2.806-1.228,3.675c-0.731,0.863-1.732,1.7-3.351,1.573 c-0.108-1.583,0.506-2.694,1.25-3.561C13.292,0.879,14.557,0.16,15.769,0z" />
-                      <path d="M20.67,16.716c0,0.016,0,0.03,0,0.045c-0.455,1.378-1.104,2.559-1.896,3.655c-0.723,0.995-1.609,2.334-3.191,2.334 c-1.367,0-2.275-0.879-3.676-0.903c-1.482-0.024-2.297,0.735-3.652,0.926c-0.155,0-0.31,0-0.462,0 c-0.995-0.144-1.798-0.932-2.383-1.642c-1.725-2.098-3.058-4.808-3.306-8.276c0-0.34,0-0.679,0-1.019 c0.105-2.482,1.311-4.5,2.914-5.478c0.846-0.52,2.009-0.963,3.304-0.765c0.555,0.086,1.122,0.276,1.619,0.464 c0.471,0.181,1.06,0.502,1.618,0.485c0.378-0.011,0.754-0.208,1.135-0.347c1.116-0.403,2.21-0.865,3.652-0.648 c1.733,0.262,2.963,1.032,3.723,2.22c-1.466,0.933-2.625,2.339-2.427,4.74C17.818,14.688,19.086,15.964,20.67,16.716z" />
-                    </g>
-                  </g>
-                </svg>
-                Apple
+                <KeyRound className="h-4 w-4" aria-hidden />
+                Passkey / OAuth
               </button>
             </SignInButton>
           ) : (
@@ -378,26 +469,11 @@ export default function AuthPage() {
               className="uiverse-cheetah-btn"
               disabled={busy}
               onClick={() =>
-                setNotice('Apple sign-in uses Clerk SSO when enabled, or sign in with email & password above.')
+                setNotice('Passkey / OAuth uses Clerk SSO when enabled, or sign in with email & password above.')
               }
             >
-              <svg
-                version="1.1"
-                height="20"
-                width="20"
-                id="Capa_1"
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 22.773 22.773"
-                aria-hidden
-              >
-                <g>
-                  <g>
-                    <path d="M15.769,0c0.053,0,0.106,0,0.162,0c0.13,1.606-0.483,2.806-1.228,3.675c-0.731,0.863-1.732,1.7-3.351,1.573 c-0.108-1.583,0.506-2.694,1.25-3.561C13.292,0.879,14.557,0.16,15.769,0z" />
-                    <path d="M20.67,16.716c0,0.016,0,0.03,0,0.045c-0.455,1.378-1.104,2.559-1.896,3.655c-0.723,0.995-1.609,2.334-3.191,2.334 c-1.367,0-2.275-0.879-3.676-0.903c-1.482-0.024-2.297,0.735-3.652,0.926c-0.155,0-0.31,0-0.462,0 c-0.995-0.144-1.798-0.932-2.383-1.642c-1.725-2.098-3.058-4.808-3.306-8.276c0-0.34,0-0.679,0-1.019 c0.105-2.482,1.311-4.5,2.914-5.478c0.846-0.52,2.009-0.963,3.304-0.765c0.555,0.086,1.122,0.276,1.619,0.464 c0.471,0.181,1.06,0.502,1.618,0.485c0.378-0.011,0.754-0.208,1.135-0.347c1.116-0.403,2.21-0.865,3.652-0.648 c1.733,0.262,2.963,1.032,3.723,2.22c-1.466,0.933-2.625,2.339-2.427,4.74C17.818,14.688,19.086,15.964,20.67,16.716z" />
-                  </g>
-                </g>
-              </svg>
-              Apple
+              <KeyRound className="h-4 w-4" aria-hidden />
+              Passkey / OAuth
             </button>
           )}
         </div>
@@ -407,10 +483,14 @@ export default function AuthPage() {
         type="button"
         onClick={fillDemoAndSignIn}
         disabled={busy}
-        className="mt-5 text-xs font-medium text-zinc-500 underline-offset-4 transition hover:text-zinc-900 hover:underline disabled:opacity-50 dark:text-zinc-400 dark:hover:text-white"
+        className="mt-5 text-xs font-medium text-zinc-600 underline-offset-4 transition hover:text-zinc-950 hover:underline disabled:opacity-50 dark:text-zinc-300 dark:hover:text-white"
       >
         Try Demo Account
       </button>
+
+      <div className="mt-4 w-full max-w-2xl">
+        <LegalFooter />
+      </div>
     </div>
   );
 }

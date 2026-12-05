@@ -1,5 +1,6 @@
 import { z } from '@hono/zod-openapi';
 import { isValidDateString, isValidTimezone } from '../lib/dates.js';
+import { sanitizeText } from '../lib/sanitize.js';
 import { PRIMARY_MODES, SUBSCRIPTION_TIER_IDS } from '../lib/subscriptions.js';
 
 const timeSchema = z
@@ -30,14 +31,22 @@ const emailSchema = z
 
 const passwordSchema = z
   .string()
-  .min(8, 'Use at least 8 characters')
-  .max(128, 'Use at most 128 characters');
+  .min(8, 'Password must be at least 8 characters')
+  .max(128, 'Password must be at most 128 characters')
+  .refine((val) => /[A-Z]/.test(val), 'Include at least one uppercase letter')
+  .refine((val) => /[a-z]/.test(val), 'Include at least one lowercase letter')
+  .refine((val) => /\d/.test(val), 'Include at least one number')
+  .refine((val) => /[^A-Za-z0-9]/.test(val), 'Include at least one special character (e.g. !@#$%)');
 
 const timezoneSchema = z
   .string()
   .refine(isValidTimezone, 'Unknown timezone. Use an IANA name such as "Africa/Lusaka"');
 
-const nameSchema = z.string().trim().min(1, 'Name is required').max(80);
+const nameSchema = z
+  .string()
+  .trim()
+  .transform(sanitizeText)
+  .pipe(z.string().min(1, 'Name is required').max(80));
 
 const avatarIdSchema = z
   .string()
@@ -73,7 +82,11 @@ export const registerSchema = z
     bodyWeightKg: bodyWeightKgSchema.optional(),
     heightCm: heightCmSchema.optional(),
     primaryMode: z.enum(PRIMARY_MODES).optional(),
-    useCases: z.array(z.string().trim().min(1).max(60)).max(10).optional(),
+    useCases: z.array(z.string().trim().transform(sanitizeText).pipe(z.string().min(1).max(60))).max(10).optional(),
+    acceptedTerms: z.boolean().optional(),
+    termsVersion: z.string().trim().max(32).optional(),
+    isAtLeast13: z.boolean().optional(),
+    birthYear: z.number().int().min(1900).max(2030).optional(),
   })
   .openapi('RegisterRequest');
 
@@ -98,6 +111,20 @@ export const changePasswordSchema = z
     newPassword: passwordSchema,
   })
   .openapi('ChangePasswordRequest');
+
+export const changeEmailSchema = z
+  .object({
+    newEmail: emailSchema,
+    currentPassword: z.string().min(1, 'Current password is required').optional(),
+  })
+  .openapi('ChangeEmailRequest');
+
+export const deleteAccountSchema = z
+  .object({
+    password: z.string().min(1).optional(),
+    confirmText: z.string().trim().optional(),
+  })
+  .openapi('DeleteAccountRequest');
 
 export const updateProfileSchema = z
   .object({
@@ -153,6 +180,13 @@ export const userSchema = z
     vacationStart: z.string().nullable(),
     vacationEnd: z.string().nullable(),
     calendarFeedToken: z.string(),
+    acceptedTermsAt: z.string().nullable().optional(),
+    termsVersion: z.string().nullable().optional(),
+    subscriptionCancelAtPeriodEnd: z.boolean().optional(),
+    stripeManaged: z.boolean().optional(),
+    paymentProvider: z.string().nullable().optional(),
+    billingCycle: z.string().nullable().optional(),
+    subscriptionCurrentPeriodEnd: z.string().nullable().optional(),
     createdAt: z.string(),
   })
   .openapi('User');
