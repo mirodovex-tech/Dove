@@ -275,6 +275,7 @@ export async function runAssistant(options: {
   videoLookup?: VideoLookup;
   cache?: AiCache;
   costTracker?: CostTracker;
+  onBeforeMarketTest?: () => Promise<void> | void;
 }): Promise<AssistantReply> {
   const {
     ai,
@@ -287,6 +288,7 @@ export async function runAssistant(options: {
     videoLookup = createVideoLookup(),
     cache,
     costTracker,
+    onBeforeMarketTest,
   } = options;
 
   const today = todayInTimezone(user.timezone);
@@ -611,6 +613,7 @@ export async function runAssistant(options: {
         } else if (call.function.name === 'run_market_test') {
           try {
             assertCanRunCustomerTest(user);
+            await onBeforeMarketTest?.();
           } catch (err) {
             throw new ToolError(
               err instanceof Error

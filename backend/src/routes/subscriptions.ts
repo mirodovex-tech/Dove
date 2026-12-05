@@ -234,6 +234,57 @@ export function createSubscriptionRoutes(db: AppDatabase, options: SubscriptionR
 
   const isStrictProduction = () => options.isProduction ?? config.isProduction;
 
+  const resolveTrustedOrigin = (reqUrl: string): string => {
+    if (config.appPublicUrl) return config.appPublicUrl;
+    let u: URL;
+    try {
+      u = new URL(reqUrl);
+    } catch {
+      throw badRequest('Invalid request origin', 'INVALID_ORIGIN');
+    }
+    if (u.username || u.password || !/^[a-z0-9.-]+(?::\d{1,5})?$/i.test(u.host)) {
+      throw badRequest('Invalid request origin', 'INVALID_ORIGIN');
+    }
+    if (Array.isArray(config.corsOrigins)) {
+      if (!config.corsOrigins.includes(u.origin)) {
+        throw badRequest('Untrusted origin for payment redirect', 'UNTRUSTED_ORIGIN');
+      }
+      return u.origin;
+    }
+    if (config.isProduction) {
+      throw badRequest(
+        'APP_PUBLIC_URL must be configured in production for payment redirects.',
+        'MISSING_PUBLIC_URL',
+      );
+    }
+    return u.origin;
+  };
+
+  const billingAttempts = new Map<string, number[]>();
+  const consumeBillingRateLimit = (userId: string, action: string, maxPerMin = 20) => {
+    const key = `${action}:${userId}`;
+    const now = Date.now();
+    const cutoff = now - 60_000;
+    const recent = (billingAttempts.get(key) ?? []).filter((ts) => ts > cutoff);
+    if (recent.length >= maxPerMin) {
+      billingAttempts.set(key, recent);
+      throw new AppError(
+        429,
+        'RATE_LIMITED',
+        'Too many billing requests. Please wait a minute and try again.',
+        undefined,
+        { 'Retry-After': '60' },
+      );
+    }
+    recent.push(now);
+    billingAttempts.set(key, recent);
+    if (billingAttempts.size > 5000) {
+      for (const [k, list] of billingAttempts.entries()) {
+        if (list.every((ts) => ts <= cutoff)) billingAttempts.delete(k);
+      }
+    }
+  };
+
   const getStripeKey = (env?: Record<string, unknown>) =>
     (typeof env?.STRIPE_SECRET_KEY === 'string' && env.STRIPE_SECRET_KEY) || config.stripe.secretKey;
   const getStripeWebhookSecret = (env?: Record<string, unknown>) =>
@@ -750,10 +801,11 @@ export function createSubscriptionRoutes(db: AppDatabase, options: SubscriptionR
 
   app.openapi(checkoutRoute, async (c) => {
     const user = c.get('user');
+    consumeBillingRateLimit(user.id, 'checkout', 15);
     const { tier, billingCycle, provider } = c.req.valid('json');
     const stripeKey = getStripeKey(c.env);
     const flwKey = getFlwKey(c.env);
-    const origin = config.appPublicUrl ?? new URL(c.req.url).origin;
+    const origin = resolveTrustedOrigin(c.req.url);
     const txRef = `dove_${user.id.slice(0, 8)}_${Date.now()}_${randomUUID().slice(0, 8)}`;
     const amountCents = getTierAmountCents(tier, billingCycle);
     const now = new Date().toISOString();
@@ -1088,7 +1140,7 @@ export function createSubscriptionRoutes(db: AppDatabase, options: SubscriptionR
       .limit(1);
 
     if (stripeKey && row?.stripeCustomerId) {
-      const origin = config.appPublicUrl ?? new URL(c.req.url).origin;
+      const origin = resolveTrustedOrigin(c.req.url);
       const portalUrl = await createStripePortalSession(
         stripeKey,
         row.stripeCustomerId,

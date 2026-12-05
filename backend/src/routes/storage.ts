@@ -22,6 +22,65 @@ const ALLOWED_MIME_TYPES = new Map<string, string>([
 
 const ALLOWED_FOLDERS = new Set(['avatars', 'media', 'voice', 'attachments']);
 
+function matchesMagicBytes(buf: Uint8Array, mimeType: string): boolean {
+  if (buf.length < 4) return false;
+  switch (mimeType) {
+    case 'image/jpeg':
+      return buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
+    case 'image/png':
+      return (
+        buf.length >= 8 &&
+        buf[0] === 0x89 &&
+        buf[1] === 0x50 &&
+        buf[2] === 0x4e &&
+        buf[3] === 0x47 &&
+        buf[4] === 0x0d &&
+        buf[5] === 0x0a &&
+        buf[6] === 0x1a &&
+        buf[7] === 0x0a
+      );
+    case 'image/gif':
+      return buf[0] === 0x47 && buf[1] === 0x49 && buf[2] === 0x46 && buf[3] === 0x38;
+    case 'image/webp':
+      return (
+        buf.length >= 12 &&
+        buf[0] === 0x52 &&
+        buf[1] === 0x49 &&
+        buf[2] === 0x46 &&
+        buf[3] === 0x46 &&
+        buf[8] === 0x57 &&
+        buf[9] === 0x45 &&
+        buf[10] === 0x42 &&
+        buf[11] === 0x50
+      );
+    case 'application/pdf':
+      return buf[0] === 0x25 && buf[1] === 0x50 && buf[2] === 0x44 && buf[3] === 0x46;
+    case 'audio/mpeg':
+      return (
+        (buf[0] === 0x49 && buf[1] === 0x44 && buf[2] === 0x33) ||
+        (buf[0] === 0xff && (buf[1] & 0xe0) === 0xe0)
+      );
+    case 'audio/wav':
+      return (
+        buf.length >= 12 &&
+        buf[0] === 0x52 &&
+        buf[1] === 0x49 &&
+        buf[2] === 0x46 &&
+        buf[3] === 0x46 &&
+        buf[8] === 0x57 &&
+        buf[9] === 0x41 &&
+        buf[10] === 0x56 &&
+        buf[11] === 0x45
+      );
+    case 'audio/ogg':
+      return buf[0] === 0x4f && buf[1] === 0x67 && buf[2] === 0x67 && buf[3] === 0x53;
+    case 'audio/webm':
+      return buf[0] === 0x1a && buf[1] === 0x45 && buf[2] === 0xdf && buf[3] === 0xa3;
+    default:
+      return false;
+  }
+}
+
 /**
  * Cloudflare R2 cloud storage endpoints (`/api/v1/storage/*`).
  * Uses the Worker's `STORAGE` (`R2Bucket`) binding when deployed on Cloudflare.
@@ -106,6 +165,10 @@ export function createStorageRoutes(db: AppDatabase) {
       throw badRequest(`Unsupported file type: ${mimeType}`, 'UNSUPPORTED_FILE_TYPE');
     }
 
+    if (!matchesMagicBytes(new Uint8Array(bytes), mimeType)) {
+      throw badRequest('File content does not match declared file type', 'INVALID_FILE_SIGNATURE');
+    }
+
     const key = `users/${user.id}/${folder}/${randomUUID()}.${ext}`;
     await bucket.put(key, bytes, {
       httpMetadata: { contentType: mimeType },
@@ -139,7 +202,7 @@ export function createStorageRoutes(db: AppDatabase) {
 
     const user = c.get('user');
     const key = c.req.path.replace(/^.*\/files\//, '');
-    if (!key.startsWith(`users/${user.id}/`)) {
+    if (key.includes('..') || !key.startsWith(`users/${user.id}/`)) {
       throw notFound('File not found', 'FILE_NOT_FOUND');
     }
 
@@ -148,10 +211,16 @@ export function createStorageRoutes(db: AppDatabase) {
       throw notFound('File not found', 'FILE_NOT_FOUND');
     }
 
-    return c.body(object.body as unknown as ReadableStream<Uint8Array>, 200, {
-      'Content-Type': object.httpMetadata?.contentType ?? 'application/octet-stream',
+    const ct = object.httpMetadata?.contentType ?? 'application/octet-stream';
+    const responseHeaders: Record<string, string> = {
+      'Content-Type': ct,
+      'X-Content-Type-Options': 'nosniff',
       'Cache-Control': 'private, max-age=86400',
-    });
+    };
+    if (!ct.startsWith('image/')) {
+      responseHeaders['Content-Disposition'] = 'attachment';
+    }
+    return c.body(object.body as unknown as ReadableStream<Uint8Array>, 200, responseHeaders);
   });
 
   app.delete('/files/*', async (c) => {
@@ -166,7 +235,7 @@ export function createStorageRoutes(db: AppDatabase) {
 
     const user = c.get('user');
     const key = c.req.path.replace(/^.*\/files\//, '');
-    if (!key.startsWith(`users/${user.id}/`)) {
+    if (key.includes('..') || !key.startsWith(`users/${user.id}/`)) {
       throw notFound('File not found', 'FILE_NOT_FOUND');
     }
 

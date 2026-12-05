@@ -5,6 +5,7 @@ import type { AppDatabase } from '../db/client.js';
 import { withRlsContext } from '../db/rls.js';
 import { blockedUsers, contentReports, dmcaNotices } from '../db/schema.js';
 import { sanitizeText } from '../lib/sanitize.js';
+import { AppError } from '../lib/errors.js';
 import { createRequireAuth } from '../middleware/auth.js';
 import { commonErrors, jsonContent } from '../openapi.js';
 import type { AppBindings } from '../types.js';
@@ -162,8 +163,34 @@ const submitDmcaRoute = createRoute({
 export function createSafetyRoutes(db: AppDatabase) {
   const app = new OpenAPIHono<AppBindings>();
   const requireAuth = createRequireAuth(db);
+  const safetyBuckets = new Map<string, number[]>();
+
+  const consumeSafetyLimit = (bucketKey: string, maxPerWindow: number, windowMs: number) => {
+    const now = Date.now();
+    const cutoff = now - windowMs;
+    const recent = (safetyBuckets.get(bucketKey) ?? []).filter((ts) => ts > cutoff);
+    if (recent.length >= maxPerWindow) {
+      safetyBuckets.set(bucketKey, recent);
+      throw new AppError(
+        429,
+        'RATE_LIMITED',
+        'Too many requests. Please wait before submitting again.',
+        undefined,
+        { 'Retry-After': String(Math.ceil(windowMs / 1000)) },
+      );
+    }
+    recent.push(now);
+    safetyBuckets.set(bucketKey, recent);
+    if (safetyBuckets.size > 5000) {
+      for (const [k, list] of safetyBuckets.entries()) {
+        if (list.every((ts) => ts <= cutoff)) safetyBuckets.delete(k);
+      }
+    }
+  };
 
   app.openapi(submitDmcaRoute, async (c) => {
+    const ip = c.req.header('x-forwarded-for')?.split(',')[0]?.trim() || c.req.header('x-real-ip')?.trim() || 'local';
+    consumeSafetyLimit(`dmca:${ip}`, 5, 15 * 60_000);
     const body = c.req.valid('json');
     const now = new Date().toISOString();
     const id = randomUUID();
@@ -190,6 +217,7 @@ export function createSafetyRoutes(db: AppDatabase) {
 
   app.openapi(createReportRoute, async (c) => {
     const user = c.get('user');
+    consumeSafetyLimit(`report:${user.id}`, 15, 10 * 60_000);
     const body = c.req.valid('json');
     const now = new Date().toISOString();
     const id = randomUUID();

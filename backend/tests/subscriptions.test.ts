@@ -522,4 +522,194 @@ describe('subscriptions and tier enforcement', () => {
     expect(new Set(batchComplexities)).toEqual(new Set(['medium']));
     expect(summaryComplexity).toBe('high');
   });
+
+  it('blocks AI quota bypasses (from-checklist, unarchive tool, reschedule tool, and chat run_market_test)', async () => {
+    let toolToCall: 'unarchive' | 'reschedule' | 'market_test' = 'unarchive';
+    let targetHabitId = '';
+    const today = new Date().toISOString().slice(0, 10);
+    const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+
+    const ai: AiClient = {
+      ...createMinimalAi(),
+      chat: async (options) => {
+        const hasToolResult = options.messages.some((m) => m.role === 'tool');
+        if (!hasToolResult) {
+          if (toolToCall === 'unarchive') {
+            return {
+              message: {
+                role: 'assistant',
+                content: null,
+                toolCalls: [
+                  {
+                    id: 'tc-unarchive',
+                    type: 'function',
+                    function: {
+                      name: 'update_habit',
+                      arguments: JSON.stringify({
+                        habitId: targetHabitId,
+                        name: null,
+                        schedule: null,
+                        archived: false,
+                      }),
+                    },
+                  },
+                ],
+              },
+              usage: null,
+            };
+          }
+          if (toolToCall === 'reschedule') {
+            return {
+              message: {
+                role: 'assistant',
+                content: null,
+                toolCalls: [
+                  {
+                    id: 'tc-resched',
+                    type: 'function',
+                    function: {
+                      name: 'reschedule_habit',
+                      arguments: JSON.stringify({
+                        habitId: targetHabitId,
+                        originalDate: today,
+                        movedToDate: tomorrow,
+                        startTime: '09:00',
+                      }),
+                    },
+                  },
+                ],
+              },
+              usage: null,
+            };
+          }
+          return {
+            message: {
+              role: 'assistant',
+              content: null,
+              toolCalls: [
+                {
+                  id: 'tc-market',
+                  type: 'function',
+                  function: {
+                    name: 'run_market_test',
+                    arguments: JSON.stringify({
+                      productPitch: 'Artisanal peanut butter jars in Copperbelt.',
+                      catalog: null,
+                    }),
+                  },
+                },
+              ],
+            },
+            usage: null,
+          };
+        }
+        return {
+          message: {
+            role: 'assistant',
+            content: JSON.stringify({
+              bubble_mood: 'focused',
+              cards: [
+                {
+                  type: 'dove_message',
+                  title: 'Checked',
+                  body: String(options.messages.findLast((m) => m.role === 'tool')?.content ?? 'Done'),
+                  items: null,
+                  video_query: null,
+                  action_label: null,
+                },
+              ],
+              quick_replies: ['View habits', 'Upgrade'],
+            }),
+            toolCalls: [],
+          },
+          usage: null,
+        };
+      },
+    };
+
+    const { app } = await createTestApp({ ai, aiLimits: { perMinute: 100 } });
+    const { token } = await registerTestUser(app, {
+      email: 'ai-bypass@example.com',
+      primaryMode: 'business',
+    });
+
+    // Create 6 habits where 1 is archived, leaving 5 active (Free cap)
+    const archivedHabit = await createTestHabit(app, token, { name: 'Archived Habit' });
+    await request(app, `/api/v1/habits/${archivedHabit.id}`, {
+      method: 'PATCH',
+      token,
+      body: { archived: true },
+    });
+    for (let i = 1; i <= 5; i += 1) {
+      await createTestHabit(app, token, { name: `Active ${i}` });
+    }
+    targetHabitId = archivedHabit.id;
+
+    // 1) from-checklist must await assertCanCreateHabits and block 403
+    const checklist = await request(app, '/api/v1/ai/habits/from-checklist', {
+      method: 'POST',
+      token,
+      body: { items: ['Extra habit'] },
+    });
+    expect(checklist.status).toBe(403);
+
+    // 2) AI unarchive tool must NOT unarchive archivedHabit when 5 active already exist
+    toolToCall = 'unarchive';
+    const unarchiveChat = await request(app, '/api/v1/ai/chat', {
+      method: 'POST',
+      token,
+      body: { message: 'Restore Archived Habit' },
+    });
+    expect(unarchiveChat.status).toBe(200);
+    const habitAfter = await request(app, `/api/v1/habits/${archivedHabit.id}`, { token });
+    expect((habitAfter.body as { archivedAt: string | null }).archivedAt).not.toBeNull();
+
+    // 3) Free allows 2 reschedules/week; 3rd via AI reschedule_habit tool must be blocked
+    const firstHabit = (await request(app, '/api/v1/habits', { token })).body.habits[0] as { id: string };
+    const secondHabit = (await request(app, '/api/v1/habits', { token })).body.habits[1] as { id: string };
+    targetHabitId = firstHabit.id;
+    const resched1 = await request(app, '/api/v1/today/reschedule', {
+      method: 'POST',
+      token,
+      body: { mode: 'single', habitId: firstHabit.id, originalDate: today, movedToDate: tomorrow },
+    });
+    expect(resched1.status).toBe(200);
+    const resched2 = await request(app, '/api/v1/today/reschedule', {
+      method: 'POST',
+      token,
+      body: { mode: 'single', habitId: secondHabit.id, originalDate: today, movedToDate: tomorrow },
+    });
+    expect(resched2.status).toBe(200);
+
+    toolToCall = 'reschedule';
+    const reschedChat = await request(app, '/api/v1/ai/chat', {
+      method: 'POST',
+      token,
+      body: { message: 'Move my habit to tomorrow' },
+    });
+    expect(reschedChat.status).toBe(200);
+    expect(JSON.stringify(reschedChat.body)).toContain('reschedules per week');
+
+    // 4) Free Business-mode allows 1 market test/month; running via chat tool consumes the 1st and blocks the 2nd
+    toolToCall = 'market_test';
+    const mt1 = await request(app, '/api/v1/ai/chat', {
+      method: 'POST',
+      token,
+      body: { message: 'Test selling artisanal peanut butter jars in Copperbelt' },
+    });
+    expect(mt1.status).toBe(200);
+    expect((mt1.body.actions as Array<{ tool: string }>).some((a) => a.tool === 'run_market_test')).toBe(
+      true,
+    );
+
+    const mt2 = await request(app, '/api/v1/ai/chat', {
+      method: 'POST',
+      token,
+      body: { message: 'Test selling roasted cashews too' },
+    });
+    expect(mt2.status).toBe(200);
+    expect((mt2.body.actions as Array<{ tool: string }>).some((a) => a.tool === 'run_market_test')).toBe(
+      false,
+    );
+  });
 });

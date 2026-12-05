@@ -1,4 +1,5 @@
 import { z } from '@hono/zod-openapi';
+import { sanitizeText } from '../lib/sanitize.js';
 import { habitWithStatsSchema, scheduleSchema } from './habits.js';
 
 export const CARD_TYPES = [
@@ -53,7 +54,11 @@ export const THINKING_MODES = ['auto', 'fast', 'deep'] as const;
 
 export const chatRequestSchema = z
   .object({
-    message: z.string().trim().min(1, 'Type a message').max(2000),
+    message: z
+      .string()
+      .trim()
+      .transform(sanitizeText)
+      .pipe(z.string().min(1, 'Type a message').max(2000)),
     history: z
       .array(chatTurnSchema)
       .max(20)
@@ -161,8 +166,8 @@ export const parseHabitsRequestSchema = z
     text: z
       .string()
       .trim()
-      .min(1, 'Describe what you want to do')
-      .max(1000)
+      .transform(sanitizeText)
+      .pipe(z.string().min(1, 'Describe what you want to do').max(1000))
       .openapi({ example: 'Run on Monday, Wednesday and Friday, and read 20 pages every night' }),
   })
   .openapi('ParseHabitsRequest');
@@ -176,7 +181,12 @@ export const parseHabitsResponseSchema = z
 
 export const suggestionsRequestSchema = z
   .object({
-    goal: z.string().trim().min(1, 'Describe your goal').max(500).openapi({ example: 'Sleep better' }),
+    goal: z
+      .string()
+      .trim()
+      .transform(sanitizeText)
+      .pipe(z.string().min(1, 'Describe your goal').max(500))
+      .openapi({ example: 'Sleep better' }),
     count: z.number().int().min(1).max(8).default(4),
   })
   .openapi('SuggestionsRequest');
@@ -190,7 +200,7 @@ export const suggestionsResponseSchema = z
 export const checklistHabitsRequestSchema = z
   .object({
     items: z
-      .array(z.string().trim().min(1).max(200))
+      .array(z.string().trim().transform(sanitizeText).pipe(z.string().min(1).max(200)))
       .min(1, 'The checklist is empty')
       .max(10)
       .openapi({ example: ['Read 10 pages before bed', 'Stretch for 5 minutes'] }),
@@ -206,13 +216,14 @@ export const customerTestRequestSchema = z
     pitch: z
       .string()
       .trim()
-      .min(10, 'Describe your product or idea in a sentence or two')
-      .max(4000)
+      .transform(sanitizeText)
+      .pipe(z.string().min(10, 'Describe your product or idea in a sentence or two').max(4000))
       .openapi({ example: 'A monthly box of single-origin espresso beans, roasted to order.' }),
     catalog: z
       .string()
       .trim()
-      .max(6000)
+      .transform(sanitizeText)
+      .pipe(z.string().max(6000))
       .optional()
       .openapi({ description: 'Optional product list (for example rows from a CSV), as plain text.' }),
   })

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createHmac } from 'node:crypto';
+import { sql } from 'drizzle-orm';
+import { verifyStripeWebhookSignature } from '../src/integrations/payments/stripe.js';
 import { createTestApp, createTestHabit, registerTestUser, request } from './helpers.js';
 
 describe('Backend Security & Breach Penetration Tests', () => {
@@ -260,5 +262,227 @@ describe('Backend Security & Breach Penetration Tests', () => {
       body: JSON.stringify({ name: huge, schedule: { type: 'daily' } }),
     });
     expect(res.status).toBe(413);
+  });
+
+  it('encrypts sensitive personal fields at rest with AES-256-GCM while reading cleanly via API', async () => {
+    const { app, db } = await createTestApp();
+    const { token, user } = await registerTestUser(app, { email: 'enc-rest@example.com' });
+
+    const dreamSecret = 'Confidential business launch plan in Lusaka with $50k budget';
+    await request(app, '/api/v1/onboarding', {
+      method: 'POST',
+      token,
+      body: {
+        gender: 'Female',
+        age: 28,
+        educationLevel: 'University',
+        interestedSkills: ['Business'],
+        dreamsText: dreamSecret,
+      },
+    });
+
+    await request(app, '/api/v1/auth/me', {
+      method: 'PATCH',
+      token,
+      body: { calendarIcsUrl: 'https://calendar.example.com/private-feed.ics' },
+    });
+
+    const habit = await createTestHabit(app, token, { name: 'Journal' });
+    const today = new Date().toISOString().slice(0, 10);
+    await request(app, `/api/v1/habits/${habit.id}/checkins/${today}`, {
+      method: 'PUT',
+      token,
+      body: { note: 'Private journal note about health' },
+    });
+
+    await request(app, '/api/v1/calendar/busy', {
+      method: 'POST',
+      token,
+      body: {
+        title: 'Private Doctor Appointment',
+        date: today,
+        startTime: '14:00',
+        endTime: '15:00',
+      },
+    });
+
+    // Verify raw SQL storage contains ONLY AES-256-GCM ciphertext (`enc:v1:...`)
+    const rawUserRes = await db.execute(
+      sql`SELECT dreams_text, calendar_ics_url FROM users WHERE id = ${user.id}`,
+    );
+    const rawUser = rawUserRes.rows[0] as { dreams_text: string; calendar_ics_url: string };
+    expect(rawUser.dreams_text).toMatch(/^enc:v1:/);
+    expect(rawUser.dreams_text).not.toContain('Lusaka');
+    expect(rawUser.calendar_ics_url).toMatch(/^enc:v1:/);
+    expect(rawUser.calendar_ics_url).not.toContain('private-feed.ics');
+
+    const rawCheckinRes = await db.execute(
+      sql`SELECT note FROM checkins WHERE user_id = ${user.id} LIMIT 1`,
+    );
+    const rawCheckin = rawCheckinRes.rows[0] as { note: string };
+    expect(rawCheckin.note).toMatch(/^enc:v1:/);
+    expect(rawCheckin.note).not.toContain('Private journal');
+
+    const rawBusyRes = await db.execute(
+      sql`SELECT title FROM calendar_busy_blocks WHERE user_id = ${user.id} LIMIT 1`,
+    );
+    const rawBusy = rawBusyRes.rows[0] as { title: string };
+    expect(rawBusy.title).toMatch(/^enc:v1:/);
+    expect(rawBusy.title).not.toContain('Doctor');
+
+    // Verify API transparently decrypts for authenticated owner
+    const me = await request(app, '/api/v1/auth/me', { token });
+    expect((me.body.user as { calendarIcsUrl: string }).calendarIcsUrl).toBe(
+      'https://calendar.example.com/private-feed.ics',
+    );
+    const busyList = await request(app, `/api/v1/calendar/busy?from=${today}&to=${today}`, { token });
+    expect(busyList.body.busyBlocks[0].title).toBe('Private Doctor Appointment');
+  });
+
+  it('prevents X-Forwarded-For spoofing from bypassing per-email login brute-force throttling', async () => {
+    const { app } = await createTestApp();
+    await registerTestUser(app, { email: 'spoof-target@example.com', password: 'StrongPassword123!' });
+
+    let blocked = false;
+    for (let i = 0; i < 20; i += 1) {
+      const res = await app.request('/api/v1/auth/login', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Forwarded-For': `203.0.113.${i + 1}`,
+        },
+        body: JSON.stringify({ email: 'spoof-target@example.com', password: `wrong-${i}` }),
+      });
+      if (res.status === 429) {
+        blocked = true;
+        break;
+      }
+    }
+    expect(blocked).toBe(true);
+  });
+
+  it('neutralizes CSV formula injection in /api/v1/auth/export?format=csv', async () => {
+    const { app } = await createTestApp();
+    const { token } = await registerTestUser(app, { email: 'csv-inj@example.com' });
+    await createTestHabit(app, token, { name: '=CMD("calc")' });
+
+    const exp = await app.request('/api/v1/auth/export?format=csv', {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    expect(exp.status).toBe(200);
+    const csvText = await exp.text();
+    expect(csvText).toContain('"\'=CMD(""calc"")"');
+  });
+
+  it('blocks saving internal SSRF URLs via PATCH /api/v1/auth/me', async () => {
+    const { app } = await createTestApp();
+    const { token } = await registerTestUser(app, { email: 'patch-ssrf@example.com' });
+    const res = await request(app, '/api/v1/auth/me', {
+      method: 'PATCH',
+      token,
+      body: { calendarIcsUrl: 'http://169.254.169.254/latest/meta-data/' },
+    });
+    expect(res.status).toBe(400);
+  });
+
+  it('rejects replayed Stripe webhook signatures older than 300 seconds', () => {
+    const secret = 'whsec_test_replay_123';
+    const payload = JSON.stringify({ id: 'evt_old', type: 'checkout.session.completed' });
+    const staleTimestamp = Math.floor(Date.now() / 1000) - 600;
+    const sig = createHmac('sha256', secret).update(`${staleTimestamp}.${payload}`).digest('hex');
+    expect(verifyStripeWebhookSignature(payload, `t=${staleTimestamp},v1=${sig}`, secret)).toBe(false);
+
+    const freshTimestamp = Math.floor(Date.now() / 1000);
+    const freshSig = createHmac('sha256', secret).update(`${freshTimestamp}.${payload}`).digest('hex');
+    expect(verifyStripeWebhookSignature(payload, `t=${freshTimestamp},v1=${freshSig}`, secret)).toBe(
+      true,
+    );
+  });
+
+  it('blocks workout habit quota bypass and foreign workout planId IDOR', async () => {
+    const { app } = await createTestApp();
+    const alice = await registerTestUser(app, { email: 'workout-alice@example.com' });
+    const bob = await registerTestUser(app, { email: 'workout-bob@example.com' });
+
+    // Free tier allows 5 active habits
+    for (let i = 1; i <= 5; i += 1) {
+      await createTestHabit(app, alice.token, { name: `Habit ${i}` });
+    }
+
+    // Attempting to bypass 5-habit cap via workouts/draft createDailyHabit=true must fail 403
+    const bypass = await request(app, '/api/v1/workouts/draft', {
+      method: 'POST',
+      token: alice.token,
+      body: {
+        goal: 'Strength',
+        fitnessLevel: 'beginner',
+        equipment: 'bodyweight',
+        daysPerWeek: 4,
+        savePlan: false,
+        createDailyHabit: true,
+      },
+    });
+    expect(bypass.status).toBe(403);
+
+    // Bob creates a workout plan; Alice cannot log against Bob's planId
+    const bobPlan = await request(app, '/api/v1/workouts/draft', {
+      method: 'POST',
+      token: bob.token,
+      body: {
+        goal: 'Mobility',
+        fitnessLevel: 'beginner',
+        equipment: 'bodyweight',
+        daysPerWeek: 3,
+        savePlan: true,
+        createDailyHabit: false,
+      },
+    });
+    expect(bobPlan.status).toBe(200);
+    const bobPlanId = (bobPlan.body.plan as { id: string }).id;
+
+    const idor = await request(app, '/api/v1/workouts/complete', {
+      method: 'POST',
+      token: alice.token,
+      body: {
+        planId: bobPlanId,
+        dayIndex: 0,
+        focusTitle: 'Upper Body',
+        exercisesCompleted: 3,
+        durationSeconds: 300,
+      },
+    });
+    expect(idor.status).toBe(404);
+  });
+
+  it('blocks disguised HTML/script payloads uploaded with spoofed image/png contentType', async () => {
+    const { app } = await createTestApp();
+    const { token } = await registerTestUser(app, { email: 'magic-byte@example.com' });
+    const files = new Map<string, { body: Uint8Array; httpMetadata?: { contentType?: string } }>();
+    const fakeBucket = {
+      put: async (k: string, b: ArrayBuffer, opts?: { httpMetadata?: { contentType?: string } }) => {
+        files.set(k, { body: new Uint8Array(b), httpMetadata: opts?.httpMetadata });
+      },
+      get: async () => null,
+      delete: async () => {},
+    };
+
+    const spoofed = await app.request(
+      '/api/v1/storage/upload',
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          folder: 'avatars',
+          contentType: 'image/png',
+          base64: Buffer.from('<html><script>alert(1)</script></html>').toString('base64'),
+        }),
+      },
+      { STORAGE: fakeBucket as never },
+    );
+    expect(spoofed.status).toBe(400);
+    expect(files.size).toBe(0);
   });
 });

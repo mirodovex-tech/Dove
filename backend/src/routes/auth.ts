@@ -32,6 +32,7 @@ import {
 } from '../lib/subscriptions.js';
 import { ACCESS_TOKEN_COOKIE, createRequireAuth } from '../middleware/auth.js';
 import { signCalendarFeedToken } from '../lib/tokens.js';
+import { assertSafeIcsUrl } from './calendar.js';
 import { commonErrors, errorResponse, jsonContent } from '../openapi.js';
 import {
   authResponseSchema,
@@ -392,7 +393,9 @@ export function createAuthRoutes(
 
   app.openapi(loginRoute, async (c) => {
     const { email, password, primaryMode, useCases } = c.req.valid('json');
-    consumeAuthLimit(`login:${clientIpFor(c)}:${email.toLowerCase()}`);
+    const normalizedEmail = email.toLowerCase();
+    consumeAuthLimit(`login:ip:${clientIpFor(c)}`);
+    consumeAuthLimit(`login:email:${normalizedEmail}`);
     let [user] = await db.select().from(users).where(eq(users.email, email)).limit(1);
 
     // Hash even when there is no account, so an unknown email and a wrong
@@ -465,6 +468,9 @@ export function createAuthRoutes(
   app.openapi(updateMeRoute, async (c) => {
     const user = c.get('user');
     const body = c.req.valid('json');
+    if (body.calendarIcsUrl) {
+      assertSafeIcsUrl(body.calendarIcsUrl);
+    }
 
     const settingVacation =
       (body.vacationStart !== undefined &&
@@ -644,7 +650,10 @@ export function createAuthRoutes(
 
     if (format === 'csv') {
       const csvCell = (val: unknown) => {
-        const s = val === null || val === undefined ? '' : typeof val === 'string' ? val : JSON.stringify(val);
+        let s = val === null || val === undefined ? '' : typeof val === 'string' ? val : JSON.stringify(val);
+        if (/^[=+\-@\t\r]/.test(s)) {
+          s = `'${s}`;
+        }
         return `"${s.replace(/"/g, '""')}"`;
       };
       const lines = ['section,id,summary,date_or_timestamp,details'];

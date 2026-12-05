@@ -1,4 +1,5 @@
 import { z } from '@hono/zod-openapi';
+import { sanitizeText } from '../lib/sanitize.js';
 
 export const bodyRegionSchema = z.enum([
   'chest',
@@ -103,8 +104,8 @@ export const draftWorkoutRequestSchema = z.object({
   goal: z
     .string()
     .trim()
-    .min(2)
-    .max(120)
+    .transform(sanitizeText)
+    .pipe(z.string().min(2).max(120))
     .default('Full-Body Strength & Fitness')
     .openapi({ example: 'Build upper body strength and core stability' }),
   fitnessLevel: exerciseDifficultySchema.default('beginner'),
@@ -124,7 +125,7 @@ export const draftWorkoutResponseSchema = z.object({
 export const completeWorkoutRequestSchema = z.object({
   planId: z.string().nullable().optional(),
   dayIndex: z.number().int().min(0).max(6),
-  focusTitle: z.string().trim().min(1).max(120),
+  focusTitle: z.string().trim().transform(sanitizeText).pipe(z.string().min(1).max(120)),
   exercisesCompleted: z.number().int().min(1).max(50),
   durationSeconds: z.number().int().min(1).max(14400),
 });

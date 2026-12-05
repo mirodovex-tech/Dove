@@ -115,6 +115,10 @@ const envSchema = z.object({
   DB_URL: z.string().trim().min(1).optional(),
   STATIC_DIR: z.string().trim().min(1).optional(),
   JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters').optional(),
+  DATA_ENCRYPTION_KEY: z
+    .string()
+    .min(32, 'DATA_ENCRYPTION_KEY must be at least 32 characters')
+    .optional(),
   ACCESS_TOKEN_TTL: z
     .string()
     .regex(/^\d+[smhd]$/, 'ACCESS_TOKEN_TTL must look like 30s, 15m, 2h or 7d')
@@ -218,6 +222,7 @@ export type Config = {
   databaseUrl?: string;
   staticDir?: string;
   jwtSecret: string;
+  dataEncryptionKey?: string;
   accessTokenTtl: string;
   refreshTokenTtlDays: number;
   /** `'*'` or a list of allowed browser origins. */
@@ -366,6 +371,13 @@ export function loadConfig(env: Record<string, string | undefined> = typeof proc
     }
   }
 
+  const dataEncryptionKey = data.DATA_ENCRYPTION_KEY;
+  if (!dataEncryptionKey && data.NODE_ENV === 'production') {
+    console.warn(
+      '[config] DATA_ENCRYPTION_KEY is not set; deriving at-rest field encryption key via HKDF from JWT_SECRET.',
+    );
+  }
+
   const origins = data.CORS_ORIGINS.trim();
   const baseUrl = data.AI_BASE_URL.replace(/\/+$/, '');
   const slots = loadAiSlots(env, data.AI_TIMEOUT_MS);
@@ -496,6 +508,7 @@ export function loadConfig(env: Record<string, string | undefined> = typeof proc
     databaseUrl: data.DATABASE_URL ?? data.DB_URL,
     staticDir: data.STATIC_DIR,
     jwtSecret,
+    dataEncryptionKey,
     accessTokenTtl: data.ACCESS_TOKEN_TTL,
     refreshTokenTtlDays: data.REFRESH_TOKEN_TTL_DAYS,
     corsOrigins:

@@ -257,25 +257,30 @@ export function createAiRoutes({
       );
     }
 
-    const plan = getPlan(user.subscriptionTier, user.primaryMode);
-    if (c.req.path.endsWith('/customer-test')) {
-      assertCanRunCustomerTest(user);
-      const monthlyCap = plan.limits.customerTestMonthlyLimit;
+    const enforceCustomerTestQuota = (targetUser: typeof user) => {
+      assertCanRunCustomerTest(targetUser);
+      const targetPlan = getPlan(targetUser.subscriptionTier, targetUser.primaryMode);
+      const monthlyCap = targetPlan.limits.customerTestMonthlyLimit;
       if (monthlyCap !== null) {
-        const monthKey = `${user.id}:${new Date().toISOString().slice(0, 7)}`;
+        const monthKey = `${targetUser.id}:${new Date().toISOString().slice(0, 7)}`;
         const usedThisMonth = monthlySimulationCounts.get(monthKey) ?? 0;
         if (usedThisMonth >= monthlyCap) {
           throw new AppError(
             403,
             'PLAN_LIMIT_REACHED',
-            `Your ${plan.name} plan includes ${monthlyCap} Market Test${monthlyCap === 1 ? '' : 's'} per month. Upgrade to Plus (2/day) or Ultra (15/day) for daily simulations.`,
+            `Your ${targetPlan.name} plan includes ${monthlyCap} Market Test${monthlyCap === 1 ? '' : 's'} per month. Upgrade to Plus (2/day) or Ultra (15/day) for daily simulations.`,
           );
         }
         monthlySimulationCounts.set(monthKey, usedThisMonth + 1);
       }
-      simulationLimiter.consume(user.id, {
-        perDay: limits.simulationPerDay ?? plan.limits.customerTestDailyLimit,
+      simulationLimiter.consume(targetUser.id, {
+        perDay: limits.simulationPerDay ?? targetPlan.limits.customerTestDailyLimit,
       });
+    };
+
+    const plan = getPlan(user.subscriptionTier, user.primaryMode);
+    if (c.req.path.endsWith('/customer-test')) {
+      enforceCustomerTestQuota(user);
     } else {
       limiter.consume(user.id, {
         perDay: limits.perDay ?? plan.limits.aiDailyLimit,
@@ -425,7 +430,7 @@ export function createAiRoutes({
           }));
 
     const planned = toCreate.slice(0, 10);
-    assertCanCreateHabits(db, user, planned.length);
+    await assertCanCreateHabits(db, user, planned.length);
 
     const now = new Date().toISOString();
     const today = todayInTimezone(user.timezone);
@@ -498,6 +503,25 @@ export function createAiRoutes({
       videoLookup: lookup,
       cache,
       costTracker,
+      onBeforeMarketTest: () => {
+        const userPlan = getPlan(user.subscriptionTier, user.primaryMode);
+        const monthlyCap = userPlan.limits.customerTestMonthlyLimit;
+        if (monthlyCap !== null) {
+          const monthKey = `${user.id}:${new Date().toISOString().slice(0, 7)}`;
+          const usedThisMonth = monthlySimulationCounts.get(monthKey) ?? 0;
+          if (usedThisMonth >= monthlyCap) {
+            throw new AppError(
+              403,
+              'PLAN_LIMIT_REACHED',
+              `Your ${userPlan.name} plan includes ${monthlyCap} Market Test${monthlyCap === 1 ? '' : 's'} per month. Upgrade to Plus (2/day) or Ultra (15/day) for daily simulations.`,
+            );
+          }
+          monthlySimulationCounts.set(monthKey, usedThisMonth + 1);
+        }
+        simulationLimiter.consume(user.id, {
+          perDay: limits.simulationPerDay ?? userPlan.limits.customerTestDailyLimit,
+        });
+      },
     });
     onChatReply?.(result);
     return c.json(result, 200);

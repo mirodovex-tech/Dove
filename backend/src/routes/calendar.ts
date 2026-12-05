@@ -1,10 +1,12 @@
 import { isIP } from 'node:net';
+import { lookup as dnsLookup } from 'node:dns/promises';
 import { randomUUID } from 'node:crypto';
 import { and, eq, isNull } from 'drizzle-orm';
 import { getCookie } from 'hono/cookie';
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
 import type { AppDatabase } from '../db/client.js';
 import { calendarBusyBlocks, habitOverrides, habits, users } from '../db/schema.js';
+import { sanitizeText } from '../lib/sanitize.js';
 import { addDays, isValidDateString, todayInTimezone } from '../lib/dates.js';
 import { AppError, badRequest, notFound, unauthorized } from '../lib/errors.js';
 import { assertCanCreateBusyBlock, getPlan } from '../lib/subscriptions.js';
@@ -103,6 +105,36 @@ export function assertSafeIcsUrl(rawUrl: string): URL {
   return parsed;
 }
 
+/**
+ * Resolves DNS before fetching external .ics feeds to prevent DNS rebinding
+ * into loopback, RFC1918, CGNAT, or cloud metadata IP addresses.
+ */
+export async function assertSafeIcsUrlWithDns(rawUrl: string): Promise<URL> {
+  const parsed = assertSafeIcsUrl(rawUrl);
+  const host = parsed.hostname.replace(/^\[|\]$/g, '');
+  if (isIP(host) === 0) {
+    let records: Array<{ address: string }>;
+    try {
+      records = await dnsLookup(host, { all: true, verbatim: true });
+    } catch (err) {
+      throw new AppError(
+        502,
+        'ICS_FETCH_FAILED',
+        err instanceof Error ? `Could not resolve calendar host: ${err.message}` : 'Could not resolve calendar host',
+      );
+    }
+    if (!records || records.length === 0) {
+      throw badRequest('Calendar host resolved to no addresses', 'INVALID_ICS_URL');
+    }
+    for (const rec of records) {
+      if (isPrivateOrReservedIp(rec.address)) {
+        throw badRequest('Calendar URL resolves to a private or local network address', 'INVALID_ICS_URL');
+      }
+    }
+  }
+  return parsed;
+}
+
 const listBusyRoute = createRoute({
   method: 'get',
   path: '/busy',
@@ -135,7 +167,7 @@ const createBusyRoute = createRoute({
       required: true,
       ...jsonContent(
         z.object({
-          title: z.string().trim().min(1).max(120),
+          title: z.string().trim().transform(sanitizeText).pipe(z.string().min(1).max(120)),
           date: dateSchema,
           startTime: timeSchema,
           endTime: timeSchema,
@@ -348,7 +380,7 @@ export function createCalendarRoutes(db: AppDatabase) {
           'MISSING_ICS_SOURCE',
         );
       }
-      safeUrl = assertSafeIcsUrl(targetUrl);
+      safeUrl = await assertSafeIcsUrlWithDns(targetUrl);
     }
 
     const plan = getPlan(user.subscriptionTier);

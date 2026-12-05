@@ -1,5 +1,6 @@
 import {
   boolean,
+  customType,
   doublePrecision,
   index,
   integer,
@@ -8,6 +9,24 @@ import {
   text,
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
+import { decryptAtRest, encryptAtRest } from '../lib/crypto.js';
+
+/**
+ * Transparent AES-256-GCM field-level encryption at rest.
+ * Stored as `enc:v1:<iv>:<tag>:<ciphertext>` in PostgreSQL `text` columns,
+ * while reading/writing plain strings seamlessly in application code.
+ */
+const encryptedText = customType<{ data: string; driverData: string }>({
+  dataType() {
+    return 'text';
+  },
+  toDriver(value: string): string {
+    return encryptAtRest(value);
+  },
+  fromDriver(value: string): string {
+    return decryptAtRest(value);
+  },
+});
 
 /**
  * PostgreSQL (Neon / PGlite) database schema.
@@ -45,20 +64,20 @@ export const users = pgTable('users', {
   /** Ticked subset of the 10 purpose options. */
   useCasesJson: jsonb('use_cases_json').$type<string[]>(),
   /** Explanation of Dove's intelligent tier allocation. */
-  tierAllocationReason: text('tier_allocation_reason'),
+  tierAllocationReason: encryptedText('tier_allocation_reason'),
   /** Onboarding profile captured after sign-up. */
   gender: text('gender'),
   age: integer('age'),
   educationLevel: text('education_level'),
   interestedSkills: jsonb('interested_skills').$type<string[]>(),
-  dreamsText: text('dreams_text'),
-  onboardingPlanNote: text('onboarding_plan_note'),
+  dreamsText: encryptedText('dreams_text'),
+  onboardingPlanNote: encryptedText('onboarding_plan_note'),
   onboardingCompleted: boolean('onboarding_completed').notNull().default(false),
   /** Daily availability & vacation mode for deep scheduling. */
   wakeTime: text('wake_time').default('06:30'),
   sleepTime: text('sleep_time').default('22:30'),
   workHoursJson: jsonb('work_hours_json').$type<WorkWindow[]>(),
-  calendarIcsUrl: text('calendar_ics_url'),
+  calendarIcsUrl: encryptedText('calendar_ics_url'),
   vacationStart: text('vacation_start'),
   vacationEnd: text('vacation_end'),
   /** Legal, COPPA & billing compliance fields. */
@@ -162,7 +181,7 @@ export const checkins = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     date: text('date').notNull(),
-    note: text('note'),
+    note: encryptedText('note'),
     progressValue: integer('progress_value'),
     isMinimum: boolean('is_minimum').notNull().default(false),
     status: text('status').notNull().default('completed'),
@@ -180,7 +199,7 @@ export const aiCache = pgTable(
   {
     key: text('key').primaryKey(),
     namespace: text('namespace').notNull(),
-    value: text('value').notNull(),
+    value: encryptedText('value').notNull(),
     expiresAt: text('expires_at').notNull(),
     createdAt: text('created_at').notNull(),
   },
@@ -237,7 +256,7 @@ export const calendarBusyBlocks = pgTable(
     userId: text('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
-    title: text('title').notNull(),
+    title: encryptedText('title').notNull(),
     date: text('date').notNull(),
     startTime: text('start_time').notNull(),
     endTime: text('end_time').notNull(),
@@ -261,7 +280,7 @@ export const workoutPlans = pgTable(
     equipment: text('equipment').notNull(),
     daysPerWeek: integer('days_per_week').notNull().default(5),
     scheduleJson: text('schedule_json').notNull(),
-    coachNotes: text('coach_notes').notNull(),
+    coachNotes: encryptedText('coach_notes').notNull(),
     active: boolean('active').notNull().default(true),
     createdAt: text('created_at').notNull(),
     updatedAt: text('updated_at').notNull(),
@@ -298,8 +317,8 @@ export const contentReports = pgTable(
     targetId: text('target_id').notNull(),
     reportedUserId: text('reported_user_id'),
     reason: text('reason').notNull(),
-    details: text('details'),
-    contentSnapshot: text('content_snapshot'),
+    details: encryptedText('details'),
+    contentSnapshot: encryptedText('content_snapshot'),
     status: text('status').notNull().default('open'),
     createdAt: text('created_at').notNull(),
   },
@@ -315,7 +334,7 @@ export const blockedUsers = pgTable(
       .references(() => users.id, { onDelete: 'cascade' }),
     blockedTargetId: text('blocked_target_id').notNull(),
     blockedLabel: text('blocked_label'),
-    reason: text('reason'),
+    reason: encryptedText('reason'),
     createdAt: text('created_at').notNull(),
   },
   (table) => [uniqueIndex('blocked_users_pair_idx').on(table.userId, table.blockedTargetId)],
@@ -323,13 +342,13 @@ export const blockedUsers = pgTable(
 
 export const dmcaNotices = pgTable('dmca_notices', {
   id: text('id').primaryKey(),
-  claimantName: text('claimant_name').notNull(),
-  claimantEmail: text('claimant_email').notNull(),
-  workDescription: text('work_description').notNull(),
-  infringingLocation: text('infringing_location').notNull(),
+  claimantName: encryptedText('claimant_name').notNull(),
+  claimantEmail: encryptedText('claimant_email').notNull(),
+  workDescription: encryptedText('work_description').notNull(),
+  infringingLocation: encryptedText('infringing_location').notNull(),
   goodFaithStatement: boolean('good_faith_statement').notNull(),
   accuracyStatement: boolean('accuracy_statement').notNull(),
-  signature: text('signature').notNull(),
+  signature: encryptedText('signature').notNull(),
   status: text('status').notNull().default('received'),
   createdAt: text('created_at').notNull(),
 });
@@ -340,7 +359,7 @@ export const auditEmailLog = pgTable(
     id: text('id').primaryKey(),
     userId: text('user_id').references(() => users.id, { onDelete: 'set null' }),
     eventType: text('event_type').notNull(),
-    recipientEmail: text('recipient_email').notNull(),
+    recipientEmail: encryptedText('recipient_email').notNull(),
     subject: text('subject').notNull(),
     delivered: boolean('delivered').notNull().default(false),
     createdAt: text('created_at').notNull(),

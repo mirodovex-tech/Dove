@@ -243,6 +243,10 @@ export function setSession(tokens: { accessToken: string; refreshToken: string }
     } else {
       localStorage.removeItem(ACCESS_KEY);
       localStorage.removeItem(REFRESH_KEY);
+      localStorage.removeItem(SYNC_QUEUE_KEY);
+      if (!isNativeApkRuntime()) {
+        localStorage.removeItem('dove.offline.state.v1');
+      }
     }
   } catch {
     // See above.

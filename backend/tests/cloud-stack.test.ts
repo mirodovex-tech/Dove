@@ -116,7 +116,11 @@ describe('Cloudflare + Neon + Clerk + Resend + R2 stack endpoints', () => {
     });
     expect(unbound.status).toBe(503);
 
-    // Bound R2 upload via Worker env
+    // Bound R2 upload via Worker env (real PNG magic bytes)
+    const pngBytes = Buffer.concat([
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      Buffer.from('r2-test'),
+    ]);
     const uploadRes = await app.request(
       '/api/v1/storage/upload',
       {
@@ -128,7 +132,7 @@ describe('Cloudflare + Neon + Clerk + Resend + R2 stack endpoints', () => {
         body: JSON.stringify({
           folder: 'avatars',
           contentType: 'image/png',
-          base64: Buffer.from('hello-r2-png').toString('base64'),
+          base64: pngBytes.toString('base64'),
         }),
       },
       { STORAGE: bucket as never },
@@ -136,7 +140,7 @@ describe('Cloudflare + Neon + Clerk + Resend + R2 stack endpoints', () => {
     expect(uploadRes.status).toBe(201);
     const uploaded = (await uploadRes.json()) as { key: string; url: string; size: number };
     expect(uploaded.key).toMatch(new RegExp(`^users/${alice.user.id}/avatars/`));
-    expect(uploaded.size).toBe(12);
+    expect(uploaded.size).toBe(pngBytes.byteLength);
 
     // Alice can download her own file
     const getAlice = await app.request(
@@ -145,7 +149,7 @@ describe('Cloudflare + Neon + Clerk + Resend + R2 stack endpoints', () => {
       { STORAGE: bucket as never },
     );
     expect(getAlice.status).toBe(200);
-    expect(await getAlice.text()).toBe('hello-r2-png');
+    expect(Buffer.from(await getAlice.arrayBuffer())).toEqual(pngBytes);
 
     // Bob cannot read or delete Alice's file
     const getBob = await app.request(

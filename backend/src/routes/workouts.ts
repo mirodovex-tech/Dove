@@ -22,6 +22,8 @@ import {
   type WorkoutPlan,
 } from '../schemas/workouts.js';
 import { toScheduleColumns } from '../services/habits.js';
+import { assertCanCreateHabits } from '../lib/subscriptions.js';
+import { notFound } from '../lib/errors.js';
 import type { AppBindings } from '../types.js';
 
 const TAGS = ['Workouts'];
@@ -192,6 +194,7 @@ export function createWorkoutRoutes(db: AppDatabase, ai: AiClient | null) {
 
     let habitCreated = false;
     if (body.createDailyHabit) {
+      await assertCanCreateHabits(db, user, 1);
       // Convert active workout days to Sunday=0..Saturday=6 daysOfWeek (dayIndex 0=Mon..6=Sun)
       const activeDays = drafted.schedule
         .filter((d) => !d.isRestDay)
@@ -233,6 +236,16 @@ export function createWorkoutRoutes(db: AppDatabase, ai: AiClient | null) {
   router.openapi(completeWorkoutRoute, async (c) => {
     const user = c.get('user');
     const body = c.req.valid('json');
+    if (body.planId) {
+      const [ownedPlan] = await db
+        .select({ id: workoutPlans.id })
+        .from(workoutPlans)
+        .where(and(eq(workoutPlans.id, body.planId), eq(workoutPlans.userId, user.id)))
+        .limit(1);
+      if (!ownedPlan) {
+        throw notFound('Workout plan not found', 'WORKOUT_PLAN_NOT_FOUND');
+      }
+    }
     const now = new Date().toISOString();
     const xpEarned = 2;
     const entry = {

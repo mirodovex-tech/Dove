@@ -5,6 +5,7 @@ export function verifyStripeWebhookSignature(
   payload: string,
   sigHeader: string,
   secret: string,
+  toleranceSeconds = 300,
 ): boolean {
   const parts = Object.fromEntries(
     sigHeader.split(',').map((part) => {
@@ -13,6 +14,10 @@ export function verifyStripeWebhookSignature(
     }),
   ) as { t?: string; v1?: string };
   if (!parts.t || !parts.v1) return false;
+  const timestamp = Number.parseInt(parts.t, 10);
+  if (!Number.isFinite(timestamp)) return false;
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (Math.abs(nowSec - timestamp) > toleranceSeconds) return false;
   const expected = createHmac('sha256', secret).update(`${parts.t}.${payload}`).digest('hex');
   try {
     return timingSafeEqual(Buffer.from(parts.v1, 'hex'), Buffer.from(expected, 'hex'));

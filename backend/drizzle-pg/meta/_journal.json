@@ -29,6 +29,13 @@
       "when": 1796670513935,
       "tag": "0003_four_tiers",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796770513935,
+      "tag": "0004_security_encryption_rls",
+      "breakpoints": true
     }
   ]
 }

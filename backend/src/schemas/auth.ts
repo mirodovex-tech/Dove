@@ -95,7 +95,7 @@ export const loginSchema = z
     email: emailSchema,
     password: z.string().min(1, 'Password is required'),
     primaryMode: z.enum(PRIMARY_MODES).optional(),
-    useCases: z.array(z.string().trim().min(1).max(60)).max(10).optional(),
+    useCases: z.array(z.string().trim().transform(sanitizeText).pipe(z.string().min(1).max(60))).max(10).optional(),
   })
   .openapi('LoginRequest');
 
@@ -133,7 +133,7 @@ export const updateProfileSchema = z
     bodyWeightKg: bodyWeightKgSchema.optional(),
     heightCm: heightCmSchema.optional(),
     primaryMode: z.enum(PRIMARY_MODES).optional(),
-    useCases: z.array(z.string().trim().min(1).max(60)).max(10).optional(),
+    useCases: z.array(z.string().trim().transform(sanitizeText).pipe(z.string().min(1).max(60))).max(10).optional(),
     timezone: timezoneSchema.optional(),
     weekStartsOn: z
       .number()

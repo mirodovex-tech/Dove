@@ -1,4 +1,5 @@
 import { z } from '@hono/zod-openapi';
+import { sanitizeText } from '../lib/sanitize.js';
 import { dateStringSchema } from './common.js';
 import { habitIdParamSchema } from './habits.js';
 
@@ -20,7 +21,7 @@ export const checkinSchema = z
 
 export const upsertCheckinSchema = z
   .object({
-    note: z.string().trim().max(280).nullable().optional(),
+    note: z.string().trim().transform(sanitizeText).pipe(z.string().max(280)).nullable().optional(),
     progressValue: z.number().int().min(0).max(100_000).nullable().optional(),
     isMinimum: z.boolean().optional(),
     status: z.enum(CHECKIN_STATUS_VALUES).optional(),

@@ -7,7 +7,7 @@ import { addDays, isValidDateString, todayInTimezone } from '../../lib/dates.js'
 import { AppError } from '../../lib/errors.js';
 import { describeSchedule } from '../../lib/schedules.js';
 import { calculateStreaks, isScheduledOn } from '../../lib/streaks.js';
-import { assertCanCreateHabits } from '../../lib/subscriptions.js';
+import { assertCanCreateHabits, assertCanReschedule } from '../../lib/subscriptions.js';
 import { createHabitSchema } from '../../schemas/habits.js';
 import { buildStats, getCheckinDatesByHabit, toSchedule, toScheduleColumns } from '../../services/habits.js';
 import { buildDaySchedule } from '../../services/schedule.js';
@@ -224,6 +224,13 @@ export function createAssistantTools(db: AppDatabase, user: AuthUser) {
       }),
       run: async ({ habitId, name, schedule, archived }) => {
         const habit = await resolveHabit(habitId);
+        if (archived === false && habit.archivedAt !== null) {
+          try {
+            await assertCanCreateHabits(db, user, 1);
+          } catch (err) {
+            throw new ToolError(err instanceof Error ? err.message : 'Habit limit reached.');
+          }
+        }
         const now = new Date().toISOString();
 
         await db
@@ -320,6 +327,11 @@ export function createAssistantTools(db: AppDatabase, user: AuthUser) {
       }),
       run: async ({ habitId, originalDate, movedToDate, startTime }) => {
         const habit = await resolveHabit(habitId);
+        try {
+          await assertCanReschedule(db, user);
+        } catch (err) {
+          throw new ToolError(err instanceof Error ? err.message : 'Reschedule limit reached.');
+        }
         const now = new Date().toISOString();
         await db
           .insert(habitOverrides)

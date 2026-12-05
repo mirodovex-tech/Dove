@@ -17,7 +17,7 @@ const ASSETS: Record<string, string> = {
 };
 
 function renderDocsHtml(localAssetsAvailable: boolean) {
-  const prefix = localAssetsAvailable ? '/docs/assets' : 'https://unpkg.com/swagger-ui-dist@5';
+  const prefix = localAssetsAvailable ? '/docs/assets' : 'https://unpkg.com/swagger-ui-dist@5.17.14';
   return `<!doctype html>
 <html lang="en">
   <head>
@@ -82,7 +82,7 @@ export function createDocsRoutes() {
 
     const dir = await getAssetsDir();
     if (!dir) {
-      return c.redirect(`https://unpkg.com/swagger-ui-dist@5/${file}`);
+      return c.redirect(`https://unpkg.com/swagger-ui-dist@5.17.14/${file}`);
     }
 
     let body = cache.get(file);
