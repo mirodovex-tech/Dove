@@ -126,17 +126,17 @@ export function DoveThinking3D({
       role="status"
       aria-live="polite"
       className={cx(
-        'relative overflow-hidden rounded-2xl border border-indigo-200/80 bg-gradient-to-br from-white via-indigo-50/50 to-sky-50/60 p-4 shadow-[0_14px_34px_-16px_rgba(79,70,229,0.22)] dark:border-indigo-400/20 dark:from-[#0e101a] dark:via-[#0b0d14] dark:to-[#090b10] dark:shadow-[0_18px_40px_-18px_rgba(0,0,0,0.9)]',
+        'relative overflow-hidden rounded-2xl border border-zinc-200 bg-white p-4 shadow-[0_14px_34px_-16px_rgba(0,0,0,0.14)] dark:border-white/15 dark:bg-[#0c0c10] dark:shadow-[0_18px_40px_-18px_rgba(0,0,0,0.92)]',
         isHero && 'mx-auto w-full max-w-md p-6 text-left',
       )}
     >
-      {/* Subtle animated shimmer sweep */}
+      {/* Subtle monochrome orbital sheen */}
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-0 opacity-35 dark:opacity-25"
+        className="pointer-events-none absolute inset-0 opacity-30 dark:opacity-20"
         style={{
           background:
-            'radial-gradient(circle at 18% 22%, rgba(99,102,241,0.18), transparent 55%), radial-gradient(circle at 85% 80%, rgba(56,189,248,0.14), transparent 50%)',
+            'radial-gradient(circle at 18% 22%, rgba(0,0,0,0.06), transparent 55%), radial-gradient(circle at 85% 80%, rgba(255,255,255,0.08), transparent 50%)',
         }}
       />
 
@@ -149,13 +149,13 @@ export function DoveThinking3D({
         >
           {/* Ambient 3D halo */}
           <div
-            className="absolute inset-0 rounded-full bg-indigo-500/20 blur-md dark:bg-indigo-400/25"
+            className="absolute inset-0 rounded-full bg-zinc-900/10 blur-md dark:bg-white/15"
             style={{ animation: 'dove-aura 2.6s ease-in-out infinite' }}
           />
 
           {/* 3D Tilted Ring 1 */}
           <div
-            className="absolute inset-0 rounded-full border-2 border-indigo-500/45 border-t-sky-400 dark:border-indigo-400/45 dark:border-t-sky-300"
+            className="absolute inset-0 rounded-full border-2 border-zinc-900/25 border-t-zinc-950 dark:border-white/25 dark:border-t-white"
             style={{
               transformStyle: 'preserve-3d',
               animation: 'dove-3d-ring-a 3.2s linear infinite',
@@ -164,7 +164,7 @@ export function DoveThinking3D({
 
           {/* 3D Tilted Ring 2 */}
           <div
-            className="absolute inset-1.5 rounded-full border border-violet-500/45 border-b-emerald-400 dark:border-violet-400/50 dark:border-b-emerald-300"
+            className="absolute inset-1.5 rounded-full border border-zinc-700/35 border-b-zinc-950 dark:border-white/30 dark:border-b-white"
             style={{
               transformStyle: 'preserve-3d',
               animation: 'dove-3d-ring-b 4.1s linear infinite',
@@ -173,7 +173,7 @@ export function DoveThinking3D({
 
           {/* 3D Tilted Ring 3 */}
           <div
-            className="absolute inset-3 rounded-full border border-sky-500/40 dark:border-sky-300/40"
+            className="absolute inset-3 rounded-full border border-zinc-500/35 dark:border-white/25"
             style={{
               transformStyle: 'preserve-3d',
               animation: 'dove-3d-ring-c 2.8s ease-in-out infinite',
@@ -182,20 +182,20 @@ export function DoveThinking3D({
 
           {/* Central 3D Floating Dove Poly-Core */}
           <div
-            className="dove-orb-3d relative flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-600 via-violet-600 to-sky-500 text-white shadow-[0_6px_18px_rgba(79,70,229,0.55)]"
+            className="dove-orb-3d relative flex h-8 w-8 items-center justify-center rounded-xl bg-[#151717] text-white shadow-[0_6px_18px_rgba(0,0,0,0.35)] dark:bg-white dark:text-zinc-950 dark:shadow-[0_6px_18px_rgba(255,255,255,0.22)]"
             style={{
               transformStyle: 'preserve-3d',
               animation: 'dove-3d-core 3.4s ease-in-out infinite',
             }}
           >
-            <DoveMark className="h-4 w-4 text-white" />
+            <DoveMark className="h-4 w-4" />
           </div>
         </div>
 
         {/* Active Stage Header */}
         <div className="min-w-0 flex-1 space-y-1">
           <div className={cx('flex flex-wrap items-center gap-2', isHero && 'justify-center sm:justify-start')}>
-            <span className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold tracking-wider text-indigo-700 uppercase dark:border-indigo-400/30 dark:bg-indigo-500/15 dark:text-indigo-200">
+            <span className="inline-flex items-center gap-1 rounded-full border border-zinc-300 bg-zinc-100 px-2 py-0.5 text-[10px] font-semibold tracking-wider text-zinc-900 uppercase dark:border-white/20 dark:bg-white/10 dark:text-white">
               <Sparkles className="h-2.5 w-2.5 animate-pulse" aria-hidden />
               {title || 'Thinking'}
             </span>
@@ -203,14 +203,14 @@ export function DoveThinking3D({
               {elapsedSec.toFixed(1)}s
             </span>
             {activeStage?.model && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-zinc-200 bg-white/80 px-2 py-0.5 text-[10px] text-zinc-600 dark:border-white/10 dark:bg-white/[0.04] dark:text-zinc-400">
+              <span className="inline-flex items-center gap-1 rounded-full border border-zinc-200 bg-zinc-50 px-2 py-0.5 text-[10px] text-zinc-600 dark:border-white/10 dark:bg-white/[0.04] dark:text-zinc-400">
                 <Cpu className="h-2.5 w-2.5" aria-hidden />
                 {activeStage.model.split('/').pop()?.replace(':free', '')}
               </span>
             )}
           </div>
 
-          <p className="text-sm font-semibold text-zinc-900 dark:text-white">
+          <p className="text-sm font-semibold text-zinc-950 dark:text-white">
             {activeStage?.label || 'Dove is thinking…'}
           </p>
           {activeStage?.detail && (
@@ -222,28 +222,28 @@ export function DoveThinking3D({
       </div>
 
       {/* Live Stage Pipeline Steps */}
-      <ul className="relative mt-3.5 space-y-1.5 border-t border-indigo-100/90 pt-3 dark:border-white/[0.07]">
+      <ul className="relative mt-3.5 space-y-1.5 border-t border-zinc-200 pt-3 dark:border-white/[0.08]">
         {displaySteps.map((step, idx) => (
           <li
             key={`${step.stage}-${idx}`}
             className={cx(
               'flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-xs transition-all duration-300',
               step.status === 'active'
-                ? 'border border-indigo-200/80 bg-indigo-50/90 font-medium text-indigo-950 dark:border-indigo-400/25 dark:bg-indigo-500/12 dark:text-indigo-100'
+                ? 'border border-zinc-300 bg-zinc-100 font-medium text-zinc-950 dark:border-white/20 dark:bg-white/10 dark:text-white'
                 : step.status === 'done'
-                  ? 'text-emerald-700 dark:text-emerald-300/90'
+                  ? 'text-zinc-700 dark:text-zinc-300'
                   : 'text-zinc-400 dark:text-zinc-500',
             )}
           >
             <span className="flex min-w-0 items-center gap-2">
               {step.status === 'done' ? (
-                <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-300">
+                <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-white dark:bg-white dark:text-zinc-950">
                   <Check className="h-2.5 w-2.5" strokeWidth={3} aria-hidden />
                 </span>
               ) : step.status === 'active' ? (
                 <span className="relative flex h-4 w-4 shrink-0 items-center justify-center">
-                  <span className="absolute h-3 w-3 animate-ping rounded-full bg-indigo-400/60" />
-                  <span className="h-2 w-2 rounded-full bg-indigo-600 dark:bg-indigo-300" />
+                  <span className="absolute h-3 w-3 animate-ping rounded-full bg-zinc-900/40 dark:bg-white/50" />
+                  <span className="h-2 w-2 rounded-full bg-zinc-950 dark:bg-white" />
                 </span>
               ) : (
                 <span className="flex h-4 w-4 shrink-0 items-center justify-center">

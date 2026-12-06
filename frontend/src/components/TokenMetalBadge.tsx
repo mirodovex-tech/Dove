@@ -16,35 +16,35 @@ export const METAL_STYLES: Record<
 > = {
   wood: {
     label: 'Wood',
-    gradient: 'from-amber-800/30 via-amber-900/20 to-stone-800/30',
-    border: 'border-amber-700/40',
-    text: 'text-amber-700 dark:text-amber-400',
-    hex: '#b45309',
-    ring: 'bg-amber-800/15',
+    gradient: 'from-zinc-100 via-white to-zinc-100 dark:from-zinc-900 dark:via-[#0c0c10] dark:to-zinc-900',
+    border: 'border-zinc-300 dark:border-white/15',
+    text: 'text-zinc-800 dark:text-zinc-200',
+    hex: '#71717a',
+    ring: 'bg-zinc-200 dark:bg-white/10',
   },
   bronze: {
     label: 'Bronze',
-    gradient: 'from-orange-500/25 via-amber-700/20 to-orange-950/20',
-    border: 'border-orange-500/40',
-    text: 'text-orange-700 dark:text-orange-300',
-    hex: '#cd7f32',
-    ring: 'bg-orange-500/15',
+    gradient: 'from-zinc-100 via-zinc-50 to-zinc-200/70 dark:from-zinc-900 dark:via-[#101015] dark:to-zinc-800/70',
+    border: 'border-zinc-400/70 dark:border-white/25',
+    text: 'text-zinc-900 dark:text-zinc-100',
+    hex: '#a1a1aa',
+    ring: 'bg-zinc-200 dark:bg-white/15',
   },
   silver: {
     label: 'Silver',
-    gradient: 'from-slate-300/30 via-slate-400/15 to-zinc-700/20',
-    border: 'border-slate-400/45',
-    text: 'text-slate-700 dark:text-slate-200',
-    hex: '#94a3b8',
-    ring: 'bg-slate-400/15',
+    gradient: 'from-white via-zinc-100 to-zinc-200 dark:from-zinc-800/80 dark:via-[#141419] dark:to-zinc-900',
+    border: 'border-zinc-500/70 dark:border-white/35',
+    text: 'text-zinc-950 dark:text-white',
+    hex: '#d4d4d8',
+    ring: 'bg-zinc-300 dark:bg-white/20',
   },
   gold: {
     label: 'Gold',
-    gradient: 'from-amber-400/30 via-yellow-500/20 to-amber-700/20',
-    border: 'border-amber-400/50',
-    text: 'text-amber-700 dark:text-amber-300',
-    hex: '#f59e0b',
-    ring: 'bg-amber-400/15',
+    gradient: 'from-zinc-950 via-zinc-900 to-zinc-800 dark:from-white dark:via-zinc-100 dark:to-zinc-200',
+    border: 'border-zinc-950 dark:border-white',
+    text: 'text-white dark:text-zinc-950',
+    hex: '#ffffff',
+    ring: 'bg-zinc-900 dark:bg-white',
   },
 };
 
@@ -55,13 +55,13 @@ export function TokenCoinIcon({
   metal: TokenMetalId;
   className?: string;
 }) {
-  const fills: Record<TokenMetalId, [string, string]> = {
-    wood: ['#92400e', '#d97706'],
-    bronze: ['#9a3412', '#fb923c'],
-    silver: ['#475569', '#e2e8f0'],
-    gold: ['#b45309', '#fde047'],
+  const fills: Record<TokenMetalId, [string, string, string]> = {
+    wood: ['#27272a', '#52525b', '#ffffff'],
+    bronze: ['#3f3f46', '#71717a', '#ffffff'],
+    silver: ['#71717a', '#d4d4d8', '#09090b'],
+    gold: ['#09090b', '#27272a', '#ffffff'],
   };
-  const [dark, light] = fills[metal];
+  const [dark, light, mark] = fills[metal];
   const gradId = `dove-coin-${metal}`;
   return (
     <svg viewBox="0 0 32 32" className={className} aria-hidden>
@@ -71,11 +71,11 @@ export function TokenCoinIcon({
           <stop offset="100%" stopColor={dark} />
         </linearGradient>
       </defs>
-      <circle cx="16" cy="16" r="14" fill={`url(#${gradId})`} stroke="rgba(255,255,255,0.35)" strokeWidth="1.5" />
-      <circle cx="16" cy="16" r="10.5" fill="none" stroke="rgba(255,255,255,0.28)" strokeWidth="1" />
+      <circle cx="16" cy="16" r="14" fill={`url(#${gradId})`} stroke="rgba(255,255,255,0.45)" strokeWidth="1.5" />
+      <circle cx="16" cy="16" r="10.5" fill="none" stroke="rgba(255,255,255,0.32)" strokeWidth="1" />
       <path
         d="M11.5 11.2 H16.5 C19.8 11.2 22.1 13.3 22.1 16 C22.1 18.7 19.8 20.8 16.5 20.8 H11.5 Z"
-        fill="rgba(255,255,255,0.92)"
+        fill={mark}
       />
     </svg>
   );
@@ -124,7 +124,6 @@ export function ShareRankCardModal({
 
   const rankNum = leaderboard?.myEntry?.rank ?? null;
   const leagueName = wallet.xp.league.name;
-  const metalStyle = METAL_STYLES[wallet.currentMetal.metal];
 
   useEffect(() => {
     if (!open || !canvasRef.current) return;
@@ -135,52 +134,52 @@ export function ShareRankCardModal({
     const w = canvas.width;
     const h = canvas.height;
 
-    // Background gradient
+    // Pure monochrome Black & White card background
     const bg = ctx.createLinearGradient(0, 0, w, h);
-    bg.addColorStop(0, '#09090d');
-    bg.addColorStop(0.55, '#12131c');
-    bg.addColorStop(1, '#1a1525');
+    bg.addColorStop(0, '#050507');
+    bg.addColorStop(0.55, '#0c0c10');
+    bg.addColorStop(1, '#141418');
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, w, h);
 
-    // Glow accent
-    const rad = ctx.createRadialGradient(w * 0.8, h * 0.2, 20, w * 0.8, h * 0.2, 340);
-    rad.addColorStop(0, `${metalStyle.hex}44`);
+    // Subtle white radial spotlight
+    const rad = ctx.createRadialGradient(w * 0.82, h * 0.2, 20, w * 0.82, h * 0.2, 340);
+    rad.addColorStop(0, 'rgba(255,255,255,0.12)');
     rad.addColorStop(1, 'transparent');
     ctx.fillStyle = rad;
     ctx.fillRect(0, 0, w, h);
 
-    // Outer border
-    ctx.strokeStyle = `${metalStyle.hex}77`;
-    ctx.lineWidth = 3;
+    // Outer monochrome frame
+    ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+    ctx.lineWidth = 2.5;
     ctx.strokeRect(18, 18, w - 36, h - 36);
 
     // Brand header
     ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 28px system-ui, -apple-system, sans-serif';
+    ctx.font = 'bold 26px system-ui, -apple-system, sans-serif';
     ctx.fillText('DOVE · DISCIPLINE RANK CARD', 46, 72);
 
-    ctx.fillStyle = metalStyle.hex;
-    ctx.font = 'bold 20px system-ui, -apple-system, sans-serif';
+    ctx.fillStyle = '#d4d4d8';
+    ctx.font = 'bold 18px system-ui, -apple-system, sans-serif';
     ctx.fillText(
       `${wallet.currentMetal.name.toUpperCase()} (${wallet.currentMetal.multiplier}X POWER)`,
       46,
-      106,
+      104,
     );
 
     // User handle & crown
     ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 46px system-ui, -apple-system, sans-serif';
-    const title = `${wallet.profile.hasCrown ? '👑 ' : ''}${wallet.profile.displayName}`;
-    ctx.fillText(title, 46, 178);
+    ctx.font = 'bold 44px system-ui, -apple-system, sans-serif';
+    const title = `${wallet.profile.hasCrown ? '♛ ' : ''}${wallet.profile.displayName}`;
+    ctx.fillText(title, 46, 174);
 
     // League & Rank pill
     ctx.fillStyle = '#a1a1aa';
     ctx.font = '600 22px system-ui, -apple-system, sans-serif';
     ctx.fillText(
-      `${leagueName} League  •  ${rankNum ? `Global Rank #${rankNum}` : 'Unranked (Opt-in active)'}`,
+      `${leagueName} League  ·  ${rankNum ? `Global Rank #${rankNum}` : 'Opt-in active'}`,
       46,
-      218,
+      214,
     );
 
     // 4 Stat boxes
@@ -188,21 +187,21 @@ export function ShareRankCardModal({
       { label: 'DOVE TOKENS', value: String(wallet.balances.totalTokensEarned) },
       { label: 'TOKEN POWER', value: `${wallet.balances.powerBalance} ⚡` },
       { label: 'TOTAL XP', value: `${wallet.xp.xpTotal} XP` },
-      { label: 'FULL-DAY STREAK', value: `${wallet.xp.fullDayStreak}d 🔥` },
+      { label: 'FULL-DAY STREAK', value: `${wallet.xp.fullDayStreak}d` },
     ];
     const boxW = 196;
     const startX = 46;
     const boxY = 264;
     stats.forEach((s, idx) => {
       const x = startX + idx * (boxW + 14);
-      ctx.fillStyle = 'rgba(255,255,255,0.06)';
+      ctx.fillStyle = 'rgba(255,255,255,0.05)';
       ctx.fillRect(x, boxY, boxW, 108);
-      ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+      ctx.strokeStyle = 'rgba(255,255,255,0.18)';
       ctx.lineWidth = 1.5;
       ctx.strokeRect(x, boxY, boxW, 108);
 
       ctx.fillStyle = '#a1a1aa';
-      ctx.font = 'bold 14px system-ui, -apple-system, sans-serif';
+      ctx.font = 'bold 13px system-ui, -apple-system, sans-serif';
       ctx.fillText(s.label, x + 16, boxY + 34);
 
       ctx.fillStyle = '#ffffff';
@@ -218,7 +217,7 @@ export function ShareRankCardModal({
       46,
       422,
     );
-  }, [open, wallet, leaderboard, leagueName, metalStyle.hex, rankNum]);
+  }, [open, wallet, leaderboard, leagueName, rankNum]);
 
   if (!open) return null;
 
@@ -261,11 +260,11 @@ export function ShareRankCardModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-2xl rounded-2xl border border-zinc-800 bg-[#0d0e14] p-5 text-white shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+      <div className="w-full max-w-2xl rounded-2xl border border-white/15 bg-[#0a0a0e] p-5 text-white shadow-2xl">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <Award className="h-5 w-5 text-amber-400" />
+            <Award className="h-5 w-5 text-white" />
             <h3 className="text-base font-semibold">Shareable Dove Rank Card</h3>
           </div>
           <button
@@ -282,18 +281,18 @@ export function ShareRankCardModal({
           Post your rank & referral code anywhere — every friend who joins gives you both +10 Dove Tokens.
         </p>
 
-        <div className="mt-4 overflow-hidden rounded-xl border border-white/10 bg-black">
+        <div className="mt-4 overflow-hidden rounded-xl border border-white/15 bg-black">
           <canvas ref={canvasRef} width={920} height={460} className="h-auto w-full" />
         </div>
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 text-xs text-zinc-400">
-            <Sparkles className="h-3.5 w-3.5 text-amber-400" />
+            <Sparkles className="h-3.5 w-3.5 text-white" />
             <span>Code: <strong className="text-white">{wallet.profile.referralCode}</strong></span>
           </div>
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" onClick={handleCopy}>
-              {copied ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
+              {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
               {copied ? 'Copied!' : 'Copy Post'}
             </Button>
             <Button variant="secondary" onClick={handleDownload}>

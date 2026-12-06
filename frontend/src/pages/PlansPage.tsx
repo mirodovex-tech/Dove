@@ -103,7 +103,7 @@ const MATRIX_GROUPS: Array<{
 
 function MatrixValue({ value }: { value: MatrixCell }) {
   if (value === true) {
-    return <Check className="h-4 w-4 text-emerald-400" aria-label="Included" />;
+    return <Check className="h-4 w-4 text-zinc-900 dark:text-white" aria-label="Included" />;
   }
   if (value === false) {
     return <Minus className="h-3.5 w-3.5 text-zinc-600" aria-label="Not included" />;
@@ -450,8 +450,8 @@ export default function PlansPage() {
                   className={cx(
                     'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold transition',
                     provider === 'stripe'
-                      ? 'bg-sky-500 text-white'
-                      : 'text-zinc-300 hover:text-white',
+                      ? 'bg-[#151717] text-white dark:bg-white dark:text-zinc-950'
+                      : 'text-zinc-600 hover:text-zinc-950 dark:text-zinc-300 dark:hover:text-white',
                   )}
                 >
                   <CreditCard className="h-3.5 w-3.5" aria-hidden />
@@ -466,8 +466,8 @@ export default function PlansPage() {
                   className={cx(
                     'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold transition',
                     provider === 'flutterwave'
-                      ? 'bg-amber-500 text-zinc-950'
-                      : 'text-zinc-300 hover:text-white',
+                      ? 'bg-[#151717] text-white dark:bg-white dark:text-zinc-950'
+                      : 'text-zinc-600 hover:text-zinc-950 dark:text-zinc-300 dark:hover:text-white',
                   )}
                 >
                   <Smartphone className="h-3.5 w-3.5" aria-hidden />

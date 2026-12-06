@@ -270,7 +270,7 @@ export default function Layout() {
           {wallet && (
             <Link
               to="/tokens"
-              className="flex items-center justify-between rounded-xl border border-amber-500/25 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-700 transition hover:bg-amber-500/15 dark:text-amber-300"
+              className="flex items-center justify-between rounded-xl border border-zinc-300 bg-zinc-50 px-3 py-1.5 text-xs font-semibold text-zinc-950 transition hover:bg-zinc-100 dark:border-white/20 dark:bg-white/[0.06] dark:text-white dark:hover:bg-white/[0.1]"
             >
               <span className="capitalize">{wallet.currentMetal.name} ({wallet.currentMetal.multiplier}x)</span>
               <span className="inline-flex items-center gap-1">

@@ -139,7 +139,7 @@ export default function CoachPage() {
       <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone="neutral">
-            <Cpu className="mr-1 h-3 w-3 text-emerald-400" aria-hidden />
+            <Cpu className="mr-1 h-3 w-3 text-zinc-900 dark:text-zinc-100" aria-hidden />
             {thinking.shortLabel}
           </Badge>
           <StreakXpPill streak={topStreak} level={level.level} xp={level.totalXp} />
@@ -152,11 +152,11 @@ export default function CoachPage() {
           <div className="flex items-start gap-3.5">
             <DoveOrb3D size="sm" mood="encouraging" speaking={speakingAdvice} />
             <div>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/30 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-amber-300">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-zinc-300 bg-zinc-100 px-2.5 py-0.5 text-[11px] font-semibold text-zinc-900 dark:border-white/20 dark:bg-white/10 dark:text-zinc-100">
                 <Lightbulb className="h-3.5 w-3.5" aria-hidden />
                 Today&apos;s Daily Advice
               </span>
-              <h2 className="mt-2 text-lg font-semibold text-white">{dailyAdvice.headline}</h2>
+              <h2 className="mt-2 text-lg font-semibold text-zinc-950 dark:text-white">{dailyAdvice.headline}</h2>
             </div>
           </div>
 
@@ -210,7 +210,7 @@ export default function CoachPage() {
             className="flex items-center justify-between rounded-xl border border-white/[0.1] bg-white/[0.03] px-4 py-3 text-sm font-medium text-white transition hover:border-white/25 hover:bg-white/[0.06]"
           >
             <span className="flex items-center gap-2.5">
-              <CalendarCheck className="h-4 w-4 text-emerald-400" aria-hidden />
+              <CalendarCheck className="h-4 w-4 text-zinc-900 dark:text-white" aria-hidden />
               Open Today&apos;s Checklist ({doneToday}/{habitList.length})
             </span>
             <ArrowRight className="h-4 w-4 text-zinc-400" aria-hidden />
@@ -221,7 +221,7 @@ export default function CoachPage() {
             className="flex items-center justify-between rounded-xl border border-white/[0.1] bg-white/[0.03] px-4 py-3 text-sm font-medium text-white transition hover:border-white/25 hover:bg-white/[0.06]"
           >
             <span className="flex items-center gap-2.5">
-              <Dumbbell className="h-4 w-4 text-sky-400" aria-hidden />
+              <Dumbbell className="h-4 w-4 text-zinc-900 dark:text-white" aria-hidden />
               Guided Workouts &amp; Anatomy
             </span>
             <ArrowRight className="h-4 w-4 text-zinc-400" aria-hidden />
@@ -232,7 +232,7 @@ export default function CoachPage() {
       <section className="card flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
         <div className="max-w-md space-y-1">
           <p className="flex items-center gap-2 text-sm font-semibold text-white">
-            <Flame className="h-4 w-4 text-amber-400" aria-hidden />
+            <Flame className="h-4 w-4 text-zinc-900 dark:text-white" aria-hidden />
             Deep Dove Progress Check-in
           </p>
           <p className="text-xs text-zinc-400">

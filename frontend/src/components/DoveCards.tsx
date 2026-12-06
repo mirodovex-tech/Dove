@@ -31,18 +31,18 @@ import { SafetyActionMenu } from './SafetyActions';
 const MOOD_STYLES: Record<BubbleMood, { label: string; badge: string; border: string }> = {
   encouraging: {
     label: 'Encouraging',
-    badge: 'border-amber-500/30 bg-amber-500/15 text-amber-300',
-    border: 'border-amber-500/25',
+    badge: 'border-zinc-300 bg-zinc-100 text-zinc-900 dark:border-white/20 dark:bg-white/10 dark:text-zinc-100',
+    border: 'border-zinc-200 dark:border-white/15',
   },
   focused: {
     label: 'Focused',
-    badge: 'border-sky-500/30 bg-sky-500/15 text-sky-300',
-    border: 'border-sky-500/25',
+    badge: 'border-zinc-300 bg-zinc-100 text-zinc-900 dark:border-white/20 dark:bg-white/10 dark:text-zinc-100',
+    border: 'border-zinc-200 dark:border-white/15',
   },
   celebratory: {
     label: 'Celebratory',
-    badge: 'border-emerald-500/30 bg-emerald-500/15 text-emerald-300',
-    border: 'border-emerald-500/25',
+    badge: 'border-zinc-900 bg-[#151717] text-white dark:border-white/30 dark:bg-white dark:text-zinc-950',
+    border: 'border-zinc-300 dark:border-white/20',
   },
 };
 
@@ -627,15 +627,15 @@ export function DoveCardList({
             return (
               <div
                 key={index}
-                className="rounded-2xl border border-amber-200/90 bg-gradient-to-br from-amber-50 via-white to-amber-50/70 p-4 shadow-xs dark:border-amber-500/20 dark:from-amber-500/10 dark:via-[#0e0c09] dark:to-[#0c0c10]"
+                className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-xs dark:border-white/15 dark:bg-[#0c0c10]"
               >
                 <div className="flex items-start gap-2.5">
-                  <Quote className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden />
+                  <Quote className="mt-0.5 h-4 w-4 shrink-0 text-zinc-900 dark:text-white" aria-hidden />
                   <div>
-                    <p className="text-xs font-semibold tracking-wide text-amber-700 uppercase dark:text-amber-300/90">
+                    <p className="text-xs font-semibold tracking-wide text-zinc-500 uppercase dark:text-zinc-400">
                       {card.title}
                     </p>
-                    <p className="mt-1 text-sm font-medium text-zinc-900 italic dark:text-zinc-100">
+                    <p className="mt-1 text-sm font-medium text-zinc-950 italic dark:text-zinc-100">
                       “{card.body}”
                     </p>
                   </div>
