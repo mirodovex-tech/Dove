@@ -103,6 +103,8 @@ export async function registerTestUser(
       email: 'alice@example.com',
       password: 'Password123!',
       name: 'Alice',
+      isAtLeast13: true,
+      acceptedTerms: true,
       ...overrides,
     },
   });

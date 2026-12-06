@@ -115,6 +115,7 @@ describe('Mode-based onboarding, mandatory Business 100-AI personas & intelligen
         name: 'Chanda',
         primaryMode: 'business',
         useCases: ['business_market', 'personal_secretary', 'fitness_workouts'],
+        isAtLeast13: true,
       },
     });
 

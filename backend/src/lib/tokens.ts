@@ -62,3 +62,34 @@ export function verifyCalendarFeedToken(token: string): string | null {
   if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
   return userId;
 }
+
+/** Signed token for CAN-SPAM / RFC 8058 one-click email unsubscribe links. */
+export function signUnsubscribeToken(email: string): string {
+  const normalized = email.trim().toLowerCase();
+  const payload = Buffer.from(normalized, 'utf8').toString('base64url');
+  const sig = createHmac('sha256', config.jwtSecret)
+    .update(`unsub:${normalized}`)
+    .digest('base64url');
+  return `${payload}.${sig}`;
+}
+
+export function verifyUnsubscribeToken(token: string): string | null {
+  const dot = token.lastIndexOf('.');
+  if (dot <= 0) return null;
+  const payload = token.slice(0, dot);
+  const sig = token.slice(dot + 1);
+  let normalized: string;
+  try {
+    normalized = Buffer.from(payload, 'base64url').toString('utf8').trim().toLowerCase();
+  } catch {
+    return null;
+  }
+  if (!normalized || !normalized.includes('@')) return null;
+  const expected = createHmac('sha256', config.jwtSecret)
+    .update(`unsub:${normalized}`)
+    .digest('base64url');
+  const a = Buffer.from(sig);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
+  return normalized;
+}

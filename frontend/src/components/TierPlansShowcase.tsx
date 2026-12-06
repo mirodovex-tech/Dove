@@ -231,19 +231,30 @@ export function TierPlansShowcase({
                 </ul>
               </div>
 
-              <button
-                type="button"
-                disabled={isCurrent || Boolean(busyTier)}
-                onClick={() => onSelectTier(tier.id, billing)}
-                className={cx(
-                  'mt-7 w-full cursor-pointer rounded-xl px-4 py-2.5 text-[13px] font-semibold transition active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-55',
-                  isFeatured
-                    ? 'bg-[#111] text-white shadow-sm hover:bg-[#222] dark:bg-white dark:text-[#111] dark:hover:bg-zinc-200'
-                    : 'border border-[#e2e8f0] bg-white text-[#111] hover:bg-[#f4f4f5] dark:border-white/15 dark:bg-white/[0.04] dark:text-white dark:hover:bg-white/[0.1]',
+              <div className="mt-7 space-y-2">
+                {!isCurrent && tier.monthlyPrice > 0 && (
+                  <p className="text-center text-[11px] leading-snug text-[#666] dark:text-zinc-400">
+                    Auto-renews at{' '}
+                    <strong className="text-[#111] dark:text-white">
+                      {billing === 'annual' ? `$${tier.annualPrice}/yr` : `$${tier.monthlyPrice}/mo`}
+                    </strong>{' '}
+                    until cancelled · Cancel in 1 click anytime.
+                  </p>
                 )}
-              >
-                {isBusy ? 'Processing…' : isCurrent ? 'Current plan' : tier.ctaLabel}
-              </button>
+                <button
+                  type="button"
+                  disabled={isCurrent || Boolean(busyTier)}
+                  onClick={() => onSelectTier(tier.id, billing)}
+                  className={cx(
+                    'w-full cursor-pointer rounded-xl px-4 py-2.5 text-[13px] font-semibold transition active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-55',
+                    isFeatured
+                      ? 'bg-[#111] text-white shadow-sm hover:bg-[#222] dark:bg-white dark:text-[#111] dark:hover:bg-zinc-200'
+                      : 'border border-[#e2e8f0] bg-white text-[#111] hover:bg-[#f4f4f5] dark:border-white/15 dark:bg-white/[0.04] dark:text-white dark:hover:bg-white/[0.1]',
+                  )}
+                >
+                  {isBusy ? 'Processing…' : isCurrent ? 'Current plan' : tier.ctaLabel}
+                </button>
+              </div>
             </div>
           );
         })}

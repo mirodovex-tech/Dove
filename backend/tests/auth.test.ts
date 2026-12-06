@@ -12,7 +12,7 @@ describe('auth', () => {
     it('creates an account and returns a session', async () => {
       const result = await request(app, '/api/v1/auth/register', {
         method: 'POST',
-        body: { email: '  New.User@Example.com ', password: 'Password123!', name: 'New User' },
+        body: { email: '  New.User@Example.com ', password: 'Password123!', name: 'New User', isAtLeast13: true },
       });
 
       expect(result.status).toBe(201);
@@ -32,7 +32,7 @@ describe('auth', () => {
 
       const result = await request(app, '/api/v1/auth/register', {
         method: 'POST',
-        body: { email: 'ALICE@example.com', password: 'Password123!', name: 'Alice 2' },
+        body: { email: 'ALICE@example.com', password: 'Password123!', name: 'Alice 2', isAtLeast13: true },
       });
 
       expect(result.status).toBe(409);
@@ -60,6 +60,7 @@ describe('auth', () => {
           password: 'Password123!',
           name: 'Tz',
           timezone: 'Mars/Olympus',
+          isAtLeast13: true,
         },
       });
 
@@ -337,6 +338,7 @@ describe('auth', () => {
           avatarId: 'data:image/jpeg;base64,/9j/4AAQ',
           bodyWeightKg: 74.5,
           heightCm: 178,
+          isAtLeast13: true,
         },
       });
       expect(regRes.status).toBe(201);

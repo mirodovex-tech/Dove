@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
+import { and, eq } from 'drizzle-orm';
 import { config } from '../../config.js';
 import type { AppDatabase } from '../../db/client.js';
 import { auditEmailLog } from '../../db/schema.js';
+import { signUnsubscribeToken } from '../../lib/tokens.js';
 
 export type SendEmailInput = {
   to: string | string[];
@@ -9,7 +11,29 @@ export type SendEmailInput = {
   html: string;
   text?: string;
   replyTo?: string;
+  headers?: Record<string, string>;
 };
+
+export function buildUnsubscribeUrl(email: string): string {
+  const base = config.appPublicUrl ?? 'https://dove-vqpqz.sevalla.app';
+  const token = signUnsubscribeToken(email);
+  return `${base}/api/v1/auth/unsubscribe?token=${encodeURIComponent(token)}`;
+}
+
+export async function isEmailUnsubscribed(db: AppDatabase, email: string): Promise<boolean> {
+  const normalized = email.trim().toLowerCase();
+  const [row] = await db
+    .select({ id: auditEmailLog.id })
+    .from(auditEmailLog)
+    .where(
+      and(
+        eq(auditEmailLog.recipientEmail, normalized),
+        eq(auditEmailLog.eventType, 'marketing_unsubscribed'),
+      ),
+    )
+    .limit(1);
+  return Boolean(row);
+}
 
 export type SendEmailResult = {
   sent: boolean;
@@ -46,6 +70,7 @@ export async function sendEmail(
         html: input.html,
         ...(input.text ? { text: input.text } : {}),
         ...(input.replyTo ? { reply_to: input.replyTo } : {}),
+        ...(input.headers ? { headers: input.headers } : {}),
       }),
     });
 
@@ -77,11 +102,16 @@ export async function sendWelcomeEmail(
   overrides?: { apiKey?: string; fromEmail?: string },
 ): Promise<SendEmailResult> {
   const firstName = name.trim().split(/\s+/)[0] || 'there';
+  const unsubUrl = buildUnsubscribeUrl(to);
   return sendEmail(
     {
       to,
       subject: 'Welcome to Dove OS',
-      text: `Hi ${firstName},\n\nWelcome to Dove OS — your AI habit coach, daily scheduler, fitness companion, and business validation workspace.\n\nOpen Dove anytime to set your daily rhythm and start your first streak.\n\n— Team Dove`,
+      headers: {
+        'List-Unsubscribe': `<${unsubUrl}>`,
+        'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+      },
+      text: `Hi ${firstName},\n\nWelcome to Dove OS — your AI habit coach, daily scheduler, fitness companion, and business validation workspace.\n\nOpen Dove anytime to set your daily rhythm and start your first streak.\n\n— Team Dove\nMirodove / Dove OS · support@mirodove.app\nUnsubscribe from non-essential emails: ${unsubUrl}`,
       html: `
         <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 520px; margin: 0 auto; padding: 24px; color: #0f172a;">
           <h2 style="margin: 0 0 12px; color: #0f172a;">Welcome to Dove OS, ${escapeHtml(firstName)}</h2>
@@ -92,7 +122,11 @@ export async function sendWelcomeEmail(
             Start by setting your wake &amp; sleep window and checking off your first habit today.
           </p>
           <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 24px 0;" />
-          <p style="font-size: 12px; color: #64748b;">Dove OS · Sent via Resend</p>
+          <p style="font-size: 12px; color: #64748b; line-height: 1.5;">
+            Dove OS · Mirodove Compliance (support@mirodove.app)<br />
+            Don&rsquo;t want product updates or welcome tips?
+            <a href="${escapeHtml(unsubUrl)}" style="color: #0f172a; text-decoration: underline;">Unsubscribe in one click</a>.
+          </p>
         </div>
       `,
     },

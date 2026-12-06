@@ -35,6 +35,18 @@ describe('Legal, Privacy, Security & Compliance Suite', () => {
     });
     expect(weak.status).toBe(400);
 
+    const missingAge = await request(app, '/api/v1/auth/register', {
+      method: 'POST',
+      body: {
+        email: 'noage@example.com',
+        password: 'Password123!',
+        name: 'No Age Gate',
+        acceptedTerms: true,
+      },
+    });
+    expect(missingAge.status).toBe(403);
+    expect(missingAge.body.error.code).toBe('COPPA_AGE_RESTRICTED');
+
     const under13 = await request(app, '/api/v1/auth/register', {
       method: 'POST',
       body: {
@@ -236,5 +248,18 @@ describe('Legal, Privacy, Security & Compliance Suite', () => {
     });
     expect(dmca.status).toBe(201);
     expect(dmca.body.status).toBe('received');
+
+    // CAN-SPAM / RFC 8058 one-click unsubscribe
+    const { signUnsubscribeToken } = await import('../src/lib/tokens.js');
+    const unsubToken = signUnsubscribeToken('gdpr@example.com');
+    const unsubPost = await request(app, `/api/v1/auth/unsubscribe?token=${encodeURIComponent(unsubToken)}`, {
+      method: 'POST',
+    });
+    expect(unsubPost.status).toBe(200);
+    expect(unsubPost.body).toEqual({ unsubscribed: true, email: 'gdpr@example.com' });
+
+    const unsubGet = await app.request(`/api/v1/auth/unsubscribe?token=${encodeURIComponent(unsubToken)}`);
+    expect(unsubGet.status).toBe(200);
+    expect(await unsubGet.text()).toContain('unsubscribed');
   });
 });

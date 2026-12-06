@@ -134,6 +134,7 @@ export default function PlansPage() {
 
   const [billingCycle, setBillingCycle] = useState<BillingCycle>('annual');
   const [provider, setProvider] = useState<PaymentGatewayProvider>('stripe');
+  const [arlAccepted, setArlAccepted] = useState(false);
   const [switching, setSwitching] = useState<SubscriptionTierId | null>(null);
   const [cancelling, setCancelling] = useState(false);
   const [resuming, setResuming] = useState(false);
@@ -195,6 +196,10 @@ export default function PlansPage() {
 
   const selectPlan = async (tier: SubscriptionTierId) => {
     if (switching) return;
+    if (tier !== 'free' && !arlAccepted) {
+      toast.show('Please check the auto-renewal terms box above before subscribing.', 'error');
+      return;
+    }
     setSwitching(tier);
     setError(null);
     try {
@@ -487,6 +492,24 @@ export default function PlansPage() {
             </div>
           </section>
 
+          {/* California ARL / Conspicuous Auto-Renewal Consent Right Beside Plan CTAs */}
+          <label className="flex cursor-pointer items-start gap-3 rounded-2xl border-[1.5px] border-white/20 bg-white/[0.04] p-4 text-xs leading-relaxed text-zinc-200">
+            <input
+              type="checkbox"
+              checked={arlAccepted}
+              onChange={(e) => setArlAccepted(e.target.checked)}
+              className="mt-0.5 h-4.5 w-4.5 shrink-0 rounded accent-white"
+            />
+            <span>
+              <strong className="text-white">Automatic Renewal &amp; Cancellation Terms:</strong> Paid
+              plans charge automatically on your chosen{' '}
+              <strong>{billingCycle === 'annual' ? 'annual' : 'monthly'}</strong> cycle at the
+              exact price shown above each Subscribe button until cancelled. Cancel anytime in 1
+              click from <strong>Plans &amp; Billing</strong> or <strong>Settings</strong> before
+              your next renewal date with zero cancellation fees.
+            </span>
+          </label>
+
           <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
             {plans.map((plan) => {
               const isCurrent = plan.id === currentTier;
@@ -555,7 +578,18 @@ export default function PlansPage() {
                     </ul>
                   </div>
 
-                  <div className="mt-6">
+                  <div className="mt-6 space-y-2.5">
+                    {!isCurrent && plan.priceMonthly > 0 && (
+                      <p className="rounded-xl border border-white/15 bg-white/[0.04] px-3 py-2 text-[11px] leading-snug text-zinc-300">
+                        Renews automatically at{' '}
+                        <strong className="text-white">
+                          {billingCycle === 'annual' && typeof plan.priceAnnual === 'number'
+                            ? `$${plan.priceAnnual}/yr`
+                            : `$${plan.priceMonthly}/mo`}
+                        </strong>{' '}
+                        until cancelled · Cancel anytime in 1 click.
+                      </p>
+                    )}
                     <Button
                       type="button"
                       variant={isCurrent ? 'secondary' : 'primary'}

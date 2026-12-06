@@ -22,7 +22,11 @@ import {
   workoutPlans,
   type UserRow,
 } from '../db/schema.js';
-import { sendAccountSecurityEmail, sendWelcomeEmail } from '../integrations/email/resend.js';
+import {
+  isEmailUnsubscribed,
+  sendAccountSecurityEmail,
+  sendWelcomeEmail,
+} from '../integrations/email/resend.js';
 import { AppError, badRequest, conflict, forbidden, unauthorized } from '../lib/errors.js';
 import { DUMMY_PASSWORD_HASH, hashPassword, verifyPassword } from '../lib/password.js';
 import {
@@ -32,7 +36,7 @@ import {
   resolveEffectiveTierAndBonuses,
 } from '../lib/subscriptions.js';
 import { ACCESS_TOKEN_COOKIE, createRequireAuth } from '../middleware/auth.js';
-import { signCalendarFeedToken } from '../lib/tokens.js';
+import { signCalendarFeedToken, verifyUnsubscribeToken } from '../lib/tokens.js';
 import { assertSafeIcsUrl } from './calendar.js';
 import { commonErrors, errorResponse, jsonContent } from '../openapi.js';
 import {
@@ -310,14 +314,56 @@ export function createAuthRoutes(
     });
   });
 
+  const recordUnsubscribe = async (rawToken: string | undefined) => {
+    const email = rawToken ? verifyUnsubscribeToken(rawToken) : null;
+    if (!email) {
+      throw badRequest('Invalid or malformed unsubscribe link.', 'INVALID_UNSUBSCRIBE_TOKEN');
+    }
+    const already = await isEmailUnsubscribed(db, email);
+    if (!already) {
+      const [user] = await db.select({ id: users.id }).from(users).where(eq(users.email, email)).limit(1);
+      await db.insert(auditEmailLog).values({
+        id: randomUUID(),
+        userId: user?.id ?? null,
+        eventType: 'marketing_unsubscribed',
+        recipientEmail: email,
+        subject: 'Unsubscribed from Dove OS non-essential emails',
+        delivered: true,
+        createdAt: new Date().toISOString(),
+      });
+    }
+    return email;
+  };
+
+  // CAN-SPAM / RFC 8058 one-click email unsubscribe
+  app.get('/unsubscribe', async (c) => {
+    const email = await recordUnsubscribe(c.req.query('token'));
+    return c.html(
+      `<!doctype html><html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><title>Unsubscribed · Dove OS</title></head><body style="margin:0;padding:32px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#fafafa;color:#111;"><div style="max-width:480px;margin:40px auto;background:#fff;border:1.5px solid #e4e4e7;border-radius:20px;padding:28px;"><h1 style="margin:0 0 8px;font-size:20px;">You&rsquo;re unsubscribed</h1><p style="margin:0 0 16px;font-size:14px;line-height:1.55;color:#52525b;">We have opted <strong>${email.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</strong> out of non-essential Dove OS product updates and welcome emails.</p><p style="margin:0;font-size:12px;color:#71717a;">Essential account security and billing receipts remain active for your protection.</p></div></body></html>`,
+    );
+  });
+
+  app.post('/unsubscribe', async (c) => {
+    let token = c.req.query('token');
+    if (!token) {
+      const body = await c.req.parseBody().catch(() => ({}));
+      if ('token' in body && typeof body.token === 'string') token = body.token;
+    }
+    const email = await recordUnsubscribe(token);
+    return c.json({ unsubscribed: true, email });
+  });
+
   app.openapi(registerRoute, async (c) => {
     const body = c.req.valid('json');
     consumeAuthLimit(`register:${clientIpFor(c)}:${body.email.toLowerCase()}`);
 
     const currentYear = new Date().getUTCFullYear();
-    if (body.isAtLeast13 === false || (body.birthYear !== undefined && currentYear - body.birthYear < 13)) {
+    const ageVerified =
+      body.isAtLeast13 === true ||
+      (body.birthYear !== undefined && currentYear - body.birthYear >= 13);
+    if (body.isAtLeast13 === false || (body.birthYear !== undefined && currentYear - body.birthYear < 13) || !ageVerified) {
       throw forbidden(
-        'Users under 13 years of age are not eligible to register under COPPA.',
+        'Users must confirm they are at least 13 years of age under COPPA.',
         'COPPA_AGE_RESTRICTED',
       );
     }
@@ -393,7 +439,9 @@ export function createAuthRoutes(
     await db.insert(users).values(user);
 
     if (config.resend.apiKey) {
-      void sendWelcomeEmail(user.email, user.name).catch(() => {});
+      void isEmailUnsubscribed(db, user.email)
+        .then((optedOut) => (optedOut ? null : sendWelcomeEmail(user.email, user.name)))
+        .catch(() => {});
     }
 
     const tokens = await createSession(db, user.id, c.req.header('user-agent'));

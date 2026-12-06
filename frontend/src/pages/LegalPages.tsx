@@ -289,10 +289,17 @@ export function DmcaPolicyPage() {
           Dove infringes your copyright, send a written notice containing all elements required under{' '}
           <strong>17 U.S.C. § 512(c)(3)</strong> to our Designated Copyright Agent:
         </p>
-        <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-xs dark:border-white/10 dark:bg-white/[0.04]">
-          <p className="font-semibold">Designated DMCA Agent — Dove Compliance</p>
+        <div className="space-y-1 rounded-xl border border-zinc-200 bg-zinc-50 p-3.5 text-xs dark:border-white/10 dark:bg-white/[0.04]">
+          <p className="font-semibold">Designated DMCA Copyright Agent — Mirodove / Dove OS</p>
+          <p>Agent: Legal Compliance Officer, Mirodove Technologies</p>
+          <p>Mailing Address: Ndola, Copperbelt, Zambia (attn: DMCA Agent)</p>
           <p>Email: dmca@mirodove.app</p>
           <p>Subject line: &ldquo;DMCA Takedown Request&rdquo;</p>
+          <p className="pt-1 text-[11px] text-zinc-600 dark:text-zinc-400">
+            Notice under 17 U.S.C. § 512(c)(2): Safe-harbor eligibility for user-uploaded images
+            requires maintaining an active Designated Agent registration in the U.S. Copyright Office
+            DMCA Directory.
+          </p>
         </div>
         <ul className="list-disc space-y-1 pl-5 text-xs">
           <li>Physical or electronic signature of the copyright owner or authorized agent.</li>
