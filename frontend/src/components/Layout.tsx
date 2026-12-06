@@ -16,7 +16,7 @@ import {
   Sun,
   X,
 } from 'lucide-react';
-import { Link, NavLink, Outlet } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useUser } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { useTheme } from '../context/ThemeContext';
@@ -143,6 +143,8 @@ export function Logo({ className = 'h-8 w-8' }: { className?: string }) {
 
 export default function Layout() {
   const user = useUser();
+  const location = useLocation();
+  const isChatRoute = location.pathname === '/chat' || location.pathname.startsWith('/chat/');
   const { version } = useData();
   const { theme, toggleTheme } = useTheme();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -214,7 +216,7 @@ export default function Layout() {
           <Outlet />
           <LegalFooter />
         </main>
-        <FloatingDoveWidget />
+        {!isChatRoute && <FloatingDoveWidget />}
       </div>
     );
   }
@@ -413,8 +415,8 @@ export default function Layout() {
         </main>
       </div>
 
-      {/* Movable Floating 3D Dove AI Bubble (available on all screens including main Today screen) */}
-      <FloatingDoveWidget />
+      {/* Movable Floating 3D Dove AI Bubble (available on all screens except dedicated /chat composer) */}
+      {!isChatRoute && <FloatingDoveWidget />}
 
       {/* Floating Pill Bottom Navigation + Monochrome + FAB on small screens */}
       <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex items-center gap-2.5 px-4 pb-[calc(0.85rem+env(safe-area-inset-bottom))] md:hidden">

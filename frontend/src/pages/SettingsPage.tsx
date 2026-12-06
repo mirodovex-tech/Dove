@@ -457,7 +457,7 @@ export default function SettingsPage() {
                 }
               >
                 {syncState === 'synced'
-                  ? 'Connected & Synced'
+                  ? 'Synced'
                   : syncState === 'syncing'
                     ? 'Syncing…'
                     : syncState === 'pending'

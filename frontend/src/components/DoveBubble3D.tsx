@@ -29,7 +29,8 @@ import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { useVoice } from '../context/VoiceContext';
 import { useWakeWord } from '../context/WakeWordContext';
-import { api, errorMessage } from '../lib/api';
+import { ApiError, api, errorMessage } from '../lib/api';
+import { generateLocalDoveReply } from '../lib/offlineAgent';
 import { useSpeechInput } from '../lib/useSpeechInput';
 import type { ChatTurn } from '../lib/types';
 import { DoveMark } from './Layout';
@@ -566,10 +567,31 @@ export function FloatingDoveWidget() {
       setHistory(res.history);
       if (res.actions.length > 0) invalidate();
     } catch (err) {
-      setMessages((prev) => [
-        ...prev,
-        { role: 'assistant', text: errorMessage(err) },
-      ]);
+      if (err instanceof ApiError && (err.status === 503 || err.code === 'AI_NOT_CONFIGURED')) {
+        const [todayRes, habitsRes] = await Promise.all([
+          api.today().catch(() => null),
+          api.habits(false).catch(() => null),
+        ]);
+        const localRes = generateLocalDoveReply(trimmed, {
+          userName: user?.name,
+          primaryMode: user?.primaryMode,
+          history: history.slice(-16),
+          today: todayRes,
+          habits: habitsRes?.habits ?? [],
+        });
+        const replyText =
+          localRes.cards
+            .map((c) => (c.title && c.body ? `${c.title}: ${c.body}` : c.body || c.title))
+            .filter(Boolean)
+            .join('\n\n') || 'Done!';
+        setMessages((prev) => [...prev, { role: 'assistant', text: replyText }]);
+        setHistory(localRes.history);
+      } else {
+        setMessages((prev) => [
+          ...prev,
+          { role: 'assistant', text: errorMessage(err) },
+        ]);
+      }
     } finally {
       setSending(false);
     }

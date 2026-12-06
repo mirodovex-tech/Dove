@@ -10,6 +10,7 @@ import { useToast } from '../context/ToastContext';
 import { ApiError, api, errorMessage } from '../lib/api';
 import { describeSchedule } from '../lib/dates';
 import { useAiStatus, useAsync } from '../lib/hooks';
+import { parseHabitsLocally, suggestHabitsLocally } from '../lib/offlineAgent';
 import type { HabitProposal } from '../lib/types';
 
 type ProposalItem = {
@@ -140,9 +141,21 @@ export default function NewHabitPage() {
     if (!text.trim() || parsing) return;
     setParsing(true);
     void callAi(async () => {
-      const result = await api.parseHabits(text.trim());
-      setParsed(toItems(result.habits, 'text'));
-      setNotes(result.notes);
+      if (aiReady || ai.loading) {
+        try {
+          const result = await api.parseHabits(text.trim());
+          setParsed(toItems(result.habits, 'text'));
+          setNotes(result.notes);
+          return;
+        } catch (err) {
+          if (!(err instanceof ApiError && (err.status === 503 || err.code === 'AI_NOT_CONFIGURED'))) {
+            throw err;
+          }
+        }
+      }
+      const local = parseHabitsLocally(text.trim());
+      setParsed(toItems(local.habits, 'text'));
+      setNotes(local.notes);
     }).finally(() => setParsing(false));
   };
 
@@ -151,8 +164,19 @@ export default function NewHabitPage() {
     if (!goal.trim() || suggesting) return;
     setSuggesting(true);
     void callAi(async () => {
-      const result = await api.suggestHabits(goal.trim(), count);
-      setSuggested(toItems(result.suggestions, 'goal'));
+      if (aiReady || ai.loading) {
+        try {
+          const result = await api.suggestHabits(goal.trim(), count);
+          setSuggested(toItems(result.suggestions, 'goal'));
+          return;
+        } catch (err) {
+          if (!(err instanceof ApiError && (err.status === 503 || err.code === 'AI_NOT_CONFIGURED'))) {
+            throw err;
+          }
+        }
+      }
+      const local = suggestHabitsLocally(goal.trim(), count);
+      setSuggested(toItems(local, 'goal'));
     }).finally(() => setSuggesting(false));
   };
 
@@ -264,13 +288,6 @@ export default function NewHabitPage() {
         </Alert>
       )}
 
-      {!ai.loading && !aiReady && (
-        <Alert tone="info" title="Smart builder unavailable">
-          The automated schedule parser needs an active provider key in the backend settings. You
-          can still create habits manually below.
-        </Alert>
-      )}
-
       <section className="card p-4 sm:p-5">
         <div className="flex items-start gap-3">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.05] text-zinc-200">
@@ -293,9 +310,8 @@ export default function NewHabitPage() {
             maxLength={1000}
             placeholder="Run on Monday, Wednesday and Friday, and read 20 pages every night"
             aria-label="Describe your habits"
-            disabled={!aiReady}
           />
-          <Button type="submit" loading={parsing} disabled={!aiReady || !text.trim()}>
+          <Button type="submit" loading={parsing} disabled={!text.trim()}>
             Turn into habits
           </Button>
         </form>
@@ -336,14 +352,12 @@ export default function NewHabitPage() {
             maxLength={500}
             placeholder="Sleep better"
             aria-label="Your goal"
-            disabled={!aiReady}
           />
           <select
             className="input sm:w-36"
             value={count}
             onChange={(event) => setCount(Number(event.target.value))}
             aria-label="How many suggestions"
-            disabled={!aiReady}
           >
             {COUNTS.map((value) => (
               <option key={value} value={value}>
@@ -351,7 +365,7 @@ export default function NewHabitPage() {
               </option>
             ))}
           </select>
-          <Button type="submit" loading={suggesting} disabled={!aiReady || !goal.trim()}>
+          <Button type="submit" loading={suggesting} disabled={!goal.trim()}>
             Suggest
           </Button>
         </form>

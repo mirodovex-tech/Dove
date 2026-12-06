@@ -15,7 +15,7 @@ import {
 import { DoveCardList } from '../components/DoveCards';
 import { DoveOrb3D } from '../components/DoveBubble3D';
 import { HomescreenSummaryCard } from '../components/HomescreenSummaryCard';
-import { Alert, Badge, Button, ErrorAlert, StreakXpPill } from '../components/ui';
+import { Badge, Button, ErrorAlert, StreakXpPill } from '../components/ui';
 import { useUser } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { useVoice } from '../context/VoiceContext';
@@ -23,6 +23,7 @@ import { ApiError, api } from '../lib/api';
 import { getDailyInspiration } from '../lib/dailyInspiration';
 import { computeConsistencyScore, computeLevel, computeTopStreak, computeTotalXp } from '../lib/gamification';
 import { useAiStatus, useAsync } from '../lib/hooks';
+import { generateLocalDoveReply } from '../lib/offlineAgent';
 import { PURPOSE_OPTIONS, getThinkingPowerInfo } from '../lib/modes';
 import type { ChatResponse } from '../lib/types';
 
@@ -83,12 +84,35 @@ export default function CoachPage() {
   const run = async () => {
     setBusy(true);
     setError(null);
+    const prompt =
+      'Give me an honest check-in on my habits over the past 14 days with fresh daily coaching advice.';
     try {
-      const res = await api.chat(
-        'Give me an honest check-in on my habits over the past 14 days with fresh daily coaching advice.',
-        [],
-        'check_in',
-      );
+      let res: ChatResponse;
+      if (aiReady || ai.loading) {
+        try {
+          res = await api.chat(prompt, [], 'check_in');
+        } catch (caught) {
+          if (caught instanceof ApiError && (caught.status === 503 || caught.code === 'AI_NOT_CONFIGURED')) {
+            res = generateLocalDoveReply(prompt, {
+              userName: user.name,
+              primaryMode: user.primaryMode,
+              history: [],
+              intent: 'check_in',
+              habits: habitList,
+            });
+          } else {
+            throw caught;
+          }
+        }
+      } else {
+        res = generateLocalDoveReply(prompt, {
+          userName: user.name,
+          primaryMode: user.primaryMode,
+          history: [],
+          intent: 'check_in',
+          habits: habitList,
+        });
+      }
       setReview(res);
       if (voice.autoSpeak) voice.speakReply('coach-checkin', res);
     } catch (caught) {
@@ -205,13 +229,6 @@ export default function CoachPage() {
         </div>
       </section>
 
-      {!ai.loading && !aiReady && (
-        <Alert tone="info" title="Dove live check-in requires an API key">
-          Daily advice above works anytime; configure a server key in the backend for interactive
-          14-day Dove reviews.
-        </Alert>
-      )}
-
       <section className="card flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
         <div className="max-w-md space-y-1">
           <p className="flex items-center gap-2 text-sm font-semibold text-white">
@@ -222,7 +239,7 @@ export default function CoachPage() {
             Ask Dove to analyze your 14-day habit streaks and generate personalized coaching cards.
           </p>
         </div>
-        <Button onClick={() => void run()} loading={busy} disabled={!aiReady}>
+        <Button onClick={() => void run()} loading={busy}>
           <Feather className="h-4 w-4" aria-hidden />
           {review ? 'Refresh check-in' : 'Get Dove Check-in'}
         </Button>

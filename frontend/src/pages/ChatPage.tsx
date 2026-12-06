@@ -20,7 +20,7 @@ import { useWakeWord } from '../context/WakeWordContext';
 import { ApiError, api } from '../lib/api';
 import { toDate } from '../lib/dates';
 import { useAiStatus } from '../lib/hooks';
-import { routeOfflineIntent } from '../lib/offlineAgent';
+import { generateLocalDoveReply, routeOfflineIntent } from '../lib/offlineAgent';
 import { getTierEntitlements } from '../lib/subscriptions';
 import { useSpeechInput } from '../lib/useSpeechInput';
 import type { ChatIntent, ChatResponse, ChatTurn } from '../lib/types';
@@ -254,7 +254,60 @@ export default function ChatPage() {
     setError(null);
 
     try {
-      const result = await api.chat(message, history.slice(-MAX_HISTORY), intent, 'auto');
+      const isMissingKeyErr = (err: unknown) =>
+        err instanceof ApiError && (err.status === 503 || err.code === 'AI_NOT_CONFIGURED');
+
+      const runLocalFallback = async (): Promise<ChatResponse> => {
+        const [todayRes, habitsRes] = await Promise.all([
+          api.today().catch(() => null),
+          api.habits(false).catch(() => null),
+        ]);
+        const actionsExecuted: Array<{ tool: string; summary: string }> = [];
+        const lower = message.toLowerCase();
+        const addMatch = message.trim().match(/^(?:add|create|new)\s+(?:a\s+)?habit(?:\s+to|\s*:)?\s+(.+)$/i);
+        if (addMatch && addMatch[1].trim().length >= 2) {
+          const habitName = addMatch[1].trim().slice(0, 80);
+          try {
+            await api.createHabit({ name: habitName, schedule: { type: 'daily' } });
+            actionsExecuted.push({ tool: 'create_habit', summary: `Created habit "${habitName}"` });
+          } catch {
+            // ignore if unauthenticated/at cap
+          }
+        } else if (/^(complete|check\s*off|finish|mark)\s+(all|every)/i.test(lower) && todayRes) {
+          const pending = todayRes.habits.filter((h) => h.status === 'pending' || h.status === 'partial');
+          for (const h of pending) {
+            await api.checkin(h.id, todayRes.date, { status: 'completed' }).catch(() => null);
+          }
+          if (pending.length > 0) {
+            actionsExecuted.push({ tool: 'batch_checkin', summary: `Completed ${pending.length} habits` });
+          }
+        }
+        return generateLocalDoveReply(message, {
+          userName: user.name,
+          primaryMode,
+          history: history.slice(-MAX_HISTORY),
+          intent,
+          today: todayRes,
+          habits: habitsRes?.habits ?? [],
+          actionsExecuted,
+        });
+      };
+
+      let result: ChatResponse;
+      if (aiReady || ai.loading) {
+        try {
+          result = await api.chat(message, history.slice(-MAX_HISTORY), intent, 'auto');
+        } catch (err) {
+          if (isMissingKeyErr(err)) {
+            result = await runLocalFallback();
+          } else {
+            throw err;
+          }
+        }
+      } else {
+        result = await runLocalFallback();
+      }
+
       if (result.marketTest && shouldSimulateVisual) {
         setPendingMarketResult({ pendingEntries, result });
       } else {
@@ -295,7 +348,7 @@ export default function ChatPage() {
   };
 
   const startVoiceInput = () => {
-    if (!aiReady || sending) return;
+    if (sending) return;
     speech.start(input);
   };
 
@@ -304,7 +357,7 @@ export default function ChatPage() {
   };
 
   useEffect(() => {
-    if (!aiReady || autoTriggeredRef.current) return;
+    if (autoTriggeredRef.current) return;
     const intentParam = searchParams.get('intent');
     const promptParam = searchParams.get('prompt');
     const micParam = searchParams.get('mic');
@@ -360,20 +413,10 @@ export default function ChatPage() {
         }
       />
 
-      {ai.error ? (
-        <Alert tone="error" title="Could not check Dove status">
-          <p>{ai.error.message}</p>
-          <Button size="sm" variant="secondary" className="mt-2" onClick={ai.refresh}>
-            Try again
-          </Button>
+      {ai.error && (
+        <Alert tone="info" title="Running Dove in Smart On-Device Mode">
+          <p>You can still chat with Dove right here while cloud sync reconnects.</p>
         </Alert>
-      ) : (
-        !ai.loading &&
-        !aiReady && (
-          <Alert tone="info" title="Dove cloud engine is not set up on the server yet">
-            Dove needs an API key in the backend settings.
-          </Alert>
-        )
       )}
 
       {/* Business Mode Mandatory 100 Dove Personas Market Test Studio */}
@@ -404,11 +447,11 @@ export default function ChatPage() {
               value={marketPitchDraft}
               onChange={(e) => setMarketPitchDraft(e.target.value)}
               placeholder="Describe your product or service + price (e.g. Organic cold-brew bottle at $4.50)..."
-              disabled={!aiReady || sending}
+              disabled={sending}
             />
             <Button
               type="button"
-              disabled={!aiReady || sending || marketPitchDraft.trim().length < 5}
+              disabled={sending || marketPitchDraft.trim().length < 5}
               onClick={() => {
                 const pitch = marketPitchDraft.trim();
                 setMarketPitchDraft('');
@@ -462,7 +505,7 @@ export default function ChatPage() {
                 <button
                   key={starter.label}
                   type="button"
-                  disabled={!aiReady}
+                  disabled={sending}
                   onClick={() => void send(starter.message, starter.intent)}
                   className="rounded-full border border-white/15 bg-white/[0.04] px-3.5 py-1.5 text-left text-sm text-zinc-200 transition hover:border-white/30 hover:bg-white/[0.08] disabled:cursor-not-allowed disabled:opacity-50"
                 >
@@ -495,7 +538,7 @@ export default function ChatPage() {
                 reply={entry.response}
                 replyId={`chat-${index}`}
                 showQuickReplies={isLatest && !sending}
-                disabledQuickReplies={!aiReady || sending}
+                disabledQuickReplies={sending}
                 onQuickReply={(text) => void send(text)}
               />
               {entry.response.routing && (
@@ -566,7 +609,7 @@ export default function ChatPage() {
         </div>
       )}
 
-      <div className="sticky bottom-16 z-10 -mx-1 space-y-2 bg-[#050507]/95 px-1 pt-2 pb-2 backdrop-blur md:bottom-0 md:pb-4">
+      <div className="sticky bottom-16 z-10 -mx-1 space-y-2 bg-[#fafafa]/95 px-1 pt-2 pb-2 backdrop-blur md:bottom-0 md:pb-4 dark:bg-[#050507]/95">
         <AiDisclaimerBanner compact />
         {(listening || speech.transcribing) && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-100 shadow-sm">
@@ -609,13 +652,13 @@ export default function ChatPage() {
 
         <form
           onSubmit={submit}
-          className="flex items-center gap-1.5 rounded-2xl border border-white/[0.12] bg-[#0c0c10] p-1.5 shadow-[0_12px_32px_-12px_rgba(0,0,0,0.9)] focus-within:border-white/25"
+          className="flex items-center gap-1.5 rounded-2xl border border-zinc-200 bg-white p-1.5 shadow-[0_10px_28px_-12px_rgba(15,23,42,0.18)] focus-within:border-zinc-400 dark:border-white/[0.12] dark:bg-[#0c0c10] dark:shadow-[0_12px_32px_-12px_rgba(0,0,0,0.9)] dark:focus-within:border-white/25"
         >
           <Button
             type="button"
             variant={listening ? 'primary' : 'ghost'}
             size="sm"
-            disabled={!aiReady || sending}
+            disabled={sending}
             onClick={toggleVoiceInput}
             title={listening ? 'Stop voice input' : 'Speak to Dove'}
             aria-label={listening ? 'Stop voice input' : 'Speak to Dove'}
@@ -625,25 +668,23 @@ export default function ChatPage() {
           </Button>
           <input
             ref={inputRef}
-            className="min-w-0 flex-1 bg-transparent px-2 py-2 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none disabled:opacity-50"
+            className="min-w-0 flex-1 bg-transparent px-2 py-2 text-sm text-zinc-900 placeholder:text-zinc-500 focus:outline-none disabled:opacity-50 dark:text-zinc-100"
             value={input}
             onChange={(event) => setInput(event.target.value)}
             placeholder={
               listening
                 ? 'Listening… speak to Dove'
-                : aiReady
-                  ? 'Ask Dove anything or chat freely…'
-                  : 'Dove is not available'
+                : 'Ask Dove anything or chat freely…'
             }
             aria-label="Message"
             maxLength={2000}
-            disabled={!aiReady || sending}
+            disabled={sending}
           />
           <Button
             type="submit"
             size="sm"
             loading={sending}
-            disabled={!aiReady || !input.trim()}
+            disabled={!input.trim()}
             aria-label="Send"
           >
             <Send className="h-4 w-4" aria-hidden />

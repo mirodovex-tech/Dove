@@ -182,9 +182,9 @@ export default function WorkoutsPage() {
       <AiDisclaimerBanner compact />
       <div className="grid grid-cols-3 gap-1 rounded-xl border border-white/[0.1] bg-white/[0.03] p-1">
         {[
-          { id: 'schedule' as const, label: 'Daily Schedule', icon: Calendar },
-          { id: 'draft' as const, label: 'Dove Draft Plan', icon: Sparkles },
-          { id: 'study' as const, label: 'Body & Exercises', icon: BookOpen },
+          { id: 'schedule' as const, shortLabel: 'Schedule', label: 'Daily Schedule', icon: Calendar },
+          { id: 'draft' as const, shortLabel: 'Draft Plan', label: 'Dove Draft Plan', icon: Sparkles },
+          { id: 'study' as const, shortLabel: 'Exercises', label: 'Body & Exercises', icon: BookOpen },
         ].map((item) => {
           const Icon = item.icon;
           const active = tab === item.id;
@@ -194,14 +194,15 @@ export default function WorkoutsPage() {
               type="button"
               onClick={() => setTab(item.id)}
               className={cx(
-                'flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition sm:text-sm',
+                'flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-semibold whitespace-nowrap transition sm:px-3 sm:text-sm',
                 active
                   ? 'bg-[#5E6AD2] text-white shadow-sm'
                   : 'text-zinc-400 hover:text-white',
               )}
             >
               <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden />
-              <span className="truncate">{item.label}</span>
+              <span className="sm:hidden">{item.shortLabel}</span>
+              <span className="hidden sm:inline">{item.label}</span>
             </button>
           );
         })}

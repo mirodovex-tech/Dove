@@ -640,7 +640,7 @@ export default function OnboardingPage() {
                   type="text"
                   value={countrySearch}
                   onChange={(e) => setCountrySearch(e.target.value)}
-                  placeholder="Search country (e.g. United States, United Kingdom, Japan)..."
+                  placeholder="Search country..."
                   className="ml-2.5 w-full bg-transparent text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-none dark:text-white dark:placeholder:text-zinc-500"
                 />
                 {countrySearch && (
