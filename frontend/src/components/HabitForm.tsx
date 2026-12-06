@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Check, ChevronDown, ChevronUp } from 'lucide-react';
 import type { ApiError } from '../lib/api';
 import { orderedWeekdays, WEEKDAYS } from '../lib/dates';
+import { useDraftState } from '../lib/hooks';
 import type { EnergyLevel, Habit, Schedule, TimeOfDay } from '../lib/types';
 import { Button, cx, ErrorAlert } from './ui';
 
@@ -141,8 +142,15 @@ export function HabitForm({
   onSubmit: (values: HabitFormValues) => void;
   onCancel?: () => void;
 }) {
-  const [name, setName] = useState(initial.name);
-  const [description, setDescription] = useState(initial.description ?? '');
+  const draftScope = currentHabitId ? null : 'dove.draft.habitForm';
+  const [name, setName, clearNameDraft] = useDraftState(
+    draftScope ? `${draftScope}.name` : null,
+    initial.name,
+  );
+  const [description, setDescription, clearDescDraft] = useDraftState(
+    draftScope ? `${draftScope}.description` : null,
+    initial.description ?? '',
+  );
   const [icon, setIcon] = useState(initial.icon ?? '');
   const [color, setColor] = useState(initial.color);
   const [scheduleType, setScheduleType] = useState<Schedule['type']>(initial.schedule.type);
@@ -239,6 +247,8 @@ export function HabitForm({
               ? { type: 'monthly', dayOfMonth: Math.max(1, Math.min(31, dayOfMonth)) }
               : { type: 'daily' };
 
+    clearNameDraft();
+    clearDescDraft();
     onSubmit({
       name: name.trim(),
       description: description.trim() || null,

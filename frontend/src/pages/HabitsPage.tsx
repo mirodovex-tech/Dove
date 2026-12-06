@@ -53,8 +53,8 @@ function HabitCard({ habit, weekStartsOn }: { habit: HabitWithStats; weekStartsO
     <Link
       to={`/habits/${habit.id}`}
       className={cx(
-        'block min-w-0 overflow-hidden rounded-xl border border-white/[0.11] bg-[#09090d] p-3.5 transition hover:border-white/[0.22] hover:bg-[#0e0e14]',
-        stats.completedToday && 'border-white/30 bg-white/[0.06]',
+        'block min-w-0 overflow-hidden rounded-xl border border-zinc-200 bg-white p-3.5 transition hover:border-zinc-300 hover:bg-zinc-50 dark:border-white/[0.11] dark:bg-[#09090d] dark:hover:border-white/[0.22] dark:hover:bg-[#0e0e14]',
+        stats.completedToday && 'border-zinc-400 bg-zinc-50 dark:border-white/30 dark:bg-white/[0.06]',
       )}
     >
       <div className="flex items-center gap-3">
@@ -70,8 +70,8 @@ function HabitCard({ habit, weekStartsOn }: { habit: HabitWithStats; weekStartsO
         </ProgressRing>
 
         <div className="min-w-0 flex-1">
-          <h2 className="truncate font-semibold text-white">{habit.name}</h2>
-          <p className="mt-0.5 truncate text-xs text-zinc-400">
+          <h2 className="truncate font-semibold text-zinc-950 dark:text-white">{habit.name}</h2>
+          <p className="mt-0.5 truncate text-xs text-zinc-500 dark:text-zinc-400">
             {describeSchedule(habit.schedule, weekStartsOn)}
             {habit.startTime ? ` · ${habit.startTime}` : ''}
             {habit.durationMinutes ? ` (${habit.durationMinutes}m)` : ''}
@@ -79,42 +79,42 @@ function HabitCard({ habit, weekStartsOn }: { habit: HabitWithStats; weekStartsO
         </div>
 
         {stats.completedToday ? (
-          <span className="chip shrink-0 border border-white/30 bg-white text-black">
+          <span className="chip shrink-0 border border-zinc-900 bg-[#151717] text-white dark:border-white/30 dark:bg-white dark:text-black">
             <Check className="h-3.5 w-3.5" strokeWidth={3} aria-hidden />
             Done
           </span>
         ) : (
-          <span className="shrink-0 text-xs font-semibold text-zinc-300 tabular-nums">
+          <span className="shrink-0 text-xs font-semibold text-zinc-700 tabular-nums dark:text-zinc-300">
             {percent(rate)}
           </span>
         )}
       </div>
 
       <dl className="mt-3.5 grid grid-cols-3 gap-2 text-center">
-        <div className="min-w-0 rounded-xl border border-white/[0.1] bg-white/[0.03] px-1.5 py-2">
+        <div className="min-w-0 rounded-xl border border-zinc-200 bg-zinc-50 px-1.5 py-2 dark:border-white/[0.1] dark:bg-white/[0.03]">
           <dt className="truncate text-[11px] text-zinc-500">Streak</dt>
-          <dd className="mt-0.5 inline-flex max-w-full items-center justify-center gap-1 truncate text-xs font-semibold text-zinc-100 sm:text-sm">
+          <dd className="mt-0.5 inline-flex max-w-full items-center justify-center gap-1 truncate text-xs font-semibold text-zinc-900 sm:text-sm dark:text-zinc-100">
             <Flame
               className={cx(
                 'h-3.5 w-3.5 shrink-0',
                 stats.currentStreak > 0
-                  ? 'fill-white text-white flame-flicker'
-                  : 'text-zinc-500',
+                  ? 'fill-zinc-900 text-zinc-900 flame-flicker dark:fill-white dark:text-white'
+                  : 'text-zinc-400 dark:text-zinc-500',
               )}
               aria-hidden
             />
             <span className="truncate">{countUnit(stats.currentStreak, stats.streakUnit)}</span>
           </dd>
         </div>
-        <div className="min-w-0 rounded-xl border border-white/[0.1] bg-white/[0.03] px-1.5 py-2">
+        <div className="min-w-0 rounded-xl border border-zinc-200 bg-zinc-50 px-1.5 py-2 dark:border-white/[0.1] dark:bg-white/[0.03]">
           <dt className="truncate text-[11px] text-zinc-500">Best</dt>
-          <dd className="mt-0.5 truncate text-xs font-semibold text-zinc-100 sm:text-sm">
+          <dd className="mt-0.5 truncate text-xs font-semibold text-zinc-900 sm:text-sm dark:text-zinc-100">
             {countUnit(stats.longestStreak, stats.streakUnit)}
           </dd>
         </div>
-        <div className="min-w-0 rounded-xl border border-white/[0.1] bg-white/[0.03] px-1.5 py-2">
+        <div className="min-w-0 rounded-xl border border-zinc-200 bg-zinc-50 px-1.5 py-2 dark:border-white/[0.1] dark:bg-white/[0.03]">
           <dt className="truncate text-[11px] text-zinc-500">30d rate</dt>
-          <dd className="mt-0.5 truncate text-xs font-semibold text-zinc-100 sm:text-sm">{percent(rate)}</dd>
+          <dd className="mt-0.5 truncate text-xs font-semibold text-zinc-900 sm:text-sm dark:text-zinc-100">{percent(rate)}</dd>
         </div>
       </dl>
     </Link>
@@ -325,29 +325,29 @@ export default function HabitsPage() {
       {active.length > 0 && (
         <section className="card-tactile mb-5 flex items-center justify-between gap-3 px-4 py-3">
           <div className="flex items-center gap-3">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/20 bg-white/10 text-white">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-zinc-200 bg-zinc-100 text-zinc-900 dark:border-white/20 dark:bg-white/10 dark:text-white">
               <Flame
-                className={cx('h-4.5 w-4.5 fill-white', topStreak > 0 && 'flame-flicker')}
+                className={cx('h-4.5 w-4.5 fill-zinc-900 dark:fill-white', topStreak > 0 && 'flame-flicker')}
                 aria-hidden
               />
             </span>
             <div>
-              <p className="text-xs font-semibold text-white">
+              <p className="text-xs font-semibold text-zinc-950 dark:text-white">
                 {topStreak}-day best active streak
               </p>
-              <p className="text-[11px] text-zinc-400">
+              <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
                 {completedToday}/{active.length} completed today · Lv.{levelInfo.level} {levelInfo.title}
               </p>
             </div>
           </div>
-          <span className="inline-flex items-center gap-1 rounded-full border border-white/25 bg-white/10 px-2.5 py-1 text-xs font-semibold text-white">
+          <span className="inline-flex items-center gap-1 rounded-full border border-zinc-300 bg-zinc-100 px-2.5 py-1 text-xs font-semibold text-zinc-950 dark:border-white/25 dark:bg-white/10 dark:text-white">
             <Sparkles className="h-3.5 w-3.5" aria-hidden />
             {levelInfo.totalXp} XP
           </span>
         </section>
       )}
 
-      <div className="mb-5 inline-flex gap-1.5 rounded-2xl border-[1.5px] border-white/[0.14] bg-white/[0.04] p-1.5">
+      <div className="mb-5 inline-flex gap-1.5 rounded-2xl border-[1.5px] border-zinc-200 bg-zinc-100 p-1.5 dark:border-white/[0.14] dark:bg-white/[0.04]">
         {(
           [
             ['active', `Active (${active.length})`],
@@ -361,8 +361,8 @@ export default function HabitsPage() {
             className={cx(
               'min-h-[42px] rounded-xl px-4 py-2 text-sm font-semibold transition',
               tab === value
-                ? 'bg-white text-black shadow-sm'
-                : 'text-zinc-300 hover:text-white',
+                ? 'bg-[#151717] text-white shadow-sm dark:bg-white dark:text-black'
+                : 'text-zinc-600 hover:text-zinc-950 dark:text-zinc-300 dark:hover:text-white',
             )}
           >
             {label}

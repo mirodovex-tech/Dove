@@ -349,14 +349,14 @@ export default function PlansPage() {
                 Current plan
               </p>
               <div className="mt-1.5 flex items-center gap-2">
-                <Crown className="h-4 w-4 text-white" aria-hidden />
-                <span className="text-base font-semibold text-white tabular-nums">
+                <Crown className="h-4 w-4 text-zinc-900 dark:text-white" aria-hidden />
+                <span className="text-base font-semibold text-zinc-950 tabular-nums dark:text-white">
                   {currentPlan ? currentPlan.priceLabel : currentTier}
                 </span>
                 <TierBadge tier={currentTier} />
               </div>
               {user?.paymentProvider && currentTier !== 'free' && (
-                <p className="mt-1 text-[11px] text-zinc-400 capitalize">
+                <p className="mt-1 text-[11px] text-zinc-500 capitalize dark:text-zinc-400">
                   {user.paymentProvider} · {user.billingCycle ?? 'monthly'}
                   {user.subscriptionCurrentPeriodEnd
                     ? ` · ${user.subscriptionCancelAtPeriodEnd ? 'Ends' : 'Renews'} ${user.subscriptionCurrentPeriodEnd.slice(0, 10)}`
@@ -368,7 +368,7 @@ export default function PlansPage() {
               <p className="text-[11px] font-semibold tracking-wide text-zinc-500 uppercase">
                 Active habits
               </p>
-              <p className="mt-1.5 text-base font-semibold text-white tabular-nums">
+              <p className="mt-1.5 text-base font-semibold text-zinc-950 tabular-nums dark:text-white">
                 {sub.data ? (
                   <>
                     {sub.data.usage.activeHabits}
@@ -388,7 +388,7 @@ export default function PlansPage() {
               <p className="text-[11px] font-semibold tracking-wide text-zinc-500 uppercase">
                 Daily Dove &amp; Voice
               </p>
-              <p className="mt-1.5 text-base font-semibold text-white tabular-nums">
+              <p className="mt-1.5 text-base font-semibold text-zinc-950 tabular-nums dark:text-white">
                 {sub.data
                   ? `${sub.data.usage.aiDailyLimit} chats · ${allowances?.voiceDailyLimit ?? fallbackEntitlements.limits.voiceDailyLimit} voice clips`
                   : `${currentPlan?.limits.aiDailyLimit ?? fallbackEntitlements.limits.aiDailyLimit} chats · ${currentPlan?.limits.voiceDailyLimit ?? fallbackEntitlements.limits.voiceDailyLimit} voice clips`}
@@ -398,7 +398,7 @@ export default function PlansPage() {
               <p className="text-[11px] font-semibold tracking-wide text-zinc-500 uppercase">
                 Protection &amp; Moves
               </p>
-              <p className="mt-1.5 text-base font-semibold text-white tabular-nums">
+              <p className="mt-1.5 text-base font-semibold text-zinc-950 tabular-nums dark:text-white">
                 {allowances ? (
                   allowances.streakFreezesPerMonth === null ? (
                     'Unlimited freezes & moves'
@@ -417,8 +417,8 @@ export default function PlansPage() {
           {/* Billing Cycle + Dual Payment Gateway Controls */}
           <section className="card flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="space-y-1">
-              <p className="text-xs font-semibold text-white">Billing Cycle &amp; Payment Method</p>
-              <p className="text-[11px] text-zinc-400">
+              <p className="text-xs font-semibold text-zinc-950 dark:text-white">Billing Cycle &amp; Payment Method</p>
+              <p className="text-[11px] text-zinc-600 dark:text-zinc-400">
                 Choose monthly or annual billing, then pick Stripe or Flutterwave (Cards + Mobile Money).
               </p>
             </div>
@@ -426,7 +426,7 @@ export default function PlansPage() {
               <div
                 role="group"
                 aria-label="Billing cycle"
-                className="inline-flex rounded-2xl border-[1.5px] border-white/18 bg-white/[0.04] p-1.5 text-sm"
+                className="inline-flex rounded-2xl border-[1.5px] border-zinc-200 bg-zinc-100 p-1.5 text-sm dark:border-white/18 dark:bg-white/[0.04]"
               >
                 <button
                   type="button"
@@ -434,8 +434,8 @@ export default function PlansPage() {
                   className={cx(
                     'min-h-[42px] rounded-xl px-4 py-2 font-semibold transition',
                     billingCycle === 'monthly'
-                      ? 'bg-white text-zinc-950'
-                      : 'text-zinc-300 hover:text-white',
+                      ? 'bg-[#151717] text-white dark:bg-white dark:text-zinc-950'
+                      : 'text-zinc-600 hover:text-zinc-950 dark:text-zinc-300 dark:hover:text-white',
                   )}
                 >
                   Monthly
@@ -446,8 +446,8 @@ export default function PlansPage() {
                   className={cx(
                     'min-h-[42px] rounded-xl px-4 py-2 font-semibold transition',
                     billingCycle === 'annual'
-                      ? 'bg-white text-zinc-950'
-                      : 'text-zinc-300 hover:text-white',
+                      ? 'bg-[#151717] text-white dark:bg-white dark:text-zinc-950'
+                      : 'text-zinc-600 hover:text-zinc-950 dark:text-zinc-300 dark:hover:text-white',
                   )}
                 >
                   Annual (Save 22%)
@@ -457,7 +457,7 @@ export default function PlansPage() {
               <div
                 role="group"
                 aria-label="Payment gateway"
-                className="inline-flex rounded-2xl border-[1.5px] border-white/18 bg-white/[0.04] p-1.5 text-sm"
+                className="inline-flex rounded-2xl border-[1.5px] border-zinc-200 bg-zinc-100 p-1.5 text-sm dark:border-white/18 dark:bg-white/[0.04]"
               >
                 <button
                   type="button"
@@ -493,15 +493,15 @@ export default function PlansPage() {
           </section>
 
           {/* California ARL / Conspicuous Auto-Renewal Consent Right Beside Plan CTAs */}
-          <label className="flex cursor-pointer items-start gap-3 rounded-2xl border-[1.5px] border-white/20 bg-white/[0.04] p-4 text-xs leading-relaxed text-zinc-200">
+          <label className="flex cursor-pointer items-start gap-3 rounded-2xl border-[1.5px] border-zinc-300 bg-zinc-50 p-4 text-xs leading-relaxed text-zinc-700 dark:border-white/20 dark:bg-white/[0.04] dark:text-zinc-200">
             <input
               type="checkbox"
               checked={arlAccepted}
               onChange={(e) => setArlAccepted(e.target.checked)}
-              className="mt-0.5 h-4.5 w-4.5 shrink-0 rounded accent-white"
+              className="mt-0.5 h-4.5 w-4.5 shrink-0 rounded accent-[#151717] dark:accent-white"
             />
             <span>
-              <strong className="text-white">Automatic Renewal &amp; Cancellation Terms:</strong> Paid
+              <strong className="text-zinc-950 dark:text-white">Automatic Renewal &amp; Cancellation Terms:</strong> Paid
               plans charge automatically on your chosen{' '}
               <strong>{billingCycle === 'annual' ? 'annual' : 'monthly'}</strong> cycle at the
               exact price shown above each Subscribe button until cancelled. Cancel anytime in 1
@@ -535,19 +535,19 @@ export default function PlansPage() {
                   className={cx(
                     'flex flex-col justify-between rounded-3xl border-[1.5px] p-5 transition',
                     isCurrent
-                      ? 'border-white/40 bg-[#101014] shadow-[0_16px_40px_-16px_rgba(0,0,0,0.9)] ring-1 ring-white/25'
+                      ? 'border-zinc-900 bg-zinc-50 shadow-sm ring-1 ring-zinc-900/15 dark:border-white/40 dark:bg-[#101014] dark:shadow-[0_16px_40px_-16px_rgba(0,0,0,0.9)] dark:ring-white/25'
                       : isPopular
-                        ? 'border-white/25 bg-gradient-to-b from-white/[0.06] to-[#0c0c10]'
-                        : 'border-white/[0.12] bg-[#0c0c10]',
+                        ? 'border-zinc-400 bg-white dark:border-white/25 dark:bg-gradient-to-b dark:from-white/[0.06] dark:to-[#0c0c10]'
+                        : 'border-zinc-200 bg-white dark:border-white/[0.12] dark:bg-[#0c0c10]',
                   )}
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-white/15 bg-white/[0.06] text-white">
+                      <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-zinc-200 bg-zinc-100 text-zinc-900 dark:border-white/15 dark:bg-white/[0.06] dark:text-white">
                         <Icon className="h-4 w-4" aria-hidden />
                       </span>
                       {isCurrent ? (
-                        <span className="chip bg-white text-zinc-950">Current plan</span>
+                        <span className="chip bg-[#151717] text-white dark:bg-white dark:text-zinc-950">Current plan</span>
                       ) : isPopular ? (
                         <Badge tone="neutral">Recommended</Badge>
                       ) : (
@@ -555,21 +555,21 @@ export default function PlansPage() {
                       )}
                     </div>
 
-                    <h2 className="mt-4 text-xl font-semibold text-white">{plan.name}</h2>
+                    <h2 className="mt-4 text-xl font-semibold text-zinc-950 dark:text-white">{plan.name}</h2>
                     <p className="mt-1 flex items-baseline gap-1 tabular-nums">
-                      <span className="text-3xl font-bold tracking-tight text-white">
+                      <span className="text-3xl font-bold tracking-tight text-zinc-950 dark:text-white">
                         ${displayPrice}
                       </span>
-                      <span className="text-sm text-zinc-400">{displayUnit}</span>
+                      <span className="text-sm text-zinc-500 dark:text-zinc-400">{displayUnit}</span>
                     </p>
-                    <p className="mt-1 text-xs font-medium text-zinc-300">{dailyAnchor}</p>
-                    <p className="mt-2 text-sm leading-relaxed text-zinc-400">{plan.description}</p>
+                    <p className="mt-1 text-xs font-medium text-zinc-700 dark:text-zinc-300">{dailyAnchor}</p>
+                    <p className="mt-2 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">{plan.description}</p>
 
-                    <ul className="mt-5 space-y-2.5 border-t border-white/[0.08] pt-4 text-sm text-zinc-300">
+                    <ul className="mt-5 space-y-2.5 border-t border-zinc-200 pt-4 text-sm text-zinc-700 dark:border-white/[0.08] dark:text-zinc-300">
                       {plan.features.map((feature) => (
                         <li key={feature} className="flex items-start gap-2">
                           <Check
-                            className="mt-0.5 h-4 w-4 shrink-0 text-white"
+                            className="mt-0.5 h-4 w-4 shrink-0 text-zinc-900 dark:text-white"
                             aria-hidden
                           />
                           <span>{feature}</span>
@@ -580,9 +580,9 @@ export default function PlansPage() {
 
                   <div className="mt-6 space-y-2.5">
                     {!isCurrent && plan.priceMonthly > 0 && (
-                      <p className="rounded-xl border border-white/15 bg-white/[0.04] px-3 py-2 text-[11px] leading-snug text-zinc-300">
+                      <p className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-[11px] leading-snug text-zinc-700 dark:border-white/15 dark:bg-white/[0.04] dark:text-zinc-300">
                         Renews automatically at{' '}
-                        <strong className="text-white">
+                        <strong className="text-zinc-950 dark:text-white">
                           {billingCycle === 'annual' && typeof plan.priceAnnual === 'number'
                             ? `$${plan.priceAnnual}/yr`
                             : `$${plan.priceMonthly}/mo`}
@@ -611,29 +611,29 @@ export default function PlansPage() {
           </section>
 
           <section className="card overflow-hidden">
-            <div className="border-b border-white/[0.08] px-4 py-3.5 sm:px-5">
-              <h2 className="text-sm font-semibold text-white">Detailed feature allocation</h2>
-              <p className="mt-0.5 text-xs text-zinc-400">
+            <div className="border-b border-zinc-200 px-4 py-3.5 sm:px-5 dark:border-white/[0.08]">
+              <h2 className="text-sm font-semibold text-zinc-950 dark:text-white">Detailed feature allocation</h2>
+              <p className="mt-0.5 text-xs text-zinc-600 dark:text-zinc-400">
                 Side-by-side quotas and capabilities across every Dove tier.
               </p>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[640px] text-left text-xs">
                 <thead>
-                  <tr className="border-b border-white/[0.08] bg-white/[0.025] text-zinc-400">
+                  <tr className="border-b border-zinc-200 bg-zinc-50 text-zinc-600 dark:border-white/[0.08] dark:bg-white/[0.025] dark:text-zinc-400">
                     <th className="px-4 py-3 font-semibold sm:px-5">Capability</th>
                     <th className="px-4 py-3 font-semibold">Free ($0)</th>
-                    <th className="px-4 py-3 font-semibold text-zinc-200">Mid ($10/mo)</th>
-                    <th className="bg-white/[0.05] px-4 py-3 font-semibold text-white">
+                    <th className="px-4 py-3 font-semibold text-zinc-800 dark:text-zinc-200">Mid ($10/mo)</th>
+                    <th className="bg-zinc-100 px-4 py-3 font-semibold text-zinc-950 dark:bg-white/[0.05] dark:text-white">
                       Plus ($15/mo)
                     </th>
-                    <th className="px-4 py-3 font-semibold text-white">Ultra ($39/mo)</th>
+                    <th className="px-4 py-3 font-semibold text-zinc-950 dark:text-white">Ultra ($39/mo)</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/[0.06] text-zinc-300">
+                <tbody className="divide-y divide-zinc-200 text-zinc-700 dark:divide-white/[0.06] dark:text-zinc-300">
                   {MATRIX_GROUPS.map((group) => (
                     <Fragment key={group.category}>
-                      <tr className="bg-white/[0.02]">
+                      <tr className="bg-zinc-50/70 dark:bg-white/[0.02]">
                         <td
                           colSpan={5}
                           className="px-4 py-2 text-[10px] font-semibold tracking-wider text-zinc-500 uppercase sm:px-5"
@@ -642,17 +642,17 @@ export default function PlansPage() {
                         </td>
                       </tr>
                       {group.rows.map((row) => (
-                        <tr key={row.feature} className="hover:bg-white/[0.02]">
-                          <td className="px-4 py-3 font-medium text-white sm:px-5">
+                        <tr key={row.feature} className="hover:bg-zinc-50 dark:hover:bg-white/[0.02]">
+                          <td className="px-4 py-3 font-medium text-zinc-950 sm:px-5 dark:text-white">
                             {row.feature}
                           </td>
-                          <td className="px-4 py-3 text-zinc-400">
+                          <td className="px-4 py-3 text-zinc-500 dark:text-zinc-400">
                             <MatrixValue value={row.free} />
                           </td>
-                          <td className="px-4 py-3 text-zinc-300">
+                          <td className="px-4 py-3 text-zinc-700 dark:text-zinc-300">
                             <MatrixValue value={row.mid} />
                           </td>
-                          <td className="bg-white/[0.03] px-4 py-3">
+                          <td className="bg-zinc-50 px-4 py-3 dark:bg-white/[0.03]">
                             <MatrixValue value={row.plus} />
                           </td>
                           <td className="px-4 py-3">
@@ -670,14 +670,14 @@ export default function PlansPage() {
           {/* Payment History */}
           {invoicesQuery.data?.invoices && invoicesQuery.data.invoices.length > 0 && (
             <section className="card overflow-hidden">
-              <div className="flex items-center gap-2 border-b border-white/[0.08] px-4 py-3.5 sm:px-5">
-                <Receipt className="h-4 w-4 text-zinc-300" aria-hidden />
-                <h2 className="text-sm font-semibold text-white">Payment History &amp; Receipts</h2>
+              <div className="flex items-center gap-2 border-b border-zinc-200 px-4 py-3.5 sm:px-5 dark:border-white/[0.08]">
+                <Receipt className="h-4 w-4 text-zinc-700 dark:text-zinc-300" aria-hidden />
+                <h2 className="text-sm font-semibold text-zinc-950 dark:text-white">Payment History &amp; Receipts</h2>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead>
-                    <tr className="border-b border-white/[0.08] bg-white/[0.02] text-zinc-400">
+                    <tr className="border-b border-zinc-200 bg-zinc-50 text-zinc-600 dark:border-white/[0.08] dark:bg-white/[0.02] dark:text-zinc-400">
                       <th className="px-4 py-2.5">Date</th>
                       <th className="px-4 py-2.5">Plan</th>
                       <th className="px-4 py-2.5">Gateway</th>
@@ -685,7 +685,7 @@ export default function PlansPage() {
                       <th className="px-4 py-2.5">Status</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-white/[0.06] text-zinc-200">
+                  <tbody className="divide-y divide-zinc-200 text-zinc-800 dark:divide-white/[0.06] dark:text-zinc-200">
                     {invoicesQuery.data.invoices.map((inv) => (
                       <tr key={inv.id}>
                         <td className="px-4 py-2.5 tabular-nums">
@@ -708,7 +708,7 @@ export default function PlansPage() {
                                 href={inv.receiptUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex items-center gap-0.5 text-zinc-200 underline hover:text-white"
+                                className="inline-flex items-center gap-0.5 text-zinc-800 underline hover:text-zinc-950 dark:text-zinc-200 dark:hover:text-white"
                               >
                                 Receipt <ExternalLink className="h-3 w-3" aria-hidden />
                               </a>
@@ -723,13 +723,13 @@ export default function PlansPage() {
             </section>
           )}
 
-          <section className="rounded-2xl border border-white/15 bg-white/[0.04] p-4 text-xs text-zinc-200">
+          <section className="rounded-2xl border border-zinc-200 bg-zinc-50 p-4 text-xs text-zinc-700 dark:border-white/15 dark:bg-white/[0.04] dark:text-zinc-200">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="space-y-1">
-                <p className="font-semibold text-white">
+                <p className="font-semibold text-zinc-950 dark:text-white">
                   Recurring Billing &amp; PCI-Compliant Checkout (Stripe &amp; Flutterwave)
                 </p>
-                <p className="leading-relaxed text-zinc-300">
+                <p className="leading-relaxed text-zinc-600 dark:text-zinc-300">
                   Paid subscriptions renew automatically each monthly or annual cycle until
                   cancelled. All card and mobile money payments are processed exclusively through
                   PCI-DSS compliant gateways (Stripe &amp; Flutterwave)—card numbers never touch
@@ -751,9 +751,9 @@ export default function PlansPage() {
             </div>
           </section>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/[0.08] bg-[#0c0c10] px-4 py-3 text-xs text-zinc-400">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white px-4 py-3 text-xs text-zinc-600 dark:border-white/[0.08] dark:bg-[#0c0c10] dark:text-zinc-400">
             <span>Plan changes take effect immediately once payment is verified.</span>
-            <Link to="/" className="font-medium text-white hover:underline">
+            <Link to="/" className="font-medium text-zinc-950 hover:underline dark:text-white">
               Back to workspace →
             </Link>
           </div>

@@ -9,7 +9,7 @@ import { useData } from '../context/DataContext';
 import { useToast } from '../context/ToastContext';
 import { ApiError, api, errorMessage } from '../lib/api';
 import { describeSchedule } from '../lib/dates';
-import { useAiStatus, useAsync } from '../lib/hooks';
+import { useAsync, useAiStatus, useDraftState } from '../lib/hooks';
 import { parseHabitsLocally, suggestHabitsLocally } from '../lib/offlineAgent';
 import type { HabitProposal } from '../lib/types';
 
@@ -114,8 +114,8 @@ export default function NewHabitPage() {
   const activeCount = activeHabits.data?.habits.length ?? 0;
   const freeAtCap = user.subscriptionTier === 'free' && activeCount >= 5;
 
-  const [text, setText] = useState('');
-  const [goal, setGoal] = useState('');
+  const [text, setText, clearTextDraft] = useDraftState('dove.draft.newHabit.text', '');
+  const [goal, setGoal, clearGoalDraft] = useDraftState('dove.draft.newHabit.goal', '');
   const [count, setCount] = useState(4);
   const [parsed, setParsed] = useState<ProposalItem[]>([]);
   const [notes, setNotes] = useState<string | null>(null);
@@ -146,6 +146,7 @@ export default function NewHabitPage() {
           const result = await api.parseHabits(text.trim());
           setParsed(toItems(result.habits, 'text'));
           setNotes(result.notes);
+          clearTextDraft();
           return;
         } catch (err) {
           if (!(err instanceof ApiError && (err.status === 503 || err.code === 'AI_NOT_CONFIGURED'))) {
@@ -156,6 +157,7 @@ export default function NewHabitPage() {
       const local = parseHabitsLocally(text.trim());
       setParsed(toItems(local.habits, 'text'));
       setNotes(local.notes);
+      clearTextDraft();
     }).finally(() => setParsing(false));
   };
 
@@ -168,6 +170,7 @@ export default function NewHabitPage() {
         try {
           const result = await api.suggestHabits(goal.trim(), count);
           setSuggested(toItems(result.suggestions, 'goal'));
+          clearGoalDraft();
           return;
         } catch (err) {
           if (!(err instanceof ApiError && (err.status === 503 || err.code === 'AI_NOT_CONFIGURED'))) {
@@ -177,6 +180,7 @@ export default function NewHabitPage() {
       }
       const local = suggestHabitsLocally(goal.trim(), count);
       setSuggested(toItems(local, 'goal'));
+      clearGoalDraft();
     }).finally(() => setSuggesting(false));
   };
 

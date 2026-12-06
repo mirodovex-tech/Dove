@@ -80,6 +80,7 @@ export default function TokensPage() {
   const board = boardReq.data;
 
   const handleRedeem = async (item: TokenStoreItem) => {
+    if (redeemingId) return;
     const prevWallet = walletReq.data;
 
     // Rule 4 (Fix 03 · Taps): Update balance & perks immediately on tap, sync in background.
@@ -574,7 +575,7 @@ export default function TokensPage() {
                               <Button
                                 className="w-full"
                                 variant={item.affordable ? 'primary' : 'secondary'}
-                                disabled={!item.affordable || redeemingId === item.id}
+                                disabled={!item.affordable || redeemingId !== null}
                                 onClick={() => handleRedeem(item)}
                               >
                                 {redeemingId === item.id ? (

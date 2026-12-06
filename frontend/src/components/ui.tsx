@@ -1,7 +1,7 @@
 import { Check, CircleAlert, Flame, Info, LoaderCircle, Sparkles, X, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import type { ApiError } from '../lib/api';
+import { sanitizeUserErrorMessage, type ApiError } from '../lib/api';
 import { RingLoader } from './RingLoader';
 
 /** Joins class names, skipping anything falsy. */
@@ -200,10 +200,7 @@ const PLAN_ERROR_CODES = new Set([
 export function ErrorAlert({ error }: { error: ApiError | null }) {
   if (!error) return null;
   const details = Array.isArray(error.details) ? error.details : [];
-  const message =
-    typeof error.message === 'string' && error.message.trim()
-      ? error.message
-      : 'Something went wrong. Please try again.';
+  const message = sanitizeUserErrorMessage(error.message);
   const showUpgradeLink = PLAN_ERROR_CODES.has(error.code);
   return (
     <Alert tone="error" title={message}>
@@ -327,7 +324,7 @@ export function ProgressRing({
           r={radius}
           fill="none"
           strokeWidth={stroke}
-          className="stroke-white/[0.11]"
+          className="stroke-zinc-200 dark:stroke-white/[0.11]"
         />
         <circle
           cx={center}
@@ -350,7 +347,7 @@ export function ProgressRing({
             y="50%"
             dominantBaseline="central"
             textAnchor="middle"
-            className={cx('fill-white text-[0.95rem] font-semibold', textClassName)}
+            className={cx('fill-zinc-950 text-[0.95rem] font-semibold dark:fill-white', textClassName)}
           >
             {Math.round(clamped * 100)}%
           </text>
@@ -493,16 +490,16 @@ export function Modal({
         aria-modal="true"
         aria-label={title}
         className={cx(
-          'max-h-[90vh] w-full overflow-y-auto rounded-t-3xl border-[1.5px] border-white/[0.16] bg-[#0e0e13] p-6 text-zinc-100 shadow-2xl outline-none sm:rounded-3xl sm:p-7',
+          'max-h-[90vh] w-full overflow-y-auto rounded-t-3xl border-[1.5px] border-zinc-200 bg-white p-6 text-zinc-900 shadow-2xl outline-none sm:rounded-3xl sm:p-7 dark:border-white/[0.16] dark:bg-[#0e0e13] dark:text-zinc-100',
           wide ? 'sm:max-w-2xl' : 'sm:max-w-lg',
         )}
       >
         <div className="mb-5 flex items-start justify-between gap-4">
-          <h2 className="text-xl font-bold text-white">{title}</h2>
+          <h2 className="text-xl font-bold text-zinc-950 dark:text-white">{title}</h2>
           <button
             type="button"
             onClick={onClose}
-            className="flex h-10 w-10 items-center justify-center rounded-xl text-zinc-400 hover:bg-white/[0.08] hover:text-white"
+            className="flex h-10 w-10 items-center justify-center rounded-xl text-zinc-500 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-white/[0.08] dark:hover:text-white"
             aria-label="Close"
           >
             <X className="h-5 w-5" />

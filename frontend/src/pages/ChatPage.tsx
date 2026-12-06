@@ -20,7 +20,7 @@ import { useVoice } from '../context/VoiceContext';
 import { useWakeWord } from '../context/WakeWordContext';
 import { ApiError, api } from '../lib/api';
 import { toDate } from '../lib/dates';
-import { useAiStatus } from '../lib/hooks';
+import { useAiStatus, useDraftState } from '../lib/hooks';
 import { generateLocalDoveReply, routeOfflineIntent } from '../lib/offlineAgent';
 import { getTierEntitlements } from '../lib/subscriptions';
 import { useSpeechInput } from '../lib/useSpeechInput';
@@ -134,7 +134,7 @@ export default function ChatPage() {
 
   const [entries, setEntries] = useState<ConversationEntry[]>([]);
   const [history, setHistory] = useState<ChatTurn[]>([]);
-  const [input, setInput] = useState('');
+  const [input, setInput] = useDraftState('dove.draft.chat.input', '');
   const [attachedFile, setAttachedFile] = useState<{ name: string; preview: string } | null>(null);
   const [sending, setSending] = useState(false);
   const [thinkingPrompt, setThinkingPrompt] = useState('');

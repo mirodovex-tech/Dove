@@ -1,4 +1,4 @@
-import { Component, type ReactNode } from 'react';
+import { Component, useEffect, type ReactNode } from 'react';
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { AppLoadingSplash } from './components/AppLoadingSplash';
 import { CookieConsentBanner } from './components/ComplianceChrome';
@@ -65,6 +65,21 @@ function AuthenticatedLayout() {
 function AppRoutes() {
   const { status } = useAuth();
   const showBootLoader = useDelayedLoading(status === 'loading', 350);
+
+  // Keep focused form inputs visible above mobile soft keyboards.
+  useEffect(() => {
+    const onFocusIn = (event: FocusEvent) => {
+      const target = event.target;
+      if (!(target instanceof HTMLElement)) return;
+      if (!target.matches('input, textarea, select')) return;
+      if (window.innerWidth > 900) return;
+      window.setTimeout(() => {
+        target.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      }, 240);
+    };
+    document.addEventListener('focusin', onFocusIn);
+    return () => document.removeEventListener('focusin', onFocusIn);
+  }, []);
 
   if (status === 'loading') {
     return showBootLoader ? <AppLoadingSplash statusLabel="Loading your workspace…" /> : null;

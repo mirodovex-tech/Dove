@@ -215,11 +215,11 @@ export default function CoachPage() {
           )}
         </div>
 
-        <ul className="space-y-2 text-sm text-zinc-200">
+        <ul className="space-y-2 text-sm text-zinc-700 dark:text-zinc-200">
           {dailyAdvice.actionSteps.map((step, idx) => (
             <li
               key={idx}
-              className="flex items-start gap-2.5 rounded-xl border border-white/[0.08] bg-white/[0.03] px-3.5 py-2.5"
+              className="flex items-start gap-2.5 rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 dark:border-white/[0.08] dark:bg-white/[0.03]"
             >
               <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-zinc-900 dark:text-white" aria-hidden />
               <span>{step}</span>
@@ -236,35 +236,35 @@ export default function CoachPage() {
         <div className="grid gap-2.5 sm:grid-cols-2">
           <Link
             to="/today"
-            className="flex items-center justify-between rounded-xl border border-white/[0.1] bg-white/[0.03] px-4 py-3 text-sm font-medium text-white transition hover:border-white/25 hover:bg-white/[0.06]"
+            className="flex items-center justify-between rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-3 text-sm font-medium text-zinc-950 transition hover:border-zinc-400 hover:bg-zinc-100 dark:border-white/[0.1] dark:bg-white/[0.03] dark:text-white dark:hover:border-white/25 dark:hover:bg-white/[0.06]"
           >
             <span className="flex items-center gap-2.5">
               <CalendarCheck className="h-4 w-4 text-zinc-900 dark:text-white" aria-hidden />
               Open Today&apos;s Checklist ({doneToday}/{habitList.length})
             </span>
-            <ArrowRight className="h-4 w-4 text-zinc-400" aria-hidden />
+            <ArrowRight className="h-4 w-4 text-zinc-500 dark:text-zinc-400" aria-hidden />
           </Link>
 
           <Link
             to="/workouts"
-            className="flex items-center justify-between rounded-xl border border-white/[0.1] bg-white/[0.03] px-4 py-3 text-sm font-medium text-white transition hover:border-white/25 hover:bg-white/[0.06]"
+            className="flex items-center justify-between rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-3 text-sm font-medium text-zinc-950 transition hover:border-zinc-400 hover:bg-zinc-100 dark:border-white/[0.1] dark:bg-white/[0.03] dark:text-white dark:hover:border-white/25 dark:hover:bg-white/[0.06]"
           >
             <span className="flex items-center gap-2.5">
               <Dumbbell className="h-4 w-4 text-zinc-900 dark:text-white" aria-hidden />
               Guided Workouts &amp; Anatomy
             </span>
-            <ArrowRight className="h-4 w-4 text-zinc-400" aria-hidden />
+            <ArrowRight className="h-4 w-4 text-zinc-500 dark:text-zinc-400" aria-hidden />
           </Link>
         </div>
       </section>
 
       <section className="card flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
         <div className="max-w-md space-y-1">
-          <p className="flex items-center gap-2 text-sm font-semibold text-white">
+          <p className="flex items-center gap-2 text-sm font-semibold text-zinc-950 dark:text-white">
             <Flame className="h-4 w-4 text-zinc-900 dark:text-white" aria-hidden />
             Deep Dove Progress Check-in
           </p>
-          <p className="text-xs text-zinc-400">
+          <p className="text-xs text-zinc-600 dark:text-zinc-400">
             Ask Dove to analyze your 14-day habit streaks and generate personalized coaching cards.
           </p>
         </div>

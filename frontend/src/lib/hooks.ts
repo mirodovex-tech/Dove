@@ -79,6 +79,55 @@ export function useDelayedLoading(isLoading: boolean, delayMs = 350): boolean {
   return isLoading && visible;
 }
 
+/**
+ * Persists form input drafts in sessionStorage so navigating back or
+ * switching tabs never wipes out what the user typed.
+ */
+export function useDraftState(
+  storageKey: string | null,
+  initialValue: string,
+): [string, (next: string | ((prev: string) => string)) => void, () => void] {
+  const [value, setValue] = useState<string>(() => {
+    if (!storageKey) return initialValue;
+    try {
+      const saved = sessionStorage.getItem(storageKey);
+      return saved !== null ? saved : initialValue;
+    } catch {
+      return initialValue;
+    }
+  });
+
+  const setDraft = useCallback(
+    (next: string | ((prev: string) => string)) => {
+      setValue((prev) => {
+        const resolved = typeof next === 'function' ? next(prev) : next;
+        if (storageKey) {
+          try {
+            if (resolved) sessionStorage.setItem(storageKey, resolved);
+            else sessionStorage.removeItem(storageKey);
+          } catch {
+            // ignore storage errors
+          }
+        }
+        return resolved;
+      });
+    },
+    [storageKey],
+  );
+
+  const clearDraft = useCallback(() => {
+    if (storageKey) {
+      try {
+        sessionStorage.removeItem(storageKey);
+      } catch {
+        // ignore storage errors
+      }
+    }
+  }, [storageKey]);
+
+  return [value, setDraft, clearDraft];
+}
+
 // The AI status changes only when the server is reconfigured, so it is loaded
 // once and shared by every page that shows AI features.
 let aiStatusRequest: Promise<AiStatus> | null = null;

@@ -1208,8 +1208,23 @@ export const api = {
 };
 
 /** Turns any thrown value into a message that is safe to show. */
+export function sanitizeUserErrorMessage(raw: string | undefined | null): string {
+  const msg = typeof raw === 'string' ? raw.trim() : '';
+  if (!msg || msg === 'undefined' || msg === 'null' || msg === '[object Object]') {
+    return 'Something went wrong. Please try again.';
+  }
+  if (
+    /\b(ECONNREFUSED|ETIMEDOUT|SQLITE|POSTGRES|SELECT\s+|INSERT\s+INTO|UPDATE\s+\w+\s+SET|relation\s+"|syntax error at|<!doctype|<html|TypeError:|ReferenceError:)\b/i.test(
+      msg,
+    )
+  ) {
+    return 'We could not complete that right now. Please try again in a moment.';
+  }
+  return msg;
+}
+
 export function errorMessage(error: unknown): string {
-  if (error instanceof ApiError) return error.message;
-  if (error instanceof Error && error.message) return error.message;
+  if (error instanceof ApiError) return sanitizeUserErrorMessage(error.message);
+  if (error instanceof Error && error.message) return sanitizeUserErrorMessage(error.message);
   return 'Something went wrong. Please try again.';
 }
