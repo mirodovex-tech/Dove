@@ -24,7 +24,13 @@ import {
   TIER_RANK,
   XKRIRO_FREE_MODELS,
 } from '../integrations/ai/fleet.js';
-import { assertCanCreateHabits, assertCanRunCustomerTest, getPlan, normalizeTier } from '../lib/subscriptions.js';
+import {
+  assertCanCreateHabits,
+  assertCanRunCustomerTest,
+  getPlan,
+  normalizeTier,
+  resolveEffectiveTierAndBonuses,
+} from '../lib/subscriptions.js';
 import { createRequireAuth } from '../middleware/auth.js';
 import { errorResponse, jsonContent } from '../openapi.js';
 import {
@@ -304,11 +310,16 @@ export function createAiRoutes({
       );
     }
 
+    const bonuses = await resolveEffectiveTierAndBonuses(db, user);
+    const effectiveUser = { ...user, subscriptionTier: bonuses.effectiveTier };
+
     const enforceCustomerTestQuota = (targetUser: typeof user) => {
-      assertCanRunCustomerTest(targetUser);
+      if (bonuses.extraMarketTests <= 0) {
+        assertCanRunCustomerTest(targetUser);
+      }
       const targetPlan = getPlan(targetUser.subscriptionTier, targetUser.primaryMode);
       const monthlyCap = targetPlan.limits.customerTestMonthlyLimit;
-      if (monthlyCap !== null) {
+      if (monthlyCap !== null && bonuses.extraMarketTests <= 0) {
         const monthKey = `${targetUser.id}:${new Date().toISOString().slice(0, 7)}`;
         const usedThisMonth = monthlySimulationCounts.get(monthKey) ?? 0;
         if (usedThisMonth >= monthlyCap) {
@@ -321,19 +332,21 @@ export function createAiRoutes({
         monthlySimulationCounts.set(monthKey, usedThisMonth + 1);
       }
       simulationLimiter.consume(targetUser.id, {
-        perDay: limits.simulationPerDay ?? targetPlan.limits.customerTestDailyLimit,
+        perDay:
+          limits.simulationPerDay ??
+          Math.max(targetPlan.limits.customerTestDailyLimit, bonuses.extraMarketTests),
       });
     };
 
-    const plan = getPlan(user.subscriptionTier, user.primaryMode);
+    const plan = getPlan(effectiveUser.subscriptionTier, effectiveUser.primaryMode);
     if (c.req.path.endsWith('/customer-test')) {
-      enforceCustomerTestQuota(user);
+      enforceCustomerTestQuota(effectiveUser);
     } else {
-      limiter.consume(user.id, {
+      limiter.consume(effectiveUser.id, {
         perDay: limits.perDay ?? plan.limits.aiDailyLimit,
       });
     }
-    await costTracker?.assertUserWithinTokenBudget(user.id, user.subscriptionTier);
+    await costTracker?.assertUserWithinTokenBudget(effectiveUser.id, effectiveUser.subscriptionTier);
 
     const lockTimestamp = Date.now();
     inFlightUsers.set(user.id, lockTimestamp);
@@ -544,7 +557,13 @@ export function createAiRoutes({
 
   app.openapi(chatRoute, async (c) => {
     const client = requireAi();
-    const user = c.get('user');
+    const rawUser = c.get('user');
+    const bonuses = await resolveEffectiveTierAndBonuses(db, rawUser);
+    const effectiveTier =
+      bonuses.extraDeepTurns > 0 && bonuses.effectiveTier === 'free'
+        ? 'mid'
+        : bonuses.effectiveTier;
+    const user = { ...rawUser, subscriptionTier: effectiveTier };
     const { message, history, intent, thinkingMode } = c.req.valid('json');
 
     const result = await runAssistant({
@@ -561,7 +580,7 @@ export function createAiRoutes({
       onBeforeMarketTest: () => {
         const userPlan = getPlan(user.subscriptionTier, user.primaryMode);
         const monthlyCap = userPlan.limits.customerTestMonthlyLimit;
-        if (monthlyCap !== null) {
+        if (monthlyCap !== null && bonuses.extraMarketTests <= 0) {
           const monthKey = `${user.id}:${new Date().toISOString().slice(0, 7)}`;
           const usedThisMonth = monthlySimulationCounts.get(monthKey) ?? 0;
           if (usedThisMonth >= monthlyCap) {
@@ -574,7 +593,9 @@ export function createAiRoutes({
           monthlySimulationCounts.set(monthKey, usedThisMonth + 1);
         }
         simulationLimiter.consume(user.id, {
-          perDay: limits.simulationPerDay ?? userPlan.limits.customerTestDailyLimit,
+          perDay:
+            limits.simulationPerDay ??
+            Math.max(userPlan.limits.customerTestDailyLimit, bonuses.extraMarketTests),
         });
       },
     });
@@ -584,7 +605,13 @@ export function createAiRoutes({
 
   app.post('/chat/stream', async (c) => {
     const client = requireAi();
-    const user = c.get('user');
+    const rawUser = c.get('user');
+    const bonuses = await resolveEffectiveTierAndBonuses(db, rawUser);
+    const effectiveTier =
+      bonuses.extraDeepTurns > 0 && bonuses.effectiveTier === 'free'
+        ? 'mid'
+        : bonuses.effectiveTier;
+    const user = { ...rawUser, subscriptionTier: effectiveTier };
     const rawBody = await c.req.json().catch(() => null);
     const parsed = chatRequestSchema.safeParse(rawBody);
     if (!parsed.success) {
@@ -599,7 +626,7 @@ export function createAiRoutes({
     const beforeMarketTest = () => {
       const userPlan = getPlan(user.subscriptionTier, user.primaryMode);
       const monthlyCap = userPlan.limits.customerTestMonthlyLimit;
-      if (monthlyCap !== null) {
+      if (monthlyCap !== null && bonuses.extraMarketTests <= 0) {
         const monthKey = `${user.id}:${new Date().toISOString().slice(0, 7)}`;
         const usedThisMonth = monthlySimulationCounts.get(monthKey) ?? 0;
         if (usedThisMonth >= monthlyCap) {
@@ -612,7 +639,9 @@ export function createAiRoutes({
         monthlySimulationCounts.set(monthKey, usedThisMonth + 1);
       }
       simulationLimiter.consume(user.id, {
-        perDay: limits.simulationPerDay ?? userPlan.limits.customerTestDailyLimit,
+        perDay:
+          limits.simulationPerDay ??
+          Math.max(userPlan.limits.customerTestDailyLimit, bonuses.extraMarketTests),
       });
     };
 
@@ -674,7 +703,11 @@ export function createAiRoutes({
   app.openapi(customerTestRoute, async (c) => {
     const client = requireAi();
     const user = c.get('user');
-    assertCanRunCustomerTest(user);
+    const bonuses = await resolveEffectiveTierAndBonuses(db, user);
+    const effectiveUser = { ...user, subscriptionTier: bonuses.effectiveTier };
+    if (bonuses.extraMarketTests <= 0) {
+      assertCanRunCustomerTest(effectiveUser);
+    }
     const { pitch, catalog } = c.req.valid('json');
 
     const result = await runCustomerTest({
@@ -682,7 +715,7 @@ export function createAiRoutes({
       pitch,
       catalog,
       videoLookup: lookup,
-      tier: user.subscriptionTier,
+      tier: effectiveUser.subscriptionTier,
       userId: user.id,
       cache,
       costTracker,

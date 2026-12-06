@@ -22,7 +22,9 @@ import {
   type WorkoutPlan,
 } from '../schemas/workouts.js';
 import { toScheduleColumns } from '../services/habits.js';
-import { assertCanCreateHabits } from '../lib/subscriptions.js';
+import { assertCanCreateHabits, normalizeTier } from '../lib/subscriptions.js';
+import { todayInTimezone } from '../lib/dates.js';
+import { awardTokens } from '../lib/dove-tokens.js';
 import { notFound } from '../lib/errors.js';
 import type { AppBindings } from '../types.js';
 
@@ -260,6 +262,16 @@ export function createWorkoutRoutes(db: AppDatabase, ai: AiClient | null) {
       completedAt: now,
     };
     await db.insert(workoutLogs).values(entry);
+    await awardTokens(db, {
+      userId: user.id,
+      tier: normalizeTier(user.subscriptionTier),
+      timezone: user.timezone,
+      tokens: 1,
+      source: 'workout_complete',
+      idempotencyKey: `workout:${todayInTimezone(user.timezone)}`,
+      description: `Completed guided workout "${body.focusTitle}"`,
+      metadata: { dayIndex: body.dayIndex, exercisesCompleted: body.exercisesCompleted },
+    });
     return c.json({ log: entry, xpEarned }, 200);
   });
 

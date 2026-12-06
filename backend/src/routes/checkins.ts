@@ -6,6 +6,7 @@ import { checkins, type CheckinRow } from '../db/schema.js';
 import { todayInTimezone } from '../lib/dates.js';
 import { badRequest, notFound } from '../lib/errors.js';
 import { assertCanUseStreakFreeze } from '../lib/subscriptions.js';
+import { awardHabitCompletionRewards } from '../lib/dove-tokens.js';
 import { createRequireAuth } from '../middleware/auth.js';
 import { commonErrors, jsonContent } from '../openapi.js';
 import {
@@ -177,7 +178,11 @@ export function createCheckinRoutes(db: AppDatabase) {
         })
         .where(eq(checkins.id, existing.id))
         .returning();
-      return c.json(toCheckinResponse(updated), 200);
+      const tokenReward =
+        updated.status === 'completed'
+          ? await awardHabitCompletionRewards(db, user, habit, date)
+          : undefined;
+      return c.json({ ...toCheckinResponse(updated), ...(tokenReward ? { tokenReward } : {}) }, 200);
     }
 
     const created: CheckinRow = {
@@ -198,8 +203,12 @@ export function createCheckinRoutes(db: AppDatabase) {
       updatedAt: now,
     };
     await db.insert(checkins).values(created);
+    const tokenReward =
+      created.status === 'completed'
+        ? await awardHabitCompletionRewards(db, user, habit, date)
+        : undefined;
 
-    return c.json(toCheckinResponse(created), 201);
+    return c.json({ ...toCheckinResponse(created), ...(tokenReward ? { tokenReward } : {}) }, 201);
   });
 
   app.openapi(deleteCheckinRoute, async (c) => {

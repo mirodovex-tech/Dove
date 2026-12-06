@@ -7,6 +7,7 @@ import { habits, users, type HabitRow } from '../db/schema.js';
 import { analyzeDreamSpecificity, generateDreamSchedule } from '../integrations/ai/onboarding.js';
 import type { AiClient } from '../integrations/ai/types.js';
 import { todayInTimezone } from '../lib/dates.js';
+import { awardTokens } from '../lib/dove-tokens.js';
 import {
   allocateIntelligentTier,
   countActiveHabits,
@@ -271,6 +272,19 @@ export function createOnboardingRoutes({
       }
 
       return { updatedUser: updated, insertedHabits: inserted };
+    });
+
+    // Award +20 Dream Builder tokens on first Dream Schedule completion (idempotent)
+    await awardTokens(db, {
+      userId: authUser.id,
+      tier: allocation.tier,
+      timezone: updatedUser.timezone,
+      tokens: 20,
+      xp: 150 * (allocation.tier === 'ultra' ? 5 : allocation.tier === 'plus' ? 3 : allocation.tier === 'mid' ? 2 : 1),
+      source: 'dream_milestone',
+      idempotencyKey: 'dream_onboarding:v1',
+      description: 'Dream blueprint & daily schedule launched!',
+      metadata: { allocatedTier: allocation.tier },
     });
 
     return c.json(

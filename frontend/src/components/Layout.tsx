@@ -14,7 +14,9 @@ import {
   Settings,
   Sparkles,
   Sun,
+  Trophy,
   X,
+  Zap,
 } from 'lucide-react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useUser } from '../context/AuthContext';
@@ -65,6 +67,7 @@ function getNavForMode(mode: PrimaryModeId) {
 }
 
 const ACCOUNT_NAV = [
+  { to: '/tokens', label: 'Tokens & Ranks', icon: Trophy, end: false },
   { to: '/plans', label: 'Plans', icon: Crown, end: false },
   { to: '/settings', label: 'Settings', icon: Settings, end: false },
 ];
@@ -153,9 +156,11 @@ export default function Layout() {
   const modeMeta = getModeOption(primaryMode);
   const thinking = getThinkingPowerInfo(user.subscriptionTier);
   const primaryNav = getNavForMode(primaryMode);
-  const mobileNav = [...primaryNav.slice(0, 3), ACCOUNT_NAV[1]];
+  const mobileNav = [...primaryNav.slice(0, 3), ACCOUNT_NAV[0], ACCOUNT_NAV[2]];
 
   const habitsQuery = useAsync((signal) => api.habits(false, signal), [version]);
+  const walletQuery = useAsync((signal) => api.tokenWallet(signal), [version]);
+  const wallet = walletQuery.data;
   const habitList = habitsQuery.data?.habits ?? [];
   const completedTodayCount = habitList.filter((h) => h.stats?.completedToday).length;
   const topStreak = computeTopStreak(habitList, completedTodayCount);
@@ -262,6 +267,18 @@ export default function Layout() {
           <div className="flex justify-center">
             <StreakXpPill streak={topStreak} level={levelInfo.level} xp={levelInfo.totalXp} />
           </div>
+          {wallet && (
+            <Link
+              to="/tokens"
+              className="flex items-center justify-between rounded-xl border border-amber-500/25 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-700 transition hover:bg-amber-500/15 dark:text-amber-300"
+            >
+              <span className="capitalize">{wallet.currentMetal.name} ({wallet.currentMetal.multiplier}x)</span>
+              <span className="inline-flex items-center gap-1">
+                <Zap className="h-3.5 w-3.5" aria-hidden />
+                {wallet.balances.powerBalance}
+              </span>
+            </Link>
+          )}
         </div>
 
         <nav className="mt-6 flex-1 space-y-5 overflow-y-auto px-3">

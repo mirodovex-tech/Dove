@@ -43,6 +43,9 @@ import type {
   User,
   VoiceStatus,
   WorkWindow,
+  TokenLeaderboardResponse,
+  TokenStoreItem,
+  TokenWalletResponse,
   WorkoutLibraryResponse,
   WorkoutPlanResponse,
 } from './types';
@@ -1173,6 +1176,35 @@ export const api = {
       body,
       auth: false,
     }),
+
+  // Dove Tokens, Store & XP Leaderboard
+  tokenWallet: (signal?: AbortSignal) =>
+    request<TokenWalletResponse>('/api/v1/tokens/wallet', { signal }),
+  tokenStore: (signal?: AbortSignal) =>
+    request<{
+      powerBalance: number;
+      currentMetal: TokenWalletResponse['currentMetal'];
+      items: TokenStoreItem[];
+    }>('/api/v1/tokens/store', { signal }),
+  redeemTokenItem: (itemId: string) =>
+    request<{
+      message: string;
+      redeemedItemId: string;
+      wallet: TokenWalletResponse;
+    }>('/api/v1/tokens/redeem', { method: 'POST', body: { itemId } }),
+  tokenLeaderboard: (scope: 'weekly' | 'all_time' = 'weekly', signal?: AbortSignal) =>
+    request<TokenLeaderboardResponse>(`/api/v1/tokens/leaderboard?scope=${scope}`, { signal }),
+  updateTokenProfile: (body: {
+    leaderboardHandle?: string | null;
+    showOnLeaderboard?: boolean;
+  }) =>
+    request<TokenWalletResponse>('/api/v1/tokens/profile', { method: 'PATCH', body }),
+  claimReferralCode: (code: string) =>
+    request<{
+      message: string;
+      tokensAwarded: number;
+      wallet: TokenWalletResponse;
+    }>('/api/v1/tokens/referral/claim', { method: 'POST', body: { code } }),
 };
 
 /** Turns any thrown value into a message that is safe to show. */

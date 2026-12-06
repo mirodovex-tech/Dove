@@ -324,7 +324,16 @@ export default function TodayPage() {
         await api.uncheck(habit.id, date);
       } else {
         triggerHaptic('tap');
-        await api.checkin(habit.id, date);
+        const checked = await api.checkin(habit.id, date);
+        if (checked.tokenReward && checked.tokenReward.tokensAwarded > 0) {
+          const r = checked.tokenReward;
+          const milestoneTxt =
+            r.unlockedMilestones.length > 0 ? ` · ${r.unlockedMilestones[0]}` : '';
+          toast.show(
+            `+${r.tokensAwarded} ${r.metal.toUpperCase()} Token${r.tokensAwarded === 1 ? '' : 's'} (+${r.xpAwarded} XP)${milestoneTxt}`,
+            'success',
+          );
+        }
         setCelebratingId(habit.id);
         window.setTimeout(
           () => setCelebratingId((curr) => (curr === habit.id ? null : curr)),

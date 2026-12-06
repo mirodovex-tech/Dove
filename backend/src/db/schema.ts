@@ -93,6 +93,16 @@ export const users = pgTable('users', {
   flutterwaveSubscriptionId: text('flutterwave_subscription_id'),
   subscriptionCurrentPeriodEnd: text('subscription_current_period_end'),
   subscriptionCancelAtPeriodEnd: boolean('subscription_cancel_at_period_end').notNull().default(false),
+  /** Dove Tokens, XP Leagues & Referral Profile */
+  leaderboardHandle: text('leaderboard_handle'),
+  showOnLeaderboard: boolean('show_on_leaderboard').notNull().default(true),
+  referralCode: text('referral_code'),
+  referredByUserId: text('referred_by_user_id'),
+  xpTotal: integer('xp_total').notNull().default(0),
+  weeklyXp: integer('weekly_xp').notNull().default(0),
+  weeklyXpWeek: text('weekly_xp_week'),
+  fullDayStreak: integer('full_day_streak').notNull().default(0),
+  lastFullDayDate: text('last_full_day_date'),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
 });
@@ -407,6 +417,49 @@ export const paymentWebhookEvents = pgTable(
   (table) => [uniqueIndex('payment_webhook_provider_event_idx').on(table.provider, table.eventId)],
 );
 
+export const tokenLedger = pgTable(
+  'token_ledger',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    metal: text('metal').notNull(), // 'wood' | 'bronze' | 'silver' | 'gold'
+    delta: integer('delta').notNull(),
+    powerDelta: integer('power_delta').notNull(),
+    xpDelta: integer('xp_delta').notNull().default(0),
+    source: text('source').notNull(),
+    idempotencyKey: text('idempotency_key'),
+    description: text('description').notNull(),
+    metadataJson: jsonb('metadata_json').$type<Record<string, unknown>>(),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => [
+    index('token_ledger_user_created_idx').on(table.userId, table.createdAt),
+    uniqueIndex('token_ledger_user_idempotency_idx').on(table.userId, table.idempotencyKey),
+  ],
+);
+
+export const tokenRewards = pgTable(
+  'token_rewards',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    itemId: text('item_id').notNull(),
+    kind: text('kind').notNull(), // 'tier_pass' | 'quota_boost' | 'discount_coupon' | 'rank_boost' | 'cosmetic_crown'
+    tierGrant: text('tier_grant'),
+    discountPercent: integer('discount_percent'),
+    bonusAmount: integer('bonus_amount').notNull().default(0),
+    remainingUses: integer('remaining_uses').notNull().default(1),
+    expiresAt: text('expires_at'),
+    consumedAt: text('consumed_at'),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => [index('token_rewards_user_kind_idx').on(table.userId, table.kind)],
+);
+
 export type UserRow = typeof users.$inferSelect;
 export type RefreshTokenRow = typeof refreshTokens.$inferSelect;
 export type HabitRow = typeof habits.$inferSelect;
@@ -423,3 +476,5 @@ export type DmcaNoticeRow = typeof dmcaNotices.$inferSelect;
 export type AuditEmailLogRow = typeof auditEmailLog.$inferSelect;
 export type PaymentTransactionRow = typeof paymentTransactions.$inferSelect;
 export type PaymentWebhookEventRow = typeof paymentWebhookEvents.$inferSelect;
+export type TokenLedgerRow = typeof tokenLedger.$inferSelect;
+export type TokenRewardRow = typeof tokenRewards.$inferSelect;

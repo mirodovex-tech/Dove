@@ -16,6 +16,14 @@ export const checkinSchema = z
     status: z.enum(CHECKIN_STATUS_VALUES),
     createdAt: z.string(),
     updatedAt: z.string(),
+    tokenReward: z
+      .object({
+        tokensAwarded: z.number().int(),
+        xpAwarded: z.number().int(),
+        metal: z.enum(['wood', 'bronze', 'silver', 'gold']),
+        unlockedMilestones: z.array(z.string()),
+      })
+      .optional(),
   })
   .openapi('Checkin');
 

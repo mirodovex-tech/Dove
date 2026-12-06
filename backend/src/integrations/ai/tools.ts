@@ -8,6 +8,7 @@ import { AppError } from '../../lib/errors.js';
 import { describeSchedule } from '../../lib/schedules.js';
 import { calculateStreaks, isScheduledOn } from '../../lib/streaks.js';
 import { assertCanCreateHabits, assertCanReschedule } from '../../lib/subscriptions.js';
+import { awardHabitCompletionRewards } from '../../lib/dove-tokens.js';
 import { createHabitSchema } from '../../schemas/habits.js';
 import { buildStats, getCheckinDatesByHabit, toSchedule, toScheduleColumns } from '../../services/habits.js';
 import { buildDaySchedule } from '../../services/schedule.js';
@@ -308,10 +309,11 @@ export function createAssistantTools(db: AppDatabase, user: AuthUser) {
           createdAt: now,
           updatedAt: now,
         });
+        const reward = await awardHabitCompletionRewards(db, user, habit, day);
 
         return {
           summary: `Marked "${habit.name}" done on ${day}`,
-          data: { habitId: habit.id, date: day, alreadyDone: false },
+          data: { habitId: habit.id, date: day, alreadyDone: false, tokenReward: reward },
         };
       },
     }),
@@ -457,6 +459,7 @@ export function createAssistantTools(db: AppDatabase, user: AuthUser) {
 
         const now = new Date().toISOString();
         const completedNames: string[] = [];
+        const completedRows: HabitRow[] = [];
         let alreadyDoneCount = 0;
 
         await db.transaction(async (tx) => {
@@ -483,8 +486,13 @@ export function createAssistantTools(db: AppDatabase, user: AuthUser) {
               updatedAt: now,
             });
             completedNames.push(habit.name);
+            completedRows.push(habit);
           }
         });
+
+        for (const h of completedRows) {
+          await awardHabitCompletionRewards(db, user, h, day);
+        }
 
         return {
           summary:

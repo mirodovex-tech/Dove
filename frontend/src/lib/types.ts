@@ -381,6 +381,12 @@ export type Checkin = {
   status: CheckinStatus;
   createdAt: string;
   updatedAt: string;
+  tokenReward?: {
+    tokensAwarded: number;
+    xpAwarded: number;
+    metal: 'wood' | 'bronze' | 'silver' | 'gold';
+    unlockedMilestones: string[];
+  };
 };
 
 export type CheckinPage = {
@@ -657,3 +663,133 @@ export type CompleteWorkoutResponse = {
   log: WorkoutLog;
   xpEarned: number;
 };
+
+export type TokenMetalId = 'wood' | 'bronze' | 'silver' | 'gold';
+
+export type TokenMetalSpec = {
+  metal: TokenMetalId;
+  name: string;
+  tierId: SubscriptionTierId;
+  tierName: string;
+  multiplier: number;
+  perTaskTokens: number;
+  fullDayBonusTokens: number;
+  perTaskXp: number;
+  fullDayXp: number;
+  accentHex: string;
+  tagline: string;
+};
+
+export type TokenLeague = {
+  id: string;
+  name: string;
+  minScore: number;
+  accent: string;
+};
+
+export type TokenWalletResponse = {
+  tier: SubscriptionTierId;
+  effectiveTier: SubscriptionTierId;
+  currentMetal: TokenMetalSpec;
+  allMetals: TokenMetalSpec[];
+  balances: {
+    totalTokensEarned: number;
+    powerBalance: number;
+    powerEarned: number;
+    powerSpent: number;
+    byMetal: Record<TokenMetalId, number>;
+  };
+  xp: {
+    xpTotal: number;
+    weeklyXp: number;
+    level: number;
+    fullDayStreak: number;
+    lastFullDayDate: string | null;
+    weeklyRankingScore: number;
+    allTimeRankingScore: number;
+    league: TokenLeague;
+    nextLeague: TokenLeague | null;
+  };
+  profile: {
+    leaderboardHandle: string | null;
+    displayName: string;
+    showOnLeaderboard: boolean;
+    referralCode: string;
+    hasClaimedReferral: boolean;
+    hasCrown: boolean;
+    rankBoostScore: number;
+    activeDiscountPercent: number | null;
+  };
+  roadmap: Array<{
+    id: string;
+    title: string;
+    tokens: number;
+    requirement: string;
+    badge: string;
+  }>;
+  activeRewards: Array<{
+    id: string;
+    itemId: string;
+    kind: string;
+    tierGrant: string | null;
+    discountPercent: number | null;
+    bonusAmount: number;
+    remainingUses: number;
+    expiresAt: string | null;
+    createdAt: string;
+  }>;
+  recentLedger: Array<{
+    id: string;
+    metal: string;
+    delta: number;
+    powerDelta: number;
+    xpDelta: number;
+    source: string;
+    description: string;
+    createdAt: string;
+  }>;
+};
+
+export type TokenStoreItem = {
+  id: string;
+  name: string;
+  description: string;
+  category: 'tier_passes' | 'power_ups' | 'discounts' | 'rankings';
+  kind: 'tier_pass' | 'quota_boost' | 'discount_coupon' | 'rank_boost' | 'cosmetic_crown';
+  powerCost: number;
+  tierGrant?: 'mid' | 'plus' | 'ultra';
+  discountPercent?: number;
+  bonusAmount?: number;
+  durationHours?: number;
+  badge: string;
+  affordable: boolean;
+};
+
+export type TokenLeaderboardEntry = {
+  rank: number;
+  displayName: string;
+  tier: SubscriptionTierId;
+  metal: TokenMetalId;
+  metalName: string;
+  xp: number;
+  tokensEarned: number;
+  rankingScore: number;
+  league: string;
+  leagueId: string;
+  fullDayStreak: number;
+  hasCrown: boolean;
+  isBoosted: boolean;
+  isSelf: boolean;
+};
+
+export type TokenLeaderboardResponse = {
+  scope: 'weekly' | 'all_time';
+  leagues: TokenLeague[];
+  totalRankedUsers: number;
+  top100: TokenLeaderboardEntry[];
+  myEntry: (Omit<TokenLeaderboardEntry, 'rank'> & {
+    rank: number | null;
+    visiblePublicly: boolean;
+  }) | null;
+};
+

@@ -29,6 +29,7 @@ import {
   assertCanUseVacationMode,
   normalizeMode,
   normalizeTier,
+  resolveEffectiveTierAndBonuses,
 } from '../lib/subscriptions.js';
 import { ACCESS_TOKEN_COOKIE, createRequireAuth } from '../middleware/auth.js';
 import { signCalendarFeedToken } from '../lib/tokens.js';
@@ -377,6 +378,15 @@ export function createAuthRoutes(
       flutterwaveSubscriptionId: null,
       subscriptionCurrentPeriodEnd: null,
       subscriptionCancelAtPeriodEnd: false,
+      leaderboardHandle: null,
+      showOnLeaderboard: true,
+      referralCode: null,
+      referredByUserId: null,
+      xpTotal: 0,
+      weeklyXp: 0,
+      weeklyXpWeek: null,
+      fullDayStreak: 0,
+      lastFullDayDate: null,
       createdAt: now,
       updatedAt: now,
     };
@@ -480,7 +490,8 @@ export function createAuthRoutes(
         body.vacationEnd !== null &&
         body.vacationEnd !== user.vacationEnd);
     if (settingVacation) {
-      assertCanUseVacationMode(user);
+      const { effectiveTier } = await resolveEffectiveTierAndBonuses(db, user);
+      assertCanUseVacationMode({ ...user, subscriptionTier: effectiveTier });
     }
 
     const [updated] = await withRlsContext(db, user.id, (tx) =>

@@ -121,6 +121,8 @@ export default function PlansPage() {
   const publicPlans = useAsync((signal) => api.subscriptionPlans(signal), []);
   const gatewaysQuery = useAsync((signal) => api.paymentGateways(signal), []);
   const invoicesQuery = useAsync((signal) => api.listInvoices(signal), [version]);
+  const walletQuery = useAsync((signal) => api.tokenWallet(signal), [version]);
+  const wallet = walletQuery.data;
 
   const [billingCycle, setBillingCycle] = useState<BillingCycle>('monthly');
   const [provider, setProvider] = useState<PaymentGatewayProvider>('stripe');
@@ -279,6 +281,27 @@ export default function PlansPage() {
               Resume Subscription
             </Button>
           </div>
+        </Alert>
+      )}
+
+      {wallet?.profile.activeDiscountPercent && (
+        <Alert tone="info" title={`${wallet.profile.activeDiscountPercent}% Token Discount Coupon Active`}>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span>
+              Your redeemed <strong>{wallet.profile.activeDiscountPercent}% off</strong> Dove Token coupon will be applied automatically when you check out for Mid, Plus, or Ultra.
+            </span>
+            <Link to="/tokens" className="font-semibold underline">
+              View Dove Tokens
+            </Link>
+          </div>
+        </Alert>
+      )}
+
+      {wallet && wallet.effectiveTier !== wallet.tier && (
+        <Alert tone="info" title={`24h ${wallet.effectiveTier.toUpperCase()} Trial Pass Active`}>
+          <p className="text-xs">
+            You currently have temporary {wallet.effectiveTier.toUpperCase()} capabilities unlocked from Dove Tokens. Upgrade below to make it permanent and upgrade your token metal!
+          </p>
         </Alert>
       )}
 

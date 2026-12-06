@@ -36,6 +36,13 @@
       "when": 1796770513935,
       "tag": "0004_security_encryption_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796870513935,
+      "tag": "0005_dove_tokens_leaderboard",
+      "breakpoints": true
     }
   ]
 }

@@ -23,6 +23,7 @@ import { createOverviewRoutes } from './routes/overview.js';
 import { createSafetyRoutes } from './routes/safety.js';
 import { createStorageRoutes } from './routes/storage.js';
 import { createSubscriptionRoutes, type SubscriptionRouteOptions } from './routes/subscriptions.js';
+import { createTokenRoutes } from './routes/tokens.js';
 import { createVoiceRoutes, createVoiceService } from './routes/voice.js';
 import { createWorkoutRoutes } from './routes/workouts.js';
 import type { AppBindings } from './types.js';
@@ -349,6 +350,7 @@ export function createApp({
     createOnboardingRoutes({ db, ai: aiClient, costTracker }),
   );
   app.route('/api/v1/subscriptions', createSubscriptionRoutes(db, subscriptionOptions));
+  app.route('/api/v1/tokens', createTokenRoutes(db));
   app.route('/api/v1/habits', createHabitRoutes(db));
   app.route('/api/v1/habits', createCheckinRoutes(db));
   app.route('/api/v1/today', createOverviewRoutes(db));

@@ -1,6 +1,6 @@
-import { and, count, eq, gte, isNull, like } from 'drizzle-orm';
+import { and, count, eq, gte, gt, isNull, like, or } from 'drizzle-orm';
 import type { AppDatabase } from '../db/client.js';
-import { calendarBusyBlocks, checkins, habitOverrides, habits } from '../db/schema.js';
+import { calendarBusyBlocks, checkins, habitOverrides, habits, tokenRewards } from '../db/schema.js';
 import type { AuthUser } from '../types.js';
 import { AppError } from './errors.js';
 
@@ -446,12 +446,59 @@ export async function countManualBusyBlocks(db: AppDatabase, userId: string): Pr
   return Number(row?.total ?? 0);
 }
 
+export async function resolveEffectiveTierAndBonuses(
+  db: AppDatabase,
+  user: AuthUser,
+): Promise<{
+  effectiveTier: SubscriptionTierId;
+  extraStreakFreezes: number;
+  extraDeepTurns: number;
+  extraMarketTests: number;
+}> {
+  const baseTier = normalizeTier(user.subscriptionTier);
+  const nowIso = new Date().toISOString();
+  const active = await db
+    .select()
+    .from(tokenRewards)
+    .where(
+      and(
+        eq(tokenRewards.userId, user.id),
+        isNull(tokenRewards.consumedAt),
+        gt(tokenRewards.remainingUses, 0),
+        or(isNull(tokenRewards.expiresAt), gt(tokenRewards.expiresAt, nowIso)),
+      ),
+    );
+
+  let bestIdx = SUBSCRIPTION_TIER_IDS.indexOf(baseTier);
+  let extraStreakFreezes = 0;
+  let extraDeepTurns = 0;
+  let extraMarketTests = 0;
+
+  for (const row of active) {
+    if (row.kind === 'tier_pass' && row.tierGrant) {
+      const idx = SUBSCRIPTION_TIER_IDS.indexOf(normalizeTier(row.tierGrant));
+      if (idx > bestIdx) bestIdx = idx;
+    }
+    if (row.itemId === 'streak_freeze_pack') extraStreakFreezes += row.bonusAmount;
+    if (row.itemId === 'deep_turns_pack') extraDeepTurns += row.bonusAmount;
+    if (row.itemId === 'market_test_pass') extraMarketTests += row.bonusAmount;
+  }
+
+  return {
+    effectiveTier: SUBSCRIPTION_TIER_IDS[Math.max(0, bestIdx)],
+    extraStreakFreezes,
+    extraDeepTurns,
+    extraMarketTests,
+  };
+}
+
 export async function assertCanCreateHabits(
   db: AppDatabase,
   user: AuthUser,
   addingCount = 1,
 ): Promise<void> {
-  const plan = getPlan(user.subscriptionTier);
+  const { effectiveTier } = await resolveEffectiveTierAndBonuses(db, user);
+  const plan = getPlan(effectiveTier);
   const max = plan.limits.maxActiveHabits;
   if (max === null) return;
 
@@ -460,7 +507,7 @@ export async function assertCanCreateHabits(
     throw new AppError(
       403,
       'PLAN_LIMIT_REACHED',
-      `Your ${plan.name} plan allows up to ${max} active habits. Upgrade to Mid, Plus, or Ultra for unlimited habits.`,
+      `Your ${plan.name} plan allows up to ${max} active habits. Upgrade to Mid, Plus, or Ultra (or unlock a 24h Tier Pass in Dove Tokens) for unlimited habits.`,
     );
   }
 }
@@ -470,23 +517,25 @@ export async function assertCanUseStreakFreeze(
   user: AuthUser,
   date: string,
 ): Promise<void> {
-  const plan = getPlan(user.subscriptionTier);
+  const { effectiveTier, extraStreakFreezes } = await resolveEffectiveTierAndBonuses(db, user);
+  const plan = getPlan(effectiveTier);
   const max = plan.limits.streakFreezesPerMonth;
   if (max === null) return;
 
   const monthPrefix = date.slice(0, 7);
   const used = await countMonthlyStreakFreezes(db, user.id, monthPrefix);
-  if (used >= max) {
+  if (used >= max + extraStreakFreezes) {
     throw new AppError(
       403,
       'PLAN_LIMIT_REACHED',
-      `Your ${plan.name} plan includes ${max} Streak Freezes per month. Upgrade to Mid, Plus, or Ultra for unlimited freezes.`,
+      `Your ${plan.name} plan includes ${max + extraStreakFreezes} Streak Freezes this month. Upgrade or redeem an Extra Streak Freeze with Dove Tokens.`,
     );
   }
 }
 
 export async function assertCanReschedule(db: AppDatabase, user: AuthUser): Promise<void> {
-  const plan = getPlan(user.subscriptionTier);
+  const { effectiveTier } = await resolveEffectiveTierAndBonuses(db, user);
+  const plan = getPlan(effectiveTier);
   const max = plan.limits.autoReschedulesPerWeek;
   if (max === null) return;
 
@@ -495,13 +544,14 @@ export async function assertCanReschedule(db: AppDatabase, user: AuthUser): Prom
     throw new AppError(
       403,
       'PLAN_LIMIT_REACHED',
-      `Your ${plan.name} plan includes ${max} habit reschedules per week. Upgrade to Mid, Plus, or Ultra for unlimited auto-reschedules.`,
+      `Your ${plan.name} plan includes ${max} habit reschedules per week. Upgrade or unlock a 24h Tier Pass with Dove Tokens for unlimited auto-reschedules.`,
     );
   }
 }
 
 export async function assertCanCreateBusyBlock(db: AppDatabase, user: AuthUser): Promise<void> {
-  const plan = getPlan(user.subscriptionTier);
+  const { effectiveTier } = await resolveEffectiveTierAndBonuses(db, user);
+  const plan = getPlan(effectiveTier);
   const max = plan.limits.maxManualBusyBlocks;
   if (max === null) return;
 
@@ -510,7 +560,7 @@ export async function assertCanCreateBusyBlock(db: AppDatabase, user: AuthUser):
     throw new AppError(
       403,
       'PLAN_LIMIT_REACHED',
-      `Your ${plan.name} plan supports up to ${max} manual busy blocks. Upgrade to Mid, Plus, or Ultra for unlimited calendar blocks.`,
+      `Your ${plan.name} plan supports up to ${max} manual busy blocks. Upgrade or unlock a 24h Tier Pass with Dove Tokens for unlimited calendar blocks.`,
     );
   }
 }

@@ -34,6 +34,7 @@ import {
   getTierAmountCents,
   normalizeTier,
 } from '../lib/subscriptions.js';
+import { consumeDiscountCoupon, getActiveQuotaBonuses } from '../lib/dove-tokens.js';
 import { createRequireAuth } from '../middleware/auth.js';
 import { commonErrors, jsonContent } from '../openapi.js';
 import {
@@ -407,6 +408,11 @@ export function createSubscriptionRoutes(db: AppDatabase, options: SubscriptionR
       })
       .where(eq(users.id, args.userId))
       .returning();
+
+    const { bestDiscountReward } = await getActiveQuotaBonuses(db, args.userId);
+    if (bestDiscountReward && !alreadyPaid) {
+      await consumeDiscountCoupon(db, bestDiscountReward.id);
+    }
 
     if (!alreadyPaid && updatedUser) {
       const plan = getPlan(args.tier, updatedUser.primaryMode);
@@ -807,7 +813,10 @@ export function createSubscriptionRoutes(db: AppDatabase, options: SubscriptionR
     const flwKey = getFlwKey(c.env);
     const origin = resolveTrustedOrigin(c.req.url);
     const txRef = `dove_${user.id.slice(0, 8)}_${Date.now()}_${randomUUID().slice(0, 8)}`;
-    const amountCents = getTierAmountCents(tier, billingCycle);
+    const baseAmountCents = getTierAmountCents(tier, billingCycle);
+    const { bestDiscountReward } = await getActiveQuotaBonuses(db, user.id);
+    const discountPercent = bestDiscountReward?.discountPercent ?? 0;
+    const amountCents = Math.max(100, Math.round(baseAmountCents * (1 - discountPercent / 100)));
     const now = new Date().toISOString();
 
     if (provider === 'stripe' && stripeKey) {

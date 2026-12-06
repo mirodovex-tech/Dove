@@ -20,6 +20,7 @@ import OnboardingPage from './pages/OnboardingPage';
 import PlansPage from './pages/PlansPage';
 import SettingsPage from './pages/SettingsPage';
 import TodayPage from './pages/TodayPage';
+import TokensPage from './pages/TokensPage';
 import WorkoutsPage from './pages/WorkoutsPage';
 
 const BOOT_SPLASH_KEY = 'dove.bootSplashShown';
@@ -167,6 +168,7 @@ function AppRoutes() {
             />
             <Route path="chat" element={<ChatPage />} />
             <Route path="customer-test" element={<Navigate to="/chat" replace />} />
+            <Route path="tokens" element={<TokensPage />} />
             <Route path="plans" element={<PlansPage />} />
             <Route path="settings" element={<SettingsPage />} />
           </Route>
