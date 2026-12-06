@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   BarChart3,
+  Calendar,
   Check,
   ChevronDown,
   ChevronUp,
@@ -14,7 +15,9 @@ import {
   Play,
   Plus,
   Quote,
+  Repeat,
   Send,
+  ShieldCheck,
   ThumbsDown,
   ThumbsUp,
   Users,
@@ -276,7 +279,7 @@ function MarketTestInlineCard({ report }: { report: MarketTestReport }) {
   const [filter, setFilter] = useState<'all' | 'yes' | 'maybe' | 'no'>('all');
   const [blockedIds, setBlockedIds] = useState<string[]>([]);
 
-  const { stats, topPositiveFeedback, topReasonsNotToBuy, personas } = report;
+  const { stats, topPositiveFeedback, topReasonsNotToBuy, personas, simulationDepth } = report;
   const total = Math.max(1, stats.tested);
   const buyPct = Math.round((stats.wouldBuy / total) * 100);
   const maybePct = Math.round((stats.maybe / total) * 100);
@@ -307,10 +310,10 @@ function MarketTestInlineCard({ report }: { report: MarketTestReport }) {
   }, [personas]);
 
   return (
-    <div className="rounded-2xl border border-sky-500/25 bg-[#0b0d12] p-4 space-y-4">
+    <div className="rounded-2xl border border-white/20 bg-[#08080a] p-4 space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex items-start gap-2.5">
-          <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-sky-500/30 bg-sky-500/15 text-sky-300">
+          <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-white/20 bg-white text-black">
             <Users className="h-4 w-4" aria-hidden />
           </span>
           <div>
@@ -318,7 +321,13 @@ function MarketTestInlineCard({ report }: { report: MarketTestReport }) {
               <h3 className="text-sm font-semibold text-white">
                 100-Person Market Simulation
               </h3>
-              <Badge tone="sky">{stats.tested} artificial buyers</Badge>
+              <Badge tone="neutral">{stats.tested} artificial buyers</Badge>
+              {simulationDepth && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-white/30 bg-white/[0.1] px-2.5 py-0.5 text-[11px] font-semibold text-white">
+                  <Repeat className="h-3 w-3" aria-hidden />
+                  {simulationDepth.depthLabel}
+                </span>
+              )}
             </div>
             <p className="mt-0.5 text-xs text-zinc-400">
               Tested product: <span className="text-zinc-200">{report.productPitch}</span>
@@ -327,41 +336,41 @@ function MarketTestInlineCard({ report }: { report: MarketTestReport }) {
         </div>
       </div>
 
-      {/* Segmented buy-intent distribution bar */}
+      {/* Monochrome segmented buy-intent distribution bar */}
       <div className="space-y-1.5">
-        <div className="flex h-2.5 overflow-hidden rounded-full bg-white/[0.06]" aria-hidden>
-          <div className="bg-emerald-400 transition-all" style={{ width: `${buyPct}%` }} />
-          <div className="bg-amber-400 transition-all" style={{ width: `${maybePct}%` }} />
-          <div className="bg-rose-400/80 transition-all" style={{ width: `${noPct}%` }} />
+        <div className="flex h-2.5 overflow-hidden rounded-full border border-white/10 bg-zinc-900" aria-hidden>
+          <div className="bg-white transition-all" style={{ width: `${buyPct}%` }} />
+          <div className="bg-zinc-500 transition-all" style={{ width: `${maybePct}%` }} />
+          <div className="bg-zinc-800 transition-all" style={{ width: `${noPct}%` }} />
         </div>
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-          <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/[0.07] p-2.5">
-            <p className="text-[11px] font-medium text-emerald-300">Likely to buy</p>
+          <div className="rounded-xl border border-white/25 bg-white/[0.08] p-2.5">
+            <p className="text-[11px] font-medium text-white">Likely to buy</p>
             <p className="mt-0.5 text-lg font-bold text-white tabular-nums">
               {buyPct}%{' '}
-              <span className="text-xs font-normal text-zinc-400">({stats.wouldBuy})</span>
+              <span className="text-xs font-normal text-zinc-300">({stats.wouldBuy})</span>
             </p>
           </div>
-          <div className="rounded-xl border border-amber-500/25 bg-amber-500/[0.07] p-2.5">
-            <p className="text-[11px] font-medium text-amber-300">Maybe</p>
+          <div className="rounded-xl border border-white/15 bg-white/[0.04] p-2.5">
+            <p className="text-[11px] font-medium text-zinc-300">Maybe</p>
             <p className="mt-0.5 text-lg font-bold text-white tabular-nums">
               {maybePct}%{' '}
               <span className="text-xs font-normal text-zinc-400">({stats.maybe})</span>
             </p>
           </div>
-          <div className="rounded-xl border border-rose-500/25 bg-rose-500/[0.07] p-2.5">
-            <p className="text-[11px] font-medium text-rose-300">Won&apos;t buy</p>
-            <p className="mt-0.5 text-lg font-bold text-white tabular-nums">
+          <div className="rounded-xl border border-white/10 bg-white/[0.02] p-2.5">
+            <p className="text-[11px] font-medium text-zinc-400">Won&apos;t buy</p>
+            <p className="mt-0.5 text-lg font-bold text-zinc-200 tabular-nums">
               {noPct}%{' '}
-              <span className="text-xs font-normal text-zinc-400">({stats.wouldNot})</span>
+              <span className="text-xs font-normal text-zinc-500">({stats.wouldNot})</span>
             </p>
           </div>
-          <div className="rounded-xl border border-white/[0.08] bg-white/[0.03] p-2.5">
+          <div className="rounded-xl border border-white/15 bg-white/[0.03] p-2.5">
             <p className="text-[11px] font-medium text-zinc-400">Interest &amp; price</p>
             <p className="mt-0.5 text-sm font-bold text-white tabular-nums">
               {stats.averageInterest}/5
               {stats.typicalPrice !== null && (
-                <span className="block text-[11px] font-medium text-sky-300">
+                <span className="block text-[11px] font-medium text-zinc-200">
                   Median {stats.currency} {stats.typicalPrice}
                   {stats.priceLow !== null && stats.priceHigh !== null
                     ? ` (${stats.priceLow}–${stats.priceHigh})`
@@ -372,6 +381,107 @@ function MarketTestInlineCard({ report }: { report: MarketTestReport }) {
           </div>
         </div>
       </div>
+
+      {/* Tier-Scaled Depth: Repeated Day 1 Stress-Testing + 3-Day Simulation */}
+      {simulationDepth && (
+        <div className="space-y-3 rounded-xl border border-white/15 bg-white/[0.025] p-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Calendar className="h-4 w-4 text-white" aria-hidden />
+              <p className="text-xs font-semibold tracking-wide text-white uppercase">
+                {simulationDepth.isPremiumMultiDay
+                  ? `3-Day Deep Simulation · Day 1 Tested ${simulationDepth.day1Passes}× Over & Over`
+                  : `Day 1 Depth · Tested ${simulationDepth.day1Passes}×`}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-[11px]">
+              <span className="rounded-md border border-white/20 bg-white/[0.06] px-2 py-0.5 font-semibold text-white tabular-nums">
+                Day-1 Shift: {simulationDepth.convergenceDeltaPct >= 0 ? `+${simulationDepth.convergenceDeltaPct}` : simulationDepth.convergenceDeltaPct} buyers
+              </span>
+              {simulationDepth.day3RetentionPct !== null && (
+                <span className="rounded-md border border-white/25 bg-white px-2 py-0.5 font-bold text-black tabular-nums">
+                  Day-3 Retention: {simulationDepth.day3RetentionPct}%
+                </span>
+              )}
+            </div>
+          </div>
+
+          {/* Day 1 Repeated Passes */}
+          {simulationDepth.day1Rounds.length > 1 && (
+            <div className="space-y-1.5">
+              <p className="text-[11px] font-semibold text-zinc-400">
+                Day 1 Repeated Stress-Tests ({simulationDepth.day1Passes} passes on Launch Day)
+              </p>
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {simulationDepth.day1Rounds.map((rnd) => (
+                  <div
+                    key={rnd.round}
+                    className={cx(
+                      'rounded-lg border p-2.5 text-xs',
+                      rnd.round === simulationDepth.day1Rounds.length
+                        ? 'border-white/35 bg-white/[0.07]'
+                        : 'border-white/10 bg-black/40',
+                    )}
+                  >
+                    <div className="flex items-center justify-between gap-1.5">
+                      <span className="font-semibold text-white">{rnd.label}</span>
+                      <span className="rounded border border-white/20 px-1.5 py-0.5 text-[10px] font-bold text-zinc-200 tabular-nums">
+                        {rnd.wouldBuy}% buy
+                      </span>
+                    </div>
+                    <p className="mt-1 text-[11px] text-zinc-400">{rnd.insight}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* 3-Day Multi-Day Horizon (Plus & Ultra) */}
+          {simulationDepth.days.length > 1 ? (
+            <div className="space-y-1.5 border-t border-white/[0.08] pt-2.5">
+              <p className="text-[11px] font-semibold text-zinc-400">
+                3-Day Simulated Market Timeline
+              </p>
+              <div className="grid gap-2 sm:grid-cols-3">
+                {simulationDepth.days.map((day) => (
+                  <div
+                    key={day.day}
+                    className="rounded-lg border border-white/15 bg-black/50 p-2.5 text-xs"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-white">{day.title}</span>
+                      <span className="rounded bg-white px-1.5 py-0.5 text-[10px] font-bold text-black tabular-nums">
+                        {day.wouldBuy}% buy
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-[10px] text-zinc-400">{day.subtitle}</p>
+                    <p className="mt-1.5 text-[11px] text-zinc-200">{day.keySignal}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.08] pt-2.5 text-[11px] text-zinc-400">
+              <span>
+                {simulationDepth.verdict}
+              </span>
+              <Link
+                to="/plans"
+                className="inline-flex items-center gap-1 rounded-md border border-white/25 bg-white px-2.5 py-1 text-[11px] font-semibold text-black hover:opacity-90"
+              >
+                <ShieldCheck className="h-3 w-3" aria-hidden />
+                Unlock 3-Day Premium Sim
+              </Link>
+            </div>
+          )}
+
+          {simulationDepth.days.length > 1 && (
+            <p className="border-t border-white/[0.08] pt-2 text-[11px] font-medium text-zinc-200">
+              <strong className="text-white">Verdict:</strong> {simulationDepth.verdict}
+            </p>
+          )}
+        </div>
+      )}
 
       {/* Class Breakdown */}
       {classBreakdown.length > 0 && (
@@ -385,7 +495,7 @@ function MarketTestInlineCard({ report }: { report: MarketTestReport }) {
               return (
                 <div
                   key={cls}
-                  className="rounded-lg border border-white/[0.07] bg-white/[0.025] px-2.5 py-1.5"
+                  className="rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 py-1.5"
                 >
                   <p className="truncate text-[11px] font-medium text-zinc-300">{cls}</p>
                   <p className="mt-0.5 text-sm font-bold text-white tabular-nums">
@@ -403,8 +513,8 @@ function MarketTestInlineCard({ report }: { report: MarketTestReport }) {
 
       {/* Feedback & Reasons Not to Buy */}
       <div className="grid gap-3 sm:grid-cols-2">
-        <div className="rounded-xl border border-white/[0.08] bg-white/[0.025] p-3">
-          <p className="flex items-center gap-1.5 text-xs font-semibold text-emerald-300">
+        <div className="rounded-xl border border-white/[0.1] bg-white/[0.025] p-3">
+          <p className="flex items-center gap-1.5 text-xs font-semibold text-white">
             <ThumbsUp className="h-3.5 w-3.5" aria-hidden />
             Positive feedback
           </p>
@@ -414,25 +524,25 @@ function MarketTestInlineCard({ report }: { report: MarketTestReport }) {
               : ['No strong positive signals recorded.']
             ).map((item, idx) => (
               <li key={idx} className="flex items-start gap-1.5">
-                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" />
+                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-white" />
                 <span>{item}</span>
               </li>
             ))}
           </ul>
         </div>
 
-        <div className="rounded-xl border border-white/[0.08] bg-white/[0.025] p-3">
-          <p className="flex items-center gap-1.5 text-xs font-semibold text-rose-300">
+        <div className="rounded-xl border border-white/[0.1] bg-white/[0.025] p-3">
+          <p className="flex items-center gap-1.5 text-xs font-semibold text-zinc-300">
             <ThumbsDown className="h-3.5 w-3.5" aria-hidden />
             Top reasons not to buy
           </p>
-          <ul className="mt-2 space-y-1.5 text-xs text-zinc-300">
+          <ul className="mt-2 space-y-1.5 text-xs text-zinc-400">
             {(topReasonsNotToBuy.length > 0
               ? topReasonsNotToBuy
               : ['No major objections recorded.']
             ).map((item, idx) => (
               <li key={idx} className="flex items-start gap-1.5">
-                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-rose-400" />
+                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-zinc-500" />
                 <span>{item}</span>
               </li>
             ))}
@@ -445,7 +555,7 @@ function MarketTestInlineCard({ report }: { report: MarketTestReport }) {
         <button
           type="button"
           onClick={() => setExpanded((v) => !v)}
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-sky-300 transition hover:text-sky-200"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-white transition hover:opacity-80"
         >
           {expanded ? (
             <>
@@ -491,7 +601,7 @@ function MarketTestInlineCard({ report }: { report: MarketTestReport }) {
               {filteredPersonas.map((p) => (
                 <div
                   key={p.id}
-                  className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-2.5 text-xs"
+                  className="rounded-xl border border-white/[0.08] bg-white/[0.025] p-2.5 text-xs"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -512,15 +622,7 @@ function MarketTestInlineCard({ report }: { report: MarketTestReport }) {
                         </span>
                       )}
                     </div>
-                    <Badge
-                      tone={
-                        p.wouldBuy === 'yes'
-                          ? 'emerald'
-                          : p.wouldBuy === 'maybe'
-                            ? 'amber'
-                            : 'neutral'
-                      }
-                    >
+                    <Badge tone="neutral">
                       {p.wouldBuy === 'yes'
                         ? 'Likely to buy'
                         : p.wouldBuy === 'maybe'
@@ -530,10 +632,10 @@ function MarketTestInlineCard({ report }: { report: MarketTestReport }) {
                     </Badge>
                   </div>
                   <p className="mt-1 text-zinc-300">
-                    <span className="text-emerald-300">Liked:</span> {p.liked}
+                    <span className="font-semibold text-white">Liked:</span> {p.liked}
                   </p>
                   <p className="mt-0.5 text-zinc-400">
-                    <span className="text-rose-300">Concern:</span> {p.objection}
+                    <span className="font-semibold text-zinc-300">Concern:</span> {p.objection}
                     {p.maxPrice !== null ? ` · Max price: ${stats.currency} ${p.maxPrice}` : ''}
                   </p>
                   <div className="mt-2 flex justify-end">

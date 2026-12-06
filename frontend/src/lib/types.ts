@@ -444,12 +444,53 @@ export type DoveCard = {
   video?: VideoResult | null;
 };
 
+export type Day1StressRound = {
+  round: number;
+  label: string;
+  focus: string;
+  wouldBuy: number;
+  maybe: number;
+  wouldNot: number;
+  averageInterest: number;
+  typicalPrice: number | null;
+  deltaBuyers: number;
+  insight: string;
+};
+
+export type SimulatedMarketDay = {
+  day: number;
+  title: string;
+  subtitle: string;
+  passesRun: number;
+  wouldBuy: number;
+  maybe: number;
+  wouldNot: number;
+  averageInterest: number;
+  typicalPrice: number | null;
+  retentionRatePct: number | null;
+  keySignal: string;
+};
+
+export type SimulationDepthReport = {
+  tier: SubscriptionTierId;
+  depthLabel: string;
+  daysSimulated: number;
+  day1Passes: number;
+  isPremiumMultiDay: boolean;
+  day1Rounds: Day1StressRound[];
+  days: SimulatedMarketDay[];
+  convergenceDeltaPct: number;
+  day3RetentionPct: number | null;
+  verdict: string;
+};
+
 export type MarketTestReport = {
   productPitch: string;
   stats: CustomerTestStats;
   topPositiveFeedback: string[];
   topReasonsNotToBuy: string[];
   personas: PersonaResult[];
+  simulationDepth?: SimulationDepthReport;
 };
 
 export type DoveReply = {
@@ -534,6 +575,7 @@ export type PersonaResult = {
 export type CustomerTestResponse = DoveReply & {
   stats: CustomerTestStats;
   personas: PersonaResult[];
+  simulationDepth?: SimulationDepthReport;
 };
 
 export type AiStatus = { configured: boolean; model: string | null; videoSearch: boolean };

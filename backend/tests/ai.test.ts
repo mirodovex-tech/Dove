@@ -740,7 +740,89 @@ describe('POST /api/v1/ai/customer-test', () => {
       priceHigh: 170,
     });
     expect(result.body.cards).toHaveLength(2);
+    expect(result.body.simulationDepth.daysSimulated).toBe(3);
+    expect(result.body.simulationDepth.day1Passes).toBe(5);
+    expect(result.body.simulationDepth.day1Rounds).toHaveLength(5);
+    expect(result.body.simulationDepth.days).toHaveLength(3);
     expect(ai.objectCalls).toHaveLength(5);
+  });
+
+  it('scales Market Simulation depth across Free (1d/1x), Mid (1d/2x), Plus (3d/3x), and Ultra (3d/5x)', async () => {
+    const ai = createStubAi({
+      generateObject: (options) => {
+        if (options.name.startsWith('customer_batch_')) {
+          const payload = JSON.parse(String(options.messages[1].content)) as {
+            personas: Array<{ id: number }>;
+          };
+          return {
+            currency: 'USD',
+            results: payload.personas.map((p) => {
+              const bucket = (p.id - 1) % 10;
+              return {
+                id: p.id,
+                interest: bucket < 4 ? 4 : bucket < 8 ? 3 : 1,
+                wouldBuy: bucket < 4 ? 'yes' : bucket < 8 ? 'maybe' : 'no',
+                maxPrice: bucket < 8 ? 20 : null,
+                liked: 'Convenient daily nutrition.',
+                objection: bucket < 4 ? 'Delivery schedule clarity.' : 'Monthly price feels steep.',
+              };
+            }),
+          };
+        }
+        return doveJson();
+      },
+    });
+    const { app } = await createTestApp({ ai, aiLimits: { perMinute: 50, perDay: 50, simulationPerDay: 20 } });
+
+    const checkDepth = async (tier: 'free' | 'mid' | 'plus' | 'ultra', primaryMode: 'business' | 'coach') => {
+      const { token } = await registerTestUser(app, {
+        email: `sim-depth-${tier}-${Date.now()}@example.com`,
+        primaryMode,
+      });
+      if (tier !== 'free') {
+        await request(app, '/api/v1/subscriptions/select', {
+          method: 'POST',
+          token,
+          body: { tier },
+        });
+      }
+      const res = await request(app, '/api/v1/ai/customer-test', {
+        method: 'POST',
+        token,
+        body: { pitch: `Cold-pressed green juice subscription (${tier})` },
+      });
+      expect(res.status).toBe(200);
+      return res.body.simulationDepth;
+    };
+
+    const freeDepth = await checkDepth('free', 'business');
+    expect(freeDepth.daysSimulated).toBe(1);
+    expect(freeDepth.day1Passes).toBe(1);
+    expect(freeDepth.day1Rounds).toHaveLength(1);
+    expect(freeDepth.days).toHaveLength(1);
+    expect(freeDepth.day3RetentionPct).toBeNull();
+
+    const midDepth = await checkDepth('mid', 'business');
+    expect(midDepth.daysSimulated).toBe(1);
+    expect(midDepth.day1Passes).toBe(2);
+    expect(midDepth.day1Rounds).toHaveLength(2);
+    expect(midDepth.days).toHaveLength(1);
+
+    const plusDepth = await checkDepth('plus', 'coach');
+    expect(plusDepth.daysSimulated).toBe(3);
+    expect(plusDepth.day1Passes).toBe(3);
+    expect(plusDepth.day1Rounds).toHaveLength(3);
+    expect(plusDepth.days).toHaveLength(3);
+    expect(plusDepth.isPremiumMultiDay).toBe(true);
+    expect(plusDepth.day3RetentionPct).toBeTypeOf('number');
+
+    const ultraDepth = await checkDepth('ultra', 'coach');
+    expect(ultraDepth.daysSimulated).toBe(3);
+    expect(ultraDepth.day1Passes).toBe(5);
+    expect(ultraDepth.day1Rounds).toHaveLength(5);
+    expect(ultraDepth.days).toHaveLength(3);
+    expect(ultraDepth.isPremiumMultiDay).toBe(true);
+    expect(ultraDepth.day3RetentionPct).toBeTypeOf('number');
   });
 
   it('enforces its own daily simulation limit separate from chat', async () => {

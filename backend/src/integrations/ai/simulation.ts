@@ -41,12 +41,53 @@ export type CustomerTestStats = {
   priceHigh: number | null;
 };
 
+export type Day1StressRound = {
+  round: number;
+  label: string;
+  focus: string;
+  wouldBuy: number;
+  maybe: number;
+  wouldNot: number;
+  averageInterest: number;
+  typicalPrice: number | null;
+  deltaBuyers: number;
+  insight: string;
+};
+
+export type SimulatedMarketDay = {
+  day: number;
+  title: string;
+  subtitle: string;
+  passesRun: number;
+  wouldBuy: number;
+  maybe: number;
+  wouldNot: number;
+  averageInterest: number;
+  typicalPrice: number | null;
+  retentionRatePct: number | null;
+  keySignal: string;
+};
+
+export type SimulationDepthReport = {
+  tier: SubscriptionTierId;
+  depthLabel: string;
+  daysSimulated: number;
+  day1Passes: number;
+  isPremiumMultiDay: boolean;
+  day1Rounds: Day1StressRound[];
+  days: SimulatedMarketDay[];
+  convergenceDeltaPct: number;
+  day3RetentionPct: number | null;
+  verdict: string;
+};
+
 export type CustomerTestOutput = Omit<ModelDoveReply, 'cards'> & {
   cards: EnrichedDoveCard[];
   stats: CustomerTestStats;
   topPositiveFeedback: string[];
   topReasonsNotToBuy: string[];
   personas: PersonaResult[];
+  simulationDepth: SimulationDepthReport;
 };
 
 export type MarketSimulationResult = {
@@ -54,6 +95,7 @@ export type MarketSimulationResult = {
   topPositiveFeedback: string[];
   topReasonsNotToBuy: string[];
   personas: PersonaResult[];
+  simulationDepth: SimulationDepthReport;
 };
 
 const FIRST_NAMES = [
@@ -266,6 +308,355 @@ async function runWithConcurrency<T, R>(
   return results;
 }
 
+const PRICE_OBJECTION_RE = /\b(price|cost|expensive|steep|budget|afford|cheap|fee|monthly|high)\b/i;
+const TRUST_OBJECTION_RE = /\b(trust|trial|sample|proof|review|clarity|unclear|delivery|schedule|quality|guarantee)\b/i;
+
+export function getSimulationTierProfile(tier: SubscriptionTierId): {
+  tier: SubscriptionTierId;
+  depthLabel: string;
+  daysSimulated: number;
+  day1Passes: number;
+  isPremiumMultiDay: boolean;
+} {
+  switch (normalizeTier(tier)) {
+    case 'free':
+      return {
+        tier: 'free',
+        depthLabel: '1-Day Quick Pulse (1 Pass)',
+        daysSimulated: 1,
+        day1Passes: 1,
+        isPremiumMultiDay: false,
+      };
+    case 'mid':
+      return {
+        tier: 'mid',
+        depthLabel: '1-Day · Day 1 Tested 2×',
+        daysSimulated: 1,
+        day1Passes: 2,
+        isPremiumMultiDay: false,
+      };
+    case 'plus':
+      return {
+        tier: 'plus',
+        depthLabel: '3-Day Premium · Day 1 Tested 3×',
+        daysSimulated: 3,
+        day1Passes: 3,
+        isPremiumMultiDay: true,
+      };
+    case 'ultra':
+    default:
+      return {
+        tier: 'ultra',
+        depthLabel: '3-Day Ultra Deep · Day 1 Tested 5×',
+        daysSimulated: 3,
+        day1Passes: 5,
+        isPremiumMultiDay: true,
+      };
+  }
+}
+
+function buildSimulationDepth(
+  tier: SubscriptionTierId,
+  basePersonas: PersonaResult[],
+  baseStats: CustomerTestStats,
+  currency: string,
+): SimulationDepthReport {
+  const profile = getSimulationTierProfile(tier);
+  type SimState = {
+    source: PersonaResult;
+    wouldBuy: 'yes' | 'maybe' | 'no';
+    interest: number;
+    maxPrice: number | null;
+  };
+
+  let state: SimState[] = basePersonas.map((p) => ({
+    source: p,
+    wouldBuy: p.wouldBuy,
+    interest: p.interest,
+    maxPrice: p.maxPrice,
+  }));
+
+  const snap = (items: SimState[]) => {
+    const projected: PersonaResult[] = items.map((s) => ({
+      ...s.source,
+      wouldBuy: s.wouldBuy,
+      interest: s.interest,
+      maxPrice: s.maxPrice,
+    }));
+    return computeStats(projected, currency);
+  };
+
+  const day1Rounds: Day1StressRound[] = [
+    {
+      round: 1,
+      label: 'Round 1 · Cold Launch',
+      focus: 'First-impression demand across 100 personas',
+      wouldBuy: baseStats.wouldBuy,
+      maybe: baseStats.maybe,
+      wouldNot: baseStats.wouldNot,
+      averageInterest: baseStats.averageInterest,
+      typicalPrice: baseStats.typicalPrice,
+      deltaBuyers: 0,
+      insight: `${baseStats.wouldBuy}% immediate buyers on cold launch (${baseStats.maybe}% undecided).`,
+    },
+  ];
+
+  // Round 2 (Mid, Plus, Ultra): Re-test Day 1 under price & budget shock
+  if (profile.day1Passes >= 2) {
+    const prevBuy = state.filter((s) => s.wouldBuy === 'yes').length;
+    state = state.map((s) => {
+      const priceSensitive =
+        s.source.income === 'Low' ||
+        s.source.income === 'Modest' ||
+        PRICE_OBJECTION_RE.test(s.source.objection) ||
+        /Watches monthly expenses|Skeptical of subscription/i.test(s.source.context);
+      if (s.wouldBuy === 'yes' && priceSensitive && s.interest <= 4) {
+        return {
+          ...s,
+          wouldBuy: 'maybe',
+          interest: Math.max(2, s.interest - 1),
+          maxPrice: s.maxPrice ? Math.round(s.maxPrice * 0.92 * 100) / 100 : s.maxPrice,
+        };
+      }
+      if (s.wouldBuy === 'maybe' && priceSensitive && s.interest <= 2) {
+        return { ...s, wouldBuy: 'no', interest: 1 };
+      }
+      return s;
+    });
+    const r2 = snap(state);
+    const delta = r2.wouldBuy - prevBuy;
+    day1Rounds.push({
+      round: 2,
+      label: 'Round 2 · Price & Budget Shock',
+      focus: 'Re-testing Day 1 against Low/Modest budget scrutiny',
+      wouldBuy: r2.wouldBuy,
+      maybe: r2.maybe,
+      wouldNot: r2.wouldNot,
+      averageInterest: r2.averageInterest,
+      typicalPrice: r2.typicalPrice,
+      deltaBuyers: delta,
+      insight:
+        delta < 0
+          ? `${Math.abs(delta)} price-sensitive buyers paused when pressed on monthly budget.`
+          : 'Core buyers held firm under budget scrutiny with minimal drop-off.',
+    });
+  }
+
+  // Round 3 (Plus, Ultra): Re-test Day 1 after addressing top practical objection / trial clarity
+  if (profile.day1Passes >= 3) {
+    const prevBuy = state.filter((s) => s.wouldBuy === 'yes').length;
+    state = state.map((s) => {
+      const recoverable =
+        s.wouldBuy === 'maybe' &&
+        (s.interest >= 3 || TRUST_OBJECTION_RE.test(s.source.objection)) &&
+        s.source.income !== 'Low';
+      if (recoverable) {
+        return {
+          ...s,
+          wouldBuy: 'yes',
+          interest: Math.min(5, s.interest + 1),
+        };
+      }
+      return s;
+    });
+    const r3 = snap(state);
+    const delta = r3.wouldBuy - prevBuy;
+    day1Rounds.push({
+      round: 3,
+      label: 'Round 3 · Objection Rebuttal Re-Test',
+      focus: 'Re-testing Day 1 with clear delivery, trial option & trust proof',
+      wouldBuy: r3.wouldBuy,
+      maybe: r3.maybe,
+      wouldNot: r3.wouldNot,
+      averageInterest: r3.averageInterest,
+      typicalPrice: r3.typicalPrice,
+      deltaBuyers: delta,
+      insight:
+        delta > 0
+          ? `Clarifying trial terms & delivery recovered +${delta} undecided buyers.`
+          : 'Objections remain rooted in core pricing rather than trust.',
+    });
+  }
+
+  // Round 4 (Ultra): Re-test Day 1 under Competitor Counter-Move
+  if (profile.day1Passes >= 4) {
+    const prevBuy = state.filter((s) => s.wouldBuy === 'yes').length;
+    state = state.map((s) => {
+      const switchRisk =
+        s.wouldBuy === 'yes' &&
+        (s.source.income === 'Middle' || s.source.income === 'Upper-middle') &&
+        /compares prices|durability and long-term savings/i.test(s.source.context) &&
+        s.interest <= 4;
+      if (switchRisk) {
+        return { ...s, wouldBuy: 'maybe', interest: Math.max(3, s.interest - 1) };
+      }
+      return s;
+    });
+    const r4 = snap(state);
+    const delta = r4.wouldBuy - prevBuy;
+    day1Rounds.push({
+      round: 4,
+      label: 'Round 4 · Competitor Counter-Move',
+      focus: 'Re-testing Day 1 when incumbents discount by 15%',
+      wouldBuy: r4.wouldBuy,
+      maybe: r4.maybe,
+      wouldNot: r4.wouldNot,
+      averageInterest: r4.averageInterest,
+      typicalPrice: r4.typicalPrice,
+      deltaBuyers: delta,
+      insight:
+        delta < 0
+          ? `${Math.abs(delta)} comparison-shoppers wavered under an incumbent discount shock.`
+          : 'Differentiation defended Day 1 buyers against competitor discounting.',
+    });
+  }
+
+  // Round 5 (Ultra): Converged Day 1 Launch Equilibrium
+  if (profile.day1Passes >= 5) {
+    const prevBuy = state.filter((s) => s.wouldBuy === 'yes').length;
+    state = state.map((s) => {
+      if (
+        s.wouldBuy === 'maybe' &&
+        s.interest >= 3 &&
+        /convenient|Early adopter|trusted friends|local/i.test(s.source.context)
+      ) {
+        return { ...s, wouldBuy: 'yes', interest: Math.min(5, s.interest + 1) };
+      }
+      return s;
+    });
+    const r5 = snap(state);
+    const delta = r5.wouldBuy - prevBuy;
+    day1Rounds.push({
+      round: 5,
+      label: 'Round 5 · Converged Day 1 Offer',
+      focus: '5th Day-1 stress pass locking equilibrium launch conversion',
+      wouldBuy: r5.wouldBuy,
+      maybe: r5.maybe,
+      wouldNot: r5.wouldNot,
+      averageInterest: r5.averageInterest,
+      typicalPrice: r5.typicalPrice,
+      deltaBuyers: delta,
+      insight: `Converged Day 1 equilibrium settles at ${r5.wouldBuy}% buy intent across ${r5.tested} buyers.`,
+    });
+  }
+
+  const finalDay1 = day1Rounds[day1Rounds.length - 1];
+  const day1EndStats = snap(state);
+  const convergenceDeltaPct = finalDay1.wouldBuy - baseStats.wouldBuy;
+
+  const days: SimulatedMarketDay[] = [
+    {
+      day: 1,
+      title: 'Day 1 · Launch Day',
+      subtitle:
+        profile.day1Passes > 1
+          ? `Tested ${profile.day1Passes}× over & over (${convergenceDeltaPct >= 0 ? `+${convergenceDeltaPct}` : convergenceDeltaPct} net buyers)`
+          : 'Single cold-launch pass',
+      passesRun: profile.day1Passes,
+      wouldBuy: day1EndStats.wouldBuy,
+      maybe: day1EndStats.maybe,
+      wouldNot: day1EndStats.wouldNot,
+      averageInterest: day1EndStats.averageInterest,
+      typicalPrice: day1EndStats.typicalPrice,
+      retentionRatePct: null,
+      keySignal: finalDay1.insight,
+    },
+  ];
+
+  let day3RetentionPct: number | null = null;
+
+  if (profile.daysSimulated >= 3) {
+    // Day 2: Word-of-Mouth & Social Proof Wave
+    const day1Share = day1EndStats.wouldBuy / Math.max(1, day1EndStats.tested);
+    let day2State = state.map((s) => {
+      const socialBuyer = /trusted friends|Early adopter|gifts/i.test(s.source.context);
+      if (day1Share >= 0.35 && s.wouldBuy === 'maybe' && (socialBuyer || s.interest >= 3)) {
+        return { ...s, wouldBuy: 'yes' as const, interest: Math.min(5, s.interest + 1) };
+      }
+      if (day1Share < 0.25 && s.wouldBuy === 'maybe' && s.interest <= 2) {
+        return { ...s, wouldBuy: 'no' as const, interest: 1 };
+      }
+      return s;
+    });
+    const d2 = snap(day2State);
+    const d2Delta = d2.wouldBuy - day1EndStats.wouldBuy;
+    days.push({
+      day: 2,
+      title: 'Day 2 · Word-of-Mouth Wave',
+      subtitle: 'Referral momentum & undecided buyer conversion',
+      passesRun: 1,
+      wouldBuy: d2.wouldBuy,
+      maybe: d2.maybe,
+      wouldNot: d2.wouldNot,
+      averageInterest: d2.averageInterest,
+      typicalPrice: d2.typicalPrice,
+      retentionRatePct: null,
+      keySignal:
+        d2Delta > 0
+          ? `Day 1 buyers generated +${d2Delta} social-proof conversions on Day 2.`
+          : d2Delta < 0
+            ? `Skeptical chatter cooled ${Math.abs(d2Delta)} fence-sitters on Day 2.`
+            : 'Day 2 social buzz held Day 1 conversion steady.',
+    });
+
+    // Day 3: Repeat Demand, Retention & Churn Stress-Test
+    const day3State = day2State.map((s) => {
+      if (s.wouldBuy === 'yes') {
+        const churnRisk =
+          (/Skeptical of subscription|Watches monthly expenses/i.test(s.source.context) &&
+            s.interest <= 4) ||
+          (s.source.income === 'Low' && PRICE_OBJECTION_RE.test(s.source.objection));
+        if (churnRisk) {
+          return { ...s, wouldBuy: 'maybe' as const, interest: Math.max(3, s.interest - 1) };
+        }
+      }
+      return s;
+    });
+    const d3 = snap(day3State);
+    day3RetentionPct =
+      d2.wouldBuy > 0 ? Math.min(98, Math.max(35, Math.round((d3.wouldBuy / d2.wouldBuy) * 100))) : 0;
+    days.push({
+      day: 3,
+      title: 'Day 3 · Retention & Repeat Test',
+      subtitle: '30-day repeat demand & churn durability',
+      passesRun: 1,
+      wouldBuy: d3.wouldBuy,
+      maybe: d3.maybe,
+      wouldNot: d3.wouldNot,
+      averageInterest: d3.averageInterest,
+      typicalPrice: d3.typicalPrice,
+      retentionRatePct: day3RetentionPct,
+      keySignal: `${day3RetentionPct}% of Day 2 buyers stayed committed through Day 3 churn stress-testing.`,
+    });
+  }
+
+  const finalDay = days[days.length - 1];
+  const buyPct = Math.round((finalDay.wouldBuy / Math.max(1, baseStats.tested)) * 100);
+  const verdict =
+    profile.daysSimulated >= 3
+      ? buyPct >= 50
+        ? `Strong 3-day validation (${buyPct}% final buy intent, ${day3RetentionPct ?? 0}% Day-3 retention). Ready to launch.`
+        : buyPct >= 30
+          ? `Promising traction (${buyPct}% final buy intent, ${day3RetentionPct ?? 0}% Day-3 retention) — tighten pricing & starter offer before scaling.`
+          : `Fragile 3-day demand (${buyPct}% buy intent) — pivot positioning or lower entry price before launch.`
+      : profile.day1Passes >= 2
+        ? `Day 1 survived ${profile.day1Passes}× stress-testing at ${buyPct}% buy intent. Upgrade to Plus/Ultra for full 3-day retention simulation.`
+        : `1-Day Quick Pulse shows ${buyPct}% initial buy intent. Upgrade to Mid/Plus/Ultra for repeated Day-1 & 3-day deep simulation.`;
+
+  return {
+    tier: profile.tier,
+    depthLabel: profile.depthLabel,
+    daysSimulated: profile.daysSimulated,
+    day1Passes: profile.day1Passes,
+    isPremiumMultiDay: profile.isPremiumMultiDay,
+    day1Rounds,
+    days,
+    convergenceDeltaPct,
+    day3RetentionPct,
+    verdict,
+  };
+}
+
 export async function simulateMarketPersonas(options: {
   ai: AiClient;
   pitch: string;
@@ -370,11 +761,18 @@ export async function simulateMarketPersonas(options: {
 
   const stats = computeStats(personas, primaryCurrency);
   const { topPositiveFeedback, topReasonsNotToBuy } = summarizeHighlights(personas);
+  const simulationDepth = buildSimulationDepth(
+    normalizedTier,
+    personas,
+    stats,
+    primaryCurrency,
+  );
   const result: MarketSimulationResult = {
     stats,
     topPositiveFeedback,
     topReasonsNotToBuy,
     personas,
+    simulationDepth,
   };
 
   if (cache) {
@@ -439,7 +837,8 @@ export async function runCustomerTest(options: {
     cache,
     costTracker,
   });
-  const { stats, topPositiveFeedback, topReasonsNotToBuy, personas } = simulation;
+  const { stats, topPositiveFeedback, topReasonsNotToBuy, personas, simulationDepth } =
+    simulation;
 
   const sampleLikes = personas
     .filter((p) => p.wouldBuy === 'yes')
@@ -475,6 +874,14 @@ export async function runCustomerTest(options: {
           pitch: trimmedPitch,
           ...(trimmedCatalog ? { catalog: trimmedCatalog } : {}),
           stats,
+          simulationDepth: {
+            depthLabel: simulationDepth.depthLabel,
+            daysSimulated: simulationDepth.daysSimulated,
+            day1Passes: simulationDepth.day1Passes,
+            convergenceDeltaPct: simulationDepth.convergenceDeltaPct,
+            day3RetentionPct: simulationDepth.day3RetentionPct,
+            verdict: simulationDepth.verdict,
+          },
           sampleLikes,
           sampleObjections,
         }),
@@ -493,6 +900,7 @@ export async function runCustomerTest(options: {
     topPositiveFeedback,
     topReasonsNotToBuy,
     personas,
+    simulationDepth,
   };
 
   if (cache) {

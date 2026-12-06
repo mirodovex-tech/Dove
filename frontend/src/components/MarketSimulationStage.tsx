@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Briefcase, CheckCircle2, Layers, MapPin, Send, Sparkles, Users } from 'lucide-react';
+import { Briefcase, Calendar, CheckCircle2, Layers, MapPin, Repeat, Send, Sparkles, Users } from 'lucide-react';
+import type { SubscriptionTierId } from '../lib/types';
 import { SafetyActionMenu } from './SafetyActions';
 import { cx } from './ui';
 
@@ -74,7 +75,7 @@ const LOCATIONS = [
   'Accra, Ghana',
   'Bangalore, India',
   'Melbourne, Australia',
-  'Berlin, Germany',
+  'Madrid, Spain',
 ];
 
 export const SIMULATED_PERSONA_PANEL: SimulatedPersonaSeed[] = Array.from(
@@ -103,33 +104,33 @@ export const CLASS_STYLES: Record<
   { badge: string; dot: string; bar: string; short: string }
 > = {
   Low: {
-    badge: 'border-zinc-500/35 bg-zinc-500/15 text-zinc-200',
-    dot: 'bg-zinc-400',
-    bar: 'bg-zinc-400',
+    badge: 'border-white/15 bg-white/[0.04] text-zinc-400',
+    dot: 'bg-zinc-600',
+    bar: 'bg-zinc-600',
     short: 'Low',
   },
   Modest: {
-    badge: 'border-amber-500/35 bg-amber-500/15 text-amber-300',
-    dot: 'bg-amber-400',
-    bar: 'bg-amber-400',
+    badge: 'border-white/20 bg-white/[0.06] text-zinc-300',
+    dot: 'bg-zinc-500',
+    bar: 'bg-zinc-500',
     short: 'Modest',
   },
   Middle: {
-    badge: 'border-sky-500/35 bg-sky-500/15 text-sky-300',
-    dot: 'bg-sky-400',
-    bar: 'bg-sky-400',
+    badge: 'border-white/25 bg-white/[0.09] text-zinc-200',
+    dot: 'bg-zinc-400',
+    bar: 'bg-zinc-400',
     short: 'Middle',
   },
   'Upper-middle': {
-    badge: 'border-indigo-400/35 bg-indigo-500/15 text-indigo-300',
-    dot: 'bg-indigo-400',
-    bar: 'bg-indigo-400',
+    badge: 'border-white/35 bg-white/[0.12] text-zinc-100',
+    dot: 'bg-zinc-300',
+    bar: 'bg-zinc-300',
     short: 'Upper-mid',
   },
   High: {
-    badge: 'border-emerald-500/35 bg-emerald-500/15 text-emerald-300',
-    dot: 'bg-emerald-400',
-    bar: 'bg-emerald-400',
+    badge: 'border-white/45 bg-white/[0.16] text-white',
+    dot: 'bg-white',
+    bar: 'bg-white',
     short: 'High',
   },
 };
@@ -146,20 +147,37 @@ export function getClassBadgeClass(income: string): string {
   return 'border-white/15 bg-white/[0.06] text-zinc-300';
 }
 
+function getTierDepthMeta(tier: SubscriptionTierId) {
+  switch (tier) {
+    case 'free':
+      return { label: 'Free · 1-Day Quick Pulse (1× Pass)', days: 1, day1Passes: 1 };
+    case 'mid':
+      return { label: 'Mid · 1-Day Deep Dive (Day 1 Tested 2×)', days: 1, day1Passes: 2 };
+    case 'plus':
+      return { label: 'Plus Premium · 3-Day Simulation (Day 1 Tested 3×)', days: 3, day1Passes: 3 };
+    case 'ultra':
+    default:
+      return { label: 'Ultra Premium · 3-Day War-Game (Day 1 Tested 5×)', days: 3, day1Passes: 5 };
+  }
+}
+
 export function MarketSimulationStage({
   pitch,
+  tier = 'free',
   backendReady = false,
   onAnimationComplete,
 }: {
   pitch: string;
+  tier?: SubscriptionTierId;
   /** True once the API response has returned and we can sprint cleanly to 100%. */
   backendReady?: boolean;
   onAnimationComplete?: () => void;
 }) {
   // Progress spans 0..200:
   //   0..100   => Phase 1: Building 100 people across classes, names, roles, locations
-  //   100..200 => Phase 2: Pitching the product idea to all 100 people
+  //   100..200 => Phase 2: Pitching + running Day 1 repeated passes & multi-day simulation
   const [step, setStep] = useState(0);
+  const depthMeta = getTierDepthMeta(tier);
 
   useEffect(() => {
     const startMs = performance.now();
@@ -167,12 +185,10 @@ export function MarketSimulationStage({
       const elapsed = performance.now() - startMs;
       setStep((prev) => {
         if (backendReady) {
-          // Finish smoothly once backend data is already in hand (minimum ~3.2s full sequence)
           if (prev >= 200) return 200;
           const stepInc = elapsed > 2800 ? 8 : 5;
           return Math.min(200, prev + stepInc);
         }
-        // Without backendReady yet: build 0->100 in ~1.6s, then pitch up to 192 and hold
         if (prev < 100) return Math.min(100, prev + 4);
         if (prev < 192) return Math.min(192, prev + 2);
         return 192;
@@ -193,6 +209,20 @@ export function MarketSimulationStage({
   const pitchedCount = Math.max(0, step - 100);
   const isPitching = step >= 100;
 
+  const activePass = isPitching
+    ? Math.min(depthMeta.day1Passes, Math.max(1, Math.ceil((pitchedCount / 65) * depthMeta.day1Passes)))
+    : 0;
+  const activeDay =
+    depthMeta.days === 1
+      ? 1
+      : !isPitching
+        ? 1
+        : pitchedCount < 55
+          ? 1
+          : pitchedCount < 82
+            ? 2
+            : 3;
+
   const classCounts = useMemo(() => {
     const counts: Record<IncomeClass, { built: number; total: number }> = {
       Low: { built: 0, total: 0 },
@@ -208,7 +238,6 @@ export function MarketSimulationStage({
     return counts;
   }, [builtCount]);
 
-  // Show the latest 4 people currently being built (Phase 1) or pitched to (Phase 2)
   const activeFeed = useMemo(() => {
     const cursor = isPitching ? Math.max(1, pitchedCount) : Math.max(1, builtCount);
     const start = Math.max(0, cursor - 4);
@@ -219,14 +248,14 @@ export function MarketSimulationStage({
 
   return (
     <div
-      className="rounded-2xl border border-sky-500/25 bg-[#090b10] p-4 shadow-[0_20px_50px_-24px_rgba(56,189,248,0.28)] sm:p-5"
+      className="rounded-2xl border border-white/20 bg-[#08080a] p-4 shadow-[0_20px_50px_-24px_rgba(255,255,255,0.12)] sm:p-5"
       role="status"
       aria-live="polite"
     >
       {/* Top Stage Stepper */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] pb-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.1] pb-3.5">
         <div className="flex items-center gap-2.5">
-          <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-sky-400/30 bg-sky-500/15 text-sky-300">
+          <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/25 bg-white text-black">
             {isPitching ? (
               <Send className="h-4 w-4 animate-pulse" aria-hidden />
             ) : (
@@ -234,14 +263,23 @@ export function MarketSimulationStage({
             )}
           </span>
           <div>
-            <p className="text-sm font-semibold text-white">
-              {isPitching
-                ? 'Step 2 · Pitching Idea to All 100 Dove Customers'
-                : 'Step 1 · Building 100 Dove Customer Personas'}
-            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-sm font-semibold text-white">
+                {isPitching
+                  ? `Step 2 · Day ${activeDay} Simulation (Day 1 Pass ${activePass}/${depthMeta.day1Passes})`
+                  : 'Step 1 · Building 100 Dove Customer Personas'}
+              </p>
+              <span className="rounded-full border border-white/20 bg-white/[0.06] px-2 py-0.5 text-[10px] font-semibold text-zinc-200">
+                {depthMeta.label}
+              </span>
+            </div>
             <p className="text-xs text-zinc-400">
               {isPitching
-                ? 'Distributing your product pitch across all 5 income classes & buyer roles…'
+                ? depthMeta.days === 3
+                  ? 'Re-testing Day 1 repeatedly across objections, then simulating Day 2 & Day 3 retention…'
+                  : depthMeta.day1Passes > 1
+                    ? 'Re-testing Day 1 repeatedly under price & budget stress across all 5 classes…'
+                    : 'Distributing your product pitch across all 5 income classes & buyer roles…'
                 : 'Generating diverse socioeconomic classes, job roles, ages, and cities…'}
             </p>
           </div>
@@ -252,8 +290,8 @@ export function MarketSimulationStage({
             className={cx(
               'chip border text-[11px] font-semibold tabular-nums',
               !isPitching
-                ? 'border-sky-400/40 bg-sky-500/15 text-sky-200'
-                : 'border-emerald-500/35 bg-emerald-500/15 text-emerald-300',
+                ? 'border-white bg-white text-black'
+                : 'border-white/25 bg-white/[0.08] text-white',
             )}
           >
             1. Built {builtCount}/100
@@ -262,27 +300,84 @@ export function MarketSimulationStage({
             className={cx(
               'chip border text-[11px] font-semibold tabular-nums',
               isPitching
-                ? 'border-sky-400/40 bg-sky-500/15 text-sky-200'
+                ? 'border-white bg-white text-black'
                 : 'border-white/10 bg-white/[0.04] text-zinc-400',
             )}
           >
-            2. Pitched {pitchedCount}/100
+            2. Tested {pitchedCount}/100
           </span>
         </div>
       </div>
 
-      {/* Pitch Target Banner (lights up cleanly in Step 2 or shows target pitch) */}
+      {/* Multi-Day & Repeated Day-1 Depth Track */}
+      <div className="mt-3 grid gap-2 sm:grid-cols-2">
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-white/[0.1] bg-white/[0.03] px-3 py-2 text-xs">
+          <span className="inline-flex items-center gap-1.5 font-medium text-zinc-300">
+            <Repeat className="h-3.5 w-3.5 text-white" aria-hidden />
+            Day 1 Re-Test Passes
+          </span>
+          <div className="flex items-center gap-1">
+            {Array.from({ length: depthMeta.day1Passes }, (_, idx) => {
+              const roundNum = idx + 1;
+              const active = activePass >= roundNum;
+              return (
+                <span
+                  key={roundNum}
+                  className={cx(
+                    'rounded-md border px-1.5 py-0.5 text-[10px] font-bold tabular-nums transition-all',
+                    active
+                      ? 'border-white bg-white text-black'
+                      : 'border-white/15 bg-transparent text-zinc-500',
+                  )}
+                >
+                  ×{roundNum}
+                </span>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-white/[0.1] bg-white/[0.03] px-3 py-2 text-xs">
+          <span className="inline-flex items-center gap-1.5 font-medium text-zinc-300">
+            <Calendar className="h-3.5 w-3.5 text-white" aria-hidden />
+            Market Horizon
+          </span>
+          <div className="flex items-center gap-1">
+            {[1, 2, 3].map((dayNum) => {
+              const unlocked = dayNum <= depthMeta.days;
+              const reached = unlocked && isPitching && activeDay >= dayNum;
+              return (
+                <span
+                  key={dayNum}
+                  className={cx(
+                    'rounded-md border px-2 py-0.5 text-[10px] font-semibold transition-all',
+                    !unlocked
+                      ? 'border-white/10 bg-transparent text-zinc-600 line-through'
+                      : reached
+                        ? 'border-white bg-white text-black'
+                        : 'border-white/20 bg-white/[0.05] text-zinc-300',
+                  )}
+                >
+                  Day {dayNum}
+                </span>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      {/* Pitch Target Banner */}
       <div
         className={cx(
-          'mt-3.5 flex items-center justify-between gap-3 rounded-xl border px-3 py-2 text-xs transition-all',
+          'mt-3 flex items-center justify-between gap-3 rounded-xl border px-3 py-2 text-xs transition-all',
           isPitching
-            ? 'border-sky-500/35 bg-sky-500/[0.08] text-sky-100'
+            ? 'border-white/30 bg-white/[0.08] text-white'
             : 'border-white/[0.08] bg-white/[0.025] text-zinc-300',
         )}
       >
         <div className="flex min-w-0 items-center gap-2">
           <Sparkles
-            className={cx('h-3.5 w-3.5 shrink-0', isPitching ? 'text-sky-300' : 'text-zinc-400')}
+            className={cx('h-3.5 w-3.5 shrink-0', isPitching ? 'text-white' : 'text-zinc-400')}
             aria-hidden
           />
           <span className="truncate">
@@ -294,7 +389,7 @@ export function MarketSimulationStage({
           <button
             type="button"
             onClick={onAnimationComplete}
-            className="shrink-0 rounded-lg border border-white/15 bg-white/[0.06] px-2.5 py-1 text-[11px] font-medium text-zinc-200 transition hover:bg-white/[0.14]"
+            className="shrink-0 rounded-lg border border-white/25 bg-white px-2.5 py-1 text-[11px] font-semibold text-black transition hover:opacity-90"
           >
             View results →
           </button>
@@ -304,10 +399,10 @@ export function MarketSimulationStage({
       {/* Main Grid: Class Breakdown + 10x10 Node Matrix | Live Persona Feed */}
       <div className="mt-4 grid gap-4 lg:grid-cols-12">
         {/* Left: Economic Classes + 100-Buyer Matrix */}
-        <div className="space-y-3 rounded-xl border border-white/[0.08] bg-white/[0.02] p-3.5 lg:col-span-5">
+        <div className="space-y-3 rounded-xl border border-white/[0.1] bg-white/[0.02] p-3.5 lg:col-span-5">
           <div className="flex items-center justify-between">
             <span className="flex items-center gap-1.5 text-xs font-semibold text-zinc-200">
-              <Layers className="h-3.5 w-3.5 text-sky-300" aria-hidden />
+              <Layers className="h-3.5 w-3.5 text-white" aria-hidden />
               Buyer Classes &amp; 100-Node Panel
             </span>
             <span className="text-[11px] font-medium text-zinc-400 tabular-nums">
@@ -324,7 +419,7 @@ export function MarketSimulationStage({
               return (
                 <div key={cls} className="flex items-center gap-2 text-[11px]">
                   <span className="w-20 shrink-0 font-medium text-zinc-300">{style.short}</span>
-                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/[0.06]">
+                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/[0.08]">
                     <div
                       className={cx('h-full rounded-full transition-all duration-150', style.bar)}
                       style={{ width: `${pct}%` }}
@@ -354,10 +449,10 @@ export function MarketSimulationStage({
                     title={`${person.name} · ${person.income} class · ${person.role}`}
                     className={cx(
                       'h-2.5 rounded-[3px] transition-all duration-150',
-                      isActive && 'scale-125 bg-white ring-2 ring-sky-400',
-                      !isActive && isPitched && 'bg-emerald-400/85',
+                      isActive && 'scale-125 bg-white ring-2 ring-white/70',
+                      !isActive && isPitched && 'bg-white',
                       !isActive && !isPitched && isBuilt && clsDot,
-                      !isBuilt && 'bg-white/[0.06]',
+                      !isBuilt && 'bg-white/[0.08]',
                     )}
                   />
                 );
@@ -365,19 +460,21 @@ export function MarketSimulationStage({
             </div>
             <div className="mt-2 flex items-center justify-between text-[10px] text-zinc-500">
               <span>Each block = 1 Dove customer</span>
-              <span>{isPitching ? 'Green = Pitched & scored' : 'Colored = Built by class'}</span>
+              <span>{isPitching ? 'White = Tested & scored' : 'Grayscale = Built by class'}</span>
             </div>
           </div>
         </div>
 
-        {/* Right: Live Feed of Personas with Class, Name, Role & Status */}
-        <div className="space-y-2 rounded-xl border border-white/[0.08] bg-white/[0.02] p-3.5 lg:col-span-7">
+        {/* Right: Live Feed of Personas */}
+        <div className="space-y-2 rounded-xl border border-white/[0.1] bg-white/[0.02] p-3.5 lg:col-span-7">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-zinc-200">
-              {isPitching ? 'Live Pitch Stream' : 'Live Persona Generator'}
+              {isPitching ? 'Live Pitch & Stress-Test Stream' : 'Live Persona Generator'}
             </span>
-            <span className="text-[11px] text-sky-300 tabular-nums">
-              {isPitching ? `Pitching #${Math.max(1, pitchedCount)}` : `Creating #${Math.max(1, builtCount)}`}
+            <span className="text-[11px] font-medium text-white tabular-nums">
+              {isPitching
+                ? `Testing #${Math.max(1, pitchedCount)} · Pass ${activePass}/${depthMeta.day1Passes}`
+                : `Creating #${Math.max(1, builtCount)}`}
             </span>
           </div>
 
@@ -391,12 +488,12 @@ export function MarketSimulationStage({
                   className={cx(
                     'flex items-center justify-between gap-2.5 rounded-xl border px-3 py-2 transition-all',
                     isLead
-                      ? 'border-sky-500/35 bg-sky-500/[0.07]'
+                      ? 'border-white/35 bg-white/[0.08]'
                       : 'border-white/[0.06] bg-white/[0.02] opacity-80',
                   )}
                 >
                   <div className="flex min-w-0 items-center gap-2.5">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-zinc-900 text-[11px] font-bold text-white">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/20 bg-black text-[11px] font-bold text-white">
                       {initialsOf(person.name)}
                     </span>
                     <div className="min-w-0">
@@ -431,14 +528,14 @@ export function MarketSimulationStage({
                       'shrink-0 text-[11px] font-medium',
                       isPitching
                         ? isLead
-                          ? 'text-sky-300'
-                          : 'inline-flex items-center gap-1 text-emerald-300'
+                          ? 'text-white'
+                          : 'inline-flex items-center gap-1 text-zinc-200'
                         : 'text-zinc-300',
                     )}
                   >
                     {isPitching ? (
                       isLead ? (
-                        'Pitching…'
+                        'Testing…'
                       ) : (
                         <>
                           <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />

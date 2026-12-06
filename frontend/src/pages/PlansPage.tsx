@@ -72,6 +72,13 @@ const MATRIX_GROUPS: Array<{
         plus: '2 runs / day',
         ultra: '15 runs / day',
       },
+      {
+        feature: 'Market Simulation depth',
+        free: '1-Day (1× pass)',
+        mid: '1-Day (Day 1 tested 2×)',
+        plus: '3-Day Premium (Day 1 ×3)',
+        ultra: '3-Day Ultra Deep (Day 1 ×5)',
+      },
       { feature: 'CSV catalog & outreach drafts', free: false, mid: false, plus: false, ultra: true },
     ],
   },
@@ -334,7 +341,7 @@ export default function PlansPage() {
                 Current plan
               </p>
               <div className="mt-1.5 flex items-center gap-2">
-                <Crown className="h-4 w-4 text-amber-400" aria-hidden />
+                <Crown className="h-4 w-4 text-white" aria-hidden />
                 <span className="text-base font-semibold text-white tabular-nums">
                   {currentPlan ? currentPlan.priceLabel : currentTier}
                 </span>
@@ -494,21 +501,21 @@ export default function PlansPage() {
                   className={cx(
                     'flex flex-col justify-between rounded-2xl border p-5 transition',
                     isCurrent
-                      ? 'border-white/35 bg-[#101016] shadow-[0_16px_40px_-16px_rgba(0,0,0,0.9)] ring-1 ring-white/20'
+                      ? 'border-white/40 bg-[#101014] shadow-[0_16px_40px_-16px_rgba(0,0,0,0.9)] ring-1 ring-white/25'
                       : isPopular
-                        ? 'border-sky-500/35 bg-gradient-to-b from-sky-500/[0.08] to-[#0c0c10]'
+                        ? 'border-white/25 bg-gradient-to-b from-white/[0.06] to-[#0c0c10]'
                         : 'border-white/[0.08] bg-[#0c0c10]',
                   )}
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/[0.05] text-zinc-200">
+                      <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-white/15 bg-white/[0.06] text-white">
                         <Icon className="h-4 w-4" aria-hidden />
                       </span>
                       {isCurrent ? (
                         <span className="chip bg-white text-zinc-950">Current plan</span>
                       ) : isPopular ? (
-                        <Badge tone="sky">Recommended</Badge>
+                        <Badge tone="neutral">Recommended</Badge>
                       ) : (
                         <Badge tone="neutral">{plan.tagline}</Badge>
                       )}
@@ -527,7 +534,7 @@ export default function PlansPage() {
                       {plan.features.map((feature) => (
                         <li key={feature} className="flex items-start gap-2">
                           <Check
-                            className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400"
+                            className="mt-0.5 h-4 w-4 shrink-0 text-white"
                             aria-hidden
                           />
                           <span>{feature}</span>
@@ -570,11 +577,11 @@ export default function PlansPage() {
                   <tr className="border-b border-white/[0.08] bg-white/[0.025] text-zinc-400">
                     <th className="px-4 py-3 font-semibold sm:px-5">Capability</th>
                     <th className="px-4 py-3 font-semibold">Free ($0)</th>
-                    <th className="px-4 py-3 font-semibold text-amber-300">Mid ($10/mo)</th>
-                    <th className="bg-sky-500/[0.05] px-4 py-3 font-semibold text-sky-300">
+                    <th className="px-4 py-3 font-semibold text-zinc-200">Mid ($10/mo)</th>
+                    <th className="bg-white/[0.05] px-4 py-3 font-semibold text-white">
                       Plus ($15/mo)
                     </th>
-                    <th className="px-4 py-3 font-semibold text-emerald-300">Ultra ($39/mo)</th>
+                    <th className="px-4 py-3 font-semibold text-white">Ultra ($39/mo)</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/[0.06] text-zinc-300">
@@ -599,7 +606,7 @@ export default function PlansPage() {
                           <td className="px-4 py-3 text-zinc-300">
                             <MatrixValue value={row.mid} />
                           </td>
-                          <td className="bg-sky-500/[0.03] px-4 py-3">
+                          <td className="bg-white/[0.03] px-4 py-3">
                             <MatrixValue value={row.plus} />
                           </td>
                           <td className="px-4 py-3">

@@ -448,7 +448,7 @@ export default function ChatPage() {
         <section className="card-tactile mb-4 space-y-3 p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500/15 text-amber-400">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/20 bg-white text-black">
                 <Users className="h-4 w-4" aria-hidden />
               </span>
               <div>
@@ -456,11 +456,17 @@ export default function ChatPage() {
                   100 Dove Personas Market Test
                 </p>
                 <p className="text-xs text-zinc-400">
-                  Simulate 100 buyers on any product or pricing idea
+                  {entitlements.tier === 'ultra'
+                    ? '3-Day Ultra Deep Simulation · Day 1 tested 5× over & over'
+                    : entitlements.tier === 'plus'
+                      ? '3-Day Premium Simulation · Day 1 tested 3× over & over'
+                      : entitlements.tier === 'mid'
+                        ? '1-Day Stress-Test · Day 1 tested 2× over & over'
+                        : '1-Day Quick Pulse · Single launch pass'}
                 </p>
               </div>
             </div>
-            <Badge tone="amber">
+            <Badge tone="neutral">
               {entitlements.limits.customerTestDailyLimit} runs / day
             </Badge>
           </div>
@@ -493,7 +499,7 @@ export default function ChatPage() {
         {entries.length === 0 && !sending && (
           <div className="card-tactile p-5">
             <div className="flex items-center gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-[#5E6AD2]/40 bg-[#5E6AD2]/15 text-white">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-white/25 bg-black text-white">
                 <DoveMark className="h-6 w-6" />
               </span>
               <div>
@@ -591,10 +597,10 @@ export default function ChatPage() {
                   {changedActions.map((action, actionIndex) => (
                     <li
                       key={actionIndex}
-                      className="flex items-start gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-200"
+                      className="flex items-start gap-2 rounded-xl border border-white/20 bg-white/[0.06] px-3 py-2 text-sm text-zinc-100"
                     >
                       <Check
-                        className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400"
+                        className="mt-0.5 h-4 w-4 shrink-0 text-white"
                         strokeWidth={3}
                         aria-hidden
                       />
@@ -611,6 +617,7 @@ export default function ChatPage() {
           (simulatingPitch ? (
             <MarketSimulationStage
               pitch={simulatingPitch}
+              tier={entitlements.tier}
               backendReady={Boolean(pendingMarketResult)}
               onAnimationComplete={commitPendingMarketResult}
             />

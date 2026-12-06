@@ -108,6 +108,46 @@ export const personaResultSchema = z.object({
   objection: z.string(),
 });
 
+export const day1StressRoundSchema = z.object({
+  round: z.number().int(),
+  label: z.string(),
+  focus: z.string(),
+  wouldBuy: z.number().int(),
+  maybe: z.number().int(),
+  wouldNot: z.number().int(),
+  averageInterest: z.number(),
+  typicalPrice: z.number().nullable(),
+  deltaBuyers: z.number().int(),
+  insight: z.string(),
+});
+
+export const simulatedMarketDaySchema = z.object({
+  day: z.number().int(),
+  title: z.string(),
+  subtitle: z.string(),
+  passesRun: z.number().int(),
+  wouldBuy: z.number().int(),
+  maybe: z.number().int(),
+  wouldNot: z.number().int(),
+  averageInterest: z.number(),
+  typicalPrice: z.number().nullable(),
+  retentionRatePct: z.number().nullable(),
+  keySignal: z.string(),
+});
+
+export const simulationDepthReportSchema = z.object({
+  tier: z.enum(['free', 'mid', 'plus', 'ultra']),
+  depthLabel: z.string(),
+  daysSimulated: z.number().int(),
+  day1Passes: z.number().int(),
+  isPremiumMultiDay: z.boolean(),
+  day1Rounds: z.array(day1StressRoundSchema),
+  days: z.array(simulatedMarketDaySchema),
+  convergenceDeltaPct: z.number().int(),
+  day3RetentionPct: z.number().nullable(),
+  verdict: z.string(),
+});
+
 export const marketTestReportSchema = z
   .object({
     productPitch: z.string(),
@@ -115,6 +155,7 @@ export const marketTestReportSchema = z
     topPositiveFeedback: z.array(z.string()),
     topReasonsNotToBuy: z.array(z.string()),
     personas: z.array(personaResultSchema),
+    simulationDepth: simulationDepthReportSchema.optional(),
   })
   .openapi('MarketTestReport');
 
@@ -235,6 +276,7 @@ export const customerTestResponseSchema = doveReplySchema
     topPositiveFeedback: z.array(z.string()),
     topReasonsNotToBuy: z.array(z.string()),
     personas: z.array(personaResultSchema),
+    simulationDepth: simulationDepthReportSchema.optional(),
   })
   .openapi('CustomerTestResponse');
 

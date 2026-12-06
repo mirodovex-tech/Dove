@@ -26,6 +26,7 @@ import {
   simulateMarketPersonas,
   type CustomerTestStats,
   type PersonaResult,
+  type SimulationDepthReport,
 } from './simulation.js';
 import { ToolError, createAssistantTools } from './tools.js';
 import type {
@@ -82,6 +83,7 @@ export type MarketTestReport = {
   topPositiveFeedback: string[];
   topReasonsNotToBuy: string[];
   personas: PersonaResult[];
+  simulationDepth: SimulationDepthReport;
 };
 
 const runMarketTestArgsSchema = z.object({
@@ -765,6 +767,7 @@ export async function runAssistant(options: {
             topPositiveFeedback: sim.topPositiveFeedback,
             topReasonsNotToBuy: sim.topReasonsNotToBuy,
             personas: sim.personas,
+            simulationDepth: sim.simulationDepth,
           };
 
           const likelyPct = Math.round((sim.stats.wouldBuy / Math.max(1, sim.stats.tested)) * 100);
@@ -773,13 +776,14 @@ export async function runAssistant(options: {
 
           actions.push({
             tool: 'run_market_test',
-            summary: `Simulated ${sim.stats.tested} customers: ${likelyPct}% likely to buy, ${maybePct}% maybe, ${noPct}% unlikely`,
+            summary: `${sim.simulationDepth.depthLabel} across ${sim.stats.tested} customers: ${likelyPct}% likely to buy, ${maybePct}% maybe, ${noPct}% unlikely`,
           });
           mutatingToolDone = true;
 
           content = JSON.stringify({
             productPitch: parsedArgs.data.productPitch,
             stats: sim.stats,
+            simulationDepth: sim.simulationDepth,
             percentages: { likelyToBuy: likelyPct, maybe: maybePct, unlikelyToBuy: noPct },
             topPositiveFeedback: sim.topPositiveFeedback,
             topReasonsNotToBuy: sim.topReasonsNotToBuy,
