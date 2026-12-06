@@ -344,7 +344,7 @@ export default function HabitsPage() {
         </section>
       )}
 
-      <div className="mb-5 inline-flex gap-1 rounded-xl border border-white/[0.12] bg-white/[0.04] p-1">
+      <div className="mb-5 inline-flex gap-1.5 rounded-2xl border-[1.5px] border-white/[0.14] bg-white/[0.04] p-1.5">
         {(
           [
             ['active', `Active (${active.length})`],
@@ -356,10 +356,10 @@ export default function HabitsPage() {
             type="button"
             onClick={() => setTab(value)}
             className={cx(
-              'rounded-lg px-3 py-1.5 text-sm font-medium transition',
+              'min-h-[42px] rounded-xl px-4 py-2 text-sm font-semibold transition',
               tab === value
                 ? 'bg-white text-black shadow-sm'
-                : 'text-zinc-400 hover:text-zinc-100',
+                : 'text-zinc-300 hover:text-white',
             )}
           >
             {label}

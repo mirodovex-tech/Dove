@@ -577,7 +577,7 @@ export default function TodayPage() {
           <div
             role="tablist"
             aria-label="Filter activities"
-            className="grid grid-cols-3 rounded-full border border-zinc-200 bg-white p-1 dark:border-white/[0.08] dark:bg-[#16161a]"
+            className="grid grid-cols-3 gap-1 rounded-2xl border-[1.5px] border-zinc-200 bg-white p-1.5 dark:border-white/[0.14] dark:bg-[#16161a]"
           >
             {(
               [
@@ -593,10 +593,10 @@ export default function TodayPage() {
                 aria-selected={feedTab === tab.id}
                 onClick={() => setFeedTab(tab.id)}
                 className={cx(
-                  'rounded-full py-2 text-xs font-semibold transition',
+                  'min-h-[44px] rounded-xl py-2.5 text-sm font-semibold transition',
                   feedTab === tab.id
-                    ? 'bg-zinc-100 text-zinc-950 shadow-2xs dark:bg-[#2a2a31] dark:text-white'
-                    : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200',
+                    ? 'bg-[#151717] text-white shadow-2xs dark:bg-white dark:text-zinc-950'
+                    : 'text-zinc-600 hover:text-zinc-950 dark:text-zinc-300 dark:hover:text-white',
                 )}
               >
                 {tab.label}
@@ -614,7 +614,7 @@ export default function TodayPage() {
               if (items.length === 0) return null;
               return (
                 <section key={section.id}>
-                  <h2 className="mb-2 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">
+                  <h2 className="mb-2.5 text-xs font-bold tracking-wider text-zinc-500 uppercase">
                     {section.label}
                   </h2>
                   <ul className="space-y-2.5">

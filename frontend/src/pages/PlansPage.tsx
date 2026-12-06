@@ -418,13 +418,13 @@ export default function PlansPage() {
               <div
                 role="group"
                 aria-label="Billing cycle"
-                className="inline-flex rounded-xl border border-white/15 bg-white/[0.04] p-1 text-xs"
+                className="inline-flex rounded-2xl border-[1.5px] border-white/18 bg-white/[0.04] p-1.5 text-sm"
               >
                 <button
                   type="button"
                   onClick={() => setBillingCycle('monthly')}
                   className={cx(
-                    'rounded-lg px-3 py-1.5 font-semibold transition',
+                    'min-h-[42px] rounded-xl px-4 py-2 font-semibold transition',
                     billingCycle === 'monthly'
                       ? 'bg-white text-zinc-950'
                       : 'text-zinc-300 hover:text-white',
@@ -436,7 +436,7 @@ export default function PlansPage() {
                   type="button"
                   onClick={() => setBillingCycle('annual')}
                   className={cx(
-                    'rounded-lg px-3 py-1.5 font-semibold transition',
+                    'min-h-[42px] rounded-xl px-4 py-2 font-semibold transition',
                     billingCycle === 'annual'
                       ? 'bg-white text-zinc-950'
                       : 'text-zinc-300 hover:text-white',
@@ -449,35 +449,35 @@ export default function PlansPage() {
               <div
                 role="group"
                 aria-label="Payment gateway"
-                className="inline-flex rounded-xl border border-white/15 bg-white/[0.04] p-1 text-xs"
+                className="inline-flex rounded-2xl border-[1.5px] border-white/18 bg-white/[0.04] p-1.5 text-sm"
               >
                 <button
                   type="button"
                   onClick={() => setProvider('stripe')}
                   className={cx(
-                    'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold transition',
+                    'inline-flex min-h-[42px] items-center gap-2 rounded-xl px-4 py-2 font-semibold transition',
                     provider === 'stripe'
                       ? 'bg-[#151717] text-white dark:bg-white dark:text-zinc-950'
                       : 'text-zinc-600 hover:text-zinc-950 dark:text-zinc-300 dark:hover:text-white',
                   )}
                 >
-                  <CreditCard className="h-3.5 w-3.5" aria-hidden />
+                  <CreditCard className="h-4 w-4" aria-hidden />
                   Stripe
                   {gateways && !gateways.stripe && !gateways.sandboxAllowed && (
-                    <span className="text-[10px] opacity-75">(Off)</span>
+                    <span className="text-xs opacity-75">(Off)</span>
                   )}
                 </button>
                 <button
                   type="button"
                   onClick={() => setProvider('flutterwave')}
                   className={cx(
-                    'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold transition',
+                    'inline-flex min-h-[42px] items-center gap-2 rounded-xl px-4 py-2 font-semibold transition',
                     provider === 'flutterwave'
                       ? 'bg-[#151717] text-white dark:bg-white dark:text-zinc-950'
                       : 'text-zinc-600 hover:text-zinc-950 dark:text-zinc-300 dark:hover:text-white',
                   )}
                 >
-                  <Smartphone className="h-3.5 w-3.5" aria-hidden />
+                  <Smartphone className="h-4 w-4" aria-hidden />
                   Flutterwave (Mobile Money)
                 </button>
               </div>

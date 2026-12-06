@@ -295,10 +295,10 @@ export default function TokensPage() {
                   type="button"
                   onClick={() => setTab(item.id as TabId)}
                   className={cx(
-                    'inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-medium transition',
+                    'inline-flex min-h-[44px] items-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-semibold transition',
                     active
                       ? 'bg-[#151717] text-white shadow-sm dark:bg-white dark:text-zinc-950'
-                      : 'border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100 dark:border-white/10 dark:bg-white/[0.04] dark:text-zinc-300 dark:hover:bg-white/[0.08]',
+                      : 'border-[1.5px] border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100 dark:border-white/15 dark:bg-white/[0.04] dark:text-zinc-300 dark:hover:bg-white/[0.08]',
                   )}
                 >
                   <Icon className="h-4 w-4" />

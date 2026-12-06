@@ -494,7 +494,7 @@ export default function SettingsPage() {
 
       <nav
         aria-label="Settings sections"
-        className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-white/[0.08] bg-[#16161a] p-1.5"
+        className="flex flex-wrap items-center gap-2 rounded-2xl border-[1.5px] border-white/[0.14] bg-[#16161a] p-2"
       >
         {[
           { href: '#mode', label: 'Dove Mode' },
@@ -509,7 +509,7 @@ export default function SettingsPage() {
           <a
             key={item.href}
             href={item.href}
-            className="rounded-xl px-3 py-1.5 text-xs font-medium text-zinc-400 transition hover:bg-white/[0.06] hover:text-white"
+            className="inline-flex min-h-[42px] items-center rounded-xl px-4 py-2 text-sm font-semibold text-zinc-300 transition hover:bg-white/[0.08] hover:text-white"
           >
             {item.label}
           </a>
@@ -556,25 +556,25 @@ export default function SettingsPage() {
                 type="button"
                 onClick={() => setPrimaryMode(opt.id)}
                 className={cx(
-                  'flex items-start gap-2.5 rounded-xl border p-3 text-left transition',
+                  'flex min-h-[58px] items-start gap-3 rounded-2xl border-[1.5px] p-4 text-left transition',
                   active
                     ? 'border-white bg-white text-zinc-950'
-                    : 'border-white/10 bg-white/[0.03] text-zinc-200 hover:border-white/25',
+                    : 'border-white/14 bg-white/[0.03] text-zinc-200 hover:border-white/30',
                 )}
               >
                 <Icon
                   className={cx(
-                    'mt-0.5 h-4 w-4 shrink-0',
+                    'mt-0.5 h-5 w-5 shrink-0',
                     active ? 'text-zinc-950' : 'text-zinc-300',
                   )}
                   aria-hidden
                 />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-1">
-                    <span className="text-xs font-semibold">{opt.title}</span>
-                    {active && <Check className="h-3.5 w-3.5 shrink-0" aria-hidden />}
+                    <span className="text-sm font-bold">{opt.title}</span>
+                    {active && <Check className="h-4 w-4 shrink-0" aria-hidden />}
                   </div>
-                  <p className={cx('mt-0.5 text-[11px]', active ? 'text-zinc-700' : 'text-zinc-400')}>
+                  <p className={cx('mt-1 text-xs leading-snug', active ? 'text-zinc-700' : 'text-zinc-400')}>
                     {opt.tagline}
                   </p>
                 </div>
@@ -600,10 +600,10 @@ export default function SettingsPage() {
                     )
                   }
                   className={cx(
-                    'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition',
+                    'inline-flex min-h-[40px] items-center gap-2 rounded-full border-[1.5px] px-4 py-2 text-sm font-semibold transition',
                     checked
                       ? 'border-white bg-white text-black'
-                      : 'border-white/10 bg-white/[0.03] text-zinc-400 hover:border-white/25 hover:text-zinc-200',
+                      : 'border-white/15 bg-white/[0.04] text-zinc-300 hover:border-white/30 hover:text-white',
                   )}
                 >
                   {checked && <Check className="h-3 w-3" aria-hidden />}

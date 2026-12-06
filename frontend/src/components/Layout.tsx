@@ -189,30 +189,30 @@ export default function Layout() {
         <a href="#main-content" className="skip-link">
           Skip to main content
         </a>
-        <header className="sticky top-0 z-20 border-b border-zinc-200 bg-white/95 backdrop-blur dark:border-white/[0.08] dark:bg-[#08080b]/95">
-          <div className="mx-auto flex h-14 max-w-3xl items-center justify-between px-4 sm:px-6">
-            <Link to="/" className="flex items-center gap-2.5">
-              <Logo className="h-7 w-7" />
-              <div className="leading-tight">
-                <span className="text-base font-bold tracking-tight text-zinc-950 dark:text-white">
+        <header className="sticky top-0 z-20 border-b-[1.5px] border-zinc-200 bg-white/95 backdrop-blur dark:border-white/[0.12] dark:bg-[#08080b]/95">
+          <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4 sm:px-6">
+            <Link to="/" className="flex items-center gap-3">
+              <Logo className="h-9 w-9" />
+              <div className="flex items-center gap-2 leading-tight">
+                <span className="text-xl font-bold tracking-tight text-zinc-950 dark:text-white">
                   Dove
                 </span>
-                <span className="ml-2 rounded-full border border-zinc-300 bg-zinc-100 px-2 py-0.5 text-[10px] font-semibold text-zinc-800 dark:border-white/20 dark:bg-white/10 dark:text-zinc-200">
+                <span className="rounded-full border-[1.5px] border-zinc-300 bg-zinc-100 px-3 py-1 text-xs font-semibold text-zinc-800 dark:border-white/20 dark:bg-white/10 dark:text-zinc-200">
                   Chat Friend
                 </span>
               </div>
             </Link>
 
-            <div className="flex items-center gap-2">
-              <span className="hidden items-center gap-1 rounded-full border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-[11px] font-medium text-zinc-600 sm:inline-flex dark:border-white/10 dark:bg-white/[0.04] dark:text-zinc-400">
-                <Cpu className="h-3 w-3 text-zinc-700 dark:text-zinc-300" aria-hidden />
+            <div className="flex items-center gap-2.5">
+              <span className="hidden items-center gap-1.5 rounded-full border-[1.5px] border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs font-semibold text-zinc-700 sm:inline-flex dark:border-white/15 dark:bg-white/[0.04] dark:text-zinc-300">
+                <Cpu className="h-3.5 w-3.5 text-zinc-700 dark:text-zinc-300" aria-hidden />
                 {thinking.shortLabel}
               </span>
               <button
                 type="button"
                 disabled={switchingMode !== null}
                 onClick={() => void switchModeQuickly('coach')}
-                className="hidden rounded-lg border border-zinc-200 bg-zinc-50 px-2 py-1 text-[11px] font-semibold text-zinc-800 transition hover:bg-zinc-100 sm:inline-flex dark:border-white/15 dark:bg-white/[0.05] dark:text-zinc-200"
+                className="hidden min-h-[42px] items-center rounded-xl border-[1.5px] border-zinc-200 bg-zinc-50 px-3.5 py-2 text-xs font-semibold text-zinc-800 transition hover:bg-zinc-100 sm:inline-flex dark:border-white/18 dark:bg-white/[0.05] dark:text-zinc-200"
               >
                 Switch mode
               </button>
@@ -221,27 +221,27 @@ export default function Layout() {
                 type="button"
                 onClick={toggleTheme}
                 aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-zinc-200 bg-zinc-50 text-zinc-700 transition hover:bg-zinc-100 dark:border-white/[0.14] dark:bg-white/[0.04] dark:text-zinc-200"
+                className="flex h-11 w-11 items-center justify-center rounded-xl border-[1.5px] border-zinc-200 bg-zinc-50 text-zinc-700 transition hover:bg-zinc-100 dark:border-white/[0.16] dark:bg-white/[0.05] dark:text-zinc-200"
               >
                 {theme === 'light' ? (
-                  <Moon className="h-4 w-4" aria-hidden />
+                  <Moon className="h-5 w-5" aria-hidden />
                 ) : (
-                  <Sun className="h-4 w-4" aria-hidden />
+                  <Sun className="h-5 w-5" aria-hidden />
                 )}
               </button>
               <Link
                 to="/settings"
                 aria-label="Settings and mode switch"
                 title="Settings & switch Dove mode"
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-zinc-200 bg-zinc-50 text-zinc-700 transition hover:bg-zinc-100 dark:border-white/[0.14] dark:bg-white/[0.04] dark:text-zinc-200"
+                className="flex h-11 w-11 items-center justify-center rounded-xl border-[1.5px] border-zinc-200 bg-zinc-50 text-zinc-700 transition hover:bg-zinc-100 dark:border-white/[0.16] dark:bg-white/[0.05] dark:text-zinc-200"
               >
-                <Settings className="h-4 w-4" aria-hidden />
+                <Settings className="h-5 w-5" aria-hidden />
               </Link>
             </div>
           </div>
         </header>
 
-        <main id="main-content" className="mx-auto w-full max-w-3xl px-4 py-6 pb-24 sm:px-6">
+        <main id="main-content" className="mx-auto w-full max-w-5xl px-4 py-6 pb-28 sm:px-6 md:px-8">
           <Outlet />
           <LegalFooter />
         </main>
@@ -255,33 +255,33 @@ export default function Layout() {
       <a href="#main-content" className="skip-link">
         Skip to main content
       </a>
-      {/* Sidebar, on wide screens (right-docked Copilot-style panel) */}
-      <aside className="fixed inset-y-0 right-0 z-20 hidden w-64 flex-col border-l border-zinc-200 bg-white dark:border-white/[0.08] dark:bg-[#08080b] md:flex">
-        <div className="flex h-16 items-center justify-between px-5">
+      {/* Play Store-sized Sidebar on wide screens (right-docked Copilot-style drawer) */}
+      <aside className="fixed inset-y-0 right-0 z-20 hidden w-72 flex-col border-l-[1.5px] border-zinc-200 bg-white dark:border-white/[0.12] dark:bg-[#08080b] md:flex">
+        <div className="flex h-20 items-center justify-between px-5">
           <Link to="/" className="flex items-center gap-3">
-            <Logo />
-            <span className="text-lg font-bold tracking-tight text-zinc-950 dark:text-white">Dove</span>
+            <Logo className="h-10 w-10" />
+            <span className="text-xl font-bold tracking-tight text-zinc-950 dark:text-white">Dove</span>
           </Link>
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={toggleTheme}
               aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
               title={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
-              className="flex h-7 w-7 items-center justify-center rounded-lg border border-zinc-200 bg-zinc-50 text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-950 dark:border-white/[0.14] dark:bg-white/[0.04] dark:text-zinc-300 dark:hover:text-white"
+              className="flex h-10 w-10 items-center justify-center rounded-xl border-[1.5px] border-zinc-200 bg-zinc-50 text-zinc-700 transition hover:bg-zinc-100 hover:text-zinc-950 dark:border-white/[0.16] dark:bg-white/[0.05] dark:text-zinc-200 dark:hover:text-white"
             >
-              {theme === 'light' ? <Moon className="h-3.5 w-3.5" aria-hidden /> : <Sun className="h-3.5 w-3.5" aria-hidden />}
+              {theme === 'light' ? <Moon className="h-4.5 w-4.5" aria-hidden /> : <Sun className="h-4.5 w-4.5" aria-hidden />}
             </button>
             <TierBadge tier={user.subscriptionTier} />
           </div>
         </div>
 
-        <div className="px-4 pb-2 space-y-1.5">
-          <div className="flex items-center justify-between rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-[11px] dark:border-white/[0.08] dark:bg-white/[0.03]">
-            <span className="font-semibold text-zinc-900 dark:text-zinc-100">{modeMeta.shortLabel}</span>
-            <span className="text-zinc-500 dark:text-zinc-400">{thinking.shortLabel}</span>
+        <div className="px-4 pb-3 space-y-2.5">
+          <div className="flex items-center justify-between rounded-2xl border-[1.5px] border-zinc-200 bg-zinc-50 px-3.5 py-2 text-xs dark:border-white/[0.12] dark:bg-white/[0.04]">
+            <span className="font-bold text-zinc-900 dark:text-zinc-100">{modeMeta.shortLabel}</span>
+            <span className="font-medium text-zinc-600 dark:text-zinc-400">{thinking.shortLabel}</span>
           </div>
-          <div className="grid grid-cols-4 gap-1" role="group" aria-label="Quick mode switch">
+          <div className="grid grid-cols-4 gap-1.5" role="group" aria-label="Quick mode switch">
             {PRIMARY_MODE_OPTIONS.map((opt) => (
               <button
                 key={opt.id}
@@ -290,10 +290,10 @@ export default function Layout() {
                 onClick={() => void switchModeQuickly(opt.id)}
                 title={`Switch to ${opt.title}`}
                 className={cx(
-                  'rounded-lg border px-1.5 py-1 text-[10px] font-semibold transition',
+                  'min-h-[38px] rounded-xl border-[1.5px] px-1.5 py-1.5 text-xs font-semibold transition',
                   primaryMode === opt.id
                     ? 'border-zinc-900 bg-[#151717] text-white dark:border-white dark:bg-white dark:text-black'
-                    : 'border-zinc-200 bg-transparent text-zinc-500 hover:text-zinc-900 dark:border-white/10 dark:text-zinc-400 dark:hover:text-white',
+                    : 'border-zinc-200 bg-transparent text-zinc-600 hover:text-zinc-950 dark:border-white/12 dark:text-zinc-400 dark:hover:text-white',
                 )}
               >
                 {opt.shortLabel.split(' ')[0]}
@@ -302,9 +302,9 @@ export default function Layout() {
           </div>
         </div>
 
-        <div className="space-y-2.5 px-4">
+        <div className="space-y-3 px-4">
           <Link to="/habits/new" className="btn btn-primary w-full">
-            <Plus className="h-4 w-4" aria-hidden />
+            <Plus className="h-5 w-5" aria-hidden />
             New habit
           </Link>
           <div className="flex justify-center">
@@ -313,23 +313,23 @@ export default function Layout() {
           {wallet && (
             <Link
               to="/tokens"
-              className="flex items-center justify-between rounded-xl border border-zinc-300 bg-zinc-50 px-3 py-1.5 text-xs font-semibold text-zinc-950 transition hover:bg-zinc-100 dark:border-white/20 dark:bg-white/[0.06] dark:text-white dark:hover:bg-white/[0.1]"
+              className="flex min-h-[44px] items-center justify-between rounded-2xl border-[1.5px] border-zinc-300 bg-zinc-50 px-3.5 py-2 text-sm font-semibold text-zinc-950 transition hover:bg-zinc-100 dark:border-white/20 dark:bg-white/[0.06] dark:text-white dark:hover:bg-white/[0.1]"
             >
               <span className="capitalize">{wallet.currentMetal.name} ({wallet.currentMetal.multiplier}x)</span>
               <span className="inline-flex items-center gap-1">
-                <Zap className="h-3.5 w-3.5" aria-hidden />
+                <Zap className="h-4 w-4" aria-hidden />
                 {wallet.balances.powerBalance}
               </span>
             </Link>
           )}
         </div>
 
-        <nav className="mt-6 flex-1 space-y-5 overflow-y-auto px-3">
+        <nav className="mt-6 flex-1 space-y-6 overflow-y-auto px-3.5">
           <div>
-            <p className="px-3 pb-1.5 text-[10px] font-semibold tracking-wider text-zinc-500 uppercase">
+            <p className="px-3.5 pb-2 text-xs font-bold tracking-wider text-zinc-500 uppercase">
               Workspace
             </p>
-            <div className="space-y-1">
+            <div className="space-y-1.5">
               {primaryNav.map((item) => (
                 <NavLink
                   key={item.to}
@@ -337,14 +337,14 @@ export default function Layout() {
                   end={item.end}
                   className={({ isActive }) =>
                     cx(
-                      'flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition',
+                      'flex min-h-[48px] items-center gap-3.5 rounded-2xl px-4 py-3 text-[15px] font-semibold transition',
                       isActive
-                        ? 'bg-zinc-100 text-zinc-950 dark:bg-white/[0.09] dark:text-white'
-                        : 'text-zinc-600 hover:bg-zinc-50 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-white/[0.04] dark:hover:text-zinc-100',
+                        ? 'bg-[#151717] text-white shadow-sm dark:bg-white dark:text-zinc-950'
+                        : 'text-zinc-700 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-300 dark:hover:bg-white/[0.06] dark:hover:text-white',
                     )
                   }
                 >
-                  <item.icon className="h-4 w-4 shrink-0" aria-hidden />
+                  <item.icon className="h-5 w-5 shrink-0" aria-hidden />
                   <span className="flex-1">{item.label}</span>
                 </NavLink>
               ))}
@@ -352,10 +352,10 @@ export default function Layout() {
           </div>
 
           <div>
-            <p className="px-3 pb-1.5 text-[10px] font-semibold tracking-wider text-zinc-500 uppercase">
+            <p className="px-3.5 pb-2 text-xs font-bold tracking-wider text-zinc-500 uppercase">
               Account
             </p>
-            <div className="space-y-1">
+            <div className="space-y-1.5">
               {ACCOUNT_NAV.map((item) => (
                 <NavLink
                   key={item.to}
@@ -363,14 +363,14 @@ export default function Layout() {
                   end={item.end}
                   className={({ isActive }) =>
                     cx(
-                      'flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition',
+                      'flex min-h-[48px] items-center gap-3.5 rounded-2xl px-4 py-3 text-[15px] font-semibold transition',
                       isActive
-                        ? 'bg-zinc-100 text-zinc-950 dark:bg-white/[0.09] dark:text-white'
-                        : 'text-zinc-600 hover:bg-zinc-50 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-white/[0.04] dark:hover:text-zinc-100',
+                        ? 'bg-[#151717] text-white shadow-sm dark:bg-white dark:text-zinc-950'
+                        : 'text-zinc-700 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-300 dark:hover:bg-white/[0.06] dark:hover:text-white',
                     )
                   }
                 >
-                  <item.icon className="h-4 w-4 shrink-0" aria-hidden />
+                  <item.icon className="h-5 w-5 shrink-0" aria-hidden />
                   <span className="flex-1">{item.label}</span>
                   {item.to === '/plans' && <TierBadge tier={user.subscriptionTier} />}
                 </NavLink>
@@ -379,44 +379,44 @@ export default function Layout() {
           </div>
         </nav>
 
-        <div className="border-t border-zinc-200 p-4 dark:border-white/[0.08]">
+        <div className="border-t-[1.5px] border-zinc-200 p-4 dark:border-white/[0.12]">
           <Link
             to="/settings#profile"
-            className="flex items-center gap-3 rounded-xl p-1 -m-1 transition hover:bg-zinc-50 dark:hover:bg-white/[0.04]"
+            className="flex items-center gap-3.5 rounded-2xl p-2 -m-1 transition hover:bg-zinc-100 dark:hover:bg-white/[0.05]"
           >
-            <ProfileAvatar name={user.name} avatarId={user.avatarId} size="sm" animated />
+            <ProfileAvatar name={user.name} avatarId={user.avatarId} size="md" animated />
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium text-zinc-950 dark:text-zinc-100">{user.name}</p>
+              <p className="truncate text-[15px] font-semibold text-zinc-950 dark:text-zinc-100">{user.name}</p>
               <p className="truncate text-xs text-zinc-500">{user.email}</p>
             </div>
           </Link>
         </div>
       </aside>
 
-      {/* Minimal Executive Top Header on small screens */}
-      <header className="sticky top-0 z-20 border-b border-zinc-200 bg-white/95 backdrop-blur dark:border-white/[0.11] dark:bg-[#060609]/95 md:hidden">
-        <div className="flex h-14 items-center justify-between px-4">
-          <Link to="/" className="flex items-center gap-2.5" onClick={() => setMenuOpen(false)}>
-            <Logo className="h-6 w-6" />
-            <span className="text-base font-bold tracking-[-0.03em] text-zinc-950 dark:text-white">Dove</span>
+      {/* Play Store-sized Top Header on small screens */}
+      <header className="sticky top-0 z-20 border-b-[1.5px] border-zinc-200 bg-white/95 backdrop-blur dark:border-white/[0.14] dark:bg-[#060609]/95 md:hidden">
+        <div className="flex h-16 items-center justify-between px-4">
+          <Link to="/" className="flex items-center gap-3" onClick={() => setMenuOpen(false)}>
+            <Logo className="h-8 w-8" />
+            <span className="text-xl font-bold tracking-[-0.03em] text-zinc-950 dark:text-white">Dove</span>
           </Link>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
             <button
               type="button"
               onClick={toggleTheme}
               aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
               title={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
-              className="flex h-8 w-8 items-center justify-center rounded-lg border border-zinc-200 bg-zinc-50 text-zinc-700 transition hover:bg-zinc-100 dark:border-white/[0.14] dark:bg-white/[0.04] dark:text-zinc-200 dark:hover:text-white"
+              className="flex h-11 w-11 items-center justify-center rounded-xl border-[1.5px] border-zinc-200 bg-zinc-50 text-zinc-700 transition hover:bg-zinc-100 dark:border-white/[0.16] dark:bg-white/[0.05] dark:text-zinc-200 dark:hover:text-white"
             >
-              {theme === 'light' ? <Moon className="h-4 w-4" aria-hidden /> : <Sun className="h-4 w-4" aria-hidden />}
+              {theme === 'light' ? <Moon className="h-5 w-5" aria-hidden /> : <Sun className="h-5 w-5" aria-hidden />}
             </button>
             <Link
               to="/habits/new"
               onClick={() => setMenuOpen(false)}
-              className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-xs font-semibold text-zinc-900 transition hover:bg-zinc-100 dark:border-white/[0.14] dark:bg-white/[0.04] dark:text-zinc-100 dark:hover:border-white/25 dark:hover:bg-white/[0.08]"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border-[1.5px] border-zinc-200 bg-zinc-50 px-3.5 py-2 text-sm font-semibold text-zinc-950 transition hover:bg-zinc-100 dark:border-white/[0.16] dark:bg-white/[0.05] dark:text-zinc-100 dark:hover:border-white/30 dark:hover:bg-white/[0.09]"
             >
-              <Plus className="h-3.5 w-3.5" aria-hidden />
+              <Plus className="h-4.5 w-4.5" aria-hidden />
               New
             </Link>
             <button
@@ -424,26 +424,46 @@ export default function Layout() {
               onClick={() => setMenuOpen((v) => !v)}
               aria-expanded={menuOpen}
               aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-              className="flex h-8 w-8 items-center justify-center rounded-lg border border-zinc-200 bg-zinc-50 text-zinc-700 transition hover:bg-zinc-100 dark:border-white/[0.14] dark:bg-white/[0.04] dark:text-zinc-200 dark:hover:border-white/25 dark:hover:text-white"
+              className="flex h-11 w-11 items-center justify-center rounded-xl border-[1.5px] border-zinc-200 bg-zinc-50 text-zinc-700 transition hover:bg-zinc-100 dark:border-white/[0.16] dark:bg-white/[0.05] dark:text-zinc-200 dark:hover:border-white/30 dark:hover:text-white"
             >
-              {menuOpen ? <X className="h-4 w-4" aria-hidden /> : <Menu className="h-4 w-4" aria-hidden />}
+              {menuOpen ? <X className="h-5 w-5" aria-hidden /> : <Menu className="h-5 w-5" aria-hidden />}
             </button>
           </div>
         </div>
 
         {menuOpen && (
-          <div className="dove-pop-in border-t border-zinc-200 bg-white px-4 py-3 space-y-2 dark:border-white/[0.1] dark:bg-[#08080c]">
-            <div className="flex items-center justify-between border-b border-zinc-200 pb-2.5 dark:border-white/[0.08]">
-              <div className="flex items-center gap-2.5">
-                <ProfileAvatar name={user.name} avatarId={user.avatarId} size="xs" />
+          <div className="dove-pop-in border-t-[1.5px] border-zinc-200 bg-white px-4 py-4 space-y-3.5 dark:border-white/[0.14] dark:bg-[#08080c]">
+            <div className="flex items-center justify-between border-b-[1.5px] border-zinc-200 pb-3 dark:border-white/[0.1]">
+              <div className="flex items-center gap-3">
+                <ProfileAvatar name={user.name} avatarId={user.avatarId} size="sm" />
                 <div className="min-w-0">
-                  <p className="truncate text-xs font-bold text-zinc-950 dark:text-white">{user.name}</p>
-                  <p className="truncate text-[11px] text-zinc-500">{user.email}</p>
+                  <p className="truncate text-sm font-bold text-zinc-950 dark:text-white">{user.name}</p>
+                  <p className="truncate text-xs text-zinc-500">{user.email}</p>
                 </div>
               </div>
               <TierBadge tier={user.subscriptionTier} />
             </div>
-            <div className="grid grid-cols-2 gap-1.5">
+
+            <div className="grid grid-cols-4 gap-2" role="group" aria-label="Quick mode switch">
+              {PRIMARY_MODE_OPTIONS.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  disabled={switchingMode !== null}
+                  onClick={() => void switchModeQuickly(opt.id)}
+                  className={cx(
+                    'min-h-[42px] rounded-xl border-[1.5px] px-2 py-2 text-xs font-semibold transition',
+                    primaryMode === opt.id
+                      ? 'border-zinc-900 bg-[#151717] text-white dark:border-white dark:bg-white dark:text-black'
+                      : 'border-zinc-200 bg-zinc-50 text-zinc-700 dark:border-white/14 dark:bg-white/[0.04] dark:text-zinc-300',
+                  )}
+                >
+                  {opt.shortLabel.split(' ')[0]}
+                </button>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
               {[...primaryNav, ...ACCOUNT_NAV].map((item) => (
                 <NavLink
                   key={item.to}
@@ -452,15 +472,15 @@ export default function Layout() {
                   onClick={() => setMenuOpen(false)}
                   className={({ isActive }) =>
                     cx(
-                      'flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition',
+                      'flex min-h-[52px] items-center gap-3 rounded-2xl border-[1.5px] px-4 py-3 text-sm font-semibold transition',
                       isActive
-                        ? 'border-zinc-900 bg-zinc-100 text-zinc-950 dark:border-white/30 dark:bg-white/10 dark:text-white'
-                        : 'border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100 dark:border-white/[0.08] dark:bg-white/[0.02] dark:text-zinc-300 dark:hover:bg-white/[0.06]',
+                        ? 'border-zinc-900 bg-[#151717] text-white dark:border-white dark:bg-white dark:text-zinc-950'
+                        : 'border-zinc-200 bg-zinc-50 text-zinc-800 hover:bg-zinc-100 dark:border-white/[0.12] dark:bg-white/[0.03] dark:text-zinc-200 dark:hover:bg-white/[0.08]',
                     )
                   }
                 >
-                  <item.icon className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                  <span>{item.label}</span>
+                  <item.icon className="h-5 w-5 shrink-0" aria-hidden />
+                  <span className="truncate">{item.label}</span>
                 </NavLink>
               ))}
             </div>
@@ -468,8 +488,8 @@ export default function Layout() {
         )}
       </header>
 
-      <div className="md:pr-64">
-        <main id="main-content" className="mx-auto w-full max-w-3xl px-4 pt-4 pb-28 sm:px-6 md:py-8 md:pb-24">
+      <div className="md:pr-72">
+        <main id="main-content" className="mx-auto w-full max-w-5xl px-4 pt-5 pb-32 sm:px-6 md:px-8 md:py-8 md:pb-24">
           <Outlet />
           <LegalFooter />
         </main>
@@ -478,12 +498,12 @@ export default function Layout() {
       {/* Movable Floating 3D Dove AI Bubble (available on all screens except dedicated /chat composer) */}
       {!isChatRoute && <FloatingDoveWidget />}
 
-      {/* Floating Pill Bottom Navigation + Monochrome + FAB on small screens */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex items-center gap-2.5 px-4 pb-[calc(0.85rem+env(safe-area-inset-bottom))] md:hidden">
-        <nav
-          aria-label="Primary navigation"
-          className="pointer-events-auto flex flex-1 items-center justify-between rounded-[28px] border border-zinc-200 bg-white/95 p-1.5 shadow-[0_14px_34px_rgba(0,0,0,0.08)] backdrop-blur-xl dark:border-white/[0.1] dark:bg-[#17171c]/92 dark:shadow-[0_16px_38px_rgba(0,0,0,0.72)]"
-        >
+      {/* Google Play Store–style Docked Bottom Navigation Bar on small screens */}
+      <nav
+        aria-label="Primary navigation"
+        className="fixed inset-x-0 bottom-0 z-20 border-t-[1.5px] border-zinc-200 bg-white/95 px-2 pt-2 pb-[calc(0.65rem+env(safe-area-inset-bottom))] backdrop-blur-xl dark:border-white/[0.14] dark:bg-[#0b0b0f]/95 md:hidden"
+      >
+        <div className="mx-auto flex max-w-xl items-stretch justify-around gap-1">
           {mobileNav.map((item) => (
             <NavLink
               key={item.to}
@@ -491,31 +511,39 @@ export default function Layout() {
               end={item.end}
               className={({ isActive }) =>
                 cx(
-                  'flex items-center justify-center gap-1.5 rounded-full px-3 py-2 text-[11px] font-semibold transition-all',
+                  'flex min-h-[58px] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-2xl px-1 py-1 text-center transition-all',
                   isActive
-                    ? 'bg-[#151717] text-white shadow-sm dark:bg-white dark:text-zinc-950'
-                    : 'text-zinc-500 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-100',
+                    ? 'text-zinc-950 dark:text-white'
+                    : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100',
                 )
               }
             >
               {({ isActive }) => (
                 <>
-                  <item.icon className="h-[18px] w-[18px] shrink-0" aria-hidden />
-                  <span className={cx(isActive ? 'inline' : 'hidden xs:inline')}>{item.label}</span>
+                  <span
+                    className={cx(
+                      'flex h-8 w-14 items-center justify-center rounded-full transition-all',
+                      isActive
+                        ? 'bg-[#151717] text-white shadow-sm dark:bg-white dark:text-zinc-950'
+                        : 'bg-transparent',
+                    )}
+                  >
+                    <item.icon className="h-5.5 w-5.5 shrink-0" aria-hidden />
+                  </span>
+                  <span
+                    className={cx(
+                      'w-full truncate text-[12px] leading-tight',
+                      isActive ? 'font-bold' : 'font-semibold',
+                    )}
+                  >
+                    {item.label}
+                  </span>
                 </>
               )}
             </NavLink>
           ))}
-        </nav>
-        <Link
-          to="/habits/new"
-          aria-label="New habit"
-          title="New habit"
-          className="pointer-events-auto flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#151717] text-white shadow-[0_10px_24px_rgba(0,0,0,0.22)] transition hover:bg-zinc-800 active:scale-95 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
-        >
-          <Plus className="h-5 w-5" strokeWidth={2.4} aria-hidden />
-        </Link>
-      </div>
+        </div>
+      </nav>
     </div>
   );
 }

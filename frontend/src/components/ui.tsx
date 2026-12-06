@@ -138,12 +138,16 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <header className="mb-6 flex flex-wrap items-end justify-between gap-3">
+    <header className="mb-7 flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-zinc-950 dark:text-white">{title}</h1>
-        {subtitle && <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">{subtitle}</p>}
+        <h1 className="text-3xl font-bold tracking-tight text-zinc-950 sm:text-[34px] dark:text-white">
+          {title}
+        </h1>
+        {subtitle && (
+          <p className="mt-1.5 text-base text-zinc-600 dark:text-zinc-400">{subtitle}</p>
+        )}
       </div>
-      {actions && <div className="flex items-center gap-2">{actions}</div>}
+      {actions && <div className="flex flex-wrap items-center gap-2.5">{actions}</div>}
     </header>
   );
 }
@@ -283,27 +287,27 @@ export function CheckButton({
       aria-pressed={checked}
       aria-label={label}
       className={cx(
-        'relative flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition-all duration-150 active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-2 focus-visible:ring-offset-white disabled:opacity-50 dark:focus-visible:ring-white dark:focus-visible:ring-offset-[#050507]',
+        'relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border-[1.5px] transition-all duration-150 active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-2 focus-visible:ring-offset-white disabled:opacity-50 dark:focus-visible:ring-white dark:focus-visible:ring-offset-[#050507]',
         checked
           ? 'check-pop border-[#151717] bg-[#151717] text-white shadow-sm dark:border-white dark:bg-white dark:text-zinc-950'
-          : 'border-zinc-300 bg-zinc-50 text-transparent hover:border-zinc-500 hover:bg-zinc-100 hover:text-zinc-500 dark:border-white/[0.2] dark:bg-white/[0.02] dark:hover:border-white/45 dark:hover:bg-white/[0.06] dark:hover:text-zinc-300',
+          : 'border-zinc-300 bg-zinc-50 text-transparent hover:border-zinc-500 hover:bg-zinc-100 hover:text-zinc-500 dark:border-white/[0.22] dark:bg-white/[0.03] dark:hover:border-white/45 dark:hover:bg-white/[0.07] dark:hover:text-zinc-300',
       )}
     >
       {celebrating && (
         <>
           <span
-            className="sparkle-ring pointer-events-none absolute inset-0 rounded-lg border border-zinc-900/70 dark:border-white/80"
+            className="sparkle-ring pointer-events-none absolute inset-0 rounded-xl border-[1.5px] border-zinc-900/70 dark:border-white/80"
             aria-hidden
           />
           <span
-            className="xp-float-up pointer-events-none -top-5 left-1/2 -translate-x-1/2 rounded-full border border-zinc-800 bg-[#151717] px-1.5 py-0.5 text-[10px] font-bold whitespace-nowrap text-white shadow-sm dark:border-white/30 dark:bg-white dark:text-zinc-950"
+            className="xp-float-up pointer-events-none -top-5 left-1/2 -translate-x-1/2 rounded-full border border-zinc-800 bg-[#151717] px-2 py-0.5 text-[11px] font-bold whitespace-nowrap text-white shadow-sm dark:border-white/30 dark:bg-white dark:text-zinc-950"
             aria-hidden
           >
             Done
           </span>
         </>
       )}
-      <Check className="h-4 w-4" strokeWidth={2.75} aria-hidden />
+      <Check className="h-5 w-5" strokeWidth={2.75} aria-hidden />
     </button>
   );
 }
@@ -322,17 +326,17 @@ export function StreakXpPill({
 }) {
   const currentLevelXp = Math.max(0, Math.round(xp)) % 100;
   return (
-    <div className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs font-medium text-zinc-800 dark:border-white/[0.14] dark:bg-[#101016] dark:text-zinc-200">
-      <span className="inline-flex items-center gap-1 text-zinc-900 dark:text-zinc-100">
+    <div className="inline-flex min-h-[38px] items-center gap-2 rounded-full border-[1.5px] border-zinc-200 bg-zinc-50 px-3.5 py-1.5 text-[13px] font-semibold text-zinc-800 dark:border-white/[0.16] dark:bg-[#101016] dark:text-zinc-200">
+      <span className="inline-flex items-center gap-1.5 text-zinc-900 dark:text-zinc-100">
         <Flame
-          className={cx('h-3.5 w-3.5 text-zinc-900 dark:text-zinc-100', streak > 0 && 'flame-flicker')}
+          className={cx('h-4 w-4 text-zinc-900 dark:text-zinc-100', streak > 0 && 'flame-flicker')}
           aria-hidden
         />
-        <span className="font-semibold tabular-nums">{streak}</span>
+        <span className="font-bold tabular-nums">{streak}</span>
       </span>
-      <span className="h-3 w-px bg-zinc-300 dark:bg-white/[0.14]" aria-hidden />
+      <span className="h-3.5 w-px bg-zinc-300 dark:bg-white/[0.16]" aria-hidden />
       <span className="inline-flex items-center gap-1 text-zinc-700 dark:text-zinc-300">
-        <Sparkles className="h-3 w-3" aria-hidden />
+        <Sparkles className="h-3.5 w-3.5" aria-hidden />
         <span className="font-semibold tabular-nums">
           {compact ? `Lv.${level}` : `Lv.${level} · ${currentLevelXp}/100 XP`}
         </span>
@@ -389,16 +393,16 @@ export function Modal({
         aria-modal="true"
         aria-label={title}
         className={cx(
-          'max-h-[90vh] w-full overflow-y-auto rounded-t-3xl border border-white/[0.12] bg-[#0e0e13] p-5 text-zinc-100 shadow-2xl outline-none sm:rounded-2xl sm:p-6',
+          'max-h-[90vh] w-full overflow-y-auto rounded-t-3xl border-[1.5px] border-white/[0.16] bg-[#0e0e13] p-6 text-zinc-100 shadow-2xl outline-none sm:rounded-3xl sm:p-7',
           wide ? 'sm:max-w-2xl' : 'sm:max-w-lg',
         )}
       >
-        <div className="mb-4 flex items-start justify-between gap-4">
-          <h2 className="text-lg font-semibold text-white">{title}</h2>
+        <div className="mb-5 flex items-start justify-between gap-4">
+          <h2 className="text-xl font-bold text-white">{title}</h2>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-zinc-400 hover:bg-white/[0.08] hover:text-white"
+            className="flex h-10 w-10 items-center justify-center rounded-xl text-zinc-400 hover:bg-white/[0.08] hover:text-white"
             aria-label="Close"
           >
             <X className="h-5 w-5" />
@@ -436,7 +440,7 @@ export function Badge({
   return (
     <span
       className={cx(
-        'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium tracking-tight',
+        'inline-flex items-center gap-1.5 rounded-full border-[1.5px] px-3 py-1 text-xs font-semibold tracking-tight',
         BADGE_TONES[tone],
         className,
       )}

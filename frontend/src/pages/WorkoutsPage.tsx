@@ -181,7 +181,7 @@ export default function WorkoutsPage() {
 
       {/* Section Tabs */}
       <AiDisclaimerBanner compact />
-      <div className="grid grid-cols-3 gap-1 rounded-xl border border-white/[0.1] bg-white/[0.03] p-1">
+      <div className="grid grid-cols-3 gap-1.5 rounded-2xl border-[1.5px] border-white/[0.14] bg-white/[0.04] p-1.5">
         {[
           { id: 'schedule' as const, shortLabel: 'Schedule', label: 'Daily Schedule', icon: Calendar },
           { id: 'draft' as const, shortLabel: 'Draft Plan', label: 'Dove Draft Plan', icon: Sparkles },
@@ -195,13 +195,13 @@ export default function WorkoutsPage() {
               type="button"
               onClick={() => setTab(item.id)}
               className={cx(
-                'flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-semibold whitespace-nowrap transition sm:px-3 sm:text-sm',
+                'flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold whitespace-nowrap transition sm:px-4',
                 active
                   ? 'bg-white text-black shadow-sm'
-                  : 'text-zinc-400 hover:text-white',
+                  : 'text-zinc-300 hover:text-white',
               )}
             >
-              <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden />
+              <Icon className="h-4 w-4 shrink-0" aria-hidden />
               <span className="sm:hidden">{item.shortLabel}</span>
               <span className="hidden sm:inline">{item.label}</span>
             </button>

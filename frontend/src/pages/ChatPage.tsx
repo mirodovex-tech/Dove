@@ -669,10 +669,10 @@ export default function ChatPage() {
         </div>
       )}
 
-      <div className="sticky bottom-16 z-10 -mx-1 space-y-2 bg-[#fafafa]/95 px-1 pt-2 pb-2 backdrop-blur md:bottom-0 md:pb-4 dark:bg-[#050507]/95">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="sticky bottom-[76px] z-10 -mx-1 space-y-2.5 bg-[#fafafa]/95 px-1 pt-2.5 pb-2.5 backdrop-blur md:bottom-0 md:pb-4 dark:bg-[#050507]/95">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
           <AiDisclaimerBanner compact />
-          <div className="inline-flex items-center gap-1 rounded-full border border-zinc-200 bg-white p-0.5 text-[11px] dark:border-white/10 dark:bg-[#0c0c10]" role="group" aria-label="AI speed and depth mode">
+          <div className="inline-flex items-center gap-1 rounded-full border-[1.5px] border-zinc-200 bg-white p-1 text-xs dark:border-white/16 dark:bg-[#0c0c10]" role="group" aria-label="AI speed and depth mode">
             {(
               [
                 { id: 'fast', label: 'Fast (~2s)' },
@@ -686,7 +686,7 @@ export default function ChatPage() {
                 disabled={sending}
                 onClick={() => setThinkingMode(opt.id)}
                 className={cx(
-                  'rounded-full px-2.5 py-0.5 font-semibold transition',
+                  'min-h-[34px] rounded-full px-3.5 py-1.5 font-semibold transition',
                   thinkingMode === opt.id
                     ? 'bg-[#151717] text-white dark:bg-white dark:text-black'
                     : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white',
