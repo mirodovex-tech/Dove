@@ -270,10 +270,10 @@ export function HabitForm({
   };
 
   return (
-    <form onSubmit={submit} className="space-y-5">
+    <form onSubmit={submit} className="space-y-6">
       {!currentHabitId && (
-        <div className="rounded-2xl border-[1.5px] border-white/[0.14] bg-white/[0.03] p-3.5">
-          <p className="text-xs font-semibold text-zinc-300">
+        <div className="rounded-2xl border-[1.5px] border-zinc-200 bg-zinc-50 p-3.5 dark:border-white/[0.14] dark:bg-white/[0.03]">
+          <p className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
             Smart Defaults · Tap a starter or customize below (15m daily morning pre-selected)
           </p>
           <div className="mt-2.5 flex flex-wrap gap-2">
@@ -292,8 +292,8 @@ export function HabitForm({
                 className={cx(
                   'min-h-[38px] rounded-xl border-[1.5px] px-3 py-1.5 text-xs font-semibold transition',
                   name === tpl.name
-                    ? 'border-white bg-white text-black'
-                    : 'border-white/15 bg-white/[0.04] text-zinc-200 hover:border-white/30',
+                    ? 'border-zinc-900 bg-[#151717] text-white dark:border-white dark:bg-white dark:text-[#121212]'
+                    : 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-400 dark:border-white/15 dark:bg-white/[0.04] dark:text-zinc-200 dark:hover:border-white/30',
                 )}
               >
                 {tpl.icon} {tpl.label}
@@ -700,7 +700,7 @@ export function HabitForm({
       {problem && <p className="text-sm font-medium text-zinc-900 dark:text-white">{problem}</p>}
       <ErrorAlert error={error} />
 
-      <div className="flex justify-end gap-2 pt-1">
+      <div className="flex justify-end gap-2 pt-3">
         {onCancel && (
           <Button type="button" variant="secondary" onClick={onCancel}>
             Cancel

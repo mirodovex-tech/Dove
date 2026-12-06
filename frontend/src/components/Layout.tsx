@@ -45,15 +45,15 @@ function getNavForMode(mode: PrimaryModeId, useCases: string[] = []) {
   }
   if (mode === 'business') {
     return [
-      { to: '/', label: 'Business Dove', icon: Briefcase, end: true },
-      { to: '/today', label: 'Today & Tasks', icon: CalendarCheck, end: false },
+      { to: '/', label: 'Business', icon: Briefcase, end: true },
+      { to: '/today', label: 'Today', icon: CalendarCheck, end: false },
       ...(wantsFitness ? [{ to: '/workouts', label: 'Workouts', icon: Dumbbell, end: false }] : []),
     ];
   }
   if (mode === 'secretary') {
     return [
       { to: '/', label: 'Schedule', icon: CalendarClock, end: true },
-      { to: '/habits', label: 'Tasks & Habits', icon: ListChecks, end: false },
+      { to: '/habits', label: 'Habits', icon: ListChecks, end: false },
       ...(wantsFitness ? [{ to: '/workouts', label: 'Workouts', icon: Dumbbell, end: false }] : []),
       { to: '/chat', label: 'Dove', icon: Feather, end: false },
     ];
@@ -67,7 +67,7 @@ function getNavForMode(mode: PrimaryModeId, useCases: string[] = []) {
 }
 
 const ACCOUNT_NAV = [
-  { to: '/tokens', label: 'Tokens & Ranks', icon: Trophy, end: false },
+  { to: '/tokens', label: 'Tokens', icon: Trophy, end: false },
   { to: '/plans', label: 'Plans', icon: Crown, end: false },
   { to: '/settings', label: 'Settings', icon: Settings, end: false },
 ];
@@ -113,7 +113,7 @@ export function Logo({ className = 'h-8 w-8' }: { className?: string }) {
         width="96"
         height="96"
         rx="22"
-        fill="#000000"
+        fill="#0c0c0e"
         stroke="rgba(255,255,255,0.18)"
         strokeWidth="2.5"
       />

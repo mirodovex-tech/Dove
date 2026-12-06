@@ -645,7 +645,7 @@ export default function OnboardingPage() {
               <label htmlFor="country-search" className="text-xs font-semibold tracking-wider text-zinc-700 uppercase dark:text-zinc-300">
                 Country
               </label>
-              <div className="relative flex items-center rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 focus-within:border-zinc-900 focus-within:bg-white dark:border-white/15 dark:bg-black dark:focus-within:border-white/40">
+              <div className="relative flex items-center rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 focus-within:border-zinc-900 focus-within:bg-white dark:border-white/15 dark:bg-[#0c0c0e] dark:focus-within:border-white/40">
                 <Search className="h-4 w-4 shrink-0 text-zinc-400" aria-hidden />
                 <input
                   id="country-search"
@@ -667,7 +667,7 @@ export default function OnboardingPage() {
               </div>
 
               {/* Matching countries list with flags */}
-              <div className="max-h-52 divide-y divide-zinc-100 overflow-y-auto rounded-xl border border-zinc-200 bg-white dark:divide-white/[0.06] dark:border-white/10 dark:bg-black/70">
+              <div className="max-h-52 divide-y divide-zinc-100 overflow-y-auto rounded-xl border border-zinc-200 bg-white dark:divide-white/[0.06] dark:border-white/10 dark:bg-[#0c0c0e]/90">
                 {filteredCountries.length === 0 ? (
                   <p className="px-4 py-6 text-center text-xs text-zinc-500">
                     No country matched &ldquo;{countrySearch}&rdquo;. Try another spelling.
@@ -729,7 +729,7 @@ export default function OnboardingPage() {
                         'flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-left text-sm transition',
                         active
                           ? 'border-[#151717] bg-zinc-100 font-semibold text-zinc-950 ring-1 ring-[#151717]/15 dark:border-white dark:bg-white/10 dark:text-white dark:ring-white/20'
-                          : 'border-zinc-200 bg-white text-zinc-800 hover:border-zinc-400 hover:bg-zinc-50 dark:border-white/10 dark:bg-black/50 dark:text-zinc-200 dark:hover:border-white/30 dark:hover:bg-white/[0.05]',
+                          : 'border-zinc-200 bg-white text-zinc-800 hover:border-zinc-400 hover:bg-zinc-50 dark:border-white/10 dark:bg-[#121214]/80 dark:text-zinc-200 dark:hover:border-white/30 dark:hover:bg-white/[0.05]',
                       )}
                     >
                       <span className="min-w-0 truncate">
@@ -793,7 +793,7 @@ export default function OnboardingPage() {
                           'flex items-start gap-3 rounded-xl border p-3.5 text-left transition',
                           active
                             ? 'border-[#151717] bg-zinc-100 text-zinc-950 ring-1 ring-[#151717]/15 dark:border-white dark:bg-white/10 dark:text-white dark:ring-white/20'
-                            : 'border-zinc-200 bg-white text-zinc-800 hover:border-zinc-400 hover:bg-zinc-50 dark:border-white/12 dark:bg-black/50 dark:text-zinc-200 dark:hover:border-white/30 dark:hover:bg-white/[0.05]',
+                            : 'border-zinc-200 bg-white text-zinc-800 hover:border-zinc-400 hover:bg-zinc-50 dark:border-white/12 dark:bg-[#121214]/80 dark:text-zinc-200 dark:hover:border-white/30 dark:hover:bg-white/[0.05]',
                         )}
                       >
                         <Icon
@@ -846,7 +846,7 @@ export default function OnboardingPage() {
                           'flex items-center justify-between rounded-xl border px-4 py-3 text-sm font-medium transition',
                           active
                             ? 'border-[#151717] bg-zinc-100 font-semibold text-zinc-950 ring-1 ring-[#151717]/15 dark:border-white dark:bg-white/10 dark:text-white dark:ring-white/20'
-                            : 'border-zinc-200 bg-white text-zinc-800 hover:border-zinc-400 hover:bg-zinc-50 dark:border-white/12 dark:bg-black/50 dark:text-zinc-200 dark:hover:border-white/30 dark:hover:bg-white/[0.05]',
+                            : 'border-zinc-200 bg-white text-zinc-800 hover:border-zinc-400 hover:bg-zinc-50 dark:border-white/12 dark:bg-[#121214]/80 dark:text-zinc-200 dark:hover:border-white/30 dark:hover:bg-white/[0.05]',
                         )}
                       >
                         <span>{option}</span>
@@ -861,7 +861,7 @@ export default function OnboardingPage() {
                     value={customGender}
                     onChange={(e) => setCustomGender(e.target.value)}
                     placeholder="Enter how you identify"
-                    className="w-full rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none dark:border-white/15 dark:bg-black dark:text-white dark:placeholder:text-zinc-500 dark:focus:border-white/40"
+                    className="w-full rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none dark:border-white/15 dark:bg-[#0c0c0e] dark:text-white dark:placeholder:text-zinc-500 dark:focus:border-white/40"
                   />
                 )}
               </div>
@@ -889,7 +889,7 @@ export default function OnboardingPage() {
                           'rounded-xl border px-4 py-2.5 text-sm font-medium transition',
                           active
                             ? 'border-[#151717] bg-zinc-100 font-semibold text-zinc-950 ring-1 ring-[#151717]/15 dark:border-white dark:bg-white/10 dark:text-white dark:ring-white/20'
-                            : 'border-zinc-200 bg-white text-zinc-800 hover:border-zinc-400 hover:bg-zinc-50 dark:border-white/12 dark:bg-black/50 dark:text-zinc-200 dark:hover:border-white/30 dark:hover:bg-white/[0.05]',
+                            : 'border-zinc-200 bg-white text-zinc-800 hover:border-zinc-400 hover:bg-zinc-50 dark:border-white/12 dark:bg-[#121214]/80 dark:text-zinc-200 dark:hover:border-white/30 dark:hover:bg-white/[0.05]',
                         )}
                       >
                         {preset.label}
@@ -909,7 +909,7 @@ export default function OnboardingPage() {
                     value={age}
                     onChange={(e) => setAge(e.target.value)}
                     placeholder="e.g. 26"
-                    className="w-full rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none dark:border-white/15 dark:bg-black dark:text-white dark:placeholder:text-zinc-500 dark:focus:border-white/40"
+                    className="w-full rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none dark:border-white/15 dark:bg-[#0c0c0e] dark:text-white dark:placeholder:text-zinc-500 dark:focus:border-white/40"
                   />
                 </div>
               </div>
@@ -937,7 +937,7 @@ export default function OnboardingPage() {
                           'flex items-center justify-between rounded-xl border px-4 py-3 text-left text-sm font-medium transition',
                           active
                             ? 'border-[#151717] bg-zinc-100 font-semibold text-zinc-950 ring-1 ring-[#151717]/15 dark:border-white dark:bg-white/10 dark:text-white dark:ring-white/20'
-                            : 'border-zinc-200 bg-white text-zinc-800 hover:border-zinc-400 hover:bg-zinc-50 dark:border-white/12 dark:bg-black/50 dark:text-zinc-200 dark:hover:border-white/30 dark:hover:bg-white/[0.05]',
+                            : 'border-zinc-200 bg-white text-zinc-800 hover:border-zinc-400 hover:bg-zinc-50 dark:border-white/12 dark:bg-[#121214]/80 dark:text-zinc-200 dark:hover:border-white/30 dark:hover:bg-white/[0.05]',
                         )}
                       >
                         <span>{option}</span>
@@ -971,7 +971,7 @@ export default function OnboardingPage() {
                           'inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold transition',
                           active
                             ? 'border-[#151717] bg-zinc-100 text-zinc-950 ring-1 ring-[#151717]/15 dark:border-white dark:bg-white/10 dark:text-white dark:ring-white/20'
-                            : 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-400 hover:text-zinc-950 dark:border-white/15 dark:bg-black/50 dark:text-zinc-300 dark:hover:border-white/35 dark:hover:text-white',
+                            : 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-400 hover:text-zinc-950 dark:border-white/15 dark:bg-[#121214]/80 dark:text-zinc-300 dark:hover:border-white/35 dark:hover:text-white',
                         )}
                       >
                         {active && <Check className="h-3.5 w-3.5 text-[#151717] dark:text-white" aria-hidden />}
@@ -1005,7 +1005,7 @@ export default function OnboardingPage() {
                       }
                     }}
                     placeholder="Add another skill..."
-                    className="flex-1 rounded-xl border border-zinc-200 bg-white px-3.5 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none dark:border-white/15 dark:bg-black dark:text-white dark:placeholder:text-zinc-500 dark:focus:border-white/40"
+                    className="flex-1 rounded-xl border border-zinc-200 bg-white px-3.5 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none dark:border-white/15 dark:bg-[#0c0c0e] dark:text-white dark:placeholder:text-zinc-500 dark:focus:border-white/40"
                   />
                   <Button type="button" variant="secondary" size="sm" onClick={addCustomSkill}>
                     <Plus className="h-4 w-4" aria-hidden />
@@ -1064,7 +1064,7 @@ export default function OnboardingPage() {
                         'flex items-center gap-3 rounded-xl border px-3.5 py-2.5 text-xs transition',
                         done
                           ? 'border-zinc-300 bg-zinc-100 text-zinc-950 dark:border-white/25 dark:bg-white/[0.08] dark:text-white'
-                          : 'border-zinc-200 bg-zinc-50/70 text-zinc-400 dark:border-white/[0.07] dark:bg-black/40 dark:text-zinc-500',
+                          : 'border-zinc-200 bg-zinc-50/70 text-zinc-400 dark:border-white/[0.07] dark:bg-[#121214]/70 dark:text-zinc-500',
                       )}
                     >
                       <span
@@ -1204,7 +1204,7 @@ export default function OnboardingPage() {
                       'flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4 transition sm:flex-nowrap',
                       granted
                         ? 'border-[#151717] bg-zinc-50 dark:border-white/30 dark:bg-white/[0.06]'
-                        : 'border-zinc-200 bg-white dark:border-white/12 dark:bg-black/40',
+                        : 'border-zinc-200 bg-white dark:border-white/12 dark:bg-[#121214]/70',
                     )}
                   >
                     <div className="flex min-w-0 items-start gap-3">
@@ -1326,7 +1326,7 @@ export default function OnboardingPage() {
                       onClick={() =>
                         voice.speakText('onboarding-dream-prompt', 'What is your dream?')
                       }
-                      className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-xs font-medium text-zinc-700 transition hover:border-zinc-400 hover:text-zinc-950 dark:border-white/15 dark:bg-black dark:text-zinc-300 dark:hover:border-white/30 dark:hover:text-white"
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-xs font-medium text-zinc-700 transition hover:border-zinc-400 hover:text-zinc-950 dark:border-white/15 dark:bg-[#0c0c0e] dark:text-zinc-300 dark:hover:border-white/30 dark:hover:text-white"
                       aria-label="Replay Dove prompt"
                     >
                       <Volume2 className="h-3.5 w-3.5" aria-hidden />
@@ -1338,7 +1338,7 @@ export default function OnboardingPage() {
                 {/* Uiverse.io by dorian_8749 - grumpy-impala-60 with ONLY the speech icon + send arrow */}
                 <div className="min-w-full">
                   <div className="relative">
-                    <div className="relative flex flex-col rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-white/10 dark:bg-black">
+                    <div className="relative flex flex-col rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-white/10 dark:bg-[#0c0c0e]">
                       <div className="overflow-y-auto">
                         <textarea
                           rows={3}
@@ -1497,7 +1497,7 @@ export default function OnboardingPage() {
                             dreamAnalysis.spokenScript,
                           )
                         }
-                        className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 transition hover:border-zinc-400 hover:text-zinc-950 dark:border-white/15 dark:bg-black dark:text-zinc-300"
+                        className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 transition hover:border-zinc-400 hover:text-zinc-950 dark:border-white/15 dark:bg-[#0c0c0e] dark:text-zinc-300"
                       >
                         <Volume2 className="h-3.5 w-3.5" aria-hidden />
                         Listen
@@ -1507,7 +1507,7 @@ export default function OnboardingPage() {
                 </div>
 
                 {/* Critical Specificity Analysis */}
-                <div className="space-y-3 rounded-xl border border-zinc-200 bg-white p-4 dark:border-white/12 dark:bg-black/40">
+                <div className="space-y-3 rounded-xl border border-zinc-200 bg-white p-4 dark:border-white/12 dark:bg-[#121214]/70">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <Sparkles className="h-4 w-4 text-zinc-700 dark:text-zinc-300" aria-hidden />
@@ -1571,7 +1571,7 @@ export default function OnboardingPage() {
                         return (
                           <div
                             key={q.id}
-                            className="space-y-2.5 rounded-xl border border-zinc-200 bg-white p-4 dark:border-white/12 dark:bg-black/40"
+                            className="space-y-2.5 rounded-xl border border-zinc-200 bg-white p-4 dark:border-white/12 dark:bg-[#121214]/70"
                           >
                             <div>
                               <p className="text-sm font-medium text-zinc-950 dark:text-white">
@@ -1616,7 +1616,7 @@ export default function OnboardingPage() {
                                 }))
                               }
                               placeholder={q.placeholder}
-                              className="w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-[#151717] focus:bg-white focus:outline-none dark:border-white/15 dark:bg-black dark:text-white dark:placeholder:text-zinc-500"
+                              className="w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-[#151717] focus:bg-white focus:outline-none dark:border-white/15 dark:bg-[#0c0c0e] dark:text-white dark:placeholder:text-zinc-500"
                             />
                           </div>
                         );

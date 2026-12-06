@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Ban,
@@ -47,6 +47,40 @@ import { sanitizePlainText, validatePasswordStrength } from '../lib/sanitize';
 import { getTierEntitlements } from '../lib/subscriptions';
 import type { PrimaryModeId, WorkWindow } from '../lib/types';
 
+const FALLBACK_TIMEZONES = [
+  'UTC',
+  'Africa/Lusaka',
+  'Africa/Johannesburg',
+  'Africa/Nairobi',
+  'Africa/Lagos',
+  'Africa/Cairo',
+  'America/New_York',
+  'America/Chicago',
+  'America/Denver',
+  'America/Los_Angeles',
+  'America/Toronto',
+  'America/Sao_Paulo',
+  'Europe/London',
+  'Europe/Paris',
+  'Europe/Berlin',
+  'Asia/Dubai',
+  'Asia/Kolkata',
+  'Asia/Singapore',
+  'Asia/Tokyo',
+  'Australia/Sydney',
+];
+
+function getSupportedTimezones(): string[] {
+  try {
+    const intl = Intl as unknown as { supportedValuesOf?: (key: string) => string[] };
+    const list = intl.supportedValuesOf?.('timeZone');
+    if (Array.isArray(list) && list.length > 0) return list;
+  } catch {
+    // ignore fallback
+  }
+  return FALLBACK_TIMEZONES;
+}
+
 export default function SettingsPage() {
   const user = useUser();
   const { updateUser, logout } = useAuth();
@@ -72,6 +106,13 @@ export default function SettingsPage() {
   );
   const [savingAvatar, setSavingAvatar] = useState(false);
   const [timezone, setTimezone] = useState(user.timezone);
+  const [timezoneOpen, setTimezoneOpen] = useState(false);
+  const allTimezones = useMemo(() => getSupportedTimezones(), []);
+  const filteredTimezones = useMemo(() => {
+    const q = timezone.trim().toLowerCase();
+    if (!q) return allTimezones.slice(0, 60);
+    return allTimezones.filter((tz) => tz.toLowerCase().includes(q)).slice(0, 60);
+  }, [allTimezones, timezone]);
   const [weekStartsOn, setWeekStartsOn] = useState(user.weekStartsOn);
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileError, setProfileError] = useState<ApiError | null>(null);
@@ -430,23 +471,23 @@ export default function SettingsPage() {
       />
 
       {/* Cloud Sync Status Card (APK & Web — zero exposed URLs) */}
-      <section className="flex flex-wrap items-center justify-between gap-3 rounded-[20px] border border-white/[0.08] bg-[#16161a] p-4">
+      <section className="card flex flex-wrap items-center justify-between gap-3 p-4">
         <div className="flex items-center gap-3">
           <span
             className={cx(
               'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border',
               syncState === 'synced'
-                ? 'border-white/25 bg-white text-black'
+                ? 'border-zinc-900 bg-[#151717] text-white dark:border-white/25 dark:bg-white dark:text-[#121212]'
                 : syncState === 'offline'
-                  ? 'border-white/15 bg-white/[0.06] text-zinc-400'
-                  : 'border-white/25 bg-white/10 text-white',
+                  ? 'border-zinc-200 bg-zinc-100 text-zinc-500 dark:border-white/15 dark:bg-white/[0.06] dark:text-zinc-400'
+                  : 'border-zinc-300 bg-zinc-100 text-zinc-900 dark:border-white/25 dark:bg-white/10 dark:text-white',
             )}
           >
             <Cloud className="h-5 w-5" aria-hidden />
           </span>
           <div>
             <div className="flex items-center gap-2">
-              <h2 className="text-sm font-semibold text-white">Dove Cloud Sync</h2>
+              <h2 className="text-sm font-semibold text-zinc-950 dark:text-white">Dove Cloud Sync</h2>
               <Badge
                 tone={
                   syncState === 'synced'
@@ -602,8 +643,8 @@ export default function SettingsPage() {
                   className={cx(
                     'inline-flex min-h-[40px] items-center gap-2 rounded-full border-[1.5px] px-4 py-2 text-sm font-semibold transition',
                     checked
-                      ? 'border-white bg-white text-black'
-                      : 'border-white/15 bg-white/[0.04] text-zinc-300 hover:border-white/30 hover:text-white',
+                      ? 'border-zinc-900 bg-[#151717] text-white dark:border-white dark:bg-white dark:text-[#121212]'
+                      : 'border-zinc-200 bg-zinc-50 text-zinc-700 hover:border-zinc-400 hover:text-zinc-950 dark:border-white/15 dark:bg-white/[0.04] dark:text-zinc-300 dark:hover:border-white/30 dark:hover:text-white',
                   )}
                 >
                   {checked && <Check className="h-3 w-3" aria-hidden />}
@@ -695,7 +736,7 @@ export default function SettingsPage() {
             onSelect={selectAvatar}
           />
         </div>
-        <form onSubmit={saveProfile} className="space-y-4">
+        <form onSubmit={saveProfile} className="space-y-6">
           <div>
             <label className="label" htmlFor="profile-name">
               Name
@@ -757,28 +798,68 @@ export default function SettingsPage() {
             </p>
           )}
 
-          <div>
+          <div className="relative">
             <label className="label" htmlFor="profile-timezone">
-              Timezone
+              Timezone (type to search or scroll)
             </label>
             <div className="flex flex-col gap-2 sm:flex-row">
-              <input
-                id="profile-timezone"
-                className="input flex-1"
-                value={timezone}
-                onChange={(event) => setTimezone(event.target.value)}
-                placeholder="America/New_York"
-                required
-              />
+              <div className="relative flex-1">
+                <input
+                  id="profile-timezone"
+                  className="input w-full"
+                  value={timezone}
+                  onFocus={() => setTimezoneOpen(true)}
+                  onBlur={() => window.setTimeout(() => setTimezoneOpen(false), 160)}
+                  onChange={(event) => {
+                    setTimezone(event.target.value);
+                    setTimezoneOpen(true);
+                  }}
+                  placeholder="Type e.g. Africa/Lusaka or America/New_York"
+                  autoComplete="off"
+                  required
+                />
+                {timezoneOpen && filteredTimezones.length > 0 && (
+                  <ul
+                    role="listbox"
+                    aria-label="Matching timezones"
+                    className="absolute z-30 mt-1.5 max-h-52 w-full overflow-y-auto rounded-2xl border border-zinc-200 bg-[#fafaf8] p-1.5 shadow-xl dark:border-white/15 dark:bg-[#121216]"
+                  >
+                    {filteredTimezones.map((tz) => (
+                      <li key={tz}>
+                        <button
+                          type="button"
+                          onMouseDown={(e) => {
+                            e.preventDefault();
+                            setTimezone(tz);
+                            setTimezoneOpen(false);
+                          }}
+                          className={cx(
+                            'flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm transition',
+                            tz === timezone
+                              ? 'bg-[#151717] font-semibold text-white dark:bg-white dark:text-[#121212]'
+                              : 'text-zinc-800 hover:bg-zinc-200/70 dark:text-zinc-200 dark:hover:bg-white/10',
+                          )}
+                        >
+                          <span>{tz}</span>
+                          {tz === timezone && <Check className="h-3.5 w-3.5 shrink-0" aria-hidden />}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
               <Button
                 type="button"
                 variant="secondary"
-                onClick={() => setTimezone(browserTimezone())}
+                onClick={() => {
+                  setTimezone(browserTimezone());
+                  setTimezoneOpen(false);
+                }}
               >
                 Use this device's
               </Button>
             </div>
-            <p className="mt-1.5 text-xs text-zinc-400">
+            <p className="mt-1.5 text-xs text-zinc-500 dark:text-zinc-400">
               Decides when a new day starts for your check-ins.
             </p>
           </div>
@@ -800,7 +881,7 @@ export default function SettingsPage() {
 
           <ErrorAlert error={profileError} />
 
-          <div className="flex justify-end">
+          <div className="flex justify-end pt-2">
             <Button type="submit" loading={savingProfile}>
               Save profile
             </Button>
