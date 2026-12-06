@@ -9,6 +9,7 @@ import { ThemeProvider } from './context/ThemeContext';
 import { ToastProvider } from './context/ToastContext';
 import { VoiceProvider } from './context/VoiceContext';
 import { WakeWordProvider } from './context/WakeWordContext';
+import { getApiBaseUrl } from './lib/api';
 import { useDelayedLoading } from './lib/hooks';
 import AuthPage from './pages/AuthPage';
 import ChatPage from './pages/ChatPage';
@@ -62,9 +63,51 @@ function AuthenticatedLayout() {
   );
 }
 
+function reportClientCrash(message: string, source: string) {
+  try {
+    const base = getApiBaseUrl();
+    const url = `${base}/api/v1/system/crash-report`;
+    void fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      keepalive: true,
+      body: JSON.stringify({
+        message: message.slice(0, 300),
+        source,
+        route: typeof window !== 'undefined' ? window.location.pathname : '/',
+        clientVersion: '1.1.1',
+      }),
+    }).catch(() => {});
+  } catch {
+    // never throw inside crash reporter
+  }
+}
+
 function AppRoutes() {
   const { status } = useAuth();
   const showBootLoader = useDelayedLoading(status === 'loading', 350);
+
+  // Global uncaught error & promise rejection crash reporting
+  useEffect(() => {
+    const onWindowError = (event: ErrorEvent) => {
+      if (event.message) reportClientCrash(event.message, 'window.error');
+    };
+    const onRejection = (event: PromiseRejectionEvent) => {
+      const msg =
+        event.reason instanceof Error
+          ? event.reason.message
+          : typeof event.reason === 'string'
+            ? event.reason
+            : 'Unhandled promise rejection';
+      reportClientCrash(msg, 'unhandledrejection');
+    };
+    window.addEventListener('error', onWindowError);
+    window.addEventListener('unhandledrejection', onRejection);
+    return () => {
+      window.removeEventListener('error', onWindowError);
+      window.removeEventListener('unhandledrejection', onRejection);
+    };
+  }, []);
 
   // Keep focused form inputs visible above mobile soft keyboards.
   useEffect(() => {
@@ -179,6 +222,10 @@ class AppErrorBoundary extends Component<
 
   static getDerivedStateFromError(error: Error) {
     return { error };
+  }
+
+  componentDidCatch(error: Error) {
+    reportClientCrash(error.message || 'React ErrorBoundary catch', 'AppErrorBoundary');
   }
 
   render() {

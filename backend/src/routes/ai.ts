@@ -53,6 +53,8 @@ import { buildStats, toHabitResponse, toScheduleColumns } from '../services/habi
 import type { AppBindings } from '../types.js';
 
 const TAGS = ['AI'];
+const MAX_CONCURRENT_SSE_STREAMS = 200;
+let activeSseStreams = 0;
 
 const aiErrors = {
   400: errorResponse('The request was invalid'),
@@ -645,8 +647,21 @@ export function createAiRoutes({
       });
     };
 
+    if (activeSseStreams >= MAX_CONCURRENT_SSE_STREAMS) {
+      throw new AppError(
+        503,
+        'AI_STREAM_BUSY',
+        'Dove live stream capacity is temporarily full. Please retry in a few seconds.',
+      );
+    }
+
+    activeSseStreams += 1;
     return streamSSE(c, async (stream) => {
       let closed = false;
+      const onAbort = () => {
+        closed = true;
+      };
+      c.req.raw.signal?.addEventListener('abort', onAbort, { once: true });
       const keepAlive = setInterval(() => {
         if (!closed) {
           void stream.writeSSE({ event: 'ping', data: '{}' }).catch(() => {
@@ -707,6 +722,8 @@ export function createAiRoutes({
         }
       } finally {
         closed = true;
+        activeSseStreams = Math.max(0, activeSseStreams - 1);
+        c.req.raw.signal?.removeEventListener('abort', onAbort);
         clearInterval(keepAlive);
       }
     });

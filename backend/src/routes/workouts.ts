@@ -123,6 +123,7 @@ export function createWorkoutRoutes(db: AppDatabase, ai: AiClient | null) {
   router.use('*', createRequireAuth(db));
 
   router.openapi(libraryRoute, (c) => {
+    c.header('Cache-Control', 'public, max-age=300, stale-while-revalidate=600');
     return c.json(
       {
         bodyParts: BODY_PARTS_STUDY_GUIDE,
@@ -133,6 +134,7 @@ export function createWorkoutRoutes(db: AppDatabase, ai: AiClient | null) {
   });
 
   router.openapi(guidesAliasRoute, (c) => {
+    c.header('Cache-Control', 'public, max-age=300, stale-while-revalidate=600');
     return c.json(
       {
         bodyParts: BODY_PARTS_STUDY_GUIDE,

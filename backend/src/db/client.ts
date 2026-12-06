@@ -32,7 +32,10 @@ export function createDatabase(target: string = ':memory:'): AppDatabase {
     const pool = new pg.Pool({
       connectionString: target,
       ...(useSsl ? { ssl: { rejectUnauthorized: false } } : {}),
-      max: 15,
+      max: 20,
+      idleTimeoutMillis: 30_000,
+      connectionTimeoutMillis: 5_000,
+      allowExitOnIdle: false,
     });
     const db = drizzlePg(pool, { schema }) as unknown as AppDatabase & { $pgPool?: pg.Pool };
     db.$pgPool = pool;

@@ -151,10 +151,11 @@ export function createAiClient(config: AiClientConfig): AiClient {
         const res = await sendOnce(body);
         if (!res.response.ok && RETRYABLE_STATUSES.has(res.response.status) && attempt < maxRetries) {
           const retryAfter = Number(res.response.headers.get('retry-after'));
+          const expDelay = Math.min(4_000, 300 * 2 ** attempt) + Math.round(Math.random() * 250);
           const waitMs =
             Number.isFinite(retryAfter) && retryAfter > 0
-              ? Math.min(2500, retryAfter * 1000)
-              : 250 + Math.round(Math.random() * 200);
+              ? Math.min(4_000, retryAfter * 1000)
+              : expDelay;
           await new Promise((r) => setTimeout(r, waitMs));
           continue;
         }
@@ -162,7 +163,8 @@ export function createAiClient(config: AiClientConfig): AiClient {
       } catch (err) {
         lastError = err;
         if (attempt >= maxRetries) throw err;
-        await new Promise((r) => setTimeout(r, 250 + Math.round(Math.random() * 200)));
+        const expDelay = Math.min(4_000, 300 * 2 ** attempt) + Math.round(Math.random() * 250);
+        await new Promise((r) => setTimeout(r, expDelay));
       }
     }
     throw lastError;

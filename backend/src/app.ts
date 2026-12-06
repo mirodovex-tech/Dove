@@ -230,6 +230,12 @@ export function createApp({
     }),
   );
 
+  app.use('/api/*', async (c, next) => {
+    await next();
+    c.header('X-API-Version', '1');
+    c.header('X-Min-Client-Version', '1.0.0');
+  });
+
   app.onError(errorHandler);
   app.notFound(notFoundHandler);
 
@@ -255,6 +261,66 @@ export function createApp({
       200,
     ),
   );
+
+  // Live readiness probe for uptime monitors & load balancers
+  app.get('/ready', async (c) => {
+    try {
+      await db.execute(sql`select 1`);
+      return c.json(
+        {
+          status: 'ready',
+          db: 'ok',
+          version: API_VERSION,
+          timestamp: new Date().toISOString(),
+        },
+        200,
+      );
+    } catch {
+      return c.json(
+        {
+          status: 'degraded',
+          db: 'unreachable',
+          version: API_VERSION,
+          timestamp: new Date().toISOString(),
+        },
+        503,
+      );
+    }
+  });
+
+  // Client crash reporting endpoint (sanitized, rate-bounded via bodyLimit)
+  app.post('/api/v1/system/crash-report', async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as {
+      message?: unknown;
+      source?: unknown;
+      route?: unknown;
+      clientVersion?: unknown;
+    };
+    const sanitize = (v: unknown, maxLen: number) =>
+      typeof v === 'string'
+        ? v.replace(/[A-Za-z0-9_-]{28,}/g, '***').slice(0, maxLen)
+        : 'unknown';
+    const report = {
+      level: 'error',
+      type: 'client_crash',
+      message: sanitize(body.message, 300),
+      source: sanitize(body.source, 120),
+      route: sanitize(body.route, 120),
+      clientVersion: sanitize(body.clientVersion, 32),
+      requestId: c.get('requestId') ?? null,
+      timestamp: new Date().toISOString(),
+    };
+    console.error('[crash-report]', JSON.stringify(report));
+    const webhook = typeof process !== 'undefined' ? process.env.ALERT_WEBHOOK_URL : undefined;
+    if (webhook) {
+      void fetch(webhook, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: `[Dove Client Crash] ${report.route}: ${report.message}`, ...report }),
+      }).catch(() => {});
+    }
+    return c.json({ recorded: true }, 202);
+  });
   app.openapi(rootRoute, (c) =>
     c.json(
       {

@@ -40,72 +40,81 @@ export type WorkWindow = {
   label?: string;
 };
 
-export const users = pgTable('users', {
-  id: text('id').primaryKey(),
-  /** Always stored lowercase so lookups are unambiguous. */
-  email: text('email').notNull().unique(),
-  /** Null for accounts that only sign in through Clerk / external provider. */
-  passwordHash: text('password_hash'),
-  name: text('name').notNull(),
-  /** Optional preset avatar ID ("preset:...") or R2 storage URL. */
-  avatarId: text('avatar_id'),
-  /** Optional body metrics entered on login/registration or settings. */
-  bodyWeightKg: doublePrecision('body_weight_kg'),
-  heightCm: doublePrecision('height_cm'),
-  /** IANA timezone, e.g. "Africa/Lusaka". Decides what "today" means. */
-  timezone: text('timezone').notNull().default('UTC'),
-  /** 0 = weeks start on Sunday, 1 = weeks start on Monday. */
-  weekStartsOn: integer('week_starts_on').notNull().default(1),
-  /** "free" | "mid" | "plus" | "ultra". */
-  subscriptionTier: text('subscription_tier').notNull().default('free'),
-  subscriptionUpdatedAt: text('subscription_updated_at'),
-  /** "chat" | "coach" | "business" | "secretary" */
-  primaryMode: text('primary_mode').notNull().default('coach'),
-  /** Ticked subset of the 10 purpose options. */
-  useCasesJson: jsonb('use_cases_json').$type<string[]>(),
-  /** Explanation of Dove's intelligent tier allocation. */
-  tierAllocationReason: encryptedText('tier_allocation_reason'),
-  /** Onboarding profile captured after sign-up. */
-  gender: text('gender'),
-  age: integer('age'),
-  educationLevel: text('education_level'),
-  interestedSkills: jsonb('interested_skills').$type<string[]>(),
-  dreamsText: encryptedText('dreams_text'),
-  onboardingPlanNote: encryptedText('onboarding_plan_note'),
-  onboardingCompleted: boolean('onboarding_completed').notNull().default(false),
-  /** Daily availability & vacation mode for deep scheduling. */
-  wakeTime: text('wake_time').default('06:30'),
-  sleepTime: text('sleep_time').default('22:30'),
-  workHoursJson: jsonb('work_hours_json').$type<WorkWindow[]>(),
-  calendarIcsUrl: encryptedText('calendar_ics_url'),
-  vacationStart: text('vacation_start'),
-  vacationEnd: text('vacation_end'),
-  /** Legal, COPPA & billing compliance fields. */
-  acceptedTermsAt: text('accepted_terms_at'),
-  termsVersion: text('terms_version'),
-  ageVerifiedAt: text('age_verified_at'),
-  birthYear: integer('birth_year'),
-  stripeCustomerId: text('stripe_customer_id'),
-  stripeSubscriptionId: text('stripe_subscription_id'),
-  paymentProvider: text('payment_provider'),
-  billingCycle: text('billing_cycle'),
-  flutterwaveCustomerId: text('flutterwave_customer_id'),
-  flutterwaveSubscriptionId: text('flutterwave_subscription_id'),
-  subscriptionCurrentPeriodEnd: text('subscription_current_period_end'),
-  subscriptionCancelAtPeriodEnd: boolean('subscription_cancel_at_period_end').notNull().default(false),
-  /** Dove Tokens, XP Leagues & Referral Profile */
-  leaderboardHandle: text('leaderboard_handle'),
-  showOnLeaderboard: boolean('show_on_leaderboard').notNull().default(true),
-  referralCode: text('referral_code'),
-  referredByUserId: text('referred_by_user_id'),
-  xpTotal: integer('xp_total').notNull().default(0),
-  weeklyXp: integer('weekly_xp').notNull().default(0),
-  weeklyXpWeek: text('weekly_xp_week'),
-  fullDayStreak: integer('full_day_streak').notNull().default(0),
-  lastFullDayDate: text('last_full_day_date'),
-  createdAt: text('created_at').notNull(),
-  updatedAt: text('updated_at').notNull(),
-});
+export const users = pgTable(
+  'users',
+  {
+    id: text('id').primaryKey(),
+    /** Always stored lowercase so lookups are unambiguous. */
+    email: text('email').notNull().unique(),
+    /** Null for accounts that only sign in through Clerk / external provider. */
+    passwordHash: text('password_hash'),
+    name: text('name').notNull(),
+    /** Optional preset avatar ID ("preset:...") or R2 storage URL. */
+    avatarId: text('avatar_id'),
+    /** Optional body metrics entered on login/registration or settings. */
+    bodyWeightKg: doublePrecision('body_weight_kg'),
+    heightCm: doublePrecision('height_cm'),
+    /** IANA timezone, e.g. "Africa/Lusaka". Decides what "today" means. */
+    timezone: text('timezone').notNull().default('UTC'),
+    /** 0 = weeks start on Sunday, 1 = weeks start on Monday. */
+    weekStartsOn: integer('week_starts_on').notNull().default(1),
+    /** "free" | "mid" | "plus" | "ultra". */
+    subscriptionTier: text('subscription_tier').notNull().default('free'),
+    subscriptionUpdatedAt: text('subscription_updated_at'),
+    /** "chat" | "coach" | "business" | "secretary" */
+    primaryMode: text('primary_mode').notNull().default('coach'),
+    /** Ticked subset of the 10 purpose options. */
+    useCasesJson: jsonb('use_cases_json').$type<string[]>(),
+    /** Explanation of Dove's intelligent tier allocation. */
+    tierAllocationReason: encryptedText('tier_allocation_reason'),
+    /** Onboarding profile captured after sign-up. */
+    gender: text('gender'),
+    age: integer('age'),
+    educationLevel: text('education_level'),
+    interestedSkills: jsonb('interested_skills').$type<string[]>(),
+    dreamsText: encryptedText('dreams_text'),
+    onboardingPlanNote: encryptedText('onboarding_plan_note'),
+    onboardingCompleted: boolean('onboarding_completed').notNull().default(false),
+    /** Daily availability & vacation mode for deep scheduling. */
+    wakeTime: text('wake_time').default('06:30'),
+    sleepTime: text('sleep_time').default('22:30'),
+    workHoursJson: jsonb('work_hours_json').$type<WorkWindow[]>(),
+    calendarIcsUrl: encryptedText('calendar_ics_url'),
+    vacationStart: text('vacation_start'),
+    vacationEnd: text('vacation_end'),
+    /** Legal, COPPA & billing compliance fields. */
+    acceptedTermsAt: text('accepted_terms_at'),
+    termsVersion: text('terms_version'),
+    ageVerifiedAt: text('age_verified_at'),
+    birthYear: integer('birth_year'),
+    stripeCustomerId: text('stripe_customer_id'),
+    stripeSubscriptionId: text('stripe_subscription_id'),
+    paymentProvider: text('payment_provider'),
+    billingCycle: text('billing_cycle'),
+    flutterwaveCustomerId: text('flutterwave_customer_id'),
+    flutterwaveSubscriptionId: text('flutterwave_subscription_id'),
+    subscriptionCurrentPeriodEnd: text('subscription_current_period_end'),
+    subscriptionCancelAtPeriodEnd: boolean('subscription_cancel_at_period_end').notNull().default(false),
+    /** Dove Tokens, XP Leagues & Referral Profile */
+    leaderboardHandle: text('leaderboard_handle'),
+    showOnLeaderboard: boolean('show_on_leaderboard').notNull().default(true),
+    referralCode: text('referral_code'),
+    referredByUserId: text('referred_by_user_id'),
+    xpTotal: integer('xp_total').notNull().default(0),
+    weeklyXp: integer('weekly_xp').notNull().default(0),
+    weeklyXpWeek: text('weekly_xp_week'),
+    fullDayStreak: integer('full_day_streak').notNull().default(0),
+    lastFullDayDate: text('last_full_day_date'),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (table) => [
+    index('users_referral_code_idx').on(table.referralCode),
+    index('users_leaderboard_idx').on(table.showOnLeaderboard, table.xpTotal),
+    index('users_stripe_customer_idx').on(table.stripeCustomerId),
+    index('users_flutterwave_customer_idx').on(table.flutterwaveCustomerId),
+  ],
+);
 
 export const oauthAccounts = pgTable(
   'oauth_accounts',
@@ -177,7 +186,10 @@ export const habits = pgTable(
     createdAt: text('created_at').notNull(),
     updatedAt: text('updated_at').notNull(),
   },
-  (table) => [index('habits_user_idx').on(table.userId)],
+  (table) => [
+    index('habits_user_idx').on(table.userId),
+    index('habits_user_archived_idx').on(table.userId, table.archivedAt),
+  ],
 );
 
 export const checkins = pgTable(
@@ -374,7 +386,10 @@ export const auditEmailLog = pgTable(
     delivered: boolean('delivered').notNull().default(false),
     createdAt: text('created_at').notNull(),
   },
-  (table) => [index('audit_email_user_idx').on(table.userId)],
+  (table) => [
+    index('audit_email_user_idx').on(table.userId),
+    index('audit_email_event_idx').on(table.eventType),
+  ],
 );
 
 export const paymentTransactions = pgTable(
@@ -457,7 +472,10 @@ export const tokenRewards = pgTable(
     consumedAt: text('consumed_at'),
     createdAt: text('created_at').notNull(),
   },
-  (table) => [index('token_rewards_user_kind_idx').on(table.userId, table.kind)],
+  (table) => [
+    index('token_rewards_user_kind_idx').on(table.userId, table.kind),
+    index('token_rewards_active_idx').on(table.userId, table.consumedAt, table.expiresAt),
+  ],
 );
 
 export type UserRow = typeof users.$inferSelect;

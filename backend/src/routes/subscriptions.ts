@@ -428,9 +428,13 @@ export function createSubscriptionRoutes(db: AppDatabase, options: SubscriptionR
     return { updatedUser, invoiceRow, alreadyPaid };
   };
 
-  app.openapi(plansRoute, (c) => c.json({ plans: ALL_SUBSCRIPTION_PLANS }, 200));
+  app.openapi(plansRoute, (c) => {
+    c.header('Cache-Control', 'public, max-age=300, stale-while-revalidate=600');
+    return c.json({ plans: ALL_SUBSCRIPTION_PLANS }, 200);
+  });
 
   app.openapi(gatewaysRoute, (c) => {
+    c.header('Cache-Control', 'public, max-age=60, stale-while-revalidate=120');
     const stripeConfigured = Boolean(getStripeKey(c.env));
     const flutterwaveConfigured = Boolean(getFlwKey(c.env));
     const strict = isStrictProduction();

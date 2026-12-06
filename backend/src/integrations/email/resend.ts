@@ -41,6 +41,18 @@ export type SendEmailResult = {
   error?: string;
 };
 
+function isSuppressedTestRecipient(recipient: string): boolean {
+  const lower = recipient.trim().toLowerCase();
+  return (
+    lower.endsWith('@example.com') ||
+    lower.endsWith('@example.org') ||
+    lower.endsWith('@example.net') ||
+    lower.endsWith('.test') ||
+    lower.endsWith('.invalid') ||
+    lower.endsWith('.localhost')
+  );
+}
+
 /**
  * Sends transactional emails using Resend's REST API (`fetch`-based so it
  * works natively in Cloudflare Workers as well as Node).
@@ -54,6 +66,14 @@ export async function sendEmail(
 
   if (!apiKey) {
     return { sent: false, error: 'RESEND_API_KEY is not configured' };
+  }
+
+  const recipients = Array.isArray(input.to) ? input.to : [input.to];
+  if (process.env.NODE_ENV === 'test' && !overrides?.apiKey) {
+    return { sent: false, error: 'Suppressed live email delivery during automated tests' };
+  }
+  if (recipients.every(isSuppressedTestRecipient) && !overrides?.apiKey) {
+    return { sent: false, error: 'Suppressed delivery to reserved test/example email domain' };
   }
 
   try {

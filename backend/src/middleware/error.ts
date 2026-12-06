@@ -74,8 +74,25 @@ export function errorHandler(err: Error, c: Context): Response {
     );
   }
 
-  // Unexpected errors are logged in full but never described to the client.
-  console.error('[error]', err);
+  // Unexpected errors are logged in structured JSON (never leaked to the client).
+  const payload = {
+    level: 'error',
+    type: 'unhandled_exception',
+    requestId: c.get('requestId') ?? null,
+    method: c.req.method,
+    path: new URL(c.req.url).pathname,
+    message: err instanceof Error ? err.message : String(err),
+    timestamp: new Date().toISOString(),
+  };
+  console.error('[error-500]', JSON.stringify(payload));
+  const webhook = typeof process !== 'undefined' ? process.env.ALERT_WEBHOOK_URL : undefined;
+  if (webhook) {
+    void fetch(webhook, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: `[Dove 500] ${payload.method} ${payload.path}: ${payload.message}`, ...payload }),
+    }).catch(() => {});
+  }
   return c.json({ error: { code: 'INTERNAL_ERROR', message: 'An unexpected error occurred' } }, 500);
 }
 

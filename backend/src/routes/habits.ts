@@ -39,12 +39,21 @@ const listHabitsRoute = createRoute({
       includeArchived: booleanQuerySchema
         .optional()
         .openapi({ description: 'Set to true to include archived habits.' }),
+      limit: z.coerce.number().int().min(1).max(200).default(100),
+      offset: z.coerce.number().int().min(0).default(0),
     }),
   },
   responses: {
     200: {
       description: 'The habits',
-      ...jsonContent(z.object({ habits: z.array(habitWithStatsSchema) })),
+      ...jsonContent(
+        z.object({
+          habits: z.array(habitWithStatsSchema),
+          total: z.number().int(),
+          limit: z.number().int(),
+          offset: z.number().int(),
+        }),
+      ),
     },
     ...commonErrors,
   },
@@ -124,10 +133,10 @@ export function createHabitRoutes(db: AppDatabase) {
 
   app.openapi(listHabitsRoute, async (c) => {
     const user = c.get('user');
-    const { includeArchived = false } = c.req.valid('query');
+    const { includeArchived = false, limit, offset } = c.req.valid('query');
     const today = todayInTimezone(user.timezone);
 
-    const rows = await db
+    const allRows = await db
       .select()
       .from(habits)
       .where(
@@ -135,6 +144,8 @@ export function createHabitRoutes(db: AppDatabase) {
       )
       .orderBy(asc(habits.createdAt));
 
+    const total = allRows.length;
+    const rows = allRows.slice(offset, offset + limit);
     const bucketsByHabit = await getCheckinBucketsByHabit(db, user.id);
 
     return c.json(
@@ -148,6 +159,9 @@ export function createHabitRoutes(db: AppDatabase) {
             user,
           ),
         })),
+        total,
+        limit,
+        offset,
       },
       200,
     );

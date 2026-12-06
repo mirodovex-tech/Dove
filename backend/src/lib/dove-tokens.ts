@@ -344,6 +344,33 @@ export async function ensureReferralCode(db: AppDatabase, userId: string, existi
   return code;
 }
 
+const LEADERBOARD_CACHE_TTL_MS = 15_000;
+type LeaderboardSnapshot = {
+  expiresAt: number;
+  rankedPublic: Array<{
+    userId: string;
+    displayName: string;
+    tier: SubscriptionTierId;
+    metal: TokenMetalId;
+    metalName: string;
+    xp: number;
+    tokensEarned: number;
+    powerEarned: number;
+    boostScore: number;
+    rankingScore: number;
+    league: string;
+    leagueId: string;
+    fullDayStreak: number;
+    hasCrown: boolean;
+    isBoosted: boolean;
+  }>;
+};
+const leaderboardCacheByDb = new WeakMap<AppDatabase, Map<string, LeaderboardSnapshot>>();
+
+function invalidateLeaderboardCache(db: AppDatabase) {
+  leaderboardCacheByDb.delete(db);
+}
+
 export async function awardTokens(
   db: AppDatabase,
   args: {
@@ -367,6 +394,7 @@ export async function awardTokens(
   const spec = getTokenSpecForTier(args.tier);
   const safeTokens = Math.max(0, Math.round(args.tokens));
   const powerDelta = safeTokens * spec.multiplier;
+  invalidateLeaderboardCache(db);
   const xpDelta = args.xp !== undefined ? Math.max(0, Math.round(args.xp)) : safeTokens * 10 * spec.multiplier;
   const nowIso = new Date().toISOString();
 
@@ -779,6 +807,7 @@ export async function getWalletSummary(db: AppDatabase, user: AuthUser) {
 }
 
 export async function redeemStoreItem(db: AppDatabase, user: AuthUser, itemId: string) {
+  invalidateLeaderboardCache(db);
   const item = TOKEN_STORE_ITEMS.find((entry) => entry.id === itemId);
   if (!item) {
     throw badRequest(`Unknown Token Store item "${itemId}".`, 'UNKNOWN_STORE_ITEM');
@@ -844,104 +873,116 @@ export async function getLeaderboard(
   scope: 'weekly' | 'all_time' = 'weekly',
 ) {
   const currentWeek = getWeekKey(currentUser.timezone || 'UTC');
-  const nowIso = new Date().toISOString();
+  const nowMs = Date.now();
+  const nowIso = new Date(nowMs).toISOString();
+  const cacheKey = `${scope}:${currentWeek}`;
 
-  const allUsers = await db
-    .select({
-      id: users.id,
-      subscriptionTier: users.subscriptionTier,
-      leaderboardHandle: users.leaderboardHandle,
-      showOnLeaderboard: users.showOnLeaderboard,
-      xpTotal: users.xpTotal,
-      weeklyXp: users.weeklyXp,
-      weeklyXpWeek: users.weeklyXpWeek,
-      fullDayStreak: users.fullDayStreak,
-    })
-    .from(users);
+  let dbCache = leaderboardCacheByDb.get(db);
+  if (!dbCache) {
+    dbCache = new Map();
+    leaderboardCacheByDb.set(db, dbCache);
+  }
+  const cachedSnapshot = dbCache.get(cacheKey);
 
-  const ledgerAgg = await db
-    .select({
-      userId: tokenLedger.userId,
-      tokensEarned: sql<number>`coalesce(sum(case when ${tokenLedger.delta} > 0 then ${tokenLedger.delta} else 0 end), 0)`,
-      powerEarned: sql<number>`coalesce(sum(case when ${tokenLedger.powerDelta} > 0 then ${tokenLedger.powerDelta} else 0 end), 0)`,
-    })
-    .from(tokenLedger)
-    .groupBy(tokenLedger.userId);
+  let publicEntries: LeaderboardSnapshot['rankedPublic'];
+  if (cachedSnapshot && cachedSnapshot.expiresAt > nowMs) {
+    publicEntries = cachedSnapshot.rankedPublic;
+  } else {
+    const visibleUsers = await db
+      .select({
+        id: users.id,
+        subscriptionTier: users.subscriptionTier,
+        leaderboardHandle: users.leaderboardHandle,
+        showOnLeaderboard: users.showOnLeaderboard,
+        xpTotal: users.xpTotal,
+        weeklyXp: users.weeklyXp,
+        weeklyXpWeek: users.weeklyXpWeek,
+        fullDayStreak: users.fullDayStreak,
+      })
+      .from(users)
+      .where(eq(users.showOnLeaderboard, true));
 
-  const tokenStatsByUser = new Map(
-    ledgerAgg.map((row) => [
-      row.userId,
-      {
-        tokensEarned: Number(row.tokensEarned ?? 0),
-        powerEarned: Number(row.powerEarned ?? 0),
-      },
-    ]),
-  );
+    const ledgerAgg = await db
+      .select({
+        userId: tokenLedger.userId,
+        tokensEarned: sql<number>`coalesce(sum(case when ${tokenLedger.delta} > 0 then ${tokenLedger.delta} else 0 end), 0)`,
+        powerEarned: sql<number>`coalesce(sum(case when ${tokenLedger.powerDelta} > 0 then ${tokenLedger.powerDelta} else 0 end), 0)`,
+      })
+      .from(tokenLedger)
+      .groupBy(tokenLedger.userId);
 
-  const activeBoostRows = await db
-    .select({
-      userId: tokenRewards.userId,
-      kind: tokenRewards.kind,
-      bonusAmount: tokenRewards.bonusAmount,
-    })
-    .from(tokenRewards)
-    .where(
-      and(
-        isNull(tokenRewards.consumedAt),
-        gt(tokenRewards.remainingUses, 0),
-        or(isNull(tokenRewards.expiresAt), gt(tokenRewards.expiresAt, nowIso)),
-      ),
+    const tokenStatsByUser = new Map(
+      ledgerAgg.map((row) => [
+        row.userId,
+        {
+          tokensEarned: Number(row.tokensEarned ?? 0),
+          powerEarned: Number(row.powerEarned ?? 0),
+        },
+      ]),
     );
 
-  const boostByUser = new Map<string, { boostScore: number; hasCrown: boolean }>();
-  for (const row of activeBoostRows) {
-    const prev = boostByUser.get(row.userId) ?? { boostScore: 0, hasCrown: false };
-    if (row.kind === 'rank_boost') prev.boostScore += row.bonusAmount;
-    if (row.kind === 'cosmetic_crown') prev.hasCrown = true;
-    boostByUser.set(row.userId, prev);
+    const activeBoostRows = await db
+      .select({
+        userId: tokenRewards.userId,
+        kind: tokenRewards.kind,
+        bonusAmount: tokenRewards.bonusAmount,
+      })
+      .from(tokenRewards)
+      .where(
+        and(
+          isNull(tokenRewards.consumedAt),
+          gt(tokenRewards.remainingUses, 0),
+          or(isNull(tokenRewards.expiresAt), gt(tokenRewards.expiresAt, nowIso)),
+        ),
+      );
+
+    const boostByUser = new Map<string, { boostScore: number; hasCrown: boolean }>();
+    for (const row of activeBoostRows) {
+      const prev = boostByUser.get(row.userId) ?? { boostScore: 0, hasCrown: false };
+      if (row.kind === 'rank_boost') prev.boostScore += row.bonusAmount;
+      if (row.kind === 'cosmetic_crown') prev.hasCrown = true;
+      boostByUser.set(row.userId, prev);
+    }
+
+    publicEntries = visibleUsers
+      .map((u) => {
+        const tier = normalizeTier(u.subscriptionTier);
+        const spec = getTokenSpecForTier(tier);
+        const stats = tokenStatsByUser.get(u.id) ?? { tokensEarned: 0, powerEarned: 0 };
+        const boosts = boostByUser.get(u.id) ?? { boostScore: 0, hasCrown: false };
+        const userWeeklyXp = u.weeklyXpWeek === currentWeek ? u.weeklyXp : 0;
+        const xp = scope === 'weekly' ? userWeeklyXp : u.xpTotal;
+        const rankingScore = xp + stats.powerEarned + boosts.boostScore;
+        const league = getLeagueForScore(rankingScore).current;
+
+        return {
+          userId: u.id,
+          displayName: u.leaderboardHandle || buildDefaultHandle(u.id),
+          tier,
+          metal: spec.metal,
+          metalName: spec.name,
+          xp,
+          tokensEarned: stats.tokensEarned,
+          powerEarned: stats.powerEarned,
+          boostScore: boosts.boostScore,
+          rankingScore,
+          league: league.name,
+          leagueId: league.id,
+          fullDayStreak: u.fullDayStreak,
+          hasCrown: boosts.hasCrown,
+          isBoosted: boosts.boostScore > 0,
+        };
+      })
+      .sort(
+        (a, b) =>
+          b.rankingScore - a.rankingScore ||
+          b.tokensEarned - a.tokensEarned ||
+          b.fullDayStreak - a.fullDayStreak,
+      );
+
+    dbCache.set(cacheKey, { expiresAt: nowMs + LEADERBOARD_CACHE_TTL_MS, rankedPublic: publicEntries });
   }
 
-  const rankedAll = allUsers
-    .filter((u) => u.showOnLeaderboard || u.id === currentUser.id)
-    .map((u) => {
-      const tier = normalizeTier(u.subscriptionTier);
-      const spec = getTokenSpecForTier(tier);
-      const stats = tokenStatsByUser.get(u.id) ?? { tokensEarned: 0, powerEarned: 0 };
-      const boosts = boostByUser.get(u.id) ?? { boostScore: 0, hasCrown: false };
-      const userWeeklyXp = u.weeklyXpWeek === currentWeek ? u.weeklyXp : 0;
-      const xp = scope === 'weekly' ? userWeeklyXp : u.xpTotal;
-      const rankingScore = xp + stats.powerEarned + boosts.boostScore;
-      const league = getLeagueForScore(rankingScore).current;
-
-      return {
-        userId: u.id,
-        displayName: u.leaderboardHandle || buildDefaultHandle(u.id),
-        tier,
-        metal: spec.metal,
-        metalName: spec.name,
-        xp,
-        tokensEarned: stats.tokensEarned,
-        powerEarned: stats.powerEarned,
-        boostScore: boosts.boostScore,
-        rankingScore,
-        league: league.name,
-        leagueId: league.id,
-        fullDayStreak: u.fullDayStreak,
-        hasCrown: boosts.hasCrown,
-        isBoosted: boosts.boostScore > 0,
-        isSelf: u.id === currentUser.id,
-        visiblePublicly: u.showOnLeaderboard,
-      };
-    })
-    .filter((entry) => entry.visiblePublicly || entry.isSelf)
-    .sort(
-      (a, b) =>
-        b.rankingScore - a.rankingScore ||
-        b.tokensEarned - a.tokensEarned ||
-        b.fullDayStreak - a.fullDayStreak,
-    );
-
-  const publicEntries = rankedAll.filter((e) => e.visiblePublicly);
   const top100 = publicEntries.slice(0, 100).map((entry, idx) => ({
     rank: idx + 1,
     displayName: entry.displayName,
@@ -956,11 +997,65 @@ export async function getLeaderboard(
     fullDayStreak: entry.fullDayStreak,
     hasCrown: entry.hasCrown,
     isBoosted: entry.isBoosted,
-    isSelf: entry.isSelf,
+    isSelf: entry.userId === currentUser.id,
   }));
 
-  const selfPublicIdx = publicEntries.findIndex((e) => e.isSelf);
-  const selfAny = rankedAll.find((e) => e.isSelf);
+  const selfPublicIdx = publicEntries.findIndex((e) => e.userId === currentUser.id);
+  let selfAny: (typeof publicEntries)[number] | undefined =
+    selfPublicIdx >= 0 ? publicEntries[selfPublicIdx] : undefined;
+
+  if (!selfAny) {
+    const [selfRow] = await db
+      .select({
+        id: users.id,
+        subscriptionTier: users.subscriptionTier,
+        leaderboardHandle: users.leaderboardHandle,
+        xpTotal: users.xpTotal,
+        weeklyXp: users.weeklyXp,
+        weeklyXpWeek: users.weeklyXpWeek,
+        fullDayStreak: users.fullDayStreak,
+      })
+      .from(users)
+      .where(eq(users.id, currentUser.id))
+      .limit(1);
+
+    if (selfRow) {
+      const [selfLedger] = await db
+        .select({
+          tokensEarned: sql<number>`coalesce(sum(case when ${tokenLedger.delta} > 0 then ${tokenLedger.delta} else 0 end), 0)`,
+          powerEarned: sql<number>`coalesce(sum(case when ${tokenLedger.powerDelta} > 0 then ${tokenLedger.powerDelta} else 0 end), 0)`,
+        })
+        .from(tokenLedger)
+        .where(eq(tokenLedger.userId, currentUser.id));
+
+      const tier = normalizeTier(selfRow.subscriptionTier);
+      const spec = getTokenSpecForTier(tier);
+      const userWeeklyXp = selfRow.weeklyXpWeek === currentWeek ? selfRow.weeklyXp : 0;
+      const xp = scope === 'weekly' ? userWeeklyXp : selfRow.xpTotal;
+      const tokensEarned = Number(selfLedger?.tokensEarned ?? 0);
+      const powerEarned = Number(selfLedger?.powerEarned ?? 0);
+      const rankingScore = xp + powerEarned;
+      const league = getLeagueForScore(rankingScore).current;
+
+      selfAny = {
+        userId: selfRow.id,
+        displayName: selfRow.leaderboardHandle || buildDefaultHandle(selfRow.id),
+        tier,
+        metal: spec.metal,
+        metalName: spec.name,
+        xp,
+        tokensEarned,
+        powerEarned,
+        boostScore: 0,
+        rankingScore,
+        league: league.name,
+        leagueId: league.id,
+        fullDayStreak: selfRow.fullDayStreak,
+        hasCrown: false,
+        isBoosted: false,
+      };
+    }
+  }
 
   return {
     scope,
@@ -982,7 +1077,7 @@ export async function getLeaderboard(
           fullDayStreak: selfAny.fullDayStreak,
           hasCrown: selfAny.hasCrown,
           isBoosted: selfAny.isBoosted,
-          visiblePublicly: selfAny.visiblePublicly,
+          visiblePublicly: selfPublicIdx >= 0,
         }
       : null,
   };
