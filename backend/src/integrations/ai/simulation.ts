@@ -661,22 +661,38 @@ export async function simulateMarketPersonas(options: {
   ai: AiClient;
   pitch: string;
   catalog?: string;
+  targetMarket?: string;
+  currency?: string;
   tier?: SubscriptionTierId;
   userId?: string;
   cache?: AiCache;
   costTracker?: CostTracker;
 }): Promise<MarketSimulationResult> {
-  const { ai, pitch, catalog, tier = 'ultra', userId, cache, costTracker } = options;
+  const {
+    ai,
+    pitch,
+    catalog,
+    targetMarket,
+    currency,
+    tier = 'ultra',
+    userId,
+    cache,
+    costTracker,
+  } = options;
 
   const trimmedPitch = pitch.trim();
   const trimmedCatalog = catalog?.trim().slice(0, MAX_CATALOG_CHARS) || undefined;
+  const trimmedTargetMarket = targetMarket?.trim().slice(0, 120) || undefined;
+  const normalizedRequestedCurrency = currency?.trim().toUpperCase().slice(0, 10) || undefined;
   const normalizedTier = normalizeTier(tier);
-  // Hybrid Market Test routing: run 10 persona batches on medium (low on Free trial)
+  // Hybrid Market Test routing: run persona batches on medium (low on Free trial)
   // to cut per-test API cost by ~85% while keeping executive synthesis sharp.
   const batchComplexity = normalizedTier === 'free' ? 'low' : 'medium';
   const cacheKey = JSON.stringify({
     pitch: trimmedPitch.toLowerCase(),
     catalog: trimmedCatalog?.toLowerCase() ?? '',
+    targetMarket: trimmedTargetMarket?.toLowerCase() ?? '',
+    currency: normalizedRequestedCurrency ?? '',
     tier: normalizedTier,
   });
 
@@ -696,9 +712,15 @@ export async function simulateMarketPersonas(options: {
     }
   }
 
+  const localizedPersonas: PersonaProfile[] = trimmedTargetMarket
+    ? PERSONAS.map((p, idx) =>
+        idx % 2 === 0 ? { ...p, location: trimmedTargetMarket } : p,
+      )
+    : PERSONAS;
+
   const batches: PersonaProfile[][] = [];
-  for (let start = 0; start < PERSONAS.length; start += BATCH_SIZE) {
-    batches.push(PERSONAS.slice(start, start + BATCH_SIZE));
+  for (let start = 0; start < localizedPersonas.length; start += BATCH_SIZE) {
+    batches.push(localizedPersonas.slice(start, start + BATCH_SIZE));
   }
 
   const batchOutputs = await runWithConcurrency(batches, 4, async (batch) => {
@@ -721,6 +743,8 @@ export async function simulateMarketPersonas(options: {
           content: JSON.stringify({
             pitch: trimmedPitch,
             ...(trimmedCatalog ? { catalog: trimmedCatalog } : {}),
+            ...(trimmedTargetMarket ? { targetMarket: trimmedTargetMarket } : {}),
+            ...(normalizedRequestedCurrency ? { currency: normalizedRequestedCurrency } : {}),
             personas: batch,
           }),
         },
@@ -733,7 +757,7 @@ export async function simulateMarketPersonas(options: {
 
   batches.forEach((batch, batchIndex) => {
     const output = batchOutputs[batchIndex];
-    const curr = output.currency.trim().toUpperCase() || 'USD';
+    const curr = normalizedRequestedCurrency || output.currency.trim().toUpperCase() || 'USD';
     currencyCounts.set(curr, (currencyCounts.get(curr) ?? 0) + 1);
 
     const byId = new Map(output.results.map((item) => [item.id, item]));
@@ -786,6 +810,8 @@ export async function runCustomerTest(options: {
   ai: AiClient;
   pitch: string;
   catalog?: string;
+  targetMarket?: string;
+  currency?: string;
   videoLookup: VideoLookup;
   tier?: SubscriptionTierId;
   userId?: string;
@@ -796,6 +822,8 @@ export async function runCustomerTest(options: {
     ai,
     pitch,
     catalog,
+    targetMarket,
+    currency,
     videoLookup,
     tier = 'ultra',
     userId,
@@ -806,9 +834,13 @@ export async function runCustomerTest(options: {
   const normalizedTier = normalizeTier(tier);
   const trimmedPitch = pitch.trim();
   const trimmedCatalog = catalog?.trim().slice(0, MAX_CATALOG_CHARS) || undefined;
+  const trimmedTargetMarket = targetMarket?.trim().slice(0, 120) || undefined;
+  const normalizedRequestedCurrency = currency?.trim().toUpperCase().slice(0, 10) || undefined;
   const cacheKey = JSON.stringify({
     pitch: trimmedPitch.toLowerCase(),
     catalog: trimmedCatalog?.toLowerCase() ?? '',
+    targetMarket: trimmedTargetMarket?.toLowerCase() ?? '',
+    currency: normalizedRequestedCurrency ?? '',
     tier: normalizedTier,
   });
 
@@ -832,6 +864,8 @@ export async function runCustomerTest(options: {
     ai,
     pitch: trimmedPitch,
     catalog: trimmedCatalog,
+    targetMarket: trimmedTargetMarket,
+    currency: normalizedRequestedCurrency,
     tier,
     userId,
     cache,

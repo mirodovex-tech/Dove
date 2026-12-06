@@ -94,6 +94,7 @@ describe('system routes', () => {
       '/api/v1/voice/transcribe/status',
       '/api/v1/workouts/complete',
       '/api/v1/workouts/draft',
+      '/api/v1/workouts/guides',
       '/api/v1/workouts/library',
       '/api/v1/workouts/plan',
       '/health',

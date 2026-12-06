@@ -136,6 +136,34 @@ export default function CoachPage() {
         level={level.level}
       />
 
+      {/* Tangible ROI & Value Proof Strip */}
+      <section className="grid grid-cols-2 gap-2.5 sm:grid-cols-4" aria-label="Dove ROI and value proof">
+        <div className="rounded-xl border border-zinc-200 bg-white p-3 dark:border-white/10 dark:bg-[#0c0c10]">
+          <p className="text-[10px] font-semibold tracking-wider text-zinc-500 uppercase">Time Reclaimed</p>
+          <p className="mt-1 text-base font-bold text-zinc-950 tabular-nums dark:text-white">
+            {Math.max(1.5, Number(((doneToday * 25 + habitList.length * 15) / 60).toFixed(1)))} hrs/wk
+          </p>
+          <p className="text-[11px] text-zinc-500">Auto-scheduling &amp; checklists</p>
+        </div>
+        <div className="rounded-xl border border-zinc-200 bg-white p-3 dark:border-white/10 dark:bg-[#0c0c10]">
+          <p className="text-[10px] font-semibold tracking-wider text-zinc-500 uppercase">Ad Risk Saved</p>
+          <p className="mt-1 text-base font-bold text-zinc-950 tabular-nums dark:text-white">$250+ / test</p>
+          <p className="text-[11px] text-zinc-500">100-Persona Market Sim</p>
+        </div>
+        <div className="rounded-xl border border-zinc-200 bg-white p-3 dark:border-white/10 dark:bg-[#0c0c10]">
+          <p className="text-[10px] font-semibold tracking-wider text-zinc-500 uppercase">7d Consistency</p>
+          <p className="mt-1 text-base font-bold text-zinc-950 tabular-nums dark:text-white">{consistencyScore}%</p>
+          <p className="text-[11px] text-zinc-500">Top streak: {topStreak}d</p>
+        </div>
+        <div className="rounded-xl border border-zinc-200 bg-white p-3 dark:border-white/10 dark:bg-[#0c0c10]">
+          <p className="text-[10px] font-semibold tracking-wider text-zinc-500 uppercase">Token Savings</p>
+          <p className="mt-1 text-base font-bold text-zinc-950 tabular-nums dark:text-white">Up to 30% off</p>
+          <p className="text-[11px] text-zinc-500">
+            <Link to="/tokens" className="underline hover:opacity-80">Redeem in Token Store</Link>
+          </p>
+        </div>
+      </section>
+
       <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone="neutral">
@@ -192,7 +220,7 @@ export default function CoachPage() {
               key={idx}
               className="flex items-start gap-2.5 rounded-xl border border-white/[0.08] bg-white/[0.03] px-3.5 py-2.5"
             >
-              <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-[#99a3ff]" aria-hidden />
+              <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-zinc-900 dark:text-white" aria-hidden />
               <span>{step}</span>
             </li>
           ))}

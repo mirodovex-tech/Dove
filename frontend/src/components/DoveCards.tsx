@@ -7,6 +7,7 @@ import {
   ChevronDown,
   ChevronUp,
   Copy,
+  Download,
   ExternalLink,
   ListTodo,
   Mail,
@@ -275,6 +276,7 @@ function ActionDraftCard({ card }: { card: DoveCard }) {
 }
 
 function MarketTestInlineCard({ report }: { report: MarketTestReport }) {
+  const toast = useToast();
   const [expanded, setExpanded] = useState(false);
   const [filter, setFilter] = useState<'all' | 'yes' | 'maybe' | 'no'>('all');
   const [blockedIds, setBlockedIds] = useState<string[]>([]);
@@ -284,6 +286,60 @@ function MarketTestInlineCard({ report }: { report: MarketTestReport }) {
   const buyPct = Math.round((stats.wouldBuy / total) * 100);
   const maybePct = Math.round((stats.maybe / total) * 100);
   const noPct = Math.max(0, 100 - buyPct - maybePct);
+
+  const copyNotionMarkdown = async () => {
+    const lines = [
+      `# Dove Market Simulation — ${report.productPitch}`,
+      `- **Depth:** ${simulationDepth?.depthLabel ?? '100-Persona Simulation'}`,
+      `- **Buy Intent:** ${buyPct}% Likely (${stats.wouldBuy}) · ${maybePct}% Maybe (${stats.maybe}) · ${noPct}% Won't buy (${stats.wouldNot})`,
+      `- **Interest & Price:** ${stats.averageInterest}/5${stats.typicalPrice !== null ? ` · Median ${stats.currency} ${stats.typicalPrice} (${stats.priceLow ?? ''}–${stats.priceHigh ?? ''})` : ''}`,
+      '',
+      '## Top Positive Signals',
+      ...topPositiveFeedback.map((f) => `- ${f}`),
+      '',
+      '## Top Objections',
+      ...topReasonsNotToBuy.map((o) => `- ${o}`),
+    ];
+    if (simulationDepth?.day1Rounds.length) {
+      lines.push('', '## Day 1 Repeated Stress-Tests');
+      for (const r of simulationDepth.day1Rounds) {
+        lines.push(`- **${r.label}:** ${r.wouldBuy}% buy (${r.deltaBuyers >= 0 ? `+${r.deltaBuyers}` : r.deltaBuyers}) — ${r.insight}`);
+      }
+    }
+    if (simulationDepth?.days && simulationDepth.days.length > 1) {
+      lines.push('', '## 3-Day Market Timeline');
+      for (const d of simulationDepth.days) {
+        lines.push(`- **${d.title}:** ${d.wouldBuy}% buy — ${d.keySignal}`);
+      }
+      lines.push('', `**Verdict:** ${simulationDepth.verdict}`);
+    }
+    try {
+      await navigator.clipboard.writeText(lines.join('\n'));
+      toast.show('Copied Notion-ready Markdown report!', 'success');
+    } catch {
+      toast.show('Clipboard unavailable — use CSV export instead.', 'info');
+    }
+  };
+
+  const exportCsv = () => {
+    const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const rows = [
+      ['ID', 'Name', 'Age', 'Role', 'Income', 'Location', 'Interest', 'WouldBuy', 'MaxPrice', 'Currency', 'Liked', 'Objection'].join(','),
+      ...personas.map((p) =>
+        [p.id, p.name, p.age, p.role, p.income, p.location, p.interest, p.wouldBuy, p.maxPrice ?? '', stats.currency, p.liked, p.objection]
+          .map(esc)
+          .join(','),
+      ),
+    ];
+    const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `dove-market-simulation-${Date.now()}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.show('Downloaded 100-persona CSV!', 'success');
+  };
 
   const filteredPersonas = useMemo(() => {
     const blockedSet = new Set(blockedIds);
@@ -333,6 +389,24 @@ function MarketTestInlineCard({ report }: { report: MarketTestReport }) {
               Tested product: <span className="text-zinc-200">{report.productPitch}</span>
             </p>
           </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => void copyNotionMarkdown()}
+            className="inline-flex items-center gap-1 rounded-lg border border-white/20 bg-white/[0.06] px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-white/[0.14]"
+          >
+            <Copy className="h-3 w-3" aria-hidden />
+            Copy Notion MD
+          </button>
+          <button
+            type="button"
+            onClick={exportCsv}
+            className="inline-flex items-center gap-1 rounded-lg border border-white/25 bg-white px-2.5 py-1 text-[11px] font-semibold text-black transition hover:opacity-90"
+          >
+            <Download className="h-3 w-3" aria-hidden />
+            Export CSV
+          </button>
         </div>
       </div>
 

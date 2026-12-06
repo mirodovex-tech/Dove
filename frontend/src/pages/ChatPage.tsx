@@ -24,7 +24,7 @@ import { useAiStatus } from '../lib/hooks';
 import { generateLocalDoveReply, routeOfflineIntent } from '../lib/offlineAgent';
 import { getTierEntitlements } from '../lib/subscriptions';
 import { useSpeechInput } from '../lib/useSpeechInput';
-import type { ChatIntent, ChatResponse, ChatTurn } from '../lib/types';
+import type { ChatIntent, ChatResponse, ChatTurn, ThinkingMode } from '../lib/types';
 
 /** The API keeps the last 20 turns. */
 const MAX_HISTORY = 20;
@@ -128,6 +128,9 @@ export default function ChatPage() {
   const handsFreeAllowed = entitlements.capabilities.handsFreeAutoSend;
   const [searchParams, setSearchParams] = useSearchParams();
   const [marketPitchDraft, setMarketPitchDraft] = useState('');
+  const [marketTargetDraft, setMarketTargetDraft] = useState('');
+  const [marketCurrencyDraft, setMarketCurrencyDraft] = useState('USD');
+  const [thinkingMode, setThinkingMode] = useState<ThinkingMode>('auto');
 
   const [entries, setEntries] = useState<ConversationEntry[]>([]);
   const [history, setHistory] = useState<ChatTurn[]>([]);
@@ -307,7 +310,7 @@ export default function ChatPage() {
             message,
             history.slice(-MAX_HISTORY),
             intent,
-            'auto',
+            thinkingMode,
             (stage) => {
               setThinkingStage(stage);
               setThinkingHistory((prev) => [...prev, stage]);
@@ -470,26 +473,53 @@ export default function ChatPage() {
               {entitlements.limits.customerTestDailyLimit} runs / day
             </Badge>
           </div>
-          <div className="flex flex-col gap-2 sm:flex-row">
+          <div className="grid gap-2 sm:grid-cols-12">
             <input
               type="text"
-              className="input flex-1"
+              className="input sm:col-span-5"
               value={marketPitchDraft}
               onChange={(e) => setMarketPitchDraft(e.target.value)}
-              placeholder="Describe your product or service + price (e.g. Organic cold-brew bottle at $4.50)..."
+              placeholder="Product or service + price (e.g. Cold-brew bottle at 45 ZMW)..."
               disabled={sending}
             />
+            <input
+              type="text"
+              className="input sm:col-span-3"
+              value={marketTargetDraft}
+              onChange={(e) => setMarketTargetDraft(e.target.value)}
+              placeholder="Target market (e.g. Ndola, Zambia)"
+              disabled={sending}
+            />
+            <select
+              className="input sm:col-span-2"
+              aria-label="Simulation currency"
+              value={marketCurrencyDraft}
+              onChange={(e) => setMarketCurrencyDraft(e.target.value)}
+              disabled={sending}
+            >
+              {['USD', 'ZMW', 'GHS', 'NGN', 'GBP', 'EUR', 'KES', 'ZAR'].map((c) => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+            </select>
             <Button
               type="button"
+              className="sm:col-span-2"
               disabled={sending || marketPitchDraft.trim().length < 5}
               onClick={() => {
                 const pitch = marketPitchDraft.trim();
+                const marketPart = marketTargetDraft.trim()
+                  ? ` Target market: ${marketTargetDraft.trim()}.`
+                  : '';
+                const currPart = ` Currency: ${marketCurrencyDraft}.`;
                 setMarketPitchDraft('');
-                void send(`Test my product with 100 Dove customers: ${pitch}`, 'chat');
+                void send(
+                  `Test my product with 100 Dove customers: ${pitch}.${marketPart}${currPart}`,
+                  'chat',
+                );
               }}
             >
               <Users className="h-4 w-4" aria-hidden />
-              Run 100-Customer Test
+              Run Test
             </Button>
           </div>
         </section>
@@ -640,7 +670,33 @@ export default function ChatPage() {
       )}
 
       <div className="sticky bottom-16 z-10 -mx-1 space-y-2 bg-[#fafafa]/95 px-1 pt-2 pb-2 backdrop-blur md:bottom-0 md:pb-4 dark:bg-[#050507]/95">
-        <AiDisclaimerBanner compact />
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <AiDisclaimerBanner compact />
+          <div className="inline-flex items-center gap-1 rounded-full border border-zinc-200 bg-white p-0.5 text-[11px] dark:border-white/10 dark:bg-[#0c0c10]" role="group" aria-label="AI speed and depth mode">
+            {(
+              [
+                { id: 'fast', label: 'Fast (~2s)' },
+                { id: 'auto', label: 'Balanced' },
+                { id: 'deep', label: 'Deep' },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                disabled={sending}
+                onClick={() => setThinkingMode(opt.id)}
+                className={cx(
+                  'rounded-full px-2.5 py-0.5 font-semibold transition',
+                  thinkingMode === opt.id
+                    ? 'bg-[#151717] text-white dark:bg-white dark:text-black'
+                    : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white',
+                )}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
         {(listening || speech.transcribing) && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-100 shadow-sm">
             <div className="flex min-w-0 items-center gap-2">

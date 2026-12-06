@@ -44,6 +44,18 @@ const libraryRoute = createRoute({
   },
 });
 
+const guidesAliasRoute = createRoute({
+  method: 'get',
+  path: '/guides',
+  tags: TAGS,
+  summary: 'Alias for workout study guides & exercise library',
+  security: [{ bearerAuth: [] }],
+  responses: {
+    200: { description: 'Body parts & exercise encyclopedia', ...jsonContent(workoutLibraryResponseSchema) },
+    401: errorResponse('Missing, invalid or expired credentials'),
+  },
+});
+
 const getPlanRoute = createRoute({
   method: 'get',
   path: '/plan',
@@ -111,6 +123,16 @@ export function createWorkoutRoutes(db: AppDatabase, ai: AiClient | null) {
   router.use('*', createRequireAuth(db));
 
   router.openapi(libraryRoute, (c) => {
+    return c.json(
+      {
+        bodyParts: BODY_PARTS_STUDY_GUIDE,
+        exercises: WORKOUT_ENCYCLOPEDIA,
+      },
+      200,
+    );
+  });
+
+  router.openapi(guidesAliasRoute, (c) => {
     return c.json(
       {
         bodyParts: BODY_PARTS_STUDY_GUIDE,

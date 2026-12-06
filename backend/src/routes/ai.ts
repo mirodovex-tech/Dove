@@ -656,6 +656,18 @@ export function createAiRoutes({
       }, 7_000);
 
       try {
+        if (!closed) {
+          await stream.writeSSE({
+            event: 'stage',
+            data: JSON.stringify({
+              stage: 'connected',
+              label:
+                thinkingMode === 'fast'
+                  ? 'Fast-lane active · generating instant Dove reply…'
+                  : 'Connected · assembling your Dove context…',
+            }),
+          });
+        }
         const result = await runAssistant({
           ai: client,
           db,
@@ -708,12 +720,14 @@ export function createAiRoutes({
     if (bonuses.extraMarketTests <= 0) {
       assertCanRunCustomerTest(effectiveUser);
     }
-    const { pitch, catalog } = c.req.valid('json');
+    const { pitch, catalog, targetMarket, currency } = c.req.valid('json');
 
     const result = await runCustomerTest({
       ai: client,
       pitch,
       catalog,
+      targetMarket,
+      currency,
       videoLookup: lookup,
       tier: effectiveUser.subscriptionTier,
       userId: user.id,

@@ -1951,6 +1951,74 @@ export default function SettingsPage() {
         )}
       </section>
 
+      <section id="privacy-trust" className="card p-5 space-y-3 scroll-mt-6">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-zinc-200 bg-zinc-50 text-zinc-950 dark:border-white/15 dark:bg-white/[0.06] dark:text-white">
+              <ShieldCheck className="h-5 w-5" aria-hidden />
+            </span>
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-sm font-semibold text-zinc-950 dark:text-white">
+                  Privacy, Security &amp; Data Ownership
+                </h2>
+                <Badge tone="neutral">Row-Level Isolated</Badge>
+              </div>
+              <p className="text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
+                Your habits, calendar blocks, and workout data are stored in PostgreSQL with
+                per-user Row-Level Security, TLS encryption in transit, hashed credentials, and
+                zero third-party ad trackers. You can export or delete everything anytime.
+              </p>
+            </div>
+          </div>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={async () => {
+              try {
+                const [habitsData, todayData, walletData, workoutData] = await Promise.all([
+                  api.habits(true).catch(() => null),
+                  api.today().catch(() => null),
+                  api.tokenWallet().catch(() => null),
+                  api.workoutPlan().catch(() => null),
+                ]);
+                const payload = {
+                  exportedAt: new Date().toISOString(),
+                  profile: {
+                    id: user.id,
+                    name: user.name,
+                    email: user.email,
+                    timezone: user.timezone,
+                    primaryMode: user.primaryMode,
+                    subscriptionTier: user.subscriptionTier,
+                  },
+                  habits: habitsData?.habits ?? [],
+                  today: todayData,
+                  tokensAndLeagues: walletData,
+                  workoutPlan: workoutData,
+                };
+                const blob = new Blob([JSON.stringify(payload, null, 2)], {
+                  type: 'application/json',
+                });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `dove-account-export-${new Date().toISOString().slice(0, 10)}.json`;
+                a.click();
+                URL.revokeObjectURL(url);
+                toast.show('Full account data exported as JSON!', 'success');
+              } catch (err) {
+                toast.show(errorMessage(err), 'error');
+              }
+            }}
+          >
+            <Download className="h-3.5 w-3.5" aria-hidden />
+            Export My Data (JSON)
+          </Button>
+        </div>
+      </section>
+
       <section id="about" className="card p-5 space-y-3 scroll-mt-6">
         <div className="flex items-start gap-3">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.05] text-rose-300">

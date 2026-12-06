@@ -19,49 +19,49 @@ import {
   Zap,
 } from 'lucide-react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
-import { useUser } from '../context/AuthContext';
+import { useAuth, useUser } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { useTheme } from '../context/ThemeContext';
 import { api } from '../lib/api';
 import { computeLevel, computeTopStreak, computeTotalXp } from '../lib/gamification';
 import { useAsync } from '../lib/hooks';
-import { getModeOption, getThinkingPowerInfo } from '../lib/modes';
+import { PRIMARY_MODE_OPTIONS, getModeOption, getThinkingPowerInfo } from '../lib/modes';
 import type { PrimaryModeId } from '../lib/types';
 import { FloatingDoveWidget } from './DoveBubble3D';
 import { LegalFooter } from './ComplianceChrome';
 import { ProfileAvatar } from './ProfileAvatar';
 import { StreakXpPill, TierBadge, cx } from './ui';
 
-function getNavForMode(mode: PrimaryModeId) {
+function getNavForMode(mode: PrimaryModeId, useCases: string[] = []) {
+  const wantsFitness = useCases.includes('fitness_workouts');
   if (mode === 'coach') {
     return [
       { to: '/', label: 'Coach', icon: Sparkles, end: true },
       { to: '/today', label: 'Today', icon: CalendarCheck, end: false },
-      { to: '/workouts', label: 'Workouts', icon: Dumbbell, end: false },
       { to: '/habits', label: 'Habits', icon: ListChecks, end: false },
+      { to: '/workouts', label: 'Workouts', icon: Dumbbell, end: false },
       { to: '/chat', label: 'Dove', icon: Feather, end: false },
     ];
   }
   if (mode === 'business') {
     return [
       { to: '/', label: 'Business Dove', icon: Briefcase, end: true },
-      { to: '/today', label: 'Today', icon: CalendarCheck, end: false },
-      { to: '/habits', label: 'Habits', icon: ListChecks, end: false },
-      { to: '/workouts', label: 'Workouts', icon: Dumbbell, end: false },
+      { to: '/today', label: 'Today & Tasks', icon: CalendarCheck, end: false },
+      ...(wantsFitness ? [{ to: '/workouts', label: 'Workouts', icon: Dumbbell, end: false }] : []),
     ];
   }
   if (mode === 'secretary') {
     return [
       { to: '/', label: 'Schedule', icon: CalendarClock, end: true },
       { to: '/habits', label: 'Tasks & Habits', icon: ListChecks, end: false },
-      { to: '/workouts', label: 'Workouts', icon: Dumbbell, end: false },
+      ...(wantsFitness ? [{ to: '/workouts', label: 'Workouts', icon: Dumbbell, end: false }] : []),
       { to: '/chat', label: 'Dove', icon: Feather, end: false },
     ];
   }
   return [
     { to: '/', label: 'Today', icon: CalendarCheck, end: true },
     { to: '/habits', label: 'Habits', icon: ListChecks, end: false },
-    { to: '/workouts', label: 'Workouts', icon: Dumbbell, end: false },
+    ...(wantsFitness ? [{ to: '/workouts', label: 'Workouts', icon: Dumbbell, end: false }] : []),
     { to: '/chat', label: 'Dove', icon: Feather, end: false },
   ];
 }
@@ -146,17 +146,33 @@ export function Logo({ className = 'h-8 w-8' }: { className?: string }) {
 
 export default function Layout() {
   const user = useUser();
+  const { updateUser } = useAuth();
   const location = useLocation();
   const isChatRoute = location.pathname === '/chat' || location.pathname.startsWith('/chat/');
   const { version } = useData();
   const { theme, toggleTheme } = useTheme();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [switchingMode, setSwitchingMode] = useState<PrimaryModeId | null>(null);
 
   const primaryMode = user.primaryMode ?? 'coach';
   const modeMeta = getModeOption(primaryMode);
   const thinking = getThinkingPowerInfo(user.subscriptionTier);
-  const primaryNav = getNavForMode(primaryMode);
+  const primaryNav = getNavForMode(primaryMode, user.useCases ?? []);
   const mobileNav = [...primaryNav.slice(0, 3), ACCOUNT_NAV[0], ACCOUNT_NAV[2]];
+
+  const switchModeQuickly = async (nextMode: PrimaryModeId) => {
+    if (nextMode === primaryMode || switchingMode) return;
+    setSwitchingMode(nextMode);
+    try {
+      const updated = await api.updateProfile({ primaryMode: nextMode });
+      updateUser(updated.user);
+      setMenuOpen(false);
+    } catch {
+      // ignore transient error
+    } finally {
+      setSwitchingMode(null);
+    }
+  };
 
   const habitsQuery = useAsync((signal) => api.habits(false, signal), [version]);
   const walletQuery = useAsync((signal) => api.tokenWallet(signal), [version]);
@@ -192,6 +208,14 @@ export default function Layout() {
                 <Cpu className="h-3 w-3 text-zinc-700 dark:text-zinc-300" aria-hidden />
                 {thinking.shortLabel}
               </span>
+              <button
+                type="button"
+                disabled={switchingMode !== null}
+                onClick={() => void switchModeQuickly('coach')}
+                className="hidden rounded-lg border border-zinc-200 bg-zinc-50 px-2 py-1 text-[11px] font-semibold text-zinc-800 transition hover:bg-zinc-100 sm:inline-flex dark:border-white/15 dark:bg-white/[0.05] dark:text-zinc-200"
+              >
+                Switch mode
+              </button>
               <TierBadge tier={user.subscriptionTier} />
               <button
                 type="button"
@@ -252,10 +276,29 @@ export default function Layout() {
           </div>
         </div>
 
-        <div className="px-4 pb-2">
+        <div className="px-4 pb-2 space-y-1.5">
           <div className="flex items-center justify-between rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-[11px] dark:border-white/[0.08] dark:bg-white/[0.03]">
             <span className="font-semibold text-zinc-900 dark:text-zinc-100">{modeMeta.shortLabel}</span>
             <span className="text-zinc-500 dark:text-zinc-400">{thinking.shortLabel}</span>
+          </div>
+          <div className="grid grid-cols-4 gap-1" role="group" aria-label="Quick mode switch">
+            {PRIMARY_MODE_OPTIONS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                disabled={switchingMode !== null}
+                onClick={() => void switchModeQuickly(opt.id)}
+                title={`Switch to ${opt.title}`}
+                className={cx(
+                  'rounded-lg border px-1.5 py-1 text-[10px] font-semibold transition',
+                  primaryMode === opt.id
+                    ? 'border-zinc-900 bg-[#151717] text-white dark:border-white dark:bg-white dark:text-black'
+                    : 'border-zinc-200 bg-transparent text-zinc-500 hover:text-zinc-900 dark:border-white/10 dark:text-zinc-400 dark:hover:text-white',
+                )}
+              >
+                {opt.shortLabel.split(' ')[0]}
+              </button>
+            ))}
           </div>
         </div>
 

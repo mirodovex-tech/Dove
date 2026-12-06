@@ -267,6 +267,20 @@ export const customerTestRequestSchema = z
       .pipe(z.string().max(6000))
       .optional()
       .openapi({ description: 'Optional product list (for example rows from a CSV), as plain text.' }),
+    targetMarket: z
+      .string()
+      .trim()
+      .transform(sanitizeText)
+      .pipe(z.string().max(120))
+      .optional()
+      .openapi({ example: 'Ndola & Lusaka, Zambia' }),
+    currency: z
+      .string()
+      .trim()
+      .transform(sanitizeText)
+      .pipe(z.string().max(10))
+      .optional()
+      .openapi({ example: 'ZMW' }),
   })
   .openapi('CustomerTestRequest');
 

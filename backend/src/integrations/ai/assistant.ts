@@ -101,6 +101,20 @@ const runMarketTestArgsSchema = z.object({
     .max(2000)
     .nullable()
     .describe('Optional product list or variants from the user, or null.'),
+  targetMarket: z
+    .string()
+    .trim()
+    .max(120)
+    .nullable()
+    .optional()
+    .describe('Optional target city/country/segment (e.g. "Ndola & Lusaka, Zambia"), or null.'),
+  currency: z
+    .string()
+    .trim()
+    .max(10)
+    .nullable()
+    .optional()
+    .describe('Optional 3-letter currency code (e.g. "ZMW", "USD", "GHS"), or null.'),
 });
 
 const RUN_MARKET_TEST_TOOL: ToolDefinition = {
@@ -755,6 +769,8 @@ export async function runAssistant(options: {
             ai,
             pitch: parsedArgs.data.productPitch,
             catalog: parsedArgs.data.catalog ?? undefined,
+            targetMarket: parsedArgs.data.targetMarket ?? undefined,
+            currency: parsedArgs.data.currency ?? undefined,
             tier: user.subscriptionTier,
             userId: user.id,
             cache,
