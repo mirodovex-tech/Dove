@@ -1,6 +1,8 @@
 import 'dotenv/config';
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
+import { expandXkiroFleetSlots, isXkiroEndpoint } from './integrations/ai/fleet.js';
+import type { SubscriptionTierId } from './lib/subscriptions.js';
 
 export type AiSlotConfig = {
   slot: number;
@@ -11,6 +13,12 @@ export type AiSlotConfig = {
   model: string;
   complexity: 'low' | 'medium' | 'high';
   timeoutMs: number;
+  minTier?: SubscriptionTierId;
+  activities?: string[];
+  supportsTools?: boolean;
+  supportsJson?: boolean;
+  reasoningHeavy?: boolean;
+  priority?: number;
 };
 
 const SLOT_PRESETS: Array<Omit<AiSlotConfig, 'apiKey' | 'timeoutMs'>> = [
@@ -135,6 +143,7 @@ const envSchema = z.object({
   AI_API_KEY: z.string().min(1).optional(),
   AI_BASE_URL: z.string().url().default('https://api.openai.com/v1'),
   AI_MODEL: z.string().min(1).default('gpt-4o-mini'),
+  AI_ENABLE_FREE_FLEET: z.enum(['true', 'false']).optional(),
   AI_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120_000).default(30_000),
   // Budgets that keep a runaway client from spending the whole AI bill.
   AI_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(1000).default(20),
@@ -486,18 +495,39 @@ export function loadConfig(env: Record<string, string | undefined> = typeof proc
   const tts: Config['tts'] = maleOverride ? { ...baseTts, maleOverride } : baseTts;
 
   // Keep legacy single-key configuration working cleanly alongside slots.
+  const effectiveBaseUrl =
+    data.AI_API_KEY?.startsWith('sk-xt-') && !env.AI_BASE_URL
+      ? 'https://api.xkiro.com/v1'
+      : baseUrl;
+  const effectiveModel =
+    isXkiroEndpoint(data.AI_API_KEY, effectiveBaseUrl) && !env.AI_MODEL
+      ? 'qwen/qwen3.7-flash:free'
+      : data.AI_MODEL;
+
   if (data.AI_API_KEY) {
     slots.push({
       slot: slots.length === 0 ? 1 : 99,
       name: 'default',
       provider: 'openai',
       apiKey: data.AI_API_KEY,
-      baseUrl,
-      model: data.AI_MODEL,
-      complexity: 'medium',
+      baseUrl: effectiveBaseUrl,
+      model: effectiveModel,
+      complexity: isXkiroEndpoint(data.AI_API_KEY, effectiveBaseUrl) ? 'low' : 'medium',
       timeoutMs: data.AI_TIMEOUT_MS,
     });
   }
+
+  // Auto-expand all 38 free models across tiers & activities when an xKiro key is present.
+  const xkiroSlot = slots.find((s) => isXkiroEndpoint(s.apiKey, s.baseUrl));
+  const finalSlots =
+    xkiroSlot && data.AI_ENABLE_FREE_FLEET !== 'false'
+      ? expandXkiroFleetSlots({
+          apiKey: xkiroSlot.apiKey,
+          baseUrl: xkiroSlot.baseUrl,
+          timeoutMs: data.AI_TIMEOUT_MS,
+          existingSlots: slots,
+        })
+      : slots;
 
   return {
     nodeEnv: data.NODE_ENV,
@@ -538,8 +568,8 @@ export function loadConfig(env: Record<string, string | undefined> = typeof proc
     },
     ai: {
       apiKey: data.AI_API_KEY,
-      baseUrl,
-      model: data.AI_MODEL,
+      baseUrl: effectiveBaseUrl,
+      model: effectiveModel,
       timeoutMs: data.AI_TIMEOUT_MS,
       rateLimitPerMinute: data.AI_RATE_LIMIT_PER_MINUTE,
       dailyLimit: data.AI_DAILY_LIMIT,
@@ -547,7 +577,7 @@ export function loadConfig(env: Record<string, string | undefined> = typeof proc
       monthlyBudgetUsd: data.AI_MONTHLY_BUDGET_USD,
       userDailyTokenLimit: data.AI_USER_DAILY_TOKEN_LIMIT,
       cacheTtlHours: data.AI_CACHE_TTL_HOURS,
-      slots,
+      slots: finalSlots,
     },
     videos: {
       youtubeApiKey: data.YOUTUBE_API_KEY,

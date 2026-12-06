@@ -329,7 +329,13 @@ export async function analyzeDreamSpecificity(options: {
       name: 'dream_critique',
       schema: dreamAnalysisAiSchema,
       maxTokens: 750,
-      meta: { task: 'dream_critique', complexity: 'medium', tier, userId },
+      meta: {
+        task: 'dream_critique',
+        activity: 'dream_critique',
+        complexity: 'medium',
+        tier,
+        userId,
+      },
       messages: [
         {
           role: 'system',
@@ -612,7 +618,13 @@ export async function generateDreamSchedule(options: {
       name: 'dream_schedule',
       schema: dreamScheduleSchema,
       maxTokens: 900,
-      meta: { task: 'dream_schedule', complexity: 'high', tier, userId },
+      meta: {
+        task: 'dream_schedule',
+        activity: 'dream_schedule',
+        complexity: 'high',
+        tier,
+        userId,
+      },
       messages: [
         { role: 'system', content: buildPrompt(profile, targetCount) },
         {

@@ -61,6 +61,11 @@ export type AiCache = {
  * 1 USD = 1,000,000 micro-USD, so `tokens * pricePer1M` equals micro-USD directly!
  */
 const MODEL_PRICING_PER_1M: Array<{ match: RegExp; inputUsd: number; outputUsd: number }> = [
+  {
+    match: /:free$|^cohere\/|^stealth\/big-pickle$|^sensenova\/sensenova-6\.8-flash-lite$/i,
+    inputUsd: 0,
+    outputUsd: 0,
+  },
   { match: /8b-instant|flash-lite/i, inputUsd: 0.05, outputUsd: 0.1 },
   { match: /gpt-4o-mini|gpt-5-mini|deepseek.*flash|gemini.*flash/i, inputUsd: 0.15, outputUsd: 0.6 },
   { match: /deepseek-chat|llama-3\.3-70b/i, inputUsd: 0.27, outputUsd: 1.1 },

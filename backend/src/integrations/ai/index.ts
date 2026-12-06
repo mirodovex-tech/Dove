@@ -53,6 +53,12 @@ export function createConfiguredAiClient(
     name: slot.name,
     complexity: slot.complexity,
     model: slot.model,
+    minTier: slot.minTier,
+    activities: slot.activities,
+    supportsTools: slot.supportsTools,
+    supportsJson: slot.supportsJson,
+    reasoningHeavy: slot.reasoningHeavy,
+    priority: slot.priority,
     client: buildSlotClient(slot, options.onUsage),
   }));
 

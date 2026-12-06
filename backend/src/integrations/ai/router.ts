@@ -1,5 +1,6 @@
 import { AppError } from '../../lib/errors.js';
 import { normalizeTier, type SubscriptionTierId } from '../../lib/subscriptions.js';
+import { resolveDoveActivity, TIER_RANK } from './fleet.js';
 import type {
   AiCallMeta,
   AiClient,
@@ -16,6 +17,12 @@ export type RoutedSlot = {
   name: string;
   complexity: AiComplexity;
   model: string;
+  minTier?: SubscriptionTierId;
+  activities?: string[];
+  supportsTools?: boolean;
+  supportsJson?: boolean;
+  reasoningHeavy?: boolean;
+  priority?: number;
   client: AiClient;
 };
 
@@ -202,12 +209,24 @@ export function createRoutedAiClient(
   };
 
   const cooldownUntil = new Map<number, number>();
+  const rotationCursor = new Map<string, number>();
   const hasLowOrMedium = slots.some((s) => s.complexity === 'low' || s.complexity === 'medium');
 
-  const orderedSlots = (meta?: AiCallMeta, budget?: BudgetThrottleState): RoutedSlot[] => {
+  const orderedSlots = (
+    meta?: AiCallMeta,
+    budget?: BudgetThrottleState,
+    options?: {
+      requiresTools?: boolean;
+      requiresJson?: boolean;
+      advanceRotation?: boolean;
+    },
+  ): RoutedSlot[] => {
     const complexity = meta?.complexity ?? 'medium';
     const thinkingMode = meta?.thinkingMode ?? 'auto';
     const tier = normalizeTier(meta?.tier ?? 'free');
+    const activity = meta?.activity ?? resolveDoveActivity(meta?.task);
+    const requiresTools = Boolean(options?.requiresTools);
+    const requiresJson = Boolean(options?.requiresJson);
     const state = budget ?? readSyncBudgetState();
     const cheapOnly = state.downgraded || tier === 'free';
     const lanes = laneOrderFor(complexity, tier, {
@@ -218,14 +237,76 @@ export function createRoutedAiClient(
     });
     const currentNow = now();
 
+    // Filter fleet slots by subscription tier and hard tool/JSON capabilities.
+    const tierEligible = slots.filter(
+      (s) => !s.minTier || TIER_RANK[s.minTier] <= TIER_RANK[tier],
+    );
+    const tierPool = tierEligible.length > 0 ? tierEligible : slots;
+    const capEligible = tierPool.filter((s) => {
+      if (requiresTools && s.supportsTools === false) return false;
+      if (requiresJson && s.supportsJson === false) return false;
+      return true;
+    });
+    const pool = capEligible.length > 0 ? capEligible : tierPool;
+
     const healthy: RoutedSlot[] = [];
     const cooling: RoutedSlot[] = [];
 
+    const rotKey = `${tier}:${activity}`;
+    const cursor = rotationCursor.get(rotKey) ?? 0;
+
     for (const lane of lanes) {
-      const matching = slots
+      const matching = pool
         .filter((s) => s.complexity === lane)
-        .sort((a, b) => a.slot - b.slot);
-      for (const candidate of matching) {
+        .sort((a, b) => {
+          // 1. Prefer exact activity match
+          const aMatch = a.activities?.includes(activity) ? 0 : 1;
+          const bMatch = b.activities?.includes(activity) ? 0 : 1;
+          if (aMatch !== bMatch) return aMatch - bMatch;
+
+          // 2. For tool/JSON/fast calls, prefer non-reasoning-heavy models first
+          if (requiresTools || requiresJson || thinkingMode === 'fast') {
+            const aHeavy = a.reasoningHeavy ? 1 : 0;
+            const bHeavy = b.reasoningHeavy ? 1 : 0;
+            if (aHeavy !== bHeavy) return aHeavy - bHeavy;
+          }
+
+          // 3. Tier elevation preference for higher tiers (prefer richer tier models when eligible)
+          const aTier = a.minTier ? TIER_RANK[a.minTier] : -1;
+          const bTier = b.minTier ? TIER_RANK[b.minTier] : -1;
+          if (aMatch === 0 && bMatch === 0 && aTier !== bTier) {
+            return bTier - aTier;
+          }
+
+          // 4. Priority then deterministic slot order
+          const aPrio = a.priority ?? a.slot;
+          const bPrio = b.priority ?? b.slot;
+          if (aPrio !== bPrio) return aPrio - bPrio;
+          return a.slot - b.slot;
+        });
+
+      // Efficient round-robin rotation across healthy activity-matched fleet slots
+      const activityFleetHealthy = matching.filter(
+        (s) =>
+          (s.slot >= 100 || Boolean(s.minTier && s.activities?.length)) &&
+          s.activities?.includes(activity) &&
+          (cooldownUntil.get(s.slot) ?? 0) <= currentNow,
+      );
+      let rotatedMatching = matching;
+      if (activityFleetHealthy.length > 1) {
+        const offset = cursor % activityFleetHealthy.length;
+        const rotatedFleet = [
+          ...activityFleetHealthy.slice(offset),
+          ...activityFleetHealthy.slice(0, offset),
+        ];
+        const fleetIds = new Set(activityFleetHealthy.map((s) => s.slot));
+        let fleetIdx = 0;
+        rotatedMatching = matching.map((s) =>
+          fleetIds.has(s.slot) ? rotatedFleet[fleetIdx++] : s,
+        );
+      }
+
+      for (const candidate of rotatedMatching) {
         const until = cooldownUntil.get(candidate.slot) ?? 0;
         if (until > currentNow) {
           cooling.push(candidate);
@@ -235,16 +316,26 @@ export function createRoutedAiClient(
       }
     }
 
-    return [...healthy, ...cooling];
+    if (options?.advanceRotation) {
+      rotationCursor.set(rotKey, (cursor + 1) % 1000);
+    }
+
+    // Keep fallback snappy even with a 38-model fleet (try up to 10 distinct models)
+    const combined = [...healthy, ...cooling];
+    return combined.length > 10 ? combined.slice(0, 10) : combined;
   };
 
   async function runWithFallback<T>(
     meta: AiCallMeta | undefined,
     runner: (slot: RoutedSlot, effectiveMeta: AiCallMeta) => Promise<T>,
     shouldEscalate?: (value: T) => boolean,
+    callCapabilities?: { requiresTools?: boolean; requiresJson?: boolean },
   ): Promise<{ value: T; slot: RoutedSlot; escalated: boolean; downgraded: boolean }> {
     const budget = await readBudgetState();
-    const candidates = orderedSlots(meta, budget);
+    const candidates = orderedSlots(meta, budget, {
+      ...callCapabilities,
+      advanceRotation: true,
+    });
     const startingLane = candidates[0]?.complexity ?? 'medium';
     const thinkingMode = meta?.thinkingMode ?? 'auto';
     let lastError: unknown;
@@ -304,12 +395,20 @@ export function createRoutedAiClient(
 
   return {
     model: modelSummary,
-    slots: slots.map(({ slot, name, complexity, model }) => ({ slot, name, complexity, model })),
+    slots: slots.map(({ slot, name, complexity, model, minTier, activities }) => ({
+      slot,
+      name,
+      complexity,
+      model,
+      minTier,
+      activities,
+    })),
     getCandidateOrder(meta?: AiCallMeta) {
       return orderedSlots(meta).map((s) => s.name);
     },
     async chat(callOptions: ChatOptions): Promise<ChatResult> {
       const expectsJson = Boolean(callOptions.responseFormat);
+      const requiresTools = Boolean(callOptions.tools && callOptions.tools.length > 0);
       const allowEscalate =
         callOptions.meta?.escalateOnLowConfidence ??
         (callOptions.meta?.thinkingMode !== 'fast');
@@ -319,6 +418,7 @@ export function createRoutedAiClient(
         (candidate, effectiveMeta) =>
           candidate.client.chat({ ...callOptions, meta: effectiveMeta }),
         allowEscalate ? (res) => isLowConfidenceChatResult(res, expectsJson) : undefined,
+        { requiresTools, requiresJson: expectsJson },
       );
 
       return {
@@ -339,6 +439,8 @@ export function createRoutedAiClient(
         callOptions.meta,
         (candidate, effectiveMeta) =>
           candidate.client.generateObject({ ...callOptions, meta: effectiveMeta }),
+        undefined,
+        { requiresJson: true },
       );
       return value;
     },

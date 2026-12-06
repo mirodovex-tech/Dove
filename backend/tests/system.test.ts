@@ -38,6 +38,7 @@ describe('system routes', () => {
       '/',
       '/api/v1/ai/chat',
       '/api/v1/ai/customer-test',
+      '/api/v1/ai/fleet',
       '/api/v1/ai/habits/from-checklist',
       '/api/v1/ai/habits/from-text',
       '/api/v1/ai/habits/suggestions',

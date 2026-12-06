@@ -8,6 +8,8 @@ export type ReasoningEffort = 'minimal' | 'low' | 'medium' | 'high';
 export type AiCallMeta = {
   /** Logical operation name, e.g. "parse_habits", "chat", "dream_schedule". */
   task?: string;
+  /** Optional activity specialty hint for model fleet routing. */
+  activity?: string;
   /** Desired reasoning complexity for model selection. */
   complexity?: AiComplexity;
   /** User-selectable or automatic thinking/cost mode. */

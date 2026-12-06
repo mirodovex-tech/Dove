@@ -1347,7 +1347,13 @@ ${bodyMetricsNote}`;
       schema: aiScheduleDraftSchema,
       name: 'workout_schedule_draft',
       maxTokens: 1600,
-      meta: { userId: user.id, task: 'draft_workout_schedule' },
+      meta: {
+        userId: user.id,
+        task: 'draft_workout_schedule',
+        activity: 'draft_workout_schedule',
+        complexity: user.subscriptionTier === 'free' ? 'low' : 'medium',
+        tier: user.subscriptionTier,
+      },
     });
 
     const schedule: WorkoutDay[] = draft.days

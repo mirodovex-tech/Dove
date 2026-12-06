@@ -18,10 +18,16 @@ import type { AiClient } from '../integrations/ai/types.js';
 import { createVideoLookup, type VideoLookup } from '../integrations/ai/videos.js';
 import { todayInTimezone } from '../lib/dates.js';
 import { AppError } from '../lib/errors.js';
-import { assertCanCreateHabits, assertCanRunCustomerTest, getPlan } from '../lib/subscriptions.js';
+import {
+  getFleetTierCounts,
+  TIER_RANK,
+  XKRIRO_FREE_MODELS,
+} from '../integrations/ai/fleet.js';
+import { assertCanCreateHabits, assertCanRunCustomerTest, getPlan, normalizeTier } from '../lib/subscriptions.js';
 import { createRequireAuth } from '../middleware/auth.js';
 import { errorResponse, jsonContent } from '../openapi.js';
 import {
+  aiFleetResponseSchema,
   aiStatusSchema,
   aiUsageResponseSchema,
   chatRequestSchema,
@@ -72,6 +78,20 @@ const usageRoute = createRoute({
   security: [{ bearerAuth: [] }],
   responses: {
     200: { description: 'Current usage and savings metrics', ...jsonContent(aiUsageResponseSchema) },
+    401: aiErrors[401],
+  },
+});
+
+const fleetRoute = createRoute({
+  method: 'get',
+  path: '/fleet',
+  tags: TAGS,
+  summary: 'Tier-allocated AI model fleet and activity mapping',
+  description:
+    'Returns the 38-model free fleet breakdown across tiers and which specialized models are unlocked for the signed-in user.',
+  security: [{ bearerAuth: [] }],
+  responses: {
+    200: { description: 'Tier model pool and activity mapping', ...jsonContent(aiFleetResponseSchema) },
     401: aiErrors[401],
   },
 });
@@ -237,6 +257,32 @@ export function createAiRoutes({
     return c.json(summary, 200);
   });
 
+  app.openapi(fleetRoute, (c) => {
+    const user = c.get('user');
+    const currentTier = normalizeTier(user.subscriptionTier);
+    const unlockedModels = XKRIRO_FREE_MODELS.filter(
+      (m) => TIER_RANK[m.minTier] <= TIER_RANK[currentTier],
+    ).map((m) => ({
+      model: m.model,
+      label: m.label,
+      minTier: m.minTier,
+      complexity: m.complexity,
+      activities: m.activities,
+      supportsTools: m.supportsTools,
+      supportsJson: m.supportsJson,
+    }));
+    return c.json(
+      {
+        configured: ai !== null,
+        currentTier,
+        totalCatalogModels: XKRIRO_FREE_MODELS.length,
+        tierPoolCounts: getFleetTierCounts(),
+        unlockedModels,
+      },
+      200,
+    );
+  });
+
   // Every route below spends money when it calls the AI, so each user gets a
   // tier-aware budget, token cap, and in-flight double-click lock (with stale-lock recovery).
   app.use('*', async (c, next) => {
@@ -331,7 +377,13 @@ export function createAiRoutes({
       name: 'parsed_habits',
       schema: parsedHabitsSchema,
       maxTokens: 350,
-      meta: { task: 'parse_habits', complexity: 'low', tier: user.subscriptionTier, userId: user.id },
+      meta: {
+        task: 'parse_habits',
+        activity: 'parse_habits',
+        complexity: 'low',
+        tier: user.subscriptionTier,
+        userId: user.id,
+      },
       messages: [
         { role: 'system', content: HABIT_PARSER_PROMPT },
         { role: 'user', content: text },
@@ -372,6 +424,7 @@ export function createAiRoutes({
       maxTokens: 550,
       meta: {
         task: 'habit_suggestions',
+        activity: 'suggest_habits',
         complexity: 'medium',
         tier: user.subscriptionTier,
         userId: user.id,
@@ -399,6 +452,7 @@ export function createAiRoutes({
       maxTokens: 450,
       meta: {
         task: 'checklist_habits',
+        activity: 'checklist_habits',
         complexity: 'low',
         tier: user.subscriptionTier,
         userId: user.id,

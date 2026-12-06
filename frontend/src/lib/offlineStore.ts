@@ -84,7 +84,7 @@ const PLANS: SubscriptionPlan[] = [
       vacationMode: false,
       customerTest: false,
     },
-    features: ['Up to 5 active habits', '10 Dove chats/day (fast)', '20 voice clips/day'],
+    features: ['Up to 5 active habits', '10 Dove chats/day (14 fast models)', '20 voice clips/day'],
   },
   {
     id: 'mid',
@@ -115,7 +115,7 @@ const PLANS: SubscriptionPlan[] = [
       vacationMode: true,
       customerTest: false,
     },
-    features: ['Unlimited habits', '50 Dove chats/day', '80 voice clips/day + Vacation Mode'],
+    features: ['Unlimited habits', '50 Dove chats/day (23 smart models)', '80 voice clips/day + Vacation Mode'],
   },
   {
     id: 'plus',
@@ -146,7 +146,7 @@ const PLANS: SubscriptionPlan[] = [
       vacationMode: true,
       customerTest: true,
     },
-    features: ['100 Dove chats/day', 'Voicebox Studio & hands-free', '2 Market Tests/day'],
+    features: ['100 Dove chats/day (31 specialist models)', 'Voicebox Studio & hands-free', '2 Market Tests/day'],
   },
   {
     id: 'ultra',
@@ -177,7 +177,7 @@ const PLANS: SubscriptionPlan[] = [
       vacationMode: true,
       customerTest: true,
     },
-    features: ['500 Dove chats/day (priority flagship)', '600 voice clips/day', '15 Market Tests/day'],
+    features: ['500 Dove chats/day (all 38 flagship models)', '600 voice clips/day', '15 Market Tests/day'],
   },
 ];
 

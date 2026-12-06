@@ -29,7 +29,7 @@ export const DOVE_TIER_CARDS: TierCardDef[] = [
     annualSavingsLabel: null,
     items: [
       'Up to 5 active habits & focus timer',
-      '10 Dove chats/day (fast lane, 20K tokens)',
+      '10 Dove chats/day across 14 fast AI models',
       '20 Edge neural voice clips/day',
       '2 Streak Freezes/mo & 1 .ics sync/day',
     ],
@@ -45,7 +45,7 @@ export const DOVE_TIER_CARDS: TierCardDef[] = [
     annualSavingsLabel: 'Save 20% · $8/mo billed yearly',
     items: [
       'Unlimited habits, freezes & Vacation Mode',
-      '50 Dove chats/day (smart + 5 deep/day)',
+      '50 Dove chats/day across 23 smart coaching models',
       '80 voice clips/day across all accents',
       'Unlimited .ics sync · 5 Market Tests/mo',
     ],
@@ -62,7 +62,7 @@ export const DOVE_TIER_CARDS: TierCardDef[] = [
     annualSavingsLabel: 'Save 20% · $12/mo billed yearly',
     items: [
       'Everything in Mid',
-      '100 Dove chats/day (smart + 15 deep/day)',
+      '100 Dove chats/day across 31 specialized AI models',
       '150 voice clips/day + Voicebox Studio',
       'Hands-free Auto-send & Talk mode',
       '2 × 100-Customer Market Tests/day',
@@ -80,7 +80,7 @@ export const DOVE_TIER_CARDS: TierCardDef[] = [
     annualSavingsLabel: 'Save 21% · $31/mo billed yearly',
     items: [
       'Everything in Plus',
-      '500 Dove chats/day (100 deep flagship/day)',
+      '500 Dove chats/day across all 38 flagship AI models',
       '600 neural voice clips/day',
       '15 × 100-Customer Market Tests/day',
       'CSV product catalog & outreach drafts',

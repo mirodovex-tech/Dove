@@ -70,11 +70,22 @@ export async function buildCoachInput(
   };
 }
 
-export async function generateCoachReview(ai: AiClient, input: CoachInput): Promise<CoachReview> {
+export async function generateCoachReview(
+  ai: AiClient,
+  input: CoachInput,
+  options?: { tier?: AuthUser['subscriptionTier']; userId?: string },
+): Promise<CoachReview> {
   const result = await ai.generateObject({
     name: 'coach_review',
     schema: coachReviewSchema,
     maxTokens: 700,
+    meta: {
+      task: 'coach_review',
+      activity: 'coach_review',
+      complexity: options?.tier === 'free' ? 'low' : 'medium',
+      tier: options?.tier ?? 'mid',
+      userId: options?.userId,
+    },
     messages: [
       { role: 'system', content: COACH_PROMPT },
       { role: 'user', content: JSON.stringify(input) },

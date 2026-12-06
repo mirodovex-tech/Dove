@@ -55,6 +55,7 @@ const MATRIX_GROUPS: Array<{
     category: 'Dove AI & Intelligence',
     rows: [
       { feature: 'Daily Dove chats', free: '10 / day', mid: '50 / day', plus: '100 / day', ultra: '500 / day' },
+      { feature: 'Specialized AI model pool', free: '14 fast models', mid: '23 smart models', plus: '31 specialist models', ultra: 'All 38 flagship models' },
       { feature: 'Daily token allowance', free: '20K / day', mid: '65K / day', plus: '100K / day', ultra: '400K / day' },
       {
         feature: 'Deep flagship turns / day',

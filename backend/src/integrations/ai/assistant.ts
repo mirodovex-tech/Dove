@@ -19,6 +19,7 @@ import {
   type ModelDoveReply,
 } from './dove.js';
 import { toStrictJsonSchema } from './json-schema.js';
+import { resolveDoveActivity } from './fleet.js';
 import { lookupLiveInfo } from './live-data.js';
 import { classifyChatComplexity } from './router.js';
 import {
@@ -464,8 +465,10 @@ export async function runAssistant(options: {
     }
   }
 
+  const task = intent === 'check_in' ? 'dove_check_in' : 'dove_chat';
   const meta: AiCallMeta = {
-    task: intent === 'check_in' ? 'dove_check_in' : 'dove_chat',
+    task,
+    activity: resolveDoveActivity(task, message),
     complexity,
     thinkingMode,
     escalateOnLowConfidence: normalizedTier !== 'free' && thinkingMode !== 'fast',

@@ -316,7 +316,13 @@ export async function simulateMarketPersonas(options: {
       name: `customer_batch_${batchNumber}`,
       schema: customerBatchSchema,
       maxTokens: 2200,
-      meta: { task: 'customer_test_batch', complexity: batchComplexity, tier: normalizedTier, userId },
+      meta: {
+        task: 'customer_test_batch',
+        activity: 'customer_test_batch',
+        complexity: batchComplexity,
+        tier: normalizedTier,
+        userId,
+      },
       messages: [
         { role: 'system', content: DOVE_CUSTOMER_BATCH_PROMPT },
         {
@@ -456,6 +462,7 @@ export async function runCustomerTest(options: {
     maxTokens: 650,
     meta: {
       task: 'customer_test_summary',
+      activity: 'customer_test_summary',
       complexity: summaryComplexity,
       tier: normalizedTier,
       userId,

@@ -93,7 +93,7 @@ export const SUBSCRIPTION_PLANS: Record<SubscriptionTierId, SubscriptionPlan> = 
     },
     features: [
       'Up to 5 active habits & focus timer',
-      '10 Dove chats/day (fast lane, 20K tokens/day)',
+      '10 Dove chats/day across 14 fast starter AI models (20K tokens/day)',
       '20 Edge neural voice clips/day (Ava & Andrew)',
       'Tap-to-speak mic dictation in Chat & Onboarding',
       '2 Streak Freezes/month & 2 auto-reschedules/week',
@@ -132,7 +132,7 @@ export const SUBSCRIPTION_PLANS: Record<SubscriptionTierId, SubscriptionPlan> = 
     },
     features: [
       'Unlimited active habits, stacking & sprint bounds',
-      '50 Dove chats/day (smart lane + 5 deep flagship turns/day, 65K tokens/day)',
+      '50 Dove chats/day across 23 smart coaching & review AI models (65K tokens/day)',
       '80 neural voice clips/day across all 7+ accents',
       'Unlimited Streak Freezes, Vacation Mode & auto-reschedules',
       'Unlimited 2-way .ics calendar sync & busy blocks',
@@ -171,7 +171,7 @@ export const SUBSCRIPTION_PLANS: Record<SubscriptionTierId, SubscriptionPlan> = 
     },
     features: [
       'Everything in Mid (unlimited habits, freezes, Vacation Mode & .ics sync)',
-      '100 Dove chats/day (smart lane + 15 deep flagship turns/day, 100K tokens/day)',
+      '100 Dove chats/day across 31 specialized workout, code & simulation AI models (100K tokens/day)',
       '150 neural voice clips/day + Voicebox Studio & all accents',
       'Hands-free Auto-send voice & Talk to Dove mode',
       '2 × 100-Customer Market Tests/day (hybrid AI routing)',
@@ -210,7 +210,7 @@ export const SUBSCRIPTION_PLANS: Record<SubscriptionTierId, SubscriptionPlan> = 
     },
     features: [
       'Everything in Plus (Voicebox Studio, Hands-free Talk & scheduling)',
-      '500 Dove chats/day (priority flagship up to 100 deep turns/day, 400K tokens/day)',
+      '500 Dove chats/day across all 38 flagship & deep-reasoning AI models (400K tokens/day)',
       '600 neural voice clips/day for heavy briefings & reviews',
       '15 × 100-Customer Market Tests/day (hybrid AI routing)',
       'CSV product catalog analysis & opt-in outreach drafts',

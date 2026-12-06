@@ -246,6 +246,31 @@ export const aiStatusSchema = z
   })
   .openapi('AiStatus');
 
+export const aiFleetResponseSchema = z
+  .object({
+    configured: z.boolean(),
+    currentTier: z.enum(['free', 'mid', 'plus', 'ultra']),
+    totalCatalogModels: z.number().int(),
+    tierPoolCounts: z.object({
+      free: z.number().int(),
+      mid: z.number().int(),
+      plus: z.number().int(),
+      ultra: z.number().int(),
+    }),
+    unlockedModels: z.array(
+      z.object({
+        model: z.string(),
+        label: z.string(),
+        minTier: z.enum(['free', 'mid', 'plus', 'ultra']),
+        complexity: z.enum(['low', 'medium', 'high']),
+        activities: z.array(z.string()),
+        supportsTools: z.boolean(),
+        supportsJson: z.boolean(),
+      }),
+    ),
+  })
+  .openapi('AiFleetResponse');
+
 export const aiUsageResponseSchema = z
   .object({
     userDailyTokensUsed: z.number().int(),
