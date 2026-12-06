@@ -18,7 +18,7 @@ import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { useToast } from '../context/ToastContext';
 import { ApiError, api } from '../lib/api';
-import { useAsync } from '../lib/hooks';
+import { useAsync, useDelayedLoading } from '../lib/hooks';
 import { getTierEntitlements } from '../lib/subscriptions';
 import type { BillingCycle, PaymentGatewayProvider, SubscriptionTierId } from '../lib/types';
 
@@ -130,6 +130,7 @@ export default function PlansPage() {
   const invoicesQuery = useAsync((signal) => api.listInvoices(signal), [version]);
   const walletQuery = useAsync((signal) => api.tokenWallet(signal), [version]);
   const wallet = walletQuery.data;
+  const showPlansSkeleton = useDelayedLoading(sub.loading && !(sub.data?.plans?.length || publicPlans.data?.plans?.length), 350);
 
   const [billingCycle, setBillingCycle] = useState<BillingCycle>('annual');
   const [provider, setProvider] = useState<PaymentGatewayProvider>('stripe');
@@ -324,15 +325,17 @@ export default function PlansPage() {
       )}
 
       {sub.loading && !plans.length ? (
-        <div className="space-y-4">
-          <Skeleton className="h-24" />
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-            <Skeleton className="h-80" />
-            <Skeleton className="h-80" />
-            <Skeleton className="h-80" />
-            <Skeleton className="h-80" />
+        showPlansSkeleton ? (
+          <div className="space-y-4">
+            <Skeleton className="h-24" />
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+              <Skeleton className="h-80" />
+              <Skeleton className="h-80" />
+              <Skeleton className="h-80" />
+              <Skeleton className="h-80" />
+            </div>
           </div>
-        </div>
+        ) : null
       ) : plans.length > 0 ? (
         <>
           <section className="card-tactile grid gap-4 p-4 sm:grid-cols-2 lg:grid-cols-4 sm:p-5">

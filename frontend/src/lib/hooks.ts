@@ -59,6 +59,26 @@ export function useAsync<T>(
   return { ...state, update, refresh };
 }
 
+/**
+ * Rule: "Under 1s -> show nothing."
+ * Delays showing a skeleton/loader so fast cached or sub-second responses
+ * never flash a loading state.
+ */
+export function useDelayedLoading(isLoading: boolean, delayMs = 350): boolean {
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    if (!isLoading) {
+      setVisible(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setVisible(true), delayMs);
+    return () => window.clearTimeout(timer);
+  }, [isLoading, delayMs]);
+
+  return isLoading && visible;
+}
+
 // The AI status changes only when the server is reconfigured, so it is loaded
 // once and shared by every page that shows AI features.
 let aiStatusRequest: Promise<AiStatus> | null = null;

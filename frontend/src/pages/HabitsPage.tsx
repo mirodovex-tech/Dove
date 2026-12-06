@@ -29,7 +29,7 @@ import { useData } from '../context/DataContext';
 import { api } from '../lib/api';
 import { countUnit, describeSchedule, percent } from '../lib/dates';
 import { computeLevel, computeTopStreak, computeTotalXp } from '../lib/gamification';
-import { useAsync } from '../lib/hooks';
+import { useAsync, useDelayedLoading } from '../lib/hooks';
 import type { HabitWithStats } from '../lib/types';
 
 function formatMinimalMetric(habit: HabitWithStats): string {
@@ -128,6 +128,7 @@ export default function HabitsPage() {
   const [viewMode, setViewMode] = useState<'minimal' | 'cards'>('minimal');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const habits = useAsync((signal) => api.habits(true, signal), [version]);
+  const showHabitsSkeleton = useDelayedLoading(habits.loading && !habits.data, 350);
 
   const all = habits.data?.habits ?? [];
   const active = all.filter((habit) => !habit.archived);
@@ -225,12 +226,14 @@ export default function HabitsPage() {
           )}
 
           {habits.loading && !habits.data ? (
-            <div className="mt-6 space-y-5">
-              <div className="h-6 animate-pulse rounded bg-zinc-200/70" />
-              <div className="h-6 animate-pulse rounded bg-zinc-200/70" />
-              <div className="h-6 animate-pulse rounded bg-zinc-200/70" />
-              <div className="h-6 animate-pulse rounded bg-zinc-200/70" />
-            </div>
+            showHabitsSkeleton ? (
+              <div className="mt-6 space-y-5">
+                <div className="h-6 animate-pulse rounded bg-zinc-200/70" />
+                <div className="h-6 animate-pulse rounded bg-zinc-200/70" />
+                <div className="h-6 animate-pulse rounded bg-zinc-200/70" />
+                <div className="h-6 animate-pulse rounded bg-zinc-200/70" />
+              </div>
+            ) : null
           ) : shown.length === 0 ? (
             <div className="py-16 text-center font-mono text-sm text-zinc-400">
               <p>{tab === 'active' ? 'no hobbies or habits yet' : 'nothing archived'}</p>
@@ -377,12 +380,14 @@ export default function HabitsPage() {
       )}
 
       {habits.loading && !habits.data ? (
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Skeleton className="h-44" />
-          <Skeleton className="h-44" />
-          <Skeleton className="h-44" />
-          <Skeleton className="h-44" />
-        </div>
+        showHabitsSkeleton ? (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Skeleton className="h-44" />
+            <Skeleton className="h-44" />
+            <Skeleton className="h-44" />
+            <Skeleton className="h-44" />
+          </div>
+        ) : null
       ) : shown.length === 0 ? (
         tab === 'active' ? (
           <EmptyState

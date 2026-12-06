@@ -13,12 +13,12 @@ import {
 import { WorkoutPlayer } from '../components/WorkoutPlayer';
 import { DoveThinking3D } from '../components/DoveThinking3D';
 import { AiDisclaimerBanner } from '../components/ComplianceChrome';
-import { Button, ErrorAlert, PageHeader, cx } from '../components/ui';
+import { Button, ErrorAlert, PageHeader, WorkoutsSkeleton, cx } from '../components/ui';
 import { useUser } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { useToast } from '../context/ToastContext';
 import { ApiError, api } from '../lib/api';
-import { useAsync } from '../lib/hooks';
+import { useAsync, useDelayedLoading } from '../lib/hooks';
 import type {
   BodyRegion,
   ExerciseDifficulty,
@@ -71,6 +71,7 @@ export default function WorkoutsPage() {
 
   const planQuery = useAsync((signal) => api.workoutPlan(signal), [version]);
   const libraryQuery = useAsync((signal) => api.workoutLibrary(signal), []);
+  const showWorkoutsSkeleton = useDelayedLoading(planQuery.loading && !planQuery.data, 350);
 
   const plan = planQuery.data?.plan ?? null;
   const recentLogs = planQuery.data?.recentLogs ?? [];
@@ -212,7 +213,11 @@ export default function WorkoutsPage() {
       {/* TAB 1: DAILY SCHEDULE */}
       {tab === 'schedule' && (
         <div className="space-y-4">
-          {!plan ? (
+          {planQuery.loading && !planQuery.data ? (
+            showWorkoutsSkeleton ? (
+              <WorkoutsSkeleton />
+            ) : null
+          ) : !plan ? (
             <div className="card-tactile space-y-4 p-6 text-center">
               <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-black">
                 <Dumbbell className="h-6 w-6" />

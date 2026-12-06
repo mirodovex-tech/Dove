@@ -17,7 +17,7 @@ import {
 import { HabitForm, toFormValues, type HabitFormValues } from '../components/HabitForm';
 import { HabitIcon } from '../components/HabitIcon';
 import { MinimalWeatherIcon, formatMinimalDayLabel } from '../components/MinimalHabitLog';
-import { Alert, Button, CheckButton, Modal, ProgressRing, Skeleton, Spinner, cx } from '../components/ui';
+import { Alert, Button, CheckButton, HabitDetailSkeleton, Modal, ProgressRing, Skeleton, cx } from '../components/ui';
 import { useUser } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { useToast } from '../context/ToastContext';
@@ -36,7 +36,7 @@ import {
   startOfWeek,
   todayIn,
 } from '../lib/dates';
-import { useAsync } from '../lib/hooks';
+import { useAsync, useDelayedLoading } from '../lib/hooks';
 import { XP_PER_HABIT, addStoredBonusXp, triggerHaptic } from '../lib/gamification';
 import type { Checkin } from '../lib/types';
 
@@ -84,6 +84,7 @@ export default function HabitDetailPage() {
     today,
     version,
   ]);
+  const showDetailSkeleton = useDelayedLoading(habit.loading && !habit.data, 350);
 
   const [pendingDate, setPendingDate] = useState<string | null>(null);
   const [editingNote, setEditingNote] = useState<string | null>(null);
@@ -116,21 +117,76 @@ export default function HabitDetailPage() {
 
   const toggleDay = async (date: string) => {
     if (pendingDate) return;
+    const wasDone = doneDates.has(date);
+    const prevCheckins = checkins.data;
+    const prevHabit = habit.data;
+
+    // Rule 4 (Fix 03 · Taps): Update UI immediately on tap, sync in background.
+    if (!wasDone) {
+      addStoredBonusXp(XP_PER_HABIT);
+      triggerHaptic('tap');
+      toast.show(`+${XP_PER_HABIT} XP · Check-in logged!`, 'success');
+    }
+
+    checkins.update((curr) => {
+      if (!curr) return curr;
+      if (wasDone) {
+        return {
+          ...curr,
+          checkins: curr.checkins.filter((c) => c.date !== date),
+          total: Math.max(0, curr.total - 1),
+        };
+      }
+      const nowIso = new Date().toISOString();
+      const optimistic: Checkin = {
+        id: `optimistic-${date}`,
+        habitId,
+        date,
+        note: null,
+        progressValue: null,
+        isMinimum: false,
+        status: 'completed',
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+      return {
+        ...curr,
+        checkins: [optimistic, ...curr.checkins],
+        total: curr.total + 1,
+      };
+    });
+
+    habit.update((curr) => {
+      if (!curr) return curr;
+      const delta = wasDone ? -1 : 1;
+      const isToday = date === today;
+      const nextStreak = isToday ? Math.max(0, curr.stats.currentStreak + delta) : curr.stats.currentStreak;
+      return {
+        ...curr,
+        stats: {
+          ...curr.stats,
+          completedToday: isToday ? !wasDone : curr.stats.completedToday,
+          currentStreak: nextStreak,
+          longestStreak: Math.max(curr.stats.longestStreak, nextStreak),
+          totalCheckins: Math.max(0, curr.stats.totalCheckins + delta),
+        },
+      };
+    });
+
     setPendingDate(date);
     try {
-      if (doneDates.has(date)) {
+      if (wasDone) {
         await api.uncheck(habitId, date);
       } else {
         await api.checkin(habitId, date);
-        addStoredBonusXp(XP_PER_HABIT);
-        triggerHaptic('tap');
-        toast.show(`+${XP_PER_HABIT} XP · Check-in logged!`, 'success');
       }
+      invalidate();
     } catch (error) {
+      checkins.update(() => prevCheckins);
+      habit.update(() => prevHabit);
       toast.show(errorMessage(error), 'error');
     } finally {
       setPendingDate(null);
-      invalidate();
     }
   };
 
@@ -187,7 +243,7 @@ export default function HabitDetailPage() {
     }
   };
 
-  if (habit.loading && !habit.data) return <Spinner label="Loading habit" />;
+  if (habit.loading && !habit.data) return showDetailSkeleton ? <HabitDetailSkeleton /> : null;
 
   if (habit.error || !habit.data) {
     return (

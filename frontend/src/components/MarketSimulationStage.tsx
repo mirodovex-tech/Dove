@@ -150,14 +150,14 @@ export function getClassBadgeClass(income: string): string {
 function getTierDepthMeta(tier: SubscriptionTierId) {
   switch (tier) {
     case 'free':
-      return { label: 'Free · 1-Day Quick Pulse (1× Pass)', days: 1, day1Passes: 1 };
+      return { label: 'Free · 1-Day Quick Pulse (1× Pass)', days: 1, day1Passes: 1, estSeconds: 10 };
     case 'mid':
-      return { label: 'Mid · 1-Day Deep Dive (Day 1 Tested 2×)', days: 1, day1Passes: 2 };
+      return { label: 'Mid · 1-Day Deep Dive (Day 1 Tested 2×)', days: 1, day1Passes: 2, estSeconds: 14 };
     case 'plus':
-      return { label: 'Plus Premium · 3-Day Simulation (Day 1 Tested 3×)', days: 3, day1Passes: 3 };
+      return { label: 'Plus Premium · 3-Day Simulation (Day 1 Tested 3×)', days: 3, day1Passes: 3, estSeconds: 18 };
     case 'ultra':
     default:
-      return { label: 'Ultra Premium · 3-Day War-Game (Day 1 Tested 5×)', days: 3, day1Passes: 5 };
+      return { label: 'Ultra Premium · 3-Day War-Game (Day 1 Tested 5×)', days: 3, day1Passes: 5, estSeconds: 22 };
   }
 }
 
@@ -177,12 +177,14 @@ export function MarketSimulationStage({
   //   0..100   => Phase 1: Building 100 people across classes, names, roles, locations
   //   100..200 => Phase 2: Pitching + running Day 1 repeated passes & multi-day simulation
   const [step, setStep] = useState(0);
+  const [elapsedSec, setElapsedSec] = useState(0);
   const depthMeta = getTierDepthMeta(tier);
 
   useEffect(() => {
     const startMs = performance.now();
     const timer = window.setInterval(() => {
       const elapsed = performance.now() - startMs;
+      setElapsedSec(elapsed / 1000);
       setStep((prev) => {
         if (backendReady) {
           if (prev >= 200) return 200;
@@ -245,6 +247,15 @@ export function MarketSimulationStage({
   }, [isPitching, builtCount, pitchedCount]);
 
   const cleanPitch = pitch.trim().replace(/^["']|["']$/g, '').slice(0, 140);
+  const overallPct = Math.round((step / 200) * 100);
+  const estRemainingSec = backendReady
+    ? 1
+    : Math.max(1, Math.ceil(depthMeta.estSeconds - elapsedSec));
+  const timeLeftLabel = backendReady
+    ? 'Finalizing results…'
+    : elapsedSec >= depthMeta.estSeconds - 0.5
+      ? 'Almost ready…'
+      : `About ${estRemainingSec} s left`;
 
   return (
     <div
@@ -252,6 +263,26 @@ export function MarketSimulationStage({
       role="status"
       aria-live="polite"
     >
+      {/* Overall Progress + Time Left Bar (Fix 02 · Long Waits) */}
+      <div className="mb-3.5 space-y-1.5 border-b border-white/[0.08] pb-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span className="font-semibold text-white tabular-nums">
+            {isPitching
+              ? `Phase 2 of 2 · Testing ${pitchedCount} of 100`
+              : `Phase 1 of 2 · Building ${builtCount} of 100`}
+          </span>
+          <span className="font-medium text-zinc-400 tabular-nums">
+            {overallPct}% · {timeLeftLabel}
+          </span>
+        </div>
+        <div className="h-2 w-full overflow-hidden rounded-full bg-white/[0.08]">
+          <div
+            className="h-full rounded-full bg-white transition-all duration-150"
+            style={{ width: `${Math.max(4, overallPct)}%` }}
+          />
+        </div>
+      </div>
+
       {/* Top Stage Stepper */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.1] pb-3.5">
         <div className="flex items-center gap-2.5">

@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { DoveCardList } from '../components/DoveCards';
 import { DoveOrb3D } from '../components/DoveBubble3D';
+import { DoveThinking3D } from '../components/DoveThinking3D';
 import { HomescreenSummaryCard } from '../components/HomescreenSummaryCard';
 import { Badge, Button, ErrorAlert, StreakXpPill } from '../components/ui';
 import { useUser } from '../context/AuthContext';
@@ -276,9 +277,15 @@ export default function CoachPage() {
       <ErrorAlert error={error} />
 
       {busy && !review && (
-        <p className="text-center text-sm text-zinc-500" role="status">
-          Dove is reading your progress…
-        </p>
+        <DoveThinking3D
+          title="Coach Check-in"
+          estimatedTotalSeconds={12}
+          fallbackStages={[
+            { stage: 'analyzing_stats', label: 'Reading your 14-day habit streaks…', detail: 'Checking consistency & momentum' },
+            { stage: 'thinking', label: 'Spotting what helps & what slipped…', detail: 'Finding highest-leverage adjustments' },
+            { stage: 'crafting_plan', label: 'Building your Dove coaching cards…', detail: 'Preparing tailored next actions' },
+          ]}
+        />
       )}
 
       {review && (

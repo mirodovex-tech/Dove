@@ -1,4 +1,4 @@
-import { Component, useEffect, useState, type ReactNode } from 'react';
+import { Component, type ReactNode } from 'react';
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { AppLoadingSplash } from './components/AppLoadingSplash';
 import { CookieConsentBanner } from './components/ComplianceChrome';
@@ -9,6 +9,7 @@ import { ThemeProvider } from './context/ThemeContext';
 import { ToastProvider } from './context/ToastContext';
 import { VoiceProvider } from './context/VoiceContext';
 import { WakeWordProvider } from './context/WakeWordContext';
+import { useDelayedLoading } from './lib/hooks';
 import AuthPage from './pages/AuthPage';
 import ChatPage from './pages/ChatPage';
 import CoachPage from './pages/CoachPage';
@@ -23,31 +24,14 @@ import TodayPage from './pages/TodayPage';
 import TokensPage from './pages/TokensPage';
 import WorkoutsPage from './pages/WorkoutsPage';
 
-const BOOT_SPLASH_KEY = 'dove.bootSplashShown';
-
-function shouldShowBootSplash(): boolean {
-  try {
-    return sessionStorage.getItem(BOOT_SPLASH_KEY) !== '1';
-  } catch {
-    return false;
-  }
-}
-
-function markBootSplashShown() {
-  try {
-    sessionStorage.setItem(BOOT_SPLASH_KEY, '1');
-  } catch {
-    // ignore storage failures
-  }
-}
-
 /** Sends signed-out visitors to the sign-in page. */
 function RequireAuth() {
   const { status } = useAuth();
   const location = useLocation();
+  const showLoader = useDelayedLoading(status === 'loading', 350);
 
   if (status === 'loading') {
-    return <AppLoadingSplash statusLabel="Checking your session…" />;
+    return showLoader ? <AppLoadingSplash statusLabel="Checking your session…" /> : null;
   }
   if (status === 'anonymous') {
     return <Navigate to="/login" state={{ from: location.pathname }} replace />;
@@ -80,31 +64,10 @@ function AuthenticatedLayout() {
 
 function AppRoutes() {
   const { status } = useAuth();
-  const [bootSplash, setBootSplash] = useState(shouldShowBootSplash);
+  const showBootLoader = useDelayedLoading(status === 'loading', 350);
 
-  useEffect(() => {
-    if (!bootSplash || status === 'loading') return;
-    const timer = window.setTimeout(() => {
-      markBootSplashShown();
-      setBootSplash(false);
-    }, 2200);
-    return () => window.clearTimeout(timer);
-  }, [bootSplash, status]);
-
-  if (status === 'loading' || bootSplash) {
-    return (
-      <AppLoadingSplash
-        statusLabel={status === 'loading' ? 'Loading your workspace…' : 'Preparing your day…'}
-        onContinue={
-          status !== 'loading'
-            ? () => {
-                markBootSplashShown();
-                setBootSplash(false);
-              }
-            : undefined
-        }
-      />
-    );
+  if (status === 'loading') {
+    return showBootLoader ? <AppLoadingSplash statusLabel="Loading your workspace…" /> : null;
   }
 
   return (
@@ -184,7 +147,7 @@ function clearCorruptLocalCache() {
   try {
     localStorage.removeItem('dove.offline.state.v1');
     localStorage.removeItem('dove.floating_pos_v1');
-    sessionStorage.removeItem(BOOT_SPLASH_KEY);
+    sessionStorage.removeItem('dove.bootSplashShown');
   } catch {
     // ignore storage errors
   }

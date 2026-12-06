@@ -19,6 +19,8 @@ type DoveThinking3DProps = {
   promptHint?: string;
   /** Optional explicit fallback steps (e.g. Onboarding dream critique / schedule build). */
   fallbackStages?: ThinkingStageItem[];
+  /** Estimated total seconds for the operation (used for "About ~N s left"). */
+  estimatedTotalSeconds?: number;
   /** Compact inline layout (for Chat) vs centered hero layout (for Onboarding / Workouts). */
   variant?: 'chat' | 'hero';
   /** Optional title override. */
@@ -67,6 +69,7 @@ export function DoveThinking3D({
   stageHistory = [],
   promptHint,
   fallbackStages,
+  estimatedTotalSeconds,
   variant = 'chat',
   title,
 }: DoveThinking3DProps) {
@@ -77,6 +80,11 @@ export function DoveThinking3D({
     () => (fallbackStages && fallbackStages.length > 0 ? fallbackStages : buildContextualFallbackStages(promptHint)),
     [fallbackStages, promptHint],
   );
+
+  const estTotal = useMemo(() => {
+    if (estimatedTotalSeconds && estimatedTotalSeconds > 0) return estimatedTotalSeconds;
+    return Math.max(8, steps.length * 3);
+  }, [estimatedTotalSeconds, steps.length]);
 
   useEffect(() => {
     const start = Date.now();
@@ -118,6 +126,18 @@ export function DoveThinking3D({
       status: idx < fallbackIdx ? 'done' : idx === fallbackIdx ? 'active' : 'pending',
     }));
   }, [hasLive, stageHistory, steps, fallbackIdx]);
+
+  const totalStepsCount = Math.max(steps.length, displaySteps.length);
+  const currentStepNumber = Math.min(
+    totalStepsCount,
+    Math.max(1, displaySteps.filter((s) => s.status !== 'pending').length),
+  );
+  const stepProgressPct = Math.round(((currentStepNumber - 0.35) / totalStepsCount) * 100);
+  const timeProgressPct = Math.min(95, Math.round((elapsedSec / Math.max(2, estTotal)) * 95));
+  const progressPct = Math.min(96, Math.max(12, Math.max(stepProgressPct, timeProgressPct)));
+  const remainingSec = Math.max(1, Math.ceil(estTotal - elapsedSec));
+  const timeLeftLabel =
+    elapsedSec >= estTotal - 0.5 ? 'Almost ready…' : `About ${remainingSec} s left`;
 
   const isHero = variant === 'hero';
 
@@ -221,8 +241,26 @@ export function DoveThinking3D({
         </div>
       </div>
 
+      {/* Progress + Estimated Time Left (Fix 02 · Long Waits) */}
+      <div className="relative mt-3.5 space-y-1.5 border-t border-zinc-200 pt-3 dark:border-white/[0.08]">
+        <div className="flex items-center justify-between gap-2 text-xs">
+          <span className="font-semibold text-zinc-900 tabular-nums dark:text-white">
+            Step {currentStepNumber} of {totalStepsCount}
+          </span>
+          <span className="font-medium text-zinc-500 tabular-nums dark:text-zinc-400">
+            {timeLeftLabel}
+          </span>
+        </div>
+        <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-white/10">
+          <div
+            className="h-full rounded-full bg-[#151717] transition-all duration-300 dark:bg-white"
+            style={{ width: `${progressPct}%` }}
+          />
+        </div>
+      </div>
+
       {/* Live Stage Pipeline Steps */}
-      <ul className="relative mt-3.5 space-y-1.5 border-t border-zinc-200 pt-3 dark:border-white/[0.08]">
+      <ul className="relative mt-3 space-y-1.5">
         {displaySteps.map((step, idx) => (
           <li
             key={`${step.stage}-${idx}`}

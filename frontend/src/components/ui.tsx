@@ -48,9 +48,109 @@ export function Spinner({ label = 'Loading' }: { label?: string }) {
 export function Skeleton({ className }: { className?: string }) {
   return (
     <div
-      className={cx('animate-pulse rounded-xl bg-slate-200/80 dark:bg-white/[0.06]', className)}
+      className={cx('animate-pulse rounded-2xl bg-zinc-200/80 dark:bg-white/[0.07]', className)}
       aria-hidden
     />
+  );
+}
+
+/** Page-shape skeleton rows matching Today/Activities feed items (Fix 01 · Pages). */
+export function FeedSkeleton({ rows = 4 }: { rows?: number }) {
+  return (
+    <div className="space-y-3" aria-label="Loading activities" role="status">
+      <Skeleton className="h-12 w-full rounded-2xl" />
+      <Skeleton className="h-14 w-full rounded-2xl" />
+      {Array.from({ length: rows }, (_, idx) => (
+        <div
+          key={idx}
+          className="flex items-center justify-between gap-3 rounded-2xl border-[1.5px] border-zinc-200 bg-white px-4 py-3.5 dark:border-white/[0.08] dark:bg-[#16161a]"
+          aria-hidden
+        >
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <Skeleton className="h-10 w-10 shrink-0 rounded-xl" />
+            <div className="min-w-0 flex-1 space-y-2">
+              <Skeleton className="h-4 w-3/5 rounded-lg" />
+              <Skeleton className="h-3 w-2/5 rounded-lg" />
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <Skeleton className="h-8 w-8 rounded-lg" />
+            <Skeleton className="h-10 w-10 rounded-xl" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Layout-matched skeleton for HabitDetailPage (replaces centered Spinner). */
+export function HabitDetailSkeleton() {
+  return (
+    <div className="space-y-6" aria-label="Loading habit" role="status">
+      <div className="flex items-center justify-between">
+        <Skeleton className="h-5 w-20 rounded-lg" />
+        <Skeleton className="h-9 w-28 rounded-xl" />
+      </div>
+      <div className="flex items-start gap-4">
+        <Skeleton className="h-16 w-16 shrink-0 rounded-full" />
+        <div className="flex-1 space-y-2.5">
+          <Skeleton className="h-7 w-48 rounded-lg" />
+          <Skeleton className="h-4 w-64 rounded-lg" />
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Skeleton className="h-20 rounded-2xl" />
+        <Skeleton className="h-20 rounded-2xl" />
+        <Skeleton className="h-20 rounded-2xl" />
+        <Skeleton className="h-20 rounded-2xl" />
+      </div>
+      <Skeleton className="h-44 w-full rounded-3xl" />
+      <div className="space-y-2.5">
+        <Skeleton className="h-14 w-full rounded-2xl" />
+        <Skeleton className="h-14 w-full rounded-2xl" />
+        <Skeleton className="h-14 w-full rounded-2xl" />
+      </div>
+    </div>
+  );
+}
+
+/** Layout-matched skeleton for WorkoutsPage daily schedule. */
+export function WorkoutsSkeleton() {
+  return (
+    <div className="space-y-4" aria-label="Loading workout schedule" role="status">
+      <Skeleton className="h-24 w-full rounded-3xl" />
+      <div className="grid grid-cols-7 gap-1.5">
+        {Array.from({ length: 7 }, (_, i) => (
+          <Skeleton key={i} className="h-16 rounded-xl" />
+        ))}
+      </div>
+      <div className="space-y-3 rounded-3xl border-[1.5px] border-white/[0.08] p-5">
+        <Skeleton className="h-6 w-56 rounded-lg" />
+        <Skeleton className="h-20 w-full rounded-xl" />
+        <Skeleton className="h-20 w-full rounded-xl" />
+        <Skeleton className="h-20 w-full rounded-xl" />
+      </div>
+    </div>
+  );
+}
+
+/** Layout-matched skeleton for TokensPage. */
+export function TokensSkeleton() {
+  return (
+    <div className="space-y-5" aria-label="Loading Dove Tokens" role="status">
+      <Skeleton className="h-44 w-full rounded-3xl" />
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Skeleton className="h-28 rounded-2xl" />
+        <Skeleton className="h-28 rounded-2xl" />
+        <Skeleton className="h-28 rounded-2xl" />
+        <Skeleton className="h-28 rounded-2xl" />
+      </div>
+      <div className="space-y-2.5">
+        <Skeleton className="h-14 w-full rounded-2xl" />
+        <Skeleton className="h-14 w-full rounded-2xl" />
+        <Skeleton className="h-14 w-full rounded-2xl" />
+      </div>
+    </div>
   );
 }
 

@@ -25,11 +25,11 @@ import {
   TokenCoinIcon,
   TokenMetalBadge,
 } from '../components/TokenMetalBadge';
-import { Badge, Button, ErrorAlert, PageHeader, Skeleton, cx } from '../components/ui';
+import { Badge, Button, ErrorAlert, PageHeader, Skeleton, TokensSkeleton, cx } from '../components/ui';
 import { useData } from '../context/DataContext';
 import { useToast } from '../context/ToastContext';
 import { api, errorMessage } from '../lib/api';
-import { useAsync } from '../lib/hooks';
+import { useAsync, useDelayedLoading } from '../lib/hooks';
 import type { TokenMetalId, TokenStoreItem } from '../lib/types';
 
 type TabId = 'leaderboard' | 'store' | 'roadmap' | 'referrals';
@@ -73,18 +73,39 @@ export default function TokensPage() {
   const walletReq = useAsync((signal) => api.tokenWallet(signal), [version]);
   const storeReq = useAsync((signal) => api.tokenStore(signal), [version]);
   const boardReq = useAsync((signal) => api.tokenLeaderboard(scope, signal), [version, scope]);
+  const showTokensSkeleton = useDelayedLoading(!walletReq.data && walletReq.loading, 350);
 
   const wallet = walletReq.data;
   const store = storeReq.data;
   const board = boardReq.data;
 
   const handleRedeem = async (item: TokenStoreItem) => {
+    const prevWallet = walletReq.data;
+
+    // Rule 4 (Fix 03 · Taps): Update balance & perks immediately on tap, sync in background.
+    walletReq.update((curr) => {
+      if (!curr) return curr;
+      const nextPower = Math.max(0, curr.balances.powerBalance - item.powerCost);
+      return {
+        ...curr,
+        balances: {
+          ...curr.balances,
+          powerBalance: nextPower,
+        },
+        profile: {
+          ...curr.profile,
+          hasCrown: item.id === 'crown_7d' ? true : curr.profile.hasCrown,
+        },
+      };
+    });
+
     setRedeemingId(item.id);
     try {
       const res = await api.redeemTokenItem(item.id);
       toast.show(res.message, 'success');
       invalidate();
     } catch (err) {
+      walletReq.update(() => prevWallet);
       toast.show(errorMessage(err), 'error');
     } finally {
       setRedeemingId(null);
@@ -164,12 +185,9 @@ export default function TokensPage() {
       {walletReq.error && <ErrorAlert error={walletReq.error} />}
 
       {!wallet ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Skeleton className="h-36" />
-          <Skeleton className="h-36" />
-          <Skeleton className="h-36" />
-          <Skeleton className="h-36" />
-        </div>
+        showTokensSkeleton ? (
+          <TokensSkeleton />
+        ) : null
       ) : (
         <>
           {/* Hero Token & League Overview (Monochrome B&W) */}

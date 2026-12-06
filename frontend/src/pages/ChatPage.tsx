@@ -656,6 +656,7 @@ export default function ChatPage() {
               liveStage={thinkingStage}
               stageHistory={thinkingHistory}
               promptHint={thinkingPrompt}
+              estimatedTotalSeconds={thinkingMode === 'fast' ? 4 : thinkingMode === 'deep' ? 18 : 11}
             />
           ))}
 

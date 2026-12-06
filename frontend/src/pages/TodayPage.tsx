@@ -18,8 +18,8 @@ import {
   Button,
   CheckButton,
   EmptyState,
+  FeedSkeleton,
   Modal,
-  Skeleton,
   cx,
 } from '../components/ui';
 import { useUser } from '../context/AuthContext';
@@ -38,7 +38,7 @@ import {
   todayIn,
 } from '../lib/dates';
 import { triggerHaptic } from '../lib/gamification';
-import { useAsync } from '../lib/hooks';
+import { useAsync, useDelayedLoading } from '../lib/hooks';
 import type { TimeOfDay, TodayHabit } from '../lib/types';
 
 const SECTION_META: Array<{ id: TimeOfDay; label: string }> = [
@@ -244,6 +244,7 @@ export default function TodayPage() {
     [version, selectedDate, realToday],
   );
   const habits = useAsync((signal) => api.habits(false, signal), [version]);
+  const showTodaySkeleton = useDelayedLoading(today.loading && !today.data, 350);
 
   const [pending, setPending] = useState<string[]>([]);
   const [celebratingId, setCelebratingId] = useState<string | null>(null);
@@ -326,13 +327,75 @@ export default function TodayPage() {
   const toggle = async (habit: TodayHabit) => {
     if (pending.includes(habit.id)) return;
     setProblem(null);
+
+    const currentlyChecked = habit.status === 'completed' || habit.status === 'frozen';
+    const nextChecked = !currentlyChecked;
+    const prevToday = today.data;
+    const prevHabits = habits.data;
+
+    // Rule 4 (Fix 03 · Taps): Update UI immediately on tap, sync in background.
+    if (nextChecked) {
+      triggerHaptic('tap');
+      setCelebratingId(habit.id);
+      window.setTimeout(
+        () => setCelebratingId((curr) => (curr === habit.id ? null : curr)),
+        900,
+      );
+    } else if (celebratingId === habit.id) {
+      setCelebratingId(null);
+    }
+
+    today.update((curr) => {
+      if (!curr) return curr;
+      const nextHabits = curr.habits.map((h) =>
+        h.id === habit.id
+          ? {
+              ...h,
+              completed: nextChecked,
+              status: nextChecked ? ('completed' as const) : ('pending' as const),
+            }
+          : h,
+      );
+      const completedCount = nextHabits.filter((h) => h.status === 'completed').length;
+      const remainingCount = nextHabits.filter(
+        (h) => h.status === 'pending' || h.status === 'partial',
+      ).length;
+      return {
+        ...curr,
+        habits: nextHabits,
+        summary: { ...curr.summary, completed: completedCount, remaining: remainingCount },
+      };
+    });
+
+    if (date === realToday) {
+      habits.update((curr) => {
+        if (!curr) return curr;
+        return {
+          ...curr,
+          habits: curr.habits.map((h) => {
+            if (h.id !== habit.id) return h;
+            const delta = nextChecked ? 1 : -1;
+            const nextStreak = Math.max(0, h.stats.currentStreak + delta);
+            return {
+              ...h,
+              stats: {
+                ...h.stats,
+                completedToday: nextChecked,
+                currentStreak: nextStreak,
+                longestStreak: Math.max(h.stats.longestStreak, nextStreak),
+                totalCheckins: Math.max(0, h.stats.totalCheckins + delta),
+              },
+            };
+          }),
+        };
+      });
+    }
+
     setPending((current) => [...current, habit.id]);
     try {
-      const currentlyChecked = habit.status === 'completed' || habit.status === 'frozen';
       if (currentlyChecked) {
         await api.uncheck(habit.id, date);
       } else {
-        triggerHaptic('tap');
         const checked = await api.checkin(habit.id, date);
         if (checked.tokenReward && checked.tokenReward.tokensAwarded > 0) {
           const r = checked.tokenReward;
@@ -343,14 +406,13 @@ export default function TodayPage() {
             'success',
           );
         }
-        setCelebratingId(habit.id);
-        window.setTimeout(
-          () => setCelebratingId((curr) => (curr === habit.id ? null : curr)),
-          900,
-        );
       }
       invalidate();
     } catch (err) {
+      // Roll back optimistic state if background sync fails.
+      today.update(() => prevToday);
+      habits.update(() => prevHabits);
+      setCelebratingId(null);
       setProblem(errorMessage(err));
     } finally {
       setPending((current) => current.filter((id) => id !== habit.id));
@@ -360,6 +422,38 @@ export default function TodayPage() {
   const markMinimum = async (habit: TodayHabit) => {
     if (pending.includes(habit.id)) return;
     setProblem(null);
+
+    const prevToday = today.data;
+    triggerHaptic('tap');
+    setCelebratingId(habit.id);
+    window.setTimeout(
+      () => setCelebratingId((curr) => (curr === habit.id ? null : curr)),
+      900,
+    );
+
+    today.update((curr) => {
+      if (!curr) return curr;
+      const nextHabits = curr.habits.map((h) =>
+        h.id === habit.id
+          ? {
+              ...h,
+              completed: true,
+              isMinimum: true,
+              status: 'completed' as const,
+            }
+          : h,
+      );
+      const completedCount = nextHabits.filter((h) => h.status === 'completed').length;
+      const remainingCount = nextHabits.filter(
+        (h) => h.status === 'pending' || h.status === 'partial',
+      ).length;
+      return {
+        ...curr,
+        habits: nextHabits,
+        summary: { ...curr.summary, completed: completedCount, remaining: remainingCount },
+      };
+    });
+
     setPending((current) => [...current, habit.id]);
     try {
       await api.checkin(habit.id, date, {
@@ -369,6 +463,8 @@ export default function TodayPage() {
       toast.show(`Minimum logged for "${habit.name}"`, 'success');
       invalidate();
     } catch (err) {
+      today.update(() => prevToday);
+      setCelebratingId(null);
       setProblem(errorMessage(err));
     } finally {
       setPending((current) => current.filter((id) => id !== habit.id));
@@ -379,13 +475,36 @@ export default function TodayPage() {
     if (!progressModalHabit) return;
     const val = Number(progressDraft);
     if (Number.isNaN(val) || val < 0) return;
+
+    const targetHabit = progressModalHabit;
+    const rounded = Math.round(val);
+    const reachedTarget = Boolean(targetHabit.targetValue && rounded >= targetHabit.targetValue);
+    const prevToday = today.data;
+
+    // Update UI immediately and close modal; sync in background.
+    setProgressModalHabit(null);
+    today.update((curr) => {
+      if (!curr) return curr;
+      const nextHabits = curr.habits.map((h) =>
+        h.id === targetHabit.id
+          ? {
+              ...h,
+              progressValue: rounded,
+              completed: reachedTarget,
+              status: reachedTarget ? ('completed' as const) : ('partial' as const),
+            }
+          : h,
+      );
+      return { ...curr, habits: nextHabits };
+    });
+
     setSavingProgress(true);
     try {
-      await api.checkin(progressModalHabit.id, date, { progressValue: Math.round(val) });
-      setProgressModalHabit(null);
+      await api.checkin(targetHabit.id, date, { progressValue: rounded });
       toast.show('Progress saved', 'success');
       invalidate();
     } catch (err) {
+      today.update(() => prevToday);
       toast.show(errorMessage(err), 'error');
     } finally {
       setSavingProgress(false);
@@ -559,11 +678,9 @@ export default function TodayPage() {
       )}
 
       {today.loading && !today.data ? (
-        <div className="space-y-3">
-          <Skeleton className="h-20" />
-          <Skeleton className="h-20" />
-          <Skeleton className="h-20" />
-        </div>
+        showTodaySkeleton ? (
+          <FeedSkeleton rows={4} />
+        ) : null
       ) : all.length === 0 ? (
         <EmptyState
           icon={ListChecks}
