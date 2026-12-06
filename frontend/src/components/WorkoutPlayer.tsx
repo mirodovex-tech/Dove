@@ -485,7 +485,7 @@ export function WorkoutPlayer({
       {/* Top Bar */}
       <header className="flex items-center justify-between gap-3 border-b border-white/[0.1] px-4 py-3 sm:px-6">
         <div className="min-w-0">
-          <p className="text-[11px] font-bold tracking-wider text-[#99a3ff] uppercase">
+          <p className="text-[11px] font-bold tracking-wider text-zinc-400 uppercase">
             {day.dayLabel} · Guided Workout
           </p>
           <h2 className="truncate text-base font-bold text-white sm:text-lg">{day.focusTitle}</h2>
@@ -503,7 +503,7 @@ export function WorkoutPlayer({
             className={cx(
               'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition',
               voiceCoachEnabled
-                ? 'border-[#5E6AD2]/40 bg-[#5E6AD2]/15 text-[#99a3ff]'
+                ? 'border-white/30 bg-white text-black'
                 : 'border-white/[0.12] bg-white/[0.04] text-zinc-400',
             )}
           >
@@ -519,7 +519,7 @@ export function WorkoutPlayer({
               className={cx(
                 'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition',
                 micEnabled
-                  ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+                  ? 'border-white/30 bg-white text-black'
                   : 'border-white/[0.12] bg-white/[0.04] text-zinc-400',
               )}
             >
@@ -556,7 +556,7 @@ export function WorkoutPlayer({
             </div>
             <div className="h-2 w-full overflow-hidden rounded-full bg-white/[0.08]">
               <div
-                className="h-full rounded-full bg-[#151717] transition-all duration-300 dark:bg-gradient-to-r dark:from-[#5E6AD2] dark:to-emerald-400"
+                className="h-full rounded-full bg-[#151717] transition-all duration-300 dark:bg-white"
                 style={{
                   width: `${Math.round((doneSetsCount / Math.max(1, totalSetsCount)) * 100)}%`,
                 }}
@@ -565,11 +565,11 @@ export function WorkoutPlayer({
           </div>
 
           {/* Live AI Voice Coach Banner */}
-          <div className="flex items-center gap-3 rounded-xl border border-[#5E6AD2]/30 bg-[#5E6AD2]/10 px-4 py-3">
-            <Sparkles className="h-4 w-4 shrink-0 text-[#99a3ff]" aria-hidden />
+          <div className="flex items-center gap-3 rounded-xl border border-white/20 bg-white/[0.05] px-4 py-3">
+            <Sparkles className="h-4 w-4 shrink-0 text-white" aria-hidden />
             <p className="flex-1 text-xs font-medium text-zinc-200 sm:text-sm">{lastCoachLine}</p>
             {heardPhrase && (
-              <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[11px] font-semibold text-emerald-300">
+              <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-black">
                 Heard: “{heardPhrase}”
               </span>
             )}
@@ -578,7 +578,7 @@ export function WorkoutPlayer({
           {/* Phase Views */}
           {phase === 'complete' ? (
             <div className="card-tactile space-y-4 p-6 text-center">
-              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-500/20 text-emerald-300">
+              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-white text-black">
                 <CheckCircle2 className="h-8 w-8" />
               </div>
               <h3 className="text-2xl font-bold text-white">Workout Complete!</h3>
@@ -586,7 +586,7 @@ export function WorkoutPlayer({
                 You completed {exercises.length} exercises ({doneSetsCount} sets) in{' '}
                 {formatSeconds(elapsedWorkoutSeconds)}.
               </p>
-              <div className="inline-flex items-center gap-2 rounded-full border border-emerald-400/35 bg-emerald-500/15 px-3.5 py-1.5 text-sm font-bold text-emerald-300">
+              <div className="inline-flex items-center gap-2 rounded-full border border-white/30 bg-white/10 px-3.5 py-1.5 text-sm font-bold text-white">
                 <Flame className="h-4 w-4" />
                 {savingCompletion ? 'Saving session…' : `+${savedXp ?? 2} XP Earned`}
               </div>
@@ -608,7 +608,7 @@ export function WorkoutPlayer({
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-full border border-[#5E6AD2]/40 bg-[#5E6AD2]/15 px-2.5 py-0.5 text-[11px] font-bold tracking-wide text-[#99a3ff] uppercase">
+                      <span className="rounded-full border border-white/25 bg-white/10 px-2.5 py-0.5 text-[11px] font-bold tracking-wide text-white uppercase">
                         {currentExercise.bodyPartLabel}
                       </span>
                       <span className="rounded-full border border-white/15 bg-white/[0.04] px-2.5 py-0.5 text-[11px] font-semibold text-zinc-300">
@@ -638,7 +638,7 @@ export function WorkoutPlayer({
                 <div className="rounded-2xl border border-white/[0.1] bg-white/[0.03] p-5 text-center">
                   {phase === 'countdown' && (
                     <div className="space-y-2">
-                      <p className="text-xs font-bold tracking-widest text-amber-300 uppercase">
+                      <p className="text-xs font-bold tracking-widest text-zinc-300 uppercase">
                         Get Ready
                       </p>
                       <p className="font-mono text-6xl font-bold text-white tabular-nums">
@@ -650,7 +650,7 @@ export function WorkoutPlayer({
 
                   {phase === 'rest' && (
                     <div className="space-y-3">
-                      <p className="text-xs font-bold tracking-widest text-sky-300 uppercase">
+                      <p className="text-xs font-bold tracking-widest text-zinc-300 uppercase">
                         Rest &amp; Catch Your Breath
                       </p>
                       <p className="font-mono text-5xl font-bold text-white tabular-nums">
@@ -671,20 +671,20 @@ export function WorkoutPlayer({
 
                   {phase === 'exercising' && currentExercise.type === 'timed' && (
                     <div className="space-y-3">
-                      <div className="inline-flex items-center gap-1.5 text-xs font-bold tracking-widest text-emerald-300 uppercase">
+                      <div className="inline-flex items-center gap-1.5 text-xs font-bold tracking-widest text-white uppercase">
                         <Timer className="h-4 w-4" />
                         Timed Hold / Interval
                       </div>
                       <p
                         className={cx(
                           'font-mono text-6xl font-bold tabular-nums',
-                          exerciseSecondsLeft <= 5 ? 'text-amber-300' : 'text-white',
+                          exerciseSecondsLeft <= 5 ? 'text-zinc-200 animate-pulse' : 'text-white',
                         )}
                       >
                         {formatSeconds(exerciseSecondsLeft)}
                       </p>
                       {exerciseSecondsLeft <= 5 && exerciseSecondsLeft > 0 && (
-                        <p className="text-sm font-bold text-amber-300">
+                        <p className="text-sm font-bold text-white">
                           Only {exerciseSecondsLeft} more second
                           {exerciseSecondsLeft === 1 ? '' : 's'}!
                         </p>
@@ -704,7 +704,7 @@ export function WorkoutPlayer({
 
                   {phase === 'exercising' && currentExercise.type === 'reps' && (
                     <div className="space-y-3">
-                      <div className="inline-flex items-center gap-1.5 text-xs font-bold tracking-widest text-[#99a3ff] uppercase">
+                      <div className="inline-flex items-center gap-1.5 text-xs font-bold tracking-widest text-white uppercase">
                         <Dumbbell className="h-4 w-4" />
                         Rep-Based Set
                       </div>
@@ -741,7 +741,7 @@ export function WorkoutPlayer({
                   <ol className="space-y-2">
                     {currentExercise.instructions.map((step, i) => (
                       <li key={step} className="flex items-start gap-2.5 text-sm text-zinc-200">
-                        <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#5E6AD2]/20 text-[11px] font-bold text-[#99a3ff]">
+                        <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white/15 text-[11px] font-bold text-white">
                           {i + 1}
                         </span>
                         <span>{step}</span>
@@ -773,9 +773,9 @@ export function WorkoutPlayer({
                     className={cx(
                       'rounded-xl border p-3 transition',
                       isCurrent
-                        ? 'border-[#5E6AD2]/50 bg-[#5E6AD2]/10'
+                        ? 'border-white/40 bg-white/[0.08]'
                         : allSetsDone
-                          ? 'border-emerald-500/30 bg-emerald-500/10'
+                          ? 'border-white/25 bg-white/[0.05]'
                           : 'border-white/[0.08] bg-white/[0.02]',
                     )}
                   >
@@ -803,7 +803,7 @@ export function WorkoutPlayer({
                             className={cx(
                               'inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold transition',
                               checked
-                                ? 'border-emerald-400/70 bg-emerald-500 text-zinc-950'
+                                ? 'border-white bg-white text-black'
                                 : 'border-white/[0.15] bg-white/[0.03] text-zinc-300 hover:border-white/30',
                             )}
                           >

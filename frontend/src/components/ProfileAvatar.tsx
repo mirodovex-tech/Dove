@@ -386,7 +386,7 @@ export function ProfileAvatarPicker({
       </div>
 
       {uploadError && (
-        <p className="text-xs text-rose-400" role="alert">
+        <p className="text-xs text-zinc-300" role="alert">
           {uploadError}
         </p>
       )}

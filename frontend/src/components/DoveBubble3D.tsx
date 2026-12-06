@@ -140,22 +140,22 @@ export function DoveHeroBubble({
   const reactionStyle =
     mood === 'celebratory'
       ? {
-          iconWrap: 'border-emerald-400/40 bg-emerald-500/15 text-emerald-300',
-          badge: 'border-emerald-400/30 bg-emerald-500/15 text-emerald-300',
-          cardGlow: 'border-emerald-400/25 bg-gradient-to-r from-[#0e1513] via-[#0d0d13] to-[#0e0e15]',
+          iconWrap: 'border-white/35 bg-white text-black',
+          badge: 'border-white/30 bg-white/10 text-white',
+          cardGlow: 'border-white/25 bg-[#0c0c0f]',
           Icon: Sparkles,
         }
       : mood === 'focused'
         ? {
-            iconWrap: 'border-[#5E6AD2]/45 bg-[#5E6AD2]/15 text-[#99a3ff]',
-            badge: 'border-[#5E6AD2]/35 bg-[#5E6AD2]/15 text-[#99a3ff]',
-            cardGlow: 'border-white/[0.14] bg-gradient-to-r from-[#10111a] via-[#0d0d12] to-[#0e0e13]',
+            iconWrap: 'border-white/25 bg-white/10 text-white',
+            badge: 'border-white/20 bg-white/10 text-zinc-100',
+            cardGlow: 'border-white/[0.14] bg-[#0a0a0d]',
             Icon: Zap,
           }
         : {
-            iconWrap: 'border-amber-400/35 bg-amber-500/10 text-amber-300',
-            badge: 'border-amber-400/30 bg-amber-500/10 text-amber-300',
-            cardGlow: 'border-white/[0.14] bg-[#0d0d13]',
+            iconWrap: 'border-white/20 bg-white/[0.08] text-zinc-200',
+            badge: 'border-white/20 bg-white/[0.08] text-zinc-200',
+            cardGlow: 'border-white/[0.14] bg-[#0a0a0d]',
             Icon: Flame,
           };
 

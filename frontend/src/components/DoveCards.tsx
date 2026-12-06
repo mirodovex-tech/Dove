@@ -124,7 +124,7 @@ function ChecklistCard({ card }: { card: DoveCard }) {
           {savedCount !== null ? (
             <Link
               to="/habits"
-              className="chip border border-emerald-500/25 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25"
+              className="chip border border-white/25 bg-white/10 text-white hover:bg-white/20"
             >
               <Check className="h-3.5 w-3.5" strokeWidth={3} aria-hidden />
               Saved {savedCount} {savedCount === 1 ? 'habit' : 'habits'} — View Habits
@@ -166,7 +166,7 @@ function VideoCard({ card }: { card: DoveCard }) {
       )}
       <div className="p-4">
         <div className="flex items-start gap-2.5">
-          <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-rose-500/15 text-rose-400">
+          <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-white/10 text-white">
             <Play className="h-4 w-4" aria-hidden />
           </span>
           <div className="min-w-0 flex-1">
@@ -214,15 +214,15 @@ function ActionDraftCard({ card }: { card: DoveCard }) {
   const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(draft)}`;
 
   return (
-    <div className="rounded-2xl border border-amber-500/25 bg-amber-500/[0.06] p-4">
+    <div className="rounded-2xl border border-white/20 bg-white/[0.05] p-4">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-400">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-white/10 text-white">
             <Mail className="h-4 w-4" aria-hidden />
           </span>
           <h3 className="text-sm font-semibold text-white">{card.title}</h3>
         </div>
-        <span className="chip border border-amber-500/30 bg-amber-500/15 text-amber-300">
+        <span className="chip border border-white/25 bg-white/10 text-zinc-200">
           {approved ? 'Approved draft (not sent)' : 'Draft — awaiting approval'}
         </span>
       </div>
@@ -245,8 +245,8 @@ function ActionDraftCard({ card }: { card: DoveCard }) {
           </Button>
         </div>
       ) : (
-        <div className="mt-3 space-y-2 rounded-xl border border-emerald-500/25 bg-[#0a0f0d] p-3">
-          <p className="text-xs font-medium text-emerald-300">
+        <div className="mt-3 space-y-2 rounded-xl border border-white/20 bg-[#0a0a0d] p-3">
+          <p className="text-xs font-medium text-zinc-200">
             Draft approved for your handoff — this app never sends messages on your behalf. Choose
             how to send it from your own app:
           </p>
@@ -836,7 +836,7 @@ export function DoveCardList({
           return (
             <div key={index} className="card p-4">
               <div className="flex items-start gap-2.5">
-                <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-sky-500/15 text-sky-400">
+                <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-white/10 text-white">
                   <BarChart3 className="h-4 w-4" aria-hidden />
                 </span>
                 <div className="min-w-0 flex-1">
@@ -852,7 +852,7 @@ export function DoveCardList({
                       className="flex items-start gap-2 rounded-xl border border-white/[0.06] bg-white/[0.03] px-3 py-2 text-sm text-zinc-200"
                     >
                       <span
-                        className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-sky-400"
+                        className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-white"
                         aria-hidden
                       />
                       <span>{item}</span>

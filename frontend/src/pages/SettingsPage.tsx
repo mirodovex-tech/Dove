@@ -436,10 +436,10 @@ export default function SettingsPage() {
             className={cx(
               'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border',
               syncState === 'synced'
-                ? 'border-emerald-500/30 bg-emerald-500/15 text-emerald-400'
+                ? 'border-white/25 bg-white text-black'
                 : syncState === 'offline'
-                  ? 'border-amber-500/30 bg-amber-500/15 text-amber-300'
-                  : 'border-[#1d75ff]/35 bg-[#1d75ff]/15 text-blue-400',
+                  ? 'border-white/15 bg-white/[0.06] text-zinc-400'
+                  : 'border-white/25 bg-white/10 text-white',
             )}
           >
             <Cloud className="h-5 w-5" aria-hidden />
@@ -526,7 +526,7 @@ export default function SettingsPage() {
           </div>
           <div className="flex items-center gap-2">
             <Badge tone="neutral">
-              <Cpu className="mr-1 h-3 w-3 text-emerald-400" aria-hidden />
+              <Cpu className="mr-1 h-3 w-3 text-white" aria-hidden />
               {thinking.shortLabel}
             </Badge>
             <TierBadge tier={user.subscriptionTier} />
@@ -565,7 +565,7 @@ export default function SettingsPage() {
                 <Icon
                   className={cx(
                     'mt-0.5 h-4 w-4 shrink-0',
-                    active ? 'text-zinc-950' : 'text-[#99a3ff]',
+                    active ? 'text-zinc-950' : 'text-zinc-300',
                   )}
                   aria-hidden
                 />
@@ -602,7 +602,7 @@ export default function SettingsPage() {
                   className={cx(
                     'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition',
                     checked
-                      ? 'border-emerald-400/50 bg-emerald-500/15 text-emerald-200'
+                      ? 'border-white bg-white text-black'
                       : 'border-white/10 bg-white/[0.03] text-zinc-400 hover:border-white/25 hover:text-zinc-200',
                   )}
                 >
@@ -902,7 +902,7 @@ export default function SettingsPage() {
                         onClick={() =>
                           setWorkWindows((prev) => prev.filter((_, i) => i !== idx))
                         }
-                        className="rounded-lg p-1.5 text-zinc-400 hover:bg-white/[0.08] hover:text-red-400"
+                        className="rounded-lg p-1.5 text-zinc-400 hover:bg-white/[0.08] hover:text-white"
                         aria-label="Remove work block"
                       >
                         <Trash2 className="h-4 w-4" aria-hidden />
@@ -934,7 +934,7 @@ export default function SettingsPage() {
           <div className="rounded-xl border border-white/[0.08] bg-white/[0.03] p-3.5 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 text-sm font-medium text-white">
-                <Plane className="h-4 w-4 text-sky-400" aria-hidden />
+                <Plane className="h-4 w-4 text-zinc-200" aria-hidden />
                 Vacation / away mode
                 {!entitlements.capabilities.vacationMode && <Badge tone="sky">Plus</Badge>}
               </span>
@@ -957,7 +957,7 @@ export default function SettingsPage() {
             {!entitlements.capabilities.vacationMode ? (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-[#08080b] px-3 py-2 text-xs text-zinc-300">
                 <span>Vacation &amp; Away Mode streak protection starts on Mid ($10/mo).</span>
-                <Link to="/plans" className="font-semibold text-sky-300 hover:underline">
+                <Link to="/plans" className="font-semibold text-white underline hover:text-zinc-200">
                   Upgrade plan
                 </Link>
               </div>
@@ -1109,7 +1109,7 @@ export default function SettingsPage() {
                   <button
                     type="button"
                     onClick={() => void removeBusyBlock(b.id)}
-                    className="ml-2 text-zinc-400 hover:text-red-400"
+                    className="ml-2 text-zinc-400 hover:text-white"
                     aria-label={`Remove ${b.title}`}
                   >
                     <Trash2 className="h-3.5 w-3.5" aria-hidden />
@@ -1333,7 +1333,7 @@ export default function SettingsPage() {
       {/* GDPR / CCPA Privacy & Data Controls */}
       <section id="privacy-data" className="card space-y-4 p-4 sm:p-5 scroll-mt-6">
         <div className="flex items-start gap-3">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.05] text-emerald-400">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.05] text-white">
             <FileDown className="h-4 w-4" aria-hidden />
           </span>
           <div>
@@ -1378,15 +1378,15 @@ export default function SettingsPage() {
           </div>
         </div>
 
-        <div className="rounded-xl border border-red-500/30 bg-red-500/[0.06] p-3.5 space-y-3">
+        <div className="rounded-xl border border-white/20 bg-white/[0.04] p-3.5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-start gap-2.5">
-              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-red-400" aria-hidden />
+              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-white" aria-hidden />
               <div>
-                <p className="text-xs font-semibold text-red-200">
+                <p className="text-xs font-semibold text-white">
                   Delete My Account and All Data
                 </p>
-                <p className="text-[11px] text-red-200/80">
+                <p className="text-[11px] text-zinc-300">
                   Permanently deletes your user account, habits, check-ins, workout plans, and
                   database records. This action cannot be undone.
                 </p>
@@ -1406,7 +1406,7 @@ export default function SettingsPage() {
           {deleteConfirmOpen && (
             <form
               onSubmit={handleDeleteAccount}
-              className="space-y-3 border-t border-red-500/20 pt-3"
+              className="space-y-3 border-t border-white/15 pt-3"
             >
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
@@ -1505,7 +1505,7 @@ export default function SettingsPage() {
       <section id="permissions" className="card-tactile p-4 sm:p-5 space-y-4 scroll-mt-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex items-start gap-3">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-emerald-400/30 bg-emerald-500/15 text-emerald-300">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/20 bg-white/10 text-white">
               <ShieldCheck className="h-5 w-5" aria-hidden />
             </span>
             <div>
@@ -1534,7 +1534,7 @@ export default function SettingsPage() {
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-white/[0.03] p-3">
             <div className="flex items-center gap-2.5">
-              <HardDrive className="h-4 w-4 text-sky-400" aria-hidden />
+              <HardDrive className="h-4 w-4 text-zinc-200" aria-hidden />
               <div>
                 <p className="text-xs font-semibold text-white">Storage Access</p>
                 <p className="text-[11px] text-zinc-400">
@@ -1564,7 +1564,7 @@ export default function SettingsPage() {
 
           <div className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-white/[0.03] p-3">
             <div className="flex items-center gap-2.5">
-              <Mic className="h-4 w-4 text-emerald-400" aria-hidden />
+              <Mic className="h-4 w-4 text-white" aria-hidden />
               <div>
                 <p className="text-xs font-semibold text-white">Microphone Access</p>
                 <p className="text-[11px] text-zinc-400">
@@ -1600,7 +1600,7 @@ export default function SettingsPage() {
             <Radio
               className={cx(
                 'mt-0.5 h-4 w-4 shrink-0',
-                wake.wakeWordEnabled ? 'animate-pulse text-emerald-400' : 'text-zinc-400',
+                wake.wakeWordEnabled ? 'animate-pulse text-white' : 'text-zinc-400',
               )}
               aria-hidden
             />
@@ -1870,7 +1870,7 @@ export default function SettingsPage() {
                   {!entitlements.capabilities.allNeuralVoices && (
                     <p className="mt-1 text-[11px] text-zinc-400">
                       Ava &amp; Andrew included on Free.{' '}
-                      <Link to="/plans" className="font-medium text-sky-300 hover:underline">
+                      <Link to="/plans" className="font-medium text-white underline hover:text-zinc-200">
                         Upgrade to Plus
                       </Link>{' '}
                       for all {voice.cloudStatus.voices.length} regional voices.
@@ -2021,7 +2021,7 @@ export default function SettingsPage() {
 
       <section id="about" className="card p-5 space-y-3 scroll-mt-6">
         <div className="flex items-start gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.05] text-rose-300">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.05] text-white">
             <Heart className="h-5 w-5" aria-hidden />
           </span>
           <div className="min-w-0 flex-1 space-y-2">

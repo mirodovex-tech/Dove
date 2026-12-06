@@ -698,9 +698,9 @@ export default function ChatPage() {
           </div>
         </div>
         {(listening || speech.transcribing) && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-100 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/25 bg-white/10 px-3 py-2 text-xs text-white shadow-sm">
             <div className="flex min-w-0 items-center gap-2">
-              <span className="h-2.5 w-2.5 shrink-0 animate-ping rounded-full bg-emerald-400" />
+              <span className="h-2.5 w-2.5 shrink-0 animate-ping rounded-full bg-white" />
               <span className="truncate font-medium">
                 {speech.transcribing
                   ? 'Transcribing voice…'

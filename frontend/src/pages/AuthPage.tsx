@@ -292,7 +292,7 @@ export default function AuthPage() {
                 ].map((rule) => (
                   <li
                     key={rule.label}
-                    className={`flex items-center gap-1 ${rule.ok ? 'font-semibold text-emerald-700' : 'text-zinc-600'}`}
+                    className={`flex items-center gap-1 ${rule.ok ? 'font-semibold text-zinc-950' : 'text-zinc-500'}`}
                   >
                     <Check className={`h-3 w-3 ${rule.ok ? 'opacity-100' : 'opacity-30'}`} aria-hidden />
                     {rule.label}

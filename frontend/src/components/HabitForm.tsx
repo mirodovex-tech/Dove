@@ -607,7 +607,7 @@ export function HabitForm({
         )}
       </div>
 
-      {problem && <p className="text-sm text-red-400">{problem}</p>}
+      {problem && <p className="text-sm font-medium text-zinc-900 dark:text-white">{problem}</p>}
       <ErrorAlert error={error} />
 
       <div className="flex justify-end gap-2 pt-1">

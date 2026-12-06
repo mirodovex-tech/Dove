@@ -57,7 +57,7 @@ function Stat({
     <div className="card-tactile px-3 py-3 text-center">
       <p className="text-[11px] text-zinc-400">{label}</p>
       <p className="mt-0.5 inline-flex items-center justify-center gap-1 text-lg font-semibold text-white">
-        {flame && <Flame className="h-4 w-4 fill-amber-400 text-amber-400 flame-flicker" aria-hidden />}
+        {flame && <Flame className="h-4 w-4 fill-white text-white flame-flicker" aria-hidden />}
         {value}
       </p>
       {hint && <p className="text-[11px] text-zinc-500">{hint}</p>}
@@ -290,7 +290,7 @@ export default function HabitDetailPage() {
                   <button
                     type="button"
                     onClick={() => setDeleteOpen(true)}
-                    className="rounded-full px-2 py-0.5 text-red-600 hover:bg-red-50"
+                    className="rounded-full px-2 py-0.5 text-zinc-900 hover:bg-zinc-200/70"
                   >
                     delete
                   </button>
@@ -299,7 +299,7 @@ export default function HabitDetailPage() {
             )}
 
             {checkins.error ? (
-              <div className="mt-4 rounded-2xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+              <div className="mt-4 rounded-2xl border border-zinc-300 bg-zinc-100 p-3 text-xs text-zinc-900">
                 {checkins.error.message}
               </div>
             ) : checkins.loading && !checkins.data ? (
@@ -401,12 +401,12 @@ export default function HabitDetailPage() {
                     </span>
                   )}
                   {data.targetValue && (
-                    <span className="chip border border-indigo-500/25 bg-indigo-500/15 text-indigo-300">
+                    <span className="chip border border-white/20 bg-white/10 text-zinc-200">
                       Target: {data.targetValue} {data.targetUnit ?? ''}
                     </span>
                   )}
                   {data.minimumLabel && (
-                    <span className="chip border border-amber-500/25 bg-amber-500/15 text-amber-300">
+                    <span className="chip border border-white/20 bg-white/[0.06] text-zinc-200">
                       Min: {data.minimumLabel}
                     </span>
                   )}
@@ -457,7 +457,7 @@ export default function HabitDetailPage() {
             )}
           </Button>
           <Button variant="ghost" size="sm" onClick={() => setDeleteOpen(true)} aria-label="Delete habit">
-            <Trash2 className="h-4 w-4 text-red-400" aria-hidden />
+            <Trash2 className="h-4 w-4 text-zinc-300" aria-hidden />
           </Button>
         </div>
       </header>
@@ -523,11 +523,11 @@ export default function HabitDetailPage() {
                       className={cx(
                         'h-6 rounded-md transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-white',
                         done
-                          ? 'bg-[#151717] hover:opacity-85 dark:bg-emerald-500'
+                          ? 'bg-[#151717] hover:opacity-85 dark:bg-white'
                           : isFrozen
-                            ? 'bg-zinc-500 hover:opacity-85 dark:bg-sky-400'
+                            ? 'bg-zinc-500 hover:opacity-85 dark:bg-zinc-400'
                             : isPartial
-                              ? 'bg-zinc-300 hover:opacity-85 dark:bg-indigo-400'
+                              ? 'bg-zinc-300 hover:opacity-85 dark:bg-zinc-600'
                               : 'bg-zinc-100 hover:bg-zinc-200 dark:bg-white/[0.06] dark:hover:bg-white/[0.14]',
                         future && 'cursor-default opacity-30 hover:bg-zinc-100 dark:hover:bg-white/[0.06]',
                         date === today && 'ring-2 ring-zinc-900 ring-offset-1 ring-offset-white dark:ring-white dark:ring-offset-[#0c0c10]',
@@ -558,17 +558,17 @@ export default function HabitDetailPage() {
                       {formatRelativeDate(checkin.date, today)}{' '}
                       <span className="font-normal text-zinc-500">· {formatShortDate(checkin.date)}</span>
                       {checkin.status === 'frozen' && (
-                        <span className="ml-2 rounded-full border border-sky-500/25 bg-sky-500/15 px-2 py-0.5 text-[11px] font-medium text-sky-300">
+                        <span className="ml-2 rounded-full border border-white/20 bg-white/10 px-2 py-0.5 text-[11px] font-medium text-zinc-200">
                           Frozen
                         </span>
                       )}
                       {checkin.status === 'partial' && (
-                        <span className="ml-2 rounded-full border border-indigo-500/25 bg-indigo-500/15 px-2 py-0.5 text-[11px] font-medium text-indigo-300">
+                        <span className="ml-2 rounded-full border border-white/20 bg-white/10 px-2 py-0.5 text-[11px] font-medium text-zinc-200">
                           Partial{checkin.progressValue !== null ? ` (${checkin.progressValue})` : ''}
                         </span>
                       )}
                       {checkin.isMinimum && (
-                        <span className="ml-2 rounded-full border border-amber-500/25 bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-300">
+                        <span className="ml-2 rounded-full border border-white/20 bg-white/[0.06] px-2 py-0.5 text-[11px] font-medium text-zinc-300">
                           Minimum
                         </span>
                       )}

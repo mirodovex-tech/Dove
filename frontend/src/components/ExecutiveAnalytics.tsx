@@ -41,9 +41,9 @@ export function ExecutiveProfileCard({
 
   const statusTag =
     consistencyScore >= 80
-      ? { text: 'OPTIMAL', cls: 'border-emerald-400/35 bg-emerald-500/12 text-emerald-300' }
+      ? { text: 'OPTIMAL', cls: 'border-white/35 bg-white text-black' }
       : consistencyScore >= 40
-        ? { text: 'ON TRACK', cls: 'border-[#5E6AD2]/40 bg-[#5E6AD2]/15 text-[#a9b2ff]' }
+        ? { text: 'ON TRACK', cls: 'border-white/25 bg-white/10 text-white' }
         : { text: 'READY', cls: 'border-white/[0.14] bg-white/[0.04] text-zinc-300' };
 
   return (
@@ -105,7 +105,7 @@ export function ExecutiveProfileCard({
             <Flame
               className={cx(
                 'h-3.5 w-3.5',
-                streakDays > 0 ? 'fill-amber-400 text-amber-400' : 'text-zinc-500',
+                streakDays > 0 ? 'fill-white text-white' : 'text-zinc-500',
               )}
               aria-hidden
             />
@@ -116,7 +116,7 @@ export function ExecutiveProfileCard({
           <p className="text-[10px] font-semibold tracking-wider text-zinc-500 uppercase">
             Target
           </p>
-          <p className="mt-0.5 text-sm font-bold text-emerald-300 tabular-nums">
+          <p className="mt-0.5 text-sm font-bold text-white tabular-nums">
             {dueCount > 0 ? `${Math.round((doneCount / dueCount) * 100)}%` : '—'}
           </p>
         </div>
@@ -125,7 +125,7 @@ export function ExecutiveProfileCard({
       {/* Gamified XP Progress Bar (2 XP per completed task -> 100 XP unlocks next level) */}
       <div className="mt-3 border-t border-white/[0.09] pt-3">
         <div className="flex items-center justify-between gap-2 text-[11px]">
-          <span className="font-semibold tracking-wide text-[#99a3ff]">
+          <span className="font-semibold tracking-wide text-zinc-200">
             Level {level} · {levelTitle}
           </span>
           <span className="font-bold text-zinc-300 tabular-nums">
@@ -141,7 +141,7 @@ export function ExecutiveProfileCard({
           className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-white/[0.08]"
         >
           <div
-            className="h-full rounded-full bg-[#151717] transition-all duration-300 dark:bg-gradient-to-r dark:from-[#5E6AD2] dark:via-indigo-400 dark:to-emerald-400"
+            className="h-full rounded-full bg-[#151717] transition-all duration-300 dark:bg-white"
             style={{ width: `${xpPct}%` }}
           />
         </div>
@@ -219,7 +219,7 @@ export function AiInsightsChartPanel({
       {/* Panel Header */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-1.5">
-          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-[#5E6AD2]/45 bg-[#5E6AD2]/15 text-[#99a3ff]">
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-white/25 bg-white text-black">
             <TrendingUp className="h-3.5 w-3.5" aria-hidden />
           </span>
           <span className="whitespace-nowrap text-[11px] font-bold tracking-[0.1em] text-zinc-200 uppercase">
@@ -282,7 +282,7 @@ export function AiInsightsChartPanel({
 
         <svg
           viewBox={`0 0 ${W} ${H}`}
-          className="h-24 w-full overflow-visible text-zinc-900 dark:text-[#6E7BF2]"
+          className="h-24 w-full overflow-visible text-zinc-900 dark:text-white"
           role="img"
           aria-label="7-day habit completion line graph"
         >

@@ -14,9 +14,9 @@ const ToastContext = createContext<ToastValue | null>(null);
 
 const TONE_STYLES: Record<ToastTone, string> = {
   success:
-    'border-emerald-200 bg-white text-slate-900 shadow-lg dark:border-emerald-500/30 dark:bg-[#0e1412] dark:text-zinc-100',
+    'border-zinc-300 bg-white text-slate-900 shadow-lg dark:border-white/25 dark:bg-[#0e0e12] dark:text-white',
   error:
-    'border-red-200 bg-white text-slate-900 shadow-lg dark:border-red-500/30 dark:bg-[#160d0e] dark:text-zinc-100',
+    'border-zinc-900/30 bg-white text-slate-900 shadow-lg dark:border-white/35 dark:bg-[#111115] dark:text-white',
   info:
     'border-slate-200 bg-white text-slate-900 shadow-lg dark:border-white/15 dark:bg-[#111116] dark:text-zinc-100',
 };
@@ -28,9 +28,9 @@ const TONE_ICONS: Record<ToastTone, typeof Info> = {
 };
 
 const TONE_ICON_STYLES: Record<ToastTone, string> = {
-  success: 'text-emerald-600 dark:text-emerald-400',
-  error: 'text-red-600 dark:text-red-400',
-  info: 'text-sky-600 dark:text-sky-400',
+  success: 'text-zinc-950 dark:text-white',
+  error: 'text-zinc-950 dark:text-white',
+  info: 'text-zinc-600 dark:text-zinc-300',
 };
 
 export function ToastProvider({ children }: { children: ReactNode }) {

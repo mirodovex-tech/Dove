@@ -117,7 +117,7 @@ export function SafetyActionMenu({
             aria-label={`Block ${authorLabel ?? 'user'}`}
             title={`Block ${authorLabel ?? 'user'}`}
             className={cx(
-              'inline-flex items-center gap-1 rounded-lg border border-zinc-300 bg-white/80 text-zinc-700 transition hover:border-red-500/50 hover:text-red-700 dark:border-white/15 dark:bg-white/[0.04] dark:text-zinc-300 dark:hover:text-red-300',
+              'inline-flex items-center gap-1 rounded-lg border border-zinc-300 bg-white/80 text-zinc-700 transition hover:border-zinc-900 hover:text-zinc-950 dark:border-white/15 dark:bg-white/[0.04] dark:text-zinc-300 dark:hover:border-white/40 dark:hover:text-white',
               compact ? 'px-2 py-1 text-[11px]' : 'px-2.5 py-1 text-xs',
             )}
           >

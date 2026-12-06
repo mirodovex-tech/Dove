@@ -58,11 +58,11 @@ type Tone = 'error' | 'warning' | 'info';
 
 const ALERT_STYLES: Record<Tone, string> = {
   error:
-    'border-zinc-900/25 bg-zinc-100 text-zinc-950 dark:border-red-500/25 dark:bg-red-500/10 dark:text-red-200',
+    'border-zinc-900/25 bg-zinc-100 text-zinc-950 dark:border-white/30 dark:bg-white/[0.08] dark:text-white',
   warning:
-    'border-zinc-300 bg-zinc-100 text-zinc-900 dark:border-amber-500/25 dark:bg-amber-500/10 dark:text-amber-200',
+    'border-zinc-300 bg-zinc-100 text-zinc-900 dark:border-white/25 dark:bg-white/[0.08] dark:text-zinc-100',
   info:
-    'border-zinc-200 bg-zinc-50 text-zinc-800 dark:border-sky-500/20 dark:bg-sky-500/[0.08] dark:text-sky-100',
+    'border-zinc-200 bg-zinc-50 text-zinc-800 dark:border-white/20 dark:bg-white/[0.05] dark:text-zinc-200',
 };
 
 export function Alert({
@@ -172,10 +172,10 @@ export function EmptyState({
 }
 
 const RING_TONES = {
-  monochrome: 'stroke-[#151717] dark:stroke-zinc-100',
-  indigo: 'stroke-[#151717] dark:stroke-[#6E7BF2]',
-  emerald: 'stroke-[#151717] dark:stroke-emerald-400',
-  amber: 'stroke-zinc-600 dark:stroke-amber-400',
+  monochrome: 'stroke-[#151717] dark:stroke-white',
+  indigo: 'stroke-[#151717] dark:stroke-white',
+  emerald: 'stroke-[#151717] dark:stroke-white',
+  amber: 'stroke-zinc-600 dark:stroke-zinc-300',
 } as const;
 
 /** A circular progress indicator. `value` is between 0 and 1. */
@@ -237,7 +237,7 @@ export function ProgressRing({
           transform={`rotate(-90 ${center} ${center})`}
           className={cx(
             'transition-[stroke-dashoffset,stroke] duration-500 ease-out',
-            clamped >= 1 ? 'stroke-emerald-400' : RING_TONES[tone],
+            clamped >= 1 ? 'stroke-[#151717] dark:stroke-white' : RING_TONES[tone],
           )}
         />
         {showText && !children && (
@@ -283,7 +283,7 @@ export function CheckButton({
       aria-pressed={checked}
       aria-label={label}
       className={cx(
-        'relative flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition-all duration-150 active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-2 focus-visible:ring-offset-white disabled:opacity-50 dark:focus-visible:ring-[#6E7BF2] dark:focus-visible:ring-offset-[#050507]',
+        'relative flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition-all duration-150 active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-2 focus-visible:ring-offset-white disabled:opacity-50 dark:focus-visible:ring-white dark:focus-visible:ring-offset-[#050507]',
         checked
           ? 'check-pop border-[#151717] bg-[#151717] text-white shadow-sm dark:border-white dark:bg-white dark:text-zinc-950'
           : 'border-zinc-300 bg-zinc-50 text-transparent hover:border-zinc-500 hover:bg-zinc-100 hover:text-zinc-500 dark:border-white/[0.2] dark:bg-white/[0.02] dark:hover:border-white/45 dark:hover:bg-white/[0.06] dark:hover:text-zinc-300',

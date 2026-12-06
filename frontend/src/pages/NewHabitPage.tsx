@@ -73,7 +73,7 @@ function ProposalList({
             {item.habitId ? (
               <Link
                 to={`/habits/${item.habitId}`}
-                className="chip shrink-0 border border-emerald-500/25 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25"
+                className="chip shrink-0 border border-white/25 bg-white/10 text-white hover:bg-white/20"
               >
                 <Check className="h-3.5 w-3.5" strokeWidth={3} aria-hidden />
                 Added

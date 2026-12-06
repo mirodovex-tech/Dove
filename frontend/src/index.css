@@ -42,18 +42,18 @@
   }
 
   html.dark ::selection {
-    background-color: rgba(56, 189, 248, 0.28);
-    color: #f8fafc;
+    background-color: rgba(255, 255, 255, 0.22);
+    color: #ffffff;
   }
 
   /* WCAG 2.1 AA Focus Ring & Skip-to-Content Link */
   :focus-visible {
-    outline: 2px solid #2563eb;
+    outline: 2px solid #18181b;
     outline-offset: 2px;
   }
 
   html.dark :focus-visible {
-    outline-color: #38bdf8;
+    outline-color: #ffffff;
   }
 
   .skip-link {
@@ -351,7 +351,8 @@
   }
 
   .btn-danger {
-    @apply bg-red-600 text-white hover:bg-red-500;
+    @apply border border-zinc-900 bg-[#151717] text-white hover:bg-zinc-800
+      dark:border-white/30 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200;
   }
 
   .btn-sm {
@@ -1211,7 +1212,7 @@ html.dark .uiverse-ring-loader .uiverse-ring-d {
 }
 
 .uiverse-cheetah-input-wrap:focus-within {
-  border: 1.5px solid #2d79f3;
+  border: 1.5px solid #151717;
 }
 
 .uiverse-cheetah-row {
@@ -1238,8 +1239,9 @@ html.dark .uiverse-ring-loader .uiverse-ring-d {
 .uiverse-cheetah-span {
   font-size: 14px;
   margin-left: 5px;
-  color: #2d79f3;
-  font-weight: 500;
+  color: #151717;
+  font-weight: 600;
+  text-decoration: underline;
   cursor: pointer;
   background: transparent;
   border: none;
@@ -1303,7 +1305,7 @@ html.dark .uiverse-ring-loader .uiverse-ring-d {
 }
 
 .uiverse-cheetah-btn:hover:not(:disabled) {
-  border: 1px solid #2d79f3;
+  border: 1px solid #151717;
 }
 
 .uiverse-cheetah-btn:disabled {

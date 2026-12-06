@@ -58,7 +58,7 @@ export function HomescreenSummaryCard({
               type="button"
               onClick={onEditClick}
               aria-label="Quick edit today"
-              className="flex h-8 w-8 items-center justify-center rounded-full text-zinc-700 transition hover:bg-zinc-100 dark:text-[#3b82f6] dark:hover:bg-white/[0.06]"
+              className="flex h-8 w-8 items-center justify-center rounded-full text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-white/[0.06]"
             >
               <Pencil className="h-4 w-4" aria-hidden />
             </button>
@@ -66,7 +66,7 @@ export function HomescreenSummaryCard({
             <Link
               to="/habits"
               aria-label="Manage habits"
-              className="flex h-8 w-8 items-center justify-center rounded-full text-zinc-700 transition hover:bg-zinc-100 dark:text-[#3b82f6] dark:hover:bg-white/[0.06]"
+              className="flex h-8 w-8 items-center justify-center rounded-full text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-white/[0.06]"
             >
               <Pencil className="h-4 w-4" aria-hidden />
             </Link>
@@ -76,19 +76,19 @@ export function HomescreenSummaryCard({
         <div className="mt-5 grid grid-cols-2 gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2 text-xs text-zinc-400">
-              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400">
+              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white text-black">
                 <ArrowDown className="h-3 w-3" strokeWidth={2.5} aria-hidden />
               </span>
               <span>Completed</span>
             </div>
             <p className="text-base font-bold text-white tabular-nums sm:text-lg">
-              {doneCount} <span className="text-xs font-medium text-emerald-400">+{xpEarnedToday} XP</span>
+              {doneCount} <span className="text-xs font-medium text-zinc-300">+{xpEarnedToday} XP</span>
             </p>
           </div>
 
           <div className="space-y-1">
             <div className="flex items-center gap-2 text-xs text-zinc-400">
-              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-rose-500/20 text-rose-400">
+              <span className="flex h-5 w-5 items-center justify-center rounded-full border border-white/25 bg-white/10 text-zinc-200">
                 <ArrowUp className="h-3 w-3" strokeWidth={2.5} aria-hidden />
               </span>
               <span>Remaining</span>
@@ -109,7 +109,7 @@ export function HomescreenSummaryCard({
         </div>
       </section>
 
-      {/* Pagination dot + blue micro actions matching reference */}
+      {/* Pagination dot + monochrome micro actions */}
       {showActions && (
         <div className="flex items-center justify-between px-1">
           <div className="w-24" aria-hidden />
@@ -117,17 +117,17 @@ export function HomescreenSummaryCard({
             <span className="h-1.5 w-1.5 rounded-full bg-white" />
             <span className="h-1.5 w-1.5 rounded-full bg-zinc-700" />
           </div>
-          <div className="flex items-center gap-3 text-xs font-semibold text-zinc-700 dark:text-[#3b82f6]">
+          <div className="flex items-center gap-3 text-xs font-semibold text-zinc-700 dark:text-zinc-200">
             <Link
               to="/habits"
-              className={cx('inline-flex items-center gap-1 transition hover:text-zinc-950 dark:hover:text-blue-400')}
+              className={cx('inline-flex items-center gap-1 transition hover:text-zinc-950 dark:hover:text-white')}
             >
               <ListChecks className="h-3.5 w-3.5" aria-hidden />
               Edit
             </Link>
             <Link
               to="/habits/new"
-              className="inline-flex items-center gap-0.5 transition hover:text-blue-400"
+              className="inline-flex items-center gap-0.5 transition hover:text-zinc-950 dark:hover:text-white"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden />
               Habit

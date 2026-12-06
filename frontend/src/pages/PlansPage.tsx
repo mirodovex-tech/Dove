@@ -662,7 +662,7 @@ export default function PlansPage() {
                                 href={inv.receiptUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex items-center gap-0.5 text-sky-400 hover:underline"
+                                className="inline-flex items-center gap-0.5 text-zinc-200 underline hover:text-white"
                               >
                                 Receipt <ExternalLink className="h-3 w-3" aria-hidden />
                               </a>
@@ -677,7 +677,7 @@ export default function PlansPage() {
             </section>
           )}
 
-          <section className="rounded-2xl border border-amber-500/25 bg-amber-500/[0.06] p-4 text-xs text-zinc-200">
+          <section className="rounded-2xl border border-white/15 bg-white/[0.04] p-4 text-xs text-zinc-200">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="space-y-1">
                 <p className="font-semibold text-white">

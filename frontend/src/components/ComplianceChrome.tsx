@@ -121,7 +121,7 @@ export function AiDisclaimerBanner({
       role="note"
       aria-label="AI accuracy disclaimer"
       className={cx(
-        'flex items-start gap-2 rounded-xl border border-zinc-300 bg-zinc-100/90 text-zinc-800 dark:border-amber-500/25 dark:bg-amber-500/[0.08] dark:text-amber-100',
+        'flex items-start gap-2 rounded-xl border border-zinc-300 bg-zinc-100/90 text-zinc-800 dark:border-white/20 dark:bg-white/[0.06] dark:text-zinc-200',
         compact ? 'px-2.5 py-1.5 text-[11px]' : 'px-3.5 py-2.5 text-xs',
         className,
       )}

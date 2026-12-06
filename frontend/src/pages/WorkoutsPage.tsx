@@ -197,7 +197,7 @@ export default function WorkoutsPage() {
               className={cx(
                 'flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-semibold whitespace-nowrap transition sm:px-3 sm:text-sm',
                 active
-                  ? 'bg-[#5E6AD2] text-white shadow-sm'
+                  ? 'bg-white text-black shadow-sm'
                   : 'text-zinc-400 hover:text-white',
               )}
             >
@@ -214,7 +214,7 @@ export default function WorkoutsPage() {
         <div className="space-y-4">
           {!plan ? (
             <div className="card-tactile space-y-4 p-6 text-center">
-              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#5E6AD2]/15 text-[#99a3ff]">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-black">
                 <Dumbbell className="h-6 w-6" />
               </div>
               <div className="space-y-1">
@@ -240,7 +240,7 @@ export default function WorkoutsPage() {
               <div className="card p-4 sm:p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <p className="text-[11px] font-bold tracking-wider text-[#99a3ff] uppercase">
+                    <p className="text-[11px] font-bold tracking-wider text-zinc-400 uppercase">
                       Active Weekly Schedule · {plan.daysPerWeek} Days/Week · {plan.equipment}
                     </p>
                     <h2 className="mt-0.5 text-lg font-bold text-white">{plan.title}</h2>
@@ -266,7 +266,7 @@ export default function WorkoutsPage() {
                       className={cx(
                         'flex flex-col items-center rounded-xl border px-1 py-2 text-center transition',
                         isSelected
-                          ? 'border-[#5E6AD2] bg-[#5E6AD2]/18 text-white'
+                          ? 'border-white bg-white/[0.14] text-white'
                           : 'border-white/[0.1] bg-white/[0.02] text-zinc-400 hover:border-white/25 hover:text-white',
                       )}
                     >
@@ -277,7 +277,7 @@ export default function WorkoutsPage() {
                         {d.isRestDay ? 'Rest' : `${d.exercises.length} ex`}
                       </span>
                       {isToday && (
-                        <span className="mt-1 rounded bg-emerald-500/20 px-1 text-[9px] font-bold text-emerald-300">
+                        <span className="mt-1 rounded bg-white px-1 text-[9px] font-bold text-black">
                           Today
                         </span>
                       )}
@@ -292,11 +292,11 @@ export default function WorkoutsPage() {
                   <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] pb-3.5">
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-xs font-bold tracking-wider text-[#99a3ff] uppercase">
+                        <span className="text-xs font-bold tracking-wider text-zinc-300 uppercase">
                           {selectedDay.dayLabel}
                         </span>
                         {selectedDay.dayIndex === todayDayIndex && (
-                          <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+                          <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-black">
                             Today’s Session
                           </span>
                         )}
@@ -357,7 +357,7 @@ export default function WorkoutsPage() {
                                   <span className="text-sm font-bold text-white">
                                     {idx + 1}. {ex.name}
                                   </span>
-                                  <span className="rounded-full border border-[#5E6AD2]/35 bg-[#5E6AD2]/15 px-2 py-0.5 text-[10px] font-bold text-[#99a3ff]">
+                                  <span className="rounded-full border border-white/20 bg-white/10 px-2 py-0.5 text-[10px] font-bold text-white">
                                     {ex.type === 'timed'
                                       ? `${ex.sets} × ${ex.durationSeconds}s`
                                       : `${ex.sets} × ${ex.reps} reps`}
@@ -389,7 +389,7 @@ export default function WorkoutsPage() {
                                 <ol className="space-y-1.5">
                                   {ex.instructions.map((step, sIdx) => (
                                     <li key={step} className="flex gap-2 text-xs text-zinc-300">
-                                      <span className="font-bold text-[#99a3ff]">{sIdx + 1}.</span>
+                                      <span className="font-bold text-white">{sIdx + 1}.</span>
                                       <span>{step}</span>
                                     </li>
                                   ))}
@@ -423,7 +423,7 @@ export default function WorkoutsPage() {
                         className="flex items-center justify-between text-xs text-zinc-300"
                       >
                         <span className="truncate font-medium text-white">{log.focusTitle}</span>
-                        <span className="shrink-0 text-emerald-300">
+                        <span className="shrink-0 text-zinc-200">
                           {log.exercisesCompleted} exercises · +{log.xpEarned} XP
                         </span>
                       </div>
@@ -477,7 +477,7 @@ export default function WorkoutsPage() {
                   className={cx(
                     'rounded-full border px-2.5 py-1 text-[11px] font-medium transition',
                     goal === preset
-                      ? 'border-[#5E6AD2] bg-[#5E6AD2]/15 text-[#99a3ff]'
+                      ? 'border-white bg-white text-black'
                       : 'border-white/[0.12] bg-white/[0.03] text-zinc-400 hover:text-white',
                   )}
                 >
@@ -553,7 +553,7 @@ export default function WorkoutsPage() {
                     className={cx(
                       'rounded-lg border px-3 py-1.5 text-xs font-medium transition',
                       active
-                        ? 'border-[#5E6AD2] bg-[#5E6AD2]/20 text-white'
+                        ? 'border-white bg-white text-black'
                         : 'border-white/[0.12] bg-white/[0.03] text-zinc-400 hover:text-white',
                     )}
                   >
@@ -569,7 +569,7 @@ export default function WorkoutsPage() {
               type="checkbox"
               checked={createDailyHabit}
               onChange={(e) => setCreateDailyHabit(e.target.checked)}
-              className="h-4 w-4 rounded border-zinc-300 bg-transparent accent-zinc-900 dark:border-white/20 dark:accent-[#5E6AD2]"
+              className="h-4 w-4 rounded border-zinc-300 bg-transparent accent-zinc-900 dark:border-white/20 dark:accent-white"
             />
             Also add a “Guided Daily Workout” block to my Today habits (+2 XP when ticked)
           </label>
@@ -604,7 +604,7 @@ export default function WorkoutsPage() {
                 className={cx(
                   'rounded-full border px-3 py-1.5 text-xs font-semibold transition',
                   selectedRegion === r.id
-                    ? 'border-[#5E6AD2] bg-[#5E6AD2] text-white'
+                    ? 'border-white bg-white text-black'
                     : 'border-white/[0.12] bg-white/[0.03] text-zinc-400 hover:text-white',
                 )}
               >
@@ -619,7 +619,7 @@ export default function WorkoutsPage() {
               <div key={guide.region} className="card space-y-2 p-4">
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="inline-flex items-center gap-1.5 text-sm font-bold text-white">
-                    <Activity className="h-4 w-4 text-[#99a3ff]" />
+                    <Activity className="h-4 w-4 text-white" />
                     {guide.label}
                   </h3>
                   <span className="rounded-full border border-white/[0.12] px-2 py-0.5 text-[10px] font-semibold text-zinc-400">
@@ -649,7 +649,7 @@ export default function WorkoutsPage() {
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
                       <h4 className="text-sm font-bold text-white">{ex.name}</h4>
-                      <span className="rounded-full border border-[#5E6AD2]/35 bg-[#5E6AD2]/15 px-2 py-0.5 text-[10px] font-bold text-[#99a3ff]">
+                      <span className="rounded-full border border-white/20 bg-white/10 px-2 py-0.5 text-[10px] font-bold text-white">
                         {ex.type === 'timed'
                           ? `${ex.sets} × ${ex.durationSeconds}s`
                           : `${ex.sets} × ${ex.reps} reps`}
@@ -677,7 +677,7 @@ export default function WorkoutsPage() {
                 <ol className="space-y-1 border-t border-white/[0.08] pt-2.5">
                   {ex.instructions.map((step, i) => (
                     <li key={step} className="flex gap-2 text-xs text-zinc-300">
-                      <span className="font-bold text-[#99a3ff]">{i + 1}.</span>
+                      <span className="font-bold text-white">{i + 1}.</span>
                       <span>{step}</span>
                     </li>
                   ))}

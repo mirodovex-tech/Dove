@@ -54,7 +54,7 @@ function HabitCard({ habit, weekStartsOn }: { habit: HabitWithStats; weekStartsO
       to={`/habits/${habit.id}`}
       className={cx(
         'block min-w-0 overflow-hidden rounded-xl border border-white/[0.11] bg-[#09090d] p-3.5 transition hover:border-white/[0.22] hover:bg-[#0e0e14]',
-        stats.completedToday && 'border-emerald-500/25 bg-[#080d0b]',
+        stats.completedToday && 'border-white/30 bg-white/[0.06]',
       )}
     >
       <div className="flex items-center gap-3">
@@ -79,7 +79,7 @@ function HabitCard({ habit, weekStartsOn }: { habit: HabitWithStats; weekStartsO
         </div>
 
         {stats.completedToday ? (
-          <span className="chip shrink-0 border border-emerald-400/35 bg-emerald-500/15 text-emerald-300">
+          <span className="chip shrink-0 border border-white/30 bg-white text-black">
             <Check className="h-3.5 w-3.5" strokeWidth={3} aria-hidden />
             Done
           </span>
@@ -98,7 +98,7 @@ function HabitCard({ habit, weekStartsOn }: { habit: HabitWithStats; weekStartsO
               className={cx(
                 'h-3.5 w-3.5 shrink-0',
                 stats.currentStreak > 0
-                  ? 'fill-amber-400/90 text-amber-400 flame-flicker'
+                  ? 'fill-white text-white flame-flicker'
                   : 'text-zinc-500',
               )}
               aria-hidden
@@ -219,7 +219,7 @@ export default function HabitsPage() {
           )}
 
           {habits.error && (
-            <div className="mt-4 rounded-2xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+            <div className="mt-4 rounded-2xl border border-zinc-300 bg-zinc-100 p-3 text-xs text-zinc-900">
               {habits.error.message}
             </div>
           )}
@@ -273,7 +273,7 @@ export default function HabitsPage() {
                     <div className="flex shrink-0 items-center gap-2.5">
                       {habit.stats.completedToday && (
                         <span
-                          className="h-1.5 w-1.5 rounded-full bg-emerald-500"
+                          className="h-1.5 w-1.5 rounded-full bg-zinc-950"
                           title="Done today"
                           aria-label="Done today"
                         />
@@ -322,9 +322,9 @@ export default function HabitsPage() {
       {active.length > 0 && (
         <section className="card-tactile mb-5 flex items-center justify-between gap-3 px-4 py-3">
           <div className="flex items-center gap-3">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-amber-400/30 bg-amber-500/12 text-amber-300">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/20 bg-white/10 text-white">
               <Flame
-                className={cx('h-4.5 w-4.5 fill-amber-400', topStreak > 0 && 'flame-flicker')}
+                className={cx('h-4.5 w-4.5 fill-white', topStreak > 0 && 'flame-flicker')}
                 aria-hidden
               />
             </span>
@@ -337,7 +337,7 @@ export default function HabitsPage() {
               </p>
             </div>
           </div>
-          <span className="inline-flex items-center gap-1 rounded-full border border-[#5E6AD2]/35 bg-[#5E6AD2]/15 px-2.5 py-1 text-xs font-semibold text-[#a9b2ff]">
+          <span className="inline-flex items-center gap-1 rounded-full border border-white/25 bg-white/10 px-2.5 py-1 text-xs font-semibold text-white">
             <Sparkles className="h-3.5 w-3.5" aria-hidden />
             {levelInfo.totalXp} XP
           </span>
@@ -358,7 +358,7 @@ export default function HabitsPage() {
             className={cx(
               'rounded-lg px-3 py-1.5 text-sm font-medium transition',
               tab === value
-                ? 'bg-[#5E6AD2] text-white shadow-sm'
+                ? 'bg-white text-black shadow-sm'
                 : 'text-zinc-400 hover:text-zinc-100',
             )}
           >
