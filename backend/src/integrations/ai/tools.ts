@@ -688,7 +688,25 @@ export function createAssistantTools(db: AppDatabase, user: AuthUser) {
       const tool = tools.find((candidate) => candidate.name === name);
       if (!tool) throw new ToolError(`There is no tool called "${name}".`);
 
-      const parsed = tool.parameters.safeParse(args);
+      let normalizedArgs = args;
+      if (args && typeof args === 'object' && !Array.isArray(args)) {
+        const record = { ...(args as Record<string, unknown>) };
+        if (name === 'create_habit') {
+          if (record.description === undefined) record.description = null;
+          if (record.icon === undefined) record.icon = null;
+          if (record.color === undefined) record.color = null;
+          if (record.reminderTime === undefined) record.reminderTime = null;
+        }
+        if ((name === 'create_habit' || name === 'update_habit') && record.schedule && typeof record.schedule === 'object') {
+          const sched = { ...(record.schedule as Record<string, unknown>) };
+          if (sched.daysOfWeek === undefined) sched.daysOfWeek = null;
+          if (sched.targetPerWeek === undefined) sched.targetPerWeek = null;
+          record.schedule = sched;
+        }
+        normalizedArgs = record;
+      }
+
+      const parsed = tool.parameters.safeParse(normalizedArgs);
       if (!parsed.success) {
         throw new ToolError(`Invalid arguments for ${name}: ${formatIssues(parsed.error)}`);
       }

@@ -58,7 +58,7 @@ const LEGACY_API_BASE_KEY = 'dove.apiBaseUrl';
 const SYNC_QUEUE_KEY = 'dove.syncQueue.v1';
 const REQUEST_TIMEOUT_MS = 15_000;
 const VOICE_TIMEOUT_MS = 30_000;
-const AI_TIMEOUT_MS = 60_000;
+const AI_TIMEOUT_MS = 90_000;
 const RETRYABLE_HTTP_STATUSES = new Set([429, 502, 503, 504]);
 
 try {
@@ -927,6 +927,119 @@ export const api = {
           body: { message, history, intent, thinkingMode },
           timeoutMs: AI_TIMEOUT_MS,
         }),
+  chatStream: async (
+    message: string,
+    history: ChatTurn[],
+    intent: ChatIntent = 'chat',
+    thinkingMode: ThinkingMode = 'auto',
+    onStage?: (stage: { stage: string; label: string; detail?: string; model?: string }) => void,
+  ): Promise<ChatResponse> => {
+    if (isOfflineStandalone()) {
+      return offlineStore.chat(message, history, intent);
+    }
+
+    const token = await resolveAuthToken();
+    const { signal: timedSignal, timedOut, cleanup } = withTimeoutSignal(undefined, AI_TIMEOUT_MS);
+    try {
+      const response = await fetch(`${getApiBaseUrl()}/api/v1/ai/chat/stream`, {
+        method: 'POST',
+        credentials: isNativeApkRuntime() ? 'omit' : 'same-origin',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'text/event-stream',
+          ...(token
+            ? {
+                Authorization: `Bearer ${token}`,
+                'X-Access-Token': token,
+              }
+            : {}),
+        },
+        body: JSON.stringify({ message, history, intent, thinkingMode }),
+        signal: timedSignal,
+      });
+
+      if (response.status === 404 || !response.body) {
+        return request<ChatResponse>('/api/v1/ai/chat', {
+          method: 'POST',
+          body: { message, history, intent, thinkingMode },
+          timeoutMs: AI_TIMEOUT_MS,
+        });
+      }
+
+      if (!response.ok) {
+        throw await toApiError(response);
+      }
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let finalResult: ChatResponse | null = null;
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+
+        const frames = buffer.split(/\r?\n\r?\n/);
+        buffer = frames.pop() ?? '';
+
+        for (const frame of frames) {
+          if (!frame.trim() || frame.startsWith(':')) continue;
+          let eventName = 'message';
+          const dataLines: string[] = [];
+          for (const line of frame.split(/\r?\n/)) {
+            if (line.startsWith('event:')) {
+              eventName = line.slice(6).trim();
+            } else if (line.startsWith('data:')) {
+              dataLines.push(line.slice(5).trim());
+            }
+          }
+          const rawData = dataLines.join('\n');
+          if (!rawData || eventName === 'ping') continue;
+
+          if (eventName === 'stage') {
+            try {
+              const parsed = JSON.parse(rawData) as {
+                stage: string;
+                label: string;
+                detail?: string;
+                model?: string;
+              };
+              onStage?.(parsed);
+            } catch {
+              // ignore malformed stage payload
+            }
+          } else if (eventName === 'result') {
+            finalResult = JSON.parse(rawData) as ChatResponse;
+          } else if (eventName === 'error') {
+            let errObj: { status?: number; code?: string; message?: string } = {};
+            try {
+              errObj = JSON.parse(rawData) as typeof errObj;
+            } catch {
+              // ignore
+            }
+            throw new ApiError(
+              errObj.status ?? 500,
+              errObj.code ?? 'AI_ERROR',
+              errObj.message ?? 'Dove ran into a snag while thinking. Please try again.',
+            );
+          }
+        }
+      }
+
+      if (!finalResult) {
+        throw new ApiError(502, 'AI_STREAM_INCOMPLETE', 'The response stream ended before finishing.');
+      }
+      return finalResult;
+    } catch (err) {
+      if (timedOut()) {
+        throw new ApiError(504, 'REQUEST_TIMEOUT', 'The request took too long. Please try again.');
+      }
+      throw err;
+    } finally {
+      cleanup();
+    }
+  },
   customerTest: (pitch: string, catalog?: string) =>
     request<CustomerTestResponse>('/api/v1/ai/customer-test', {
       method: 'POST',

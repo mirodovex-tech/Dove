@@ -51,6 +51,23 @@ const MAX_TOOL_ROUNDS = 6;
 const MAX_PROMPT_HISTORY_TURNS = 8;
 const CHECKIN_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 
+const MUTATING_ASSISTANT_TOOLS = new Set([
+  'create_habit',
+  'update_habit',
+  'delete_habit',
+  'batch_checkin',
+  'reschedule_habit',
+  'draft_workout_schedule',
+  'run_market_test',
+]);
+
+export type AssistantStageEvent = {
+  stage: string;
+  label: string;
+  detail?: string;
+  model?: string;
+};
+
 export type ChatTurn = { role: 'user' | 'assistant'; content: string };
 
 export type AssistantAction = {
@@ -277,6 +294,7 @@ export async function runAssistant(options: {
   cache?: AiCache;
   costTracker?: CostTracker;
   onBeforeMarketTest?: () => Promise<void> | void;
+  onStage?: (event: AssistantStageEvent) => void;
 }): Promise<AssistantReply> {
   const {
     ai,
@@ -290,7 +308,14 @@ export async function runAssistant(options: {
     cache,
     costTracker,
     onBeforeMarketTest,
+    onStage,
   } = options;
+
+  onStage?.({
+    stage: 'thinking',
+    label: intent === 'check_in' ? 'Reviewing your 14-day progress…' : 'Thinking through your request…',
+    detail: 'Selecting the best Dove AI model',
+  });
 
   const today = todayInTimezone(user.timezone);
   const normalizedTier = normalizeTier(user.subscriptionTier);
@@ -541,15 +566,82 @@ export async function runAssistant(options: {
     };
   };
 
+  const seenToolCalls = new Set<string>();
+  let mutatingToolDone = false;
+  let pinnedSlotName: string | undefined;
+
+  const describeToolStage = (toolName: string, rawArgs: string): AssistantStageEvent => {
+    let parsed: Record<string, unknown> = {};
+    try {
+      parsed = JSON.parse(rawArgs) as Record<string, unknown>;
+    } catch {
+      // ignore parse failure
+    }
+    switch (toolName) {
+      case 'create_habit':
+        return {
+          stage: 'adding_feature',
+          label: 'Adding habit to your tracker…',
+          detail: typeof parsed.name === 'string' ? parsed.name : undefined,
+        };
+      case 'update_habit':
+      case 'reschedule_habit':
+        return {
+          stage: 'updating_schedule',
+          label: 'Updating your schedule…',
+          detail: typeof parsed.name === 'string' ? parsed.name : undefined,
+        };
+      case 'draft_workout_schedule':
+        return {
+          stage: 'creating_schedule',
+          label: 'Creating 7-day workout schedule…',
+          detail: typeof parsed.goal === 'string' ? parsed.goal : 'Balancing muscles & recovery',
+        };
+      case 'run_market_test':
+        return {
+          stage: 'simulating_market',
+          label: 'Simulating 100 customer personas…',
+          detail: typeof parsed.productPitch === 'string' ? parsed.productPitch.slice(0, 70) : undefined,
+        };
+      case 'lookup_live_info':
+        return {
+          stage: 'fetching_live',
+          label: 'Checking live web data…',
+          detail: typeof parsed.query === 'string' ? parsed.query : undefined,
+        };
+      case 'get_consistency_report':
+      case 'list_habits':
+        return {
+          stage: 'checking_schedule',
+          label: 'Checking your habits & schedule…',
+        };
+      default:
+        return {
+          stage: 'adding_feature',
+          label: `Running ${toolName.replace(/_/g, ' ')}…`,
+        };
+    }
+  };
+
   for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
     // Check-ins already have full 14-day stats in context, so skip tools and force single-pass JSON.
-    const includeTools = intent !== 'check_in';
+    // Once mutating actions (like create_habit or draft_workout_schedule) succeed, ask directly
+    // for the final Dove JSON summary instead of letting another round re-call creation tools.
+    const includeTools = intent !== 'check_in' && !mutatingToolDone;
     // Two-stage cost optimization: in Auto mode, intermediate tool-dispatch rounds
     // step down one complexity notch (unless already low) before final synthesis.
     const roundMeta: AiCallMeta =
       includeTools && thinkingMode === 'auto' && round === 0 && complexity === 'high'
-        ? { ...meta, complexity: 'medium', task: 'dove_tool_dispatch' }
-        : meta;
+        ? { ...meta, complexity: 'medium', task: 'dove_tool_dispatch', preferredSlotName: pinnedSlotName }
+        : { ...meta, preferredSlotName: pinnedSlotName };
+
+    if (!includeTools && mutatingToolDone) {
+      onStage?.({
+        stage: 'crafting_plan',
+        label: 'Building your personalized Dove plan…',
+        model: lastRouting.model,
+      });
+    }
 
     const result = await ai.chat({
       messages,
@@ -562,6 +654,9 @@ export async function runAssistant(options: {
         ...result.routing,
         downgraded: result.routing.downgraded || userSoftThrottled,
       };
+      if (!pinnedSlotName && result.routing.slotName) {
+        pinnedSlotName = result.routing.slotName;
+      }
     }
     messages.push({
       role: 'assistant',
@@ -573,11 +668,16 @@ export async function runAssistant(options: {
       const direct = tryParseDoveReply(result.message.content);
       if (direct) return finish(direct);
 
+      onStage?.({
+        stage: 'crafting_plan',
+        label: 'Formatting your Dove cards…',
+        model: lastRouting.model,
+      });
       const formatted = await ai.generateObject({
         name: 'dove_reply',
         schema: modelDoveReplySchema,
         maxTokens: tokenCap,
-        meta,
+        meta: { ...meta, preferredSlotName: pinnedSlotName },
         messages: [
           ...messages,
           {
@@ -590,6 +690,21 @@ export async function runAssistant(options: {
     }
 
     for (const call of result.message.toolCalls) {
+      const dedupeSignature = `${call.function.name}::${call.function.arguments.trim()}`;
+      if (seenToolCalls.has(dedupeSignature)) {
+        messages.push({
+          role: 'tool',
+          tool_call_id: call.id,
+          content: JSON.stringify({
+            already_completed: true,
+            instruction: 'Action already executed. Do not repeat; reply now with the Dove JSON summary.',
+          }),
+        });
+        continue;
+      }
+      seenToolCalls.add(dedupeSignature);
+      onStage?.({ ...describeToolStage(call.function.name, call.function.arguments), model: lastRouting.model });
+
       let content: string;
       try {
         if (call.function.name === 'lookup_live_info') {
@@ -660,6 +775,7 @@ export async function runAssistant(options: {
             tool: 'run_market_test',
             summary: `Simulated ${sim.stats.tested} customers: ${likelyPct}% likely to buy, ${maybePct}% maybe, ${noPct}% unlikely`,
           });
+          mutatingToolDone = true;
 
           content = JSON.stringify({
             productPitch: parsedArgs.data.productPitch,
@@ -716,6 +832,7 @@ export async function runAssistant(options: {
             tool: 'draft_workout_schedule',
             summary: `Drafted and saved 7-day workout schedule "${drafted.title}"`,
           });
+          mutatingToolDone = true;
 
           content = JSON.stringify({
             planId,
@@ -744,6 +861,9 @@ export async function runAssistant(options: {
           );
           actions.push({ tool: call.function.name, summary: outcome.summary });
           content = JSON.stringify(outcome.data);
+          if (MUTATING_ASSISTANT_TOOLS.has(call.function.name)) {
+            mutatingToolDone = true;
+          }
         }
       } catch (error) {
         content = JSON.stringify({
@@ -754,11 +874,16 @@ export async function runAssistant(options: {
     }
   }
 
+  onStage?.({
+    stage: 'crafting_plan',
+    label: 'Polishing your final Dove plan…',
+    model: lastRouting.model,
+  });
   const closing = await ai.generateObject({
     name: 'dove_reply',
     schema: modelDoveReplySchema,
     maxTokens: tokenCap,
-    meta,
+    meta: { ...meta, preferredSlotName: pinnedSlotName },
     messages: [
       ...messages,
       {

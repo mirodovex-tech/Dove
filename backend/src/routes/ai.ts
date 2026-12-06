@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
+import { streamSSE } from 'hono/streaming';
 import { config } from '../config.js';
 import type { AppDatabase } from '../db/client.js';
 import { habits, type HabitRow } from '../db/schema.js';
@@ -207,7 +208,7 @@ export function createAiRoutes({
   const simulationLimiter = createAiRateLimiter({ perMinute, perDay: simulationPerDay });
   const monthlySimulationCounts = new Map<string, number>();
   const lookup = videoLookup ?? createVideoLookup(youtubeApiKey);
-  const IN_FLIGHT_STALE_MS = 65_000;
+  const IN_FLIGHT_STALE_MS = 95_000;
   const inFlightUsers = new Map<string, number>();
 
   app.use('*', createRequireAuth(db));
@@ -579,6 +580,95 @@ export function createAiRoutes({
     });
     onChatReply?.(result);
     return c.json(result, 200);
+  });
+
+  app.post('/chat/stream', async (c) => {
+    const client = requireAi();
+    const user = c.get('user');
+    const rawBody = await c.req.json().catch(() => null);
+    const parsed = chatRequestSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      throw new AppError(
+        400,
+        'VALIDATION_ERROR',
+        parsed.error.issues.map((i) => i.message).join('; ') || 'Invalid chat request.',
+      );
+    }
+
+    const { message, history, intent, thinkingMode } = parsed.data;
+    const beforeMarketTest = () => {
+      const userPlan = getPlan(user.subscriptionTier, user.primaryMode);
+      const monthlyCap = userPlan.limits.customerTestMonthlyLimit;
+      if (monthlyCap !== null) {
+        const monthKey = `${user.id}:${new Date().toISOString().slice(0, 7)}`;
+        const usedThisMonth = monthlySimulationCounts.get(monthKey) ?? 0;
+        if (usedThisMonth >= monthlyCap) {
+          throw new AppError(
+            403,
+            'PLAN_LIMIT_REACHED',
+            `Your ${userPlan.name} plan includes ${monthlyCap} Market Test${monthlyCap === 1 ? '' : 's'} per month. Upgrade to Plus (2/day) or Ultra (15/day) for daily simulations.`,
+          );
+        }
+        monthlySimulationCounts.set(monthKey, usedThisMonth + 1);
+      }
+      simulationLimiter.consume(user.id, {
+        perDay: limits.simulationPerDay ?? userPlan.limits.customerTestDailyLimit,
+      });
+    };
+
+    return streamSSE(c, async (stream) => {
+      let closed = false;
+      const keepAlive = setInterval(() => {
+        if (!closed) {
+          void stream.writeSSE({ event: 'ping', data: '{}' }).catch(() => {
+            closed = true;
+          });
+        }
+      }, 7_000);
+
+      try {
+        const result = await runAssistant({
+          ai: client,
+          db,
+          user,
+          message,
+          history,
+          intent,
+          thinkingMode,
+          videoLookup: lookup,
+          cache,
+          costTracker,
+          onBeforeMarketTest: beforeMarketTest,
+          onStage: (stage) => {
+            if (!closed) {
+              void stream
+                .writeSSE({ event: 'stage', data: JSON.stringify(stage) })
+                .catch(() => {
+                  closed = true;
+                });
+            }
+          },
+        });
+        onChatReply?.(result);
+        if (!closed) {
+          await stream.writeSSE({ event: 'result', data: JSON.stringify(result) });
+        }
+      } catch (err) {
+        if (!closed) {
+          const status = err instanceof AppError ? err.status : 500;
+          const code = err instanceof AppError ? err.code : 'AI_ERROR';
+          const msg =
+            err instanceof Error ? err.message : 'Something went wrong while thinking.';
+          await stream.writeSSE({
+            event: 'error',
+            data: JSON.stringify({ status, code, message: msg }),
+          });
+        }
+      } finally {
+        closed = true;
+        clearInterval(keepAlive);
+      }
+    });
   });
 
   app.openapi(customerTestRoute, async (c) => {

@@ -196,4 +196,56 @@ describe('xKiro 38-model free fleet allocation', () => {
     expect(ultraRes.body.currentTier).toBe('ultra');
     expect(ultraRes.body.unlockedModels).toHaveLength(38);
   });
+
+  it('streams real-time stage events and final result on POST /api/v1/ai/chat/stream', async () => {
+    const stubAi: AiClient = {
+      model: 'stub-stream-model',
+      chat: async () => ({
+        message: {
+          role: 'assistant',
+          content: JSON.stringify({
+            bubble_mood: 'encouraging',
+            cards: [
+              {
+                type: 'dove_message',
+                title: 'Schedule Ready',
+                body: 'Your plan is ready.',
+                items: null,
+                video_query: null,
+                action_label: null,
+              },
+            ],
+            quick_replies: ['Start today', 'Adjust times'],
+          }),
+          toolCalls: [],
+        },
+        usage: { promptTokens: 20, completionTokens: 10 },
+      }),
+      generateObject: async <T>(): Promise<T> => ({} as T),
+    };
+
+    const { app } = await createTestApp({ ai: stubAi });
+    const { token } = await registerTestUser(app);
+
+    const res = await app.request('/api/v1/ai/chat/stream', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        message: 'Create a realistic morning schedule for me',
+        history: [],
+        intent: 'chat',
+        thinkingMode: 'auto',
+      }),
+    });
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toContain('text/event-stream');
+    const body = await res.text();
+    expect(body).toContain('event: stage');
+    expect(body).toContain('event: result');
+    expect(body).toContain('Schedule Ready');
+  });
 });

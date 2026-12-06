@@ -316,13 +316,22 @@ export function createRoutedAiClient(
       }
     }
 
-    if (options?.advanceRotation) {
+    // Keep a multi-round tool loop on the exact healthy model that started it.
+    if (meta?.preferredSlotName) {
+      const pinnedIdx = healthy.findIndex((s) => s.name === meta.preferredSlotName);
+      if (pinnedIdx > 0) {
+        const [pinned] = healthy.splice(pinnedIdx, 1);
+        healthy.unshift(pinned);
+      }
+    }
+
+    if (options?.advanceRotation && !meta?.preferredSlotName) {
       rotationCursor.set(rotKey, (cursor + 1) % 1000);
     }
 
-    // Keep fallback snappy even with a 38-model fleet (try up to 10 distinct models)
+    // Keep fallback snappy even with a 38-model fleet (try up to 5 distinct models)
     const combined = [...healthy, ...cooling];
-    return combined.length > 10 ? combined.slice(0, 10) : combined;
+    return combined.length > 5 ? combined.slice(0, 5) : combined;
   };
 
   async function runWithFallback<T>(

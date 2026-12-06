@@ -11,6 +11,7 @@ import {
 import { DoveCardList } from '../components/DoveCards';
 import { AiDisclaimerBanner } from '../components/ComplianceChrome';
 import { DoveMark } from '../components/Layout';
+import { DoveThinking3D, type ThinkingStageItem } from '../components/DoveThinking3D';
 import { MarketSimulationStage } from '../components/MarketSimulationStage';
 import { Alert, Badge, Button, ErrorAlert, PageHeader, cx } from '../components/ui';
 import { useUser } from '../context/AuthContext';
@@ -133,6 +134,9 @@ export default function ChatPage() {
   const [input, setInput] = useState('');
   const [attachedFile, setAttachedFile] = useState<{ name: string; preview: string } | null>(null);
   const [sending, setSending] = useState(false);
+  const [thinkingPrompt, setThinkingPrompt] = useState('');
+  const [thinkingStage, setThinkingStage] = useState<ThinkingStageItem | null>(null);
+  const [thinkingHistory, setThinkingHistory] = useState<ThinkingStageItem[]>([]);
   const [simulatingPitch, setSimulatingPitch] = useState<string | null>(null);
   const [pendingMarketResult, setPendingMarketResult] = useState<{
     pendingEntries: ConversationEntry[];
@@ -249,6 +253,9 @@ export default function ChatPage() {
     setInput('');
     setAttachedFile(null);
     setSending(true);
+    setThinkingPrompt(message);
+    setThinkingStage(null);
+    setThinkingHistory([]);
     setSimulatingPitch(shouldSimulateVisual ? trimmed || message : null);
     setPendingMarketResult(null);
     setError(null);
@@ -296,7 +303,16 @@ export default function ChatPage() {
       let result: ChatResponse;
       if (aiReady || ai.loading) {
         try {
-          result = await api.chat(message, history.slice(-MAX_HISTORY), intent, 'auto');
+          result = await api.chatStream(
+            message,
+            history.slice(-MAX_HISTORY),
+            intent,
+            'auto',
+            (stage) => {
+              setThinkingStage(stage);
+              setThinkingHistory((prev) => [...prev, stage]);
+            },
+          );
         } catch (err) {
           if (isMissingKeyErr(err)) {
             result = await runLocalFallback();
@@ -319,6 +335,8 @@ export default function ChatPage() {
           voice.speakReply(`chat-${replyIndex}`, result);
         }
         setSimulatingPitch(null);
+        setThinkingStage(null);
+        setThinkingHistory([]);
         setSending(false);
       }
     } catch (caught) {
@@ -327,6 +345,8 @@ export default function ChatPage() {
       setError(caught as ApiError);
       setSimulatingPitch(null);
       setPendingMarketResult(null);
+      setThinkingStage(null);
+      setThinkingHistory([]);
       setSending(false);
     }
   };
@@ -344,6 +364,8 @@ export default function ChatPage() {
     }
     setPendingMarketResult(null);
     setSimulatingPitch(null);
+    setThinkingStage(null);
+    setThinkingHistory([]);
     setSending(false);
   };
 
@@ -395,6 +417,8 @@ export default function ChatPage() {
     setAttachedFile(null);
     setSimulatingPitch(null);
     setPendingMarketResult(null);
+    setThinkingStage(null);
+    setThinkingHistory([]);
     setSending(false);
     setError(null);
   };
@@ -591,12 +615,11 @@ export default function ChatPage() {
               onAnimationComplete={commitPendingMarketResult}
             />
           ) : (
-            <div className="flex items-center gap-2 text-sm text-zinc-400" role="status">
-              <span className="flex h-7 w-7 items-center justify-center rounded-full border border-white/15 bg-black text-white">
-                <DoveMark className="h-4 w-4" />
-              </span>
-              Dove is thinking…
-            </div>
+            <DoveThinking3D
+              liveStage={thinkingStage}
+              stageHistory={thinkingHistory}
+              promptHint={thinkingPrompt}
+            />
           ))}
 
         <div ref={endRef} />

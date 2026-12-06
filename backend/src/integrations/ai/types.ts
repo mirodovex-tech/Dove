@@ -16,6 +16,8 @@ export type AiCallMeta = {
   thinkingMode?: ThinkingMode;
   /** Optional reasoning-effort hint for thinking-capable models. */
   reasoningEffort?: ReasoningEffort;
+  /** Pin a specific healthy slot name across rounds of the same conversation turn. */
+  preferredSlotName?: string;
   /** When true, empty/weak cheap responses smoothly escalate up to stronger lanes. */
   escalateOnLowConfidence?: boolean;
   /** User's subscription tier ("free" | "mid" | "plus" | "ultra"). */

@@ -140,6 +140,42 @@
   }
 }
 
+@keyframes dove-3d-ring-a {
+  0% {
+    transform: rotateX(64deg) rotateY(-18deg) rotateZ(0deg);
+  }
+  100% {
+    transform: rotateX(64deg) rotateY(-18deg) rotateZ(360deg);
+  }
+}
+
+@keyframes dove-3d-ring-b {
+  0% {
+    transform: rotateX(-56deg) rotateY(28deg) rotateZ(360deg);
+  }
+  100% {
+    transform: rotateX(-56deg) rotateY(28deg) rotateZ(0deg);
+  }
+}
+
+@keyframes dove-3d-ring-c {
+  0%, 100% {
+    transform: rotateX(22deg) rotateY(54deg) scale(0.95);
+  }
+  50% {
+    transform: rotateX(-22deg) rotateY(-54deg) scale(1.06);
+  }
+}
+
+@keyframes dove-3d-core {
+  0%, 100% {
+    transform: translateY(0px) rotateY(-14deg) rotateX(10deg) scale(1);
+  }
+  50% {
+    transform: translateY(-4px) rotateY(18deg) rotateX(-10deg) scale(1.08);
+  }
+}
+
 @keyframes avatar-breathe {
   0%, 100% {
     transform: translateY(0px) scale(1);
@@ -623,12 +659,17 @@ html.light .from-\[\#101015\],
 html.light .from-\[\#0e1513\] {
   --tw-gradient-from: #ffffff;
 }
-html.light .via-\[\#0d0d13\] {
+html.light .via-\[\#0d0d13\],
+html.light .via-\[\#0e0c09\] {
   --tw-gradient-via: #fafafa;
 }
 html.light .to-\[\#08080c\],
+html.light .to-\[\#0c0c10\],
 html.light .to-\[\#0e0e15\] {
   --tw-gradient-to: #f4f4f5;
+}
+html.light .bg-black\/25 {
+  background-color: rgba(24, 24, 27, 0.04);
 }
 
 html.light .bg-white\/\[0\.02\],

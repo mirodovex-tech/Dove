@@ -198,10 +198,10 @@ export default function CoachPage() {
           ))}
         </ul>
 
-        <div className="rounded-xl border border-white/[0.08] bg-black/25 px-4 py-3 text-xs text-zinc-300">
-          <span className="font-semibold text-zinc-400 uppercase">Daily Thought: </span>
+        <div className="rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-3 text-xs text-zinc-700 dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-zinc-300">
+          <span className="font-semibold text-zinc-500 uppercase dark:text-zinc-400">Daily Thought: </span>
           <span className="italic">“{inspiration.quote}”</span> —{' '}
-          <strong className="text-white">{inspiration.speaker}</strong>
+          <strong className="text-zinc-950 dark:text-white">{inspiration.speaker}</strong>
         </div>
 
         <div className="grid gap-2.5 sm:grid-cols-2">

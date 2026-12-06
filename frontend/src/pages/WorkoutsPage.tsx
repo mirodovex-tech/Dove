@@ -11,6 +11,7 @@ import {
   Timer,
 } from 'lucide-react';
 import { WorkoutPlayer } from '../components/WorkoutPlayer';
+import { DoveThinking3D } from '../components/DoveThinking3D';
 import { AiDisclaimerBanner } from '../components/ComplianceChrome';
 import { Button, ErrorAlert, PageHeader, cx } from '../components/ui';
 import { useUser } from '../context/AuthContext';
@@ -574,6 +575,13 @@ export default function WorkoutsPage() {
           </label>
 
           <ErrorAlert error={draftError} />
+
+          {drafting && (
+            <DoveThinking3D
+              title="Drafting Workout"
+              promptHint={`${goal} workout schedule ${equipment}`}
+            />
+          )}
 
           <div className="flex justify-end">
             <Button type="submit" loading={drafting}>

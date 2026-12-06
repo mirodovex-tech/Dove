@@ -27,6 +27,7 @@ import {
 import { CountryFlag } from '../components/CountryFlag';
 import { AiDisclaimerBanner } from '../components/ComplianceChrome';
 import { HabitIcon } from '../components/HabitIcon';
+import { DoveThinking3D } from '../components/DoveThinking3D';
 import { Logo } from '../components/Layout';
 import { RingLoader } from '../components/RingLoader';
 import { TierPlansShowcase, type BillingCycle } from '../components/TierPlansShowcase';
@@ -1242,24 +1243,25 @@ export default function OnboardingPage() {
         {stage === 'dream' && (
           <section className="space-y-5 rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm sm:p-7 dark:border-white/12 dark:bg-[#0b0b0f] dark:shadow-2xl">
             {analyzingDream || submitting ? (
-              <div className="flex flex-col items-center space-y-4 py-8 text-center">
-                <RingLoader
-                  label={
+              <div className="py-4">
+                <DoveThinking3D
+                  variant="hero"
+                  title={analyzingDream ? 'Dream Review' : 'Creating Schedule'}
+                  fallbackStages={
                     analyzingDream
-                      ? 'Critically analyzing your dream'
-                      : 'Creating your personalized schedule'
+                      ? [
+                          { stage: 'thinking', label: 'Dove is analyzing your dream…', detail: 'Checking specificity & 90-day milestones' },
+                          { stage: 'checking_schedule', label: 'Evaluating daily scheduling clarity…' },
+                          { stage: 'crafting_plan', label: 'Preparing tailored follow-up questions…' },
+                        ]
+                      : [
+                          { stage: 'thinking', label: 'Analyzing your goals & wake/sleep windows…' },
+                          { stage: 'creating_schedule', label: 'Creating personalized daily schedule…', detail: `Tailored for ${selectedCountry.name}` },
+                          { stage: 'adding_feature', label: 'Adding starter habits & reminders…' },
+                          { stage: 'crafting_plan', label: 'Finalizing your Dove workspace…' },
+                        ]
                   }
                 />
-                <h2 className="text-lg font-semibold text-zinc-950 dark:text-white">
-                  {analyzingDream
-                    ? 'Dove is analyzing your dream…'
-                    : 'Crafting your Dove workspace…'}
-                </h2>
-                <p className="max-w-sm text-sm text-zinc-600 dark:text-zinc-400">
-                  {analyzingDream
-                    ? 'Checking specificity, milestones, and scheduling clarity.'
-                    : `Turning your dream into daily action tailored for ${selectedCountry.name}.`}
-                </p>
               </div>
             ) : (
               <>
@@ -1398,24 +1400,25 @@ export default function OnboardingPage() {
         {stage === 'dream-review' && dreamAnalysis && (
           <section className="space-y-5 rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm sm:p-7 dark:border-white/12 dark:bg-[#0b0b0f] dark:shadow-2xl">
             {analyzingDream || submitting ? (
-              <div className="flex flex-col items-center space-y-4 py-8 text-center">
-                <RingLoader
-                  label={
+              <div className="py-4">
+                <DoveThinking3D
+                  variant="hero"
+                  title={analyzingDream ? 'Refining Plan' : 'Creating Schedule'}
+                  fallbackStages={
                     analyzingDream
-                      ? 'Refining your dream analysis'
-                      : 'Building your personalized schedule'
+                      ? [
+                          { stage: 'thinking', label: 'Weaving your answers into your target…' },
+                          { stage: 'checking_schedule', label: 'Validating realistic daily capacity…' },
+                          { stage: 'crafting_plan', label: 'Updating dream clarity score…' },
+                        ]
+                      : [
+                          { stage: 'thinking', label: 'Mapping your goals to daily blocks…' },
+                          { stage: 'creating_schedule', label: 'Creating personalized schedule…', detail: `Tailored for ${selectedCountry.name}` },
+                          { stage: 'adding_feature', label: 'Adding habits, timings & durations…' },
+                          { stage: 'crafting_plan', label: 'Polishing your Dove workspace…' },
+                        ]
                   }
                 />
-                <h2 className="text-lg font-semibold text-zinc-950 dark:text-white">
-                  {analyzingDream
-                    ? 'Updating your dream clarity…'
-                    : 'Getting you right on schedule…'}
-                </h2>
-                <p className="max-w-sm text-sm text-zinc-600 dark:text-zinc-400">
-                  {analyzingDream
-                    ? 'Weaving your answers into a sharper target.'
-                    : `Drafting tailored daily blocks for ${selectedCountry.name}.`}
-                </p>
               </div>
             ) : (
               <>

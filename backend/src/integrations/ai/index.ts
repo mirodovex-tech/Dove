@@ -11,6 +11,7 @@ import type { AiClient, AiUsageReport } from './types.js';
 function buildSlotClient(
   slot: AiSlotConfig,
   onUsage?: (report: AiUsageReport & { slotName: string }) => void,
+  maxRetries?: number,
 ): AiClient {
   const reportUsage = onUsage
     ? (report: AiUsageReport) => onUsage({ ...report, slotName: slot.name })
@@ -30,6 +31,7 @@ function buildSlotClient(
     baseUrl: slot.baseUrl,
     model: slot.model,
     timeoutMs: slot.timeoutMs,
+    maxRetries,
     onUsage: reportUsage,
   });
 }
@@ -48,6 +50,7 @@ export function createConfiguredAiClient(
 ): AiClient | null {
   if (slots.length === 0) return null;
 
+  const maxRetriesPerSlot = slots.length > 1 ? 0 : undefined;
   const routed: RoutedSlot[] = slots.map((slot) => ({
     slot: slot.slot,
     name: slot.name,
@@ -59,7 +62,7 @@ export function createConfiguredAiClient(
     supportsJson: slot.supportsJson,
     reasoningHeavy: slot.reasoningHeavy,
     priority: slot.priority,
-    client: buildSlotClient(slot, options.onUsage),
+    client: buildSlotClient(slot, options.onUsage, maxRetriesPerSlot),
   }));
 
   if (routed.length === 1) {

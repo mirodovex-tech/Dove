@@ -627,15 +627,17 @@ export function DoveCardList({
             return (
               <div
                 key={index}
-                className="rounded-2xl border border-amber-500/20 bg-gradient-to-br from-amber-500/10 via-[#0e0c09] to-[#0c0c10] p-4"
+                className="rounded-2xl border border-amber-200/90 bg-gradient-to-br from-amber-50 via-white to-amber-50/70 p-4 shadow-xs dark:border-amber-500/20 dark:from-amber-500/10 dark:via-[#0e0c09] dark:to-[#0c0c10]"
               >
                 <div className="flex items-start gap-2.5">
-                  <Quote className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" aria-hidden />
+                  <Quote className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden />
                   <div>
-                    <p className="text-xs font-semibold tracking-wide text-amber-300/90 uppercase">
+                    <p className="text-xs font-semibold tracking-wide text-amber-700 uppercase dark:text-amber-300/90">
                       {card.title}
                     </p>
-                    <p className="mt-1 text-sm font-medium text-zinc-100 italic">“{card.body}”</p>
+                    <p className="mt-1 text-sm font-medium text-zinc-900 italic dark:text-zinc-100">
+                      “{card.body}”
+                    </p>
                   </div>
                 </div>
               </div>
