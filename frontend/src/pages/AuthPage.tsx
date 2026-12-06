@@ -12,7 +12,9 @@ import { RingLoader } from '../components/RingLoader';
 import { Alert, ErrorAlert } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { ApiError } from '../lib/api';
+import { PRIMARY_MODE_OPTIONS } from '../lib/modes';
 import { sanitizePlainText, validatePasswordStrength } from '../lib/sanitize';
+import type { PrimaryModeId } from '../lib/types';
 
 const DEMO = { email: 'demo@example.com', password: 'Demo1234!' };
 const REMEMBERED_EMAIL_KEY = 'dove.rememberedEmail';
@@ -21,6 +23,7 @@ export default function AuthPage() {
   const { status, user, clerkEnabled, login, register } = useAuth();
   const location = useLocation();
   const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [selectedMode, setSelectedMode] = useState<PrimaryModeId>('coach');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -135,12 +138,12 @@ export default function AuthPage() {
 
     void run(() =>
       mode === 'login'
-        ? login(email.trim(), password, { primaryMode: 'coach' })
+        ? login(email.trim(), password, { primaryMode: selectedMode })
         : register({
             email: email.trim(),
             password,
             name: sanitizePlainText(name),
-            primaryMode: 'coach',
+            primaryMode: selectedMode,
             acceptedTerms: true,
             termsVersion: '2026-12',
             isAtLeast13: true,
@@ -180,6 +183,32 @@ export default function AuthPage() {
       <form id="auth-form" className="uiverse-cheetah-form" onSubmit={submit} noValidate={false}>
         {mode === 'register' && (
           <>
+            {/* IKEA & Endowment + Goal Gradient: Build your Dove workspace before signing up */}
+            <div className="mb-2 rounded-2xl border border-zinc-200 bg-zinc-50 p-3 text-xs text-zinc-800">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-bold text-zinc-950">Step 1 · Pick your Dove style</span>
+                <span className="rounded-full bg-[#151717] px-2 py-0.5 text-[10px] font-bold text-white">
+                  20% head start
+                </span>
+              </div>
+              <div className="mt-2 grid grid-cols-2 gap-1.5">
+                {PRIMARY_MODE_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setSelectedMode(opt.id)}
+                    className={`rounded-xl border px-2.5 py-2 text-left text-[11px] font-semibold transition ${
+                      selectedMode === opt.id
+                        ? 'border-[#151717] bg-[#151717] text-white'
+                        : 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-400'
+                    }`}
+                  >
+                    {opt.shortLabel}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             <div className="uiverse-cheetah-label-col">
               <label htmlFor="auth-name">Name</label>
             </div>
@@ -415,7 +444,7 @@ export default function AuthPage() {
             disabled={mode === 'register' && isUnder13ByYear}
             className="uiverse-cheetah-submit disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {mode === 'login' ? 'Sign In' : 'Create Account'}
+            {mode === 'login' ? 'Sign In' : 'Continue & Save My Dove'}
           </button>
         )}
 
@@ -479,14 +508,19 @@ export default function AuthPage() {
         </div>
       </form>
 
-      <button
-        type="button"
-        onClick={fillDemoAndSignIn}
-        disabled={busy}
-        className="mt-5 text-xs font-medium text-zinc-600 underline-offset-4 transition hover:text-zinc-950 hover:underline disabled:opacity-50 dark:text-zinc-300 dark:hover:text-white"
-      >
-        Try Demo Account
-      </button>
+      <div className="mt-5 flex flex-col items-center gap-2 text-center">
+        <button
+          type="button"
+          onClick={fillDemoAndSignIn}
+          disabled={busy}
+          className="rounded-xl border border-zinc-300 bg-white px-4 py-2 text-xs font-semibold text-zinc-900 shadow-xs transition hover:border-zinc-900 disabled:opacity-50 dark:border-white/20 dark:bg-white/[0.06] dark:text-white dark:hover:border-white"
+        >
+          Preview Live Workspace Now (Demo Account · No Sign-Up Needed)
+        </button>
+        <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+          Explore AI coaching, habit streaks, and the 100-persona simulator before creating an account.
+        </p>
+      </div>
 
       <div className="mt-4 w-full max-w-2xl">
         <LegalFooter />

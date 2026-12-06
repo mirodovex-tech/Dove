@@ -131,7 +131,7 @@ export default function PlansPage() {
   const walletQuery = useAsync((signal) => api.tokenWallet(signal), [version]);
   const wallet = walletQuery.data;
 
-  const [billingCycle, setBillingCycle] = useState<BillingCycle>('monthly');
+  const [billingCycle, setBillingCycle] = useState<BillingCycle>('annual');
   const [provider, setProvider] = useState<PaymentGatewayProvider>('stripe');
   const [switching, setSwitching] = useState<SubscriptionTierId | null>(null);
   const [cancelling, setCancelling] = useState(false);
@@ -491,20 +491,28 @@ export default function PlansPage() {
               const Icon = TIER_ICONS[plan.id];
               const displayPrice =
                 billingCycle === 'annual' && typeof plan.priceAnnual === 'number'
-                  ? plan.priceAnnual
+                  ? Math.round((plan.priceAnnual / 12) * 100) / 100
                   : plan.priceMonthly;
-              const displayUnit = billingCycle === 'annual' ? '/ year' : '/ month';
+              const displayUnit = '/ month';
+              const dailyAnchor =
+                plan.priceMonthly === 0
+                  ? '$0.00/day · Free forever'
+                  : `$${(displayPrice / 30).toFixed(2)}/day · ${
+                      billingCycle === 'annual' && typeof plan.priceAnnual === 'number'
+                        ? `$${plan.priceAnnual}/yr billed annually (save 22%)`
+                        : 'replaces $49+ standalone AI & habit apps'
+                    }`;
 
               return (
                 <article
                   key={plan.id}
                   className={cx(
-                    'flex flex-col justify-between rounded-2xl border p-5 transition',
+                    'flex flex-col justify-between rounded-3xl border-[1.5px] p-5 transition',
                     isCurrent
                       ? 'border-white/40 bg-[#101014] shadow-[0_16px_40px_-16px_rgba(0,0,0,0.9)] ring-1 ring-white/25'
                       : isPopular
                         ? 'border-white/25 bg-gradient-to-b from-white/[0.06] to-[#0c0c10]'
-                        : 'border-white/[0.08] bg-[#0c0c10]',
+                        : 'border-white/[0.12] bg-[#0c0c10]',
                   )}
                 >
                   <div>
@@ -528,6 +536,7 @@ export default function PlansPage() {
                       </span>
                       <span className="text-sm text-zinc-400">{displayUnit}</span>
                     </p>
+                    <p className="mt-1 text-xs font-medium text-zinc-300">{dailyAnchor}</p>
                     <p className="mt-2 text-sm leading-relaxed text-zinc-400">{plan.description}</p>
 
                     <ul className="mt-5 space-y-2.5 border-t border-white/[0.08] pt-4 text-sm text-zinc-300">
@@ -699,7 +708,7 @@ export default function PlansPage() {
                   loading={cancelling}
                   onClick={() => void cancelPaidSubscription()}
                 >
-                  Cancel Subscription
+                  Pause Protection &amp; Cancel Plan
                 </Button>
               )}
             </div>

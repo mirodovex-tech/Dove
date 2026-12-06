@@ -102,7 +102,7 @@ export function TierPlansShowcase({
   subtitle?: string;
   onSelectTier: (tier: SubscriptionTierId, billing: BillingCycle) => void;
 }) {
-  const [billing, setBilling] = useState<BillingCycle>('monthly');
+  const [billing, setBilling] = useState<BillingCycle>('annual');
 
   return (
     <div className="mx-auto flex w-full max-w-[1140px] flex-col items-center">
@@ -110,7 +110,7 @@ export function TierPlansShowcase({
         Pick your plan
       </h1>
       <p className="mt-2 mb-6 text-center text-[15px] text-[#777] sm:mb-8 dark:text-zinc-400">
-        {subtitle ?? 'Start free or unlock smart Dove & voice power. Switch monthly or annual anytime.'}
+        {subtitle ?? 'Replaces separate AI chat ($20), habit app ($10) & fitness coach ($19) — anchored from $0.40/day.'}
       </p>
 
       {/* Monochrome Monthly / Annual Toggle */}
@@ -163,8 +163,12 @@ export function TierPlansShowcase({
           const isCurrent = currentTier === tier.id;
           const isRecommended = recommendedTier === tier.id;
           const isBusy = busyTier === tier.id;
-          const price = billing === 'monthly' ? tier.monthlyPrice : tier.annualPrice;
-          const unit = billing === 'monthly' ? '/mo' : '/yr';
+          const price = billing === 'monthly' ? tier.monthlyPrice : tier.annualEquivalentMonthly;
+          const unit = '/mo';
+          const dailyAnchor =
+            tier.monthlyPrice === 0
+              ? '$0.00/day'
+              : `$${(price / 30).toFixed(2)}/day`;
 
           return (
             <div
@@ -205,10 +209,10 @@ export function TierPlansShowcase({
 
                 <p className="mt-1.5 min-h-[18px] text-[12px] font-medium text-[#777] dark:text-zinc-400">
                   {billing === 'annual' && tier.annualSavingsLabel
-                    ? tier.annualSavingsLabel
+                    ? `${dailyAnchor} · ${tier.annualSavingsLabel}`
                     : tier.monthlyPrice === 0
-                      ? 'Free forever'
-                      : 'Billed monthly · cancel anytime'}
+                      ? 'Free forever · Start with zero risk'
+                      : `${dailyAnchor} · Billed monthly · cancel anytime`}
                 </p>
 
                 <ul className="mt-5 space-y-2.5">

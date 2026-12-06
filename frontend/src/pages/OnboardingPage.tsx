@@ -161,11 +161,14 @@ export default function OnboardingPage() {
       ? user.useCases
       : DEFAULT_USE_CASE_BY_MODE[user.primaryMode ?? 'coach'],
   );
-  const [gender, setGender] = useState('');
+  const [gender, setGender] = useState('Prefer not to say');
   const [customGender, setCustomGender] = useState('');
-  const [age, setAge] = useState<string>('');
-  const [educationLevel, setEducationLevel] = useState('');
-  const [selectedSkills, setSelectedSkills] = useState<string[]>([]);
+  const [age, setAge] = useState<string>('29');
+  const [educationLevel, setEducationLevel] = useState("Bachelor's Degree");
+  const [selectedSkills, setSelectedSkills] = useState<string[]>([
+    'Productivity & Habits',
+    'Health & Fitness',
+  ]);
   const [customSkill, setCustomSkill] = useState('');
 
   // Step 2: Building animation (black, white & grey)
@@ -599,20 +602,28 @@ export default function OnboardingPage() {
             <span className="text-base font-semibold tracking-tight text-zinc-950 dark:text-white">Dove</span>
           </div>
           <p className="mt-3 text-xs font-semibold tracking-widest text-zinc-500 uppercase dark:text-zinc-400">
-            {stage === 'locale' && 'Country & Language'}
-            {stage === 'questions' && `Question ${questionStep} of ${TOTAL_QUESTIONS}`}
+            {stage === 'locale' && 'Step 2 · Country & Language (18% Ready)'}
+            {stage === 'questions' &&
+              `Account Done + Question ${questionStep} of ${TOTAL_QUESTIONS} (${15 + questionStep * 14}% Complete)`}
             {stage === 'building' && 'Building Your Workspace'}
-            {stage === 'tiers' && 'Choose Your Plan'}
-            {stage === 'permissions' && 'Device Permissions'}
+            {stage === 'tiers' && 'Your Preview & Plan'}
+            {stage === 'permissions' && 'Protect Your Sync & Voice'}
             {stage === 'dream' && 'Your Dream'}
             {stage === 'dream-review' && 'Dream Review'}
           </p>
-          {stage === 'questions' && (
-            <div className="mt-2 h-1.5 w-48 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
-              <div
-                className="h-full rounded-full bg-[#151717] transition-all duration-300 dark:bg-white"
-                style={{ width: `${(questionStep / TOTAL_QUESTIONS) * 100}%` }}
-              />
+          {(stage === 'locale' || stage === 'questions') && (
+            <div className="mt-2.5 flex flex-col items-center gap-1.5">
+              <div className="h-2 w-56 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
+                <div
+                  className="h-full rounded-full bg-[#151717] transition-all duration-300 dark:bg-white"
+                  style={{
+                    width: `${stage === 'locale' ? 18 : Math.min(92, 15 + questionStep * 14)}%`,
+                  }}
+                />
+              </div>
+              <span className="text-[11px] font-semibold text-zinc-600 dark:text-zinc-400">
+                Account created · Smart defaults pre-selected for you
+              </span>
             </div>
           )}
         </div>
@@ -1075,14 +1086,49 @@ export default function OnboardingPage() {
           </section>
         )}
 
-        {/* STAGE 3: Spotlight-Elevated Monthly & Annual Tiers in Black, White & Grey */}
+        {/* STAGE 3: Reciprocity Free Preview + Contrast-Anchored Tiers */}
         {stage === 'tiers' && (
           <section className="space-y-8">
+            <div className="mx-auto max-w-4xl rounded-3xl border-[1.5px] border-zinc-200 bg-white p-5 shadow-sm sm:p-6 dark:border-white/16 dark:bg-[#0c0c10]">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-zinc-300 bg-zinc-100 px-3 py-1 text-xs font-bold text-zinc-900 dark:border-white/20 dark:bg-white/10 dark:text-white">
+                    <Sparkles className="h-3.5 w-3.5" aria-hidden />
+                    Your Custom {modeOption.title} Blueprint Ready
+                  </span>
+                  <h2 className="mt-2.5 text-lg font-bold text-zinc-950 dark:text-white sm:text-xl">
+                    Here is what Dove already built for {firstName} ({selectedCountry.name})
+                  </h2>
+                  <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+                    Tailored around {selectedSkills.slice(0, 3).join(', ') || modeOption.title} — yours to keep even on Free.
+                  </p>
+                </div>
+                <span className="rounded-2xl border border-zinc-200 bg-zinc-50 px-3.5 py-2 text-xs font-bold text-zinc-900 dark:border-white/15 dark:bg-white/[0.05] dark:text-zinc-100">
+                  85% Ready
+                </span>
+              </div>
+              <div className="mt-4 grid gap-2.5 sm:grid-cols-3">
+                {[
+                  { title: '1. Morning Anchor (15m)', desc: `Starter ${selectedSkills[0] ?? 'Focus'} sprint` },
+                  { title: '2. Midday Check-In', desc: `${modeOption.shortLabel} AI accountability` },
+                  { title: '3. Streak Shield', desc: 'Daily review & XP token reward' },
+                ].map((block) => (
+                  <div
+                    key={block.title}
+                    className="rounded-2xl border border-zinc-200 bg-zinc-50 px-3.5 py-3 dark:border-white/12 dark:bg-white/[0.04]"
+                  >
+                    <p className="text-xs font-bold text-zinc-950 dark:text-white">{block.title}</p>
+                    <p className="mt-0.5 text-xs text-zinc-600 dark:text-zinc-400">{block.desc}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+
             <TierPlansShowcase
               currentTier={chosenTier}
               recommendedTier={recommendedAllocation.tier}
               busyTier={busyTier}
-              subtitle={`Based on your 5 answers, ${recommendedAllocation.tier.charAt(0).toUpperCase() + recommendedAllocation.tier.slice(1)} is recommended.`}
+              subtitle={`You’ve already built 85% of your workspace. Pick Free to continue or save 20%+ with Plus ($0.40/day).`}
               onSelectTier={(tier, billing) => void handleSelectTier(tier, billing)}
             />
 
@@ -1217,21 +1263,21 @@ export default function OnboardingPage() {
                 <ArrowLeft className="h-4 w-4" aria-hidden />
                 Back
               </Button>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Button
                   type="button"
                   variant="secondary"
                   disabled={requestingPermissions}
                   onClick={() => setStage('dream')}
                 >
-                  Continue
+                  Continue with limited mode
                 </Button>
                 <Button
                   type="button"
                   loading={requestingPermissions}
                   onClick={() => void handleAllowAllPermissions()}
                 >
-                  Allow All &amp; Continue
+                  Protect Sync &amp; Voice — Allow All
                   <ArrowRight className="h-4 w-4" aria-hidden />
                 </Button>
               </div>

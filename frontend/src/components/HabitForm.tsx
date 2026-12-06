@@ -51,19 +51,67 @@ const ENERGY_OPTIONS: { value: EnergyLevel; label: string }[] = [
 
 const DURATION_PRESETS = [10, 15, 20, 30, 45, 60];
 
+const SMART_HABIT_TEMPLATES: Array<{
+  label: string;
+  name: string;
+  icon: string;
+  durationMinutes: number;
+  timeOfDay: TimeOfDay;
+  energyLevel: EnergyLevel;
+  minimumLabel: string;
+}> = [
+  {
+    label: 'Morning Walk · 15m',
+    name: 'Morning brisk walk',
+    icon: '🚶',
+    durationMinutes: 15,
+    timeOfDay: 'morning',
+    energyLevel: 'medium',
+    minimumLabel: '5m walk outside',
+  },
+  {
+    label: 'Deep Work · 30m',
+    name: 'Deep focus sprint',
+    icon: '🧠',
+    durationMinutes: 30,
+    timeOfDay: 'morning',
+    energyLevel: 'deep',
+    minimumLabel: '10m distraction-free',
+  },
+  {
+    label: 'Read · 20m',
+    name: 'Read 20 pages',
+    icon: '📖',
+    durationMinutes: 20,
+    timeOfDay: 'evening',
+    energyLevel: 'low',
+    minimumLabel: '2 pages before bed',
+  },
+  {
+    label: 'Hydrate & Stretch · 10m',
+    name: 'Hydrate & mobility stretch',
+    icon: '💧',
+    durationMinutes: 10,
+    timeOfDay: 'morning',
+    energyLevel: 'low',
+    minimumLabel: '1 glass of water',
+  },
+];
+
 export function toFormValues(habit?: Partial<Habit>): HabitFormValues {
+  const isNew = !habit?.id;
   return {
     name: habit?.name ?? '',
     description: habit?.description ?? null,
-    icon: habit?.icon ?? null,
+    icon: habit?.icon ?? (isNew ? '☀️' : null),
     color: habit?.color ?? null,
     schedule: habit?.schedule ?? { type: 'daily' },
     startDate: habit?.startDate ?? null,
     endDate: habit?.endDate ?? null,
     startTime: habit?.startTime ?? null,
-    durationMinutes: habit?.durationMinutes ?? null,
-    timeOfDay: habit?.timeOfDay ?? null,
-    energyLevel: habit?.energyLevel ?? null,
+    durationMinutes: habit?.durationMinutes ?? (isNew ? 15 : null),
+    timeOfDay: habit?.timeOfDay ?? (isNew ? 'morning' : null),
+    energyLevel: habit?.energyLevel ?? (isNew ? 'medium' : null),
     stackedAfterHabitId: habit?.stackedAfterHabitId ?? null,
     targetValue: habit?.targetValue ?? null,
     targetUnit: habit?.targetUnit ?? null,
@@ -213,6 +261,38 @@ export function HabitForm({
 
   return (
     <form onSubmit={submit} className="space-y-5">
+      {!currentHabitId && (
+        <div className="rounded-2xl border-[1.5px] border-white/[0.14] bg-white/[0.03] p-3.5">
+          <p className="text-xs font-semibold text-zinc-300">
+            Smart Defaults · Tap a starter or customize below (15m daily morning pre-selected)
+          </p>
+          <div className="mt-2.5 flex flex-wrap gap-2">
+            {SMART_HABIT_TEMPLATES.map((tpl) => (
+              <button
+                key={tpl.label}
+                type="button"
+                onClick={() => {
+                  setName(tpl.name);
+                  setIcon(tpl.icon);
+                  setDurationMinutes(String(tpl.durationMinutes));
+                  setTimeOfDay(tpl.timeOfDay);
+                  setEnergyLevel(tpl.energyLevel);
+                  setMinimumLabel(tpl.minimumLabel);
+                }}
+                className={cx(
+                  'min-h-[38px] rounded-xl border-[1.5px] px-3 py-1.5 text-xs font-semibold transition',
+                  name === tpl.name
+                    ? 'border-white bg-white text-black'
+                    : 'border-white/15 bg-white/[0.04] text-zinc-200 hover:border-white/30',
+                )}
+              >
+                {tpl.icon} {tpl.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       <div>
         <label className="label" htmlFor="habit-name">
           Name

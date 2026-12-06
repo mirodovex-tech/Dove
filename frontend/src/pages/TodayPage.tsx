@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
   Calendar,
+  Flame,
   ListChecks,
   Pause,
   Play,
@@ -290,6 +291,14 @@ export default function TodayPage() {
   const todo = all.filter((h) => h.status === 'pending' || h.status === 'partial');
   const done = all.filter((h) => h.status === 'completed');
   const frozen = all.filter((h) => h.status === 'frozen');
+  const bestActiveStreak = (habits.data?.habits ?? []).reduce(
+    (max, h) => Math.max(max, h.stats?.currentStreak ?? 0),
+    0,
+  );
+  const momentumPct =
+    all.length === 0
+      ? 20
+      : Math.min(100, 20 + Math.round(((done.length + frozen.length) / all.length) * 80));
 
   const startFocusTimer = (habit: TodayHabit) => {
     const mins = habit.durationMinutes ?? 25;
@@ -605,6 +614,31 @@ export default function TodayPage() {
           </div>
 
           {problem && <Alert tone="error">{problem}</Alert>}
+
+          {/* Goal Gradient + Loss Aversion Momentum Strip */}
+          {todo.length > 0 && (
+            <div className="rounded-2xl border-[1.5px] border-zinc-200 bg-white px-4 py-3.5 dark:border-white/[0.14] dark:bg-[#121217]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <Flame className="h-4.5 w-4.5 shrink-0 text-zinc-900 dark:text-white" aria-hidden />
+                  <p className="text-sm font-semibold text-zinc-950 dark:text-white">
+                    {bestActiveStreak > 0
+                      ? `Protect your ${bestActiveStreak}-day streak — ${todo.length} left today`
+                      : `Daily plan ready (${momentumPct}% momentum) — finish 1 activity to lock it in`}
+                  </p>
+                </div>
+                <span className="rounded-full border border-zinc-300 bg-zinc-100 px-3 py-1 text-xs font-bold text-zinc-900 tabular-nums dark:border-white/20 dark:bg-white/10 dark:text-white">
+                  {momentumPct}%
+                </span>
+              </div>
+              <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-white/10">
+                <div
+                  className="h-full rounded-full bg-[#151717] transition-all duration-300 dark:bg-white"
+                  style={{ width: `${momentumPct}%` }}
+                />
+              </div>
+            </div>
+          )}
 
           {/* Pending Activities */}
           {feedTab !== 'completed' &&
