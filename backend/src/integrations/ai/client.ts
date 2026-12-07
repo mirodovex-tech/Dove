@@ -22,7 +22,7 @@ export type AiClientConfig = {
   onUsage?: (report: AiUsageReport) => void;
 };
 
-const DEFAULT_MAX_TOKENS = 800;
+const DEFAULT_MAX_TOKENS = 1200;
 const RETRYABLE_STATUSES = new Set([429, 502, 503, 504]);
 
 type ProviderResponse = {
@@ -78,6 +78,27 @@ function toProviderError(status: number, bodyText: string): AppError {
     'AI_UNAVAILABLE',
     'The AI service is temporarily unavailable. Try again shortly.',
   );
+}
+
+function extractMessageText(raw: unknown): string | null {
+  let text = '';
+  if (typeof raw === 'string') {
+    text = raw;
+  } else if (Array.isArray(raw)) {
+    text = raw
+      .map((part) => {
+        if (typeof part === 'string') return part;
+        if (part && typeof part === 'object' && 'text' in part && typeof (part as { text?: unknown }).text === 'string') {
+          return (part as { text: string }).text;
+        }
+        return '';
+      })
+      .join('');
+  } else {
+    return null;
+  }
+  const cleaned = text.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+  return cleaned.length > 0 ? cleaned : null;
 }
 
 function parseToolCalls(raw: unknown): ToolCall[] {
@@ -259,7 +280,7 @@ export function createAiClient(config: AiClientConfig): AiClient {
     return {
       message: {
         role: 'assistant',
-        content: typeof message.content === 'string' ? message.content : null,
+        content: extractMessageText(message.content),
         toolCalls: parseToolCalls(message.tool_calls),
       },
       usage: usage
@@ -316,25 +337,38 @@ export function createAiClient(config: AiClientConfig): AiClient {
       if (!content) return { ok: false as const, issues: ['The response was empty.'] };
 
       let text = content.trim();
-      const fenced = text.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+      const fenced = text.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
       if (fenced) text = fenced[1].trim();
 
-      let value: unknown;
-      try {
-        value = JSON.parse(text);
-      } catch {
-        return { ok: false as const, issues: ['The response was not valid JSON.'] };
+      const parseCandidate = (candidate: string) => {
+        let value: unknown;
+        try {
+          value = JSON.parse(candidate);
+        } catch {
+          return { ok: false as const, issues: ['The response was not valid JSON.'] };
+        }
+        const result = options.schema.safeParse(value);
+        if (result.success) return { ok: true as const, value: result.data };
+        return {
+          ok: false as const,
+          issues: result.error.issues.map(
+            (issue) => `${issue.path.map(String).join('.') || 'root'}: ${issue.message}`,
+          ),
+        };
+      };
+
+      const direct = parseCandidate(text);
+      if (direct.ok) return direct;
+
+      const firstBrace = text.indexOf('{');
+      const lastBrace = text.lastIndexOf('}');
+      if (firstBrace >= 0 && lastBrace > firstBrace) {
+        const sliced = parseCandidate(text.slice(firstBrace, lastBrace + 1));
+        if (sliced.ok) return sliced;
+        return sliced;
       }
 
-      const result = options.schema.safeParse(value);
-      if (result.success) return { ok: true as const, value: result.data };
-
-      return {
-        ok: false as const,
-        issues: result.error.issues.map(
-          (issue) => `${issue.path.map(String).join('.') || 'root'}: ${issue.message}`,
-        ),
-      };
+      return direct;
     };
 
     const firstContent = await askForJson(options.messages);

@@ -3,7 +3,7 @@
  * MIT License, Copyright (c) KokonutUI - https://kokonutui.com/
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
   ArrowRight,
@@ -32,7 +32,7 @@ import { Logo } from '../components/Layout';
 import { RingLoader } from '../components/RingLoader';
 import { TierPlansShowcase, type BillingCycle } from '../components/TierPlansShowcase';
 import { Alert, Button, ErrorAlert, cx } from '../components/ui';
-import { useAuth, useUser } from '../context/AuthContext';
+import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { useVoice } from '../context/VoiceContext';
 import { useWakeWord, type PermissionLevel } from '../context/WakeWordContext';
@@ -53,6 +53,10 @@ import {
   getModeOption,
   getThinkingPowerInfo,
 } from '../lib/modes';
+import {
+  loadPreSignupOnboarding,
+  savePreSignupOnboarding,
+} from '../lib/preSignupOnboarding';
 import { useSpeechInput } from '../lib/useSpeechInput';
 import type {
   DreamAnalysisResponse,
@@ -119,8 +123,8 @@ type OnboardingStage =
   | 'dream-review';
 
 export default function OnboardingPage() {
-  const user = useUser();
-  const { updateUser } = useAuth();
+  const { status, user, updateUser } = useAuth();
+  const isPreSignup = status !== 'authenticated' || !user;
   const toast = useToast();
   const voice = useVoice();
   const wake = useWakeWord();
@@ -128,15 +132,22 @@ export default function OnboardingPage() {
 
   const [requestingPermissions, setRequestingPermissions] = useState(false);
 
-  const savedLocale = useMemo(() => getSavedUserLocale(user.id), [user.id]);
-  const [stage, setStage] = useState<OnboardingStage>(savedLocale ? 'questions' : 'locale');
+  const preSignupDraft = useMemo(() => (isPreSignup ? loadPreSignupOnboarding() : null), [isPreSignup]);
+  const savedLocale = useMemo(
+    () => getSavedUserLocale(user?.id),
+    [user?.id],
+  );
+  const [stage, setStage] = useState<OnboardingStage>(() =>
+    savedLocale || preSignupDraft?.countryCode ? 'questions' : 'locale',
+  );
 
   // Step 0: Country & Preferred Language
   const [countrySearch, setCountrySearch] = useState('');
   const [selectedCountry, setSelectedCountry] = useState<CountryOption>(() => {
-    if (savedLocale) {
+    const code = savedLocale?.countryCode ?? preSignupDraft?.countryCode;
+    if (code) {
       return (
-        COUNTRIES.find((c) => c.code === savedLocale.countryCode) ??
+        COUNTRIES.find((c) => c.code === code) ??
         COUNTRIES.find((c) => c.code === 'US') ??
         COUNTRIES[0]
       );
@@ -149,39 +160,52 @@ export default function OnboardingPage() {
     );
   });
   const [selectedLangCode, setSelectedLangCode] = useState<string>(
-    () => savedLocale?.languageCode ?? selectedCountry.languages[0] ?? 'en-US',
+    () =>
+      savedLocale?.languageCode ??
+      preSignupDraft?.languageCode ??
+      selectedCountry.languages[0] ??
+      'en-US',
   );
   const [savingLocale, setSavingLocale] = useState(false);
 
   // Step 1: The 5 Questions
   const [questionStep, setQuestionStep] = useState(1);
-  const [primaryMode, setPrimaryMode] = useState<PrimaryModeId>(user.primaryMode ?? 'coach');
-  const [selectedUseCases, setSelectedUseCases] = useState<string[]>(() =>
-    user.useCases && user.useCases.length > 0
-      ? user.useCases
-      : DEFAULT_USE_CASE_BY_MODE[user.primaryMode ?? 'coach'],
+  const [primaryMode, setPrimaryMode] = useState<PrimaryModeId>(
+    user?.primaryMode ?? preSignupDraft?.primaryMode ?? 'coach',
   );
-  const [gender, setGender] = useState('Prefer not to say');
+  const [selectedUseCases, setSelectedUseCases] = useState<string[]>(() =>
+    user?.useCases && user.useCases.length > 0
+      ? user.useCases
+      : preSignupDraft?.useCases && preSignupDraft.useCases.length > 0
+        ? preSignupDraft.useCases
+        : DEFAULT_USE_CASE_BY_MODE[user?.primaryMode ?? preSignupDraft?.primaryMode ?? 'coach'],
+  );
+  const [gender, setGender] = useState(() => preSignupDraft?.gender ?? 'Prefer not to say');
   const [customGender, setCustomGender] = useState('');
-  const [age, setAge] = useState<string>('29');
-  const [educationLevel, setEducationLevel] = useState("Bachelor's Degree");
-  const [selectedSkills, setSelectedSkills] = useState<string[]>([
-    'Productivity & Habits',
-    'Health & Fitness',
-  ]);
+  const [age, setAge] = useState<string>(() =>
+    preSignupDraft?.age ? String(preSignupDraft.age) : '29',
+  );
+  const [educationLevel, setEducationLevel] = useState(
+    () => preSignupDraft?.educationLevel ?? "Bachelor's Degree",
+  );
+  const [selectedSkills, setSelectedSkills] = useState<string[]>(() =>
+    preSignupDraft?.interestedSkills && preSignupDraft.interestedSkills.length > 0
+      ? preSignupDraft.interestedSkills
+      : ['Productivity & Habits', 'Health & Fitness'],
+  );
   const [customSkill, setCustomSkill] = useState('');
 
-  // Step 2: Building animation (black, white & grey)
+  // Step 2: Building animation
   const [buildProgress, setBuildProgress] = useState(0);
 
   // Step 3: Tiers selection
   const [chosenTier, setChosenTier] = useState<SubscriptionTierId>(
-    user.subscriptionTier ?? 'free',
+    user?.subscriptionTier ?? preSignupDraft?.chosenTier ?? 'free',
   );
   const [busyTier, setBusyTier] = useState<SubscriptionTierId | null>(null);
 
   // Step 4: Dream input (grumpy-impala-60) & Critical Review
-  const [dreamsText, setDreamsText] = useState('');
+  const [dreamsText, setDreamsText] = useState(() => preSignupDraft?.dreamsText ?? '');
   const [interimTranscript, setInterimTranscript] = useState('');
   const dreamSpokenRef = useRef(false);
 
@@ -192,22 +216,29 @@ export default function OnboardingPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const [result, setResult] = useState<OnboardingResponse | null>(null);
+  const submitDreamRef = useRef<(overrideText?: string) => Promise<void>>(async () => {});
 
   const speech = useSpeechInput({
     lang: selectedLangCode || 'en-US',
     continuous: true,
+    autoSendSilenceMs: 3000,
     onBeforeStart: () => voice.stop(),
     onPauseWake: (paused) => wake.pauseWakeListener(paused),
     onTranscript: (_fullText, meta) => {
       setDreamsText(meta.finalText);
       setInterimTranscript(meta.interimText);
     },
+    onComplete: (finalText) => {
+      if (finalText.trim().length >= 5) {
+        void submitDreamRef.current(finalText);
+      }
+    },
   });
 
   const listening = speech.listening;
   const voiceError = speech.error;
 
-  const firstName = user.name.trim().split(/\s+/)[0] || user.name;
+  const firstName = user?.name?.trim().split(/\s+/)[0] || 'there';
   const effectiveGender = gender === 'Other' ? customGender.trim() : gender;
   const parsedAge = Number(age);
   const modeOption = getModeOption(primaryMode);
@@ -254,21 +285,51 @@ export default function OnboardingPage() {
     selectedSkills,
   ]);
 
-  // Animate the black/white/grey RingLoader building screen and advance to Tiers
+  const persistDraftState = (completed: boolean, overrideDream?: string) => {
+    const langObj =
+      LANGUAGES.find((l) => l.code === selectedLangCode) ?? LANGUAGES[0];
+    const derivedUseCases = new Set(selectedUseCases);
+    PURPOSE_OPTIONS.forEach((opt) => {
+      if (selectedSkills.includes(opt.skillHint)) {
+        derivedUseCases.add(opt.id);
+      }
+    });
+    savePreSignupOnboarding({
+      countryCode: selectedCountry.code,
+      countryName: selectedCountry.name,
+      flag: selectedCountry.flag,
+      timezone: selectedCountry.timezone,
+      languageCode: langObj.code,
+      languageName: langObj.name,
+      primaryMode,
+      useCases: Array.from(derivedUseCases).slice(0, 10),
+      gender: effectiveGender || 'Prefer not to say',
+      age: Number.isInteger(parsedAge) ? parsedAge : 29,
+      educationLevel: educationLevel.trim() || "Bachelor's Degree",
+      interestedSkills: selectedSkills.length > 0 ? selectedSkills : ['Productivity & Habits'],
+      chosenTier,
+      dreamsText: (overrideDream ?? dreamsText).trim(),
+      completedPreSignup: completed,
+      savedAt: new Date().toISOString(),
+    });
+  };
+
+  // Animate the Cream & Sage RingLoader building screen and advance
   useEffect(() => {
     if (stage !== 'building') return;
     setBuildProgress(14);
     const timers = [
-      window.setTimeout(() => setBuildProgress(42), 550),
-      window.setTimeout(() => setBuildProgress(72), 1150),
-      window.setTimeout(() => setBuildProgress(96), 1750),
+      window.setTimeout(() => setBuildProgress(42), 450),
+      window.setTimeout(() => setBuildProgress(72), 900),
+      window.setTimeout(() => setBuildProgress(96), 1350),
       window.setTimeout(() => {
         setBuildProgress(100);
-        setStage('tiers');
-      }, 2400),
+        // Pre-signup users go straight from 5 cards -> Dream -> Signup!
+        setStage(isPreSignup ? 'dream' : 'tiers');
+      }, 1850),
     ];
     return () => timers.forEach((t) => window.clearTimeout(t));
-  }, [stage]);
+  }, [isPreSignup, stage]);
 
   // Dove speaks "What is your dream?" as soon as the Dream stage appears
   useEffect(() => {
@@ -299,7 +360,12 @@ export default function OnboardingPage() {
       languageCode: langObj.code,
       languageName: langObj.name,
     };
-    saveUserLocale(nextLocale, user.id);
+    saveUserLocale(nextLocale, user?.id);
+    if (isPreSignup) {
+      persistDraftState(false);
+      setStage('questions');
+      return;
+    }
     setSavingLocale(true);
     try {
       const res = await api.updateProfile({ timezone: selectedCountry.timezone });
@@ -365,6 +431,12 @@ export default function OnboardingPage() {
   const handleSelectTier = async (tier: SubscriptionTierId, billing: BillingCycle) => {
     setBusyTier(tier);
     setChosenTier(tier);
+    if (isPreSignup) {
+      persistDraftState(false);
+      setBusyTier(null);
+      setStage('dream');
+      return;
+    }
     try {
       if (tier === 'free') {
         const updated = await api.selectSubscription('free');
@@ -427,10 +499,21 @@ export default function OnboardingPage() {
     return list;
   };
 
-  const analyzeDreamInput = async (customClarifications?: DreamClarificationAnswer[]) => {
-    if (analyzingDream || dreamsText.trim().length < 5) return;
+  const analyzeDreamInput = async (
+    customClarifications?: DreamClarificationAnswer[],
+    overrideDream?: string,
+  ) => {
+    const activeDream = (overrideDream ?? dreamsText).trim();
+    if (analyzingDream || activeDream.length < 5) return;
     if (listening) {
       speech.stop(false);
+    }
+
+    if (isPreSignup) {
+      persistDraftState(true, activeDream);
+      toast.show('Dream & 5-card profile saved! Create your account to unlock your plan.', 'success');
+      navigate('/login?mode=register&fromOnboarding=1', { replace: true });
+      return;
     }
 
     setAnalyzingDream(true);
@@ -444,7 +527,7 @@ export default function OnboardingPage() {
       });
 
       const analysis = await api.analyzeDream({
-        dreamsText: dreamsText.trim(),
+        dreamsText: activeDream,
         gender: effectiveGender || undefined,
         age: Number.isInteger(parsedAge) ? parsedAge : undefined,
         educationLevel: educationLevel.trim() || undefined,
@@ -473,9 +556,10 @@ export default function OnboardingPage() {
     }
   };
 
-  const submitDream = async () => {
-    await analyzeDreamInput();
+  const submitDream = async (overrideText?: string) => {
+    await analyzeDreamInput(undefined, overrideText);
   };
+  submitDreamRef.current = submitDream;
 
   const finalizeSchedule = async () => {
     if (submitting || dreamsText.trim().length < 5) return;
@@ -567,7 +651,7 @@ export default function OnboardingPage() {
                     <div className="min-w-0 flex-1">
                       <p className="font-medium text-zinc-950 dark:text-white">{habit.name}</p>
                       <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                        {describeSchedule(habit.schedule, user.weekStartsOn)}
+                        {describeSchedule(habit.schedule, user?.weekStartsOn ?? 1)}
                         {habit.startTime ? ` · ${habit.startTime}` : ''}
                         {habit.durationMinutes ? ` (${habit.durationMinutes} min)` : ''}
                       </p>
@@ -593,36 +677,59 @@ export default function OnboardingPage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-[#fafafa] px-4 py-10 text-zinc-900 dark:bg-[#050507] dark:text-zinc-100">
+    <div className="flex min-h-screen flex-col items-center justify-center bg-[#FAF6EE] px-4 py-10 text-[#1F2421] dark:bg-[#050507] dark:text-zinc-100">
       <div className={cx('w-full space-y-6', stage === 'tiers' ? 'max-w-5xl' : 'max-w-2xl')}>
-        {/* Monochrome Header Indicator */}
+        {/* Cream White & Botanical Sage Header Indicator */}
         <div className="flex flex-col items-center text-center">
-          <div className="flex items-center gap-2.5">
-            <Logo className="h-8 w-8 shadow-sm" />
-            <span className="text-base font-semibold tracking-tight text-zinc-950 dark:text-white">Dove</span>
+          <div className="flex w-full items-center justify-between gap-2">
+            <div className="w-24 sm:w-32" />
+            <div className="flex items-center gap-2.5">
+              <Logo className="h-8 w-8 shadow-sm" />
+              <span className="text-base font-semibold tracking-tight text-[#1F2421] dark:text-white">Dove</span>
+            </div>
+            <div className="flex w-24 justify-end sm:w-32">
+              {isPreSignup && (
+                <Link
+                  to="/login"
+                  className="rounded-full border border-[#D4E0D9] bg-[#FFFDF9] px-3 py-1 text-xs font-semibold text-[#2E5E4E] transition hover:bg-[#E7EFEA] dark:border-white/20 dark:bg-white/10 dark:text-white"
+                >
+                  Sign in
+                </Link>
+              )}
+            </div>
           </div>
-          <p className="mt-3 text-xs font-semibold tracking-widest text-zinc-500 uppercase dark:text-zinc-400">
-            {stage === 'locale' && 'Step 2 · Country & Language (18% Ready)'}
+          <p className="mt-3 text-xs font-semibold tracking-widest text-[#2E5E4E] uppercase dark:text-zinc-400">
+            {stage === 'locale' && (isPreSignup ? 'Step 1 · Country & Language' : 'Step 2 · Country & Language (18% Ready)')}
             {stage === 'questions' &&
-              `Account Done + Question ${questionStep} of ${TOTAL_QUESTIONS} (${15 + questionStep * 14}% Complete)`}
-            {stage === 'building' && 'Building Your Workspace'}
+              (isPreSignup
+                ? `Card ${questionStep} of ${TOTAL_QUESTIONS} · Tailor Your Plan`
+                : `Account Done + Question ${questionStep} of ${TOTAL_QUESTIONS} (${15 + questionStep * 14}% Complete)`)}
+            {stage === 'building' && 'Preparing Your Blueprint'}
             {stage === 'tiers' && 'Your Preview & Plan'}
             {stage === 'permissions' && 'Protect Your Sync & Voice'}
-            {stage === 'dream' && 'Your Dream'}
+            {stage === 'dream' && (isPreSignup ? 'Final Preview Step · Your Dream' : 'Your Dream')}
             {stage === 'dream-review' && 'Dream Review'}
           </p>
-          {(stage === 'locale' || stage === 'questions') && (
+          {(stage === 'locale' || stage === 'questions' || stage === 'dream') && (
             <div className="mt-2.5 flex flex-col items-center gap-1.5">
-              <div className="h-2 w-56 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
+              <div className="h-2 w-56 overflow-hidden rounded-full bg-[#E4ECE7] dark:bg-zinc-800">
                 <div
-                  className="h-full rounded-full bg-[#151717] transition-all duration-300 dark:bg-white"
+                  className="h-full rounded-full bg-[#2E5E4E] transition-all duration-300 dark:bg-white"
                   style={{
-                    width: `${stage === 'locale' ? 18 : Math.min(92, 15 + questionStep * 14)}%`,
+                    width: `${
+                      stage === 'locale'
+                        ? 16
+                        : stage === 'dream'
+                          ? 90
+                          : Math.min(82, 18 + questionStep * 12)
+                    }%`,
                   }}
                 />
               </div>
-              <span className="text-[11px] font-semibold text-zinc-600 dark:text-zinc-400">
-                Account created · Smart defaults pre-selected for you
+              <span className="text-[11px] font-semibold text-[#2E5E4E] dark:text-zinc-400">
+                {isPreSignup
+                  ? 'No account required yet · Fill 5 cards + say your dream first'
+                  : 'Account created · Smart defaults pre-selected for you'}
               </span>
             </div>
           )}
@@ -630,12 +737,14 @@ export default function OnboardingPage() {
 
         {/* STAGE 0: Country (searchable with flags) & Preferred Language */}
         {stage === 'locale' && (
-          <section className="space-y-5 rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm sm:p-7 dark:border-white/12 dark:bg-[#0b0b0f] dark:shadow-2xl">
+          <section className="space-y-5 rounded-2xl border border-[#DCE5DF] bg-[#FFFDF9] p-6 shadow-sm sm:p-7 dark:border-white/12 dark:bg-[#0b0b0f] dark:shadow-2xl">
             <div>
-              <h1 className="text-xl font-semibold text-zinc-950 dark:text-white sm:text-2xl">
-                Where are you joining from, {firstName}?
+              <h1 className="text-xl font-semibold text-[#1F2421] dark:text-white sm:text-2xl">
+                {isPreSignup
+                  ? 'Where are you joining from?'
+                  : `Where are you joining from, ${firstName}?`}
               </h1>
-              <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+              <p className="mt-1 text-sm text-[#4A554E] dark:text-zinc-400">
                 Search for your country and choose your preferred language.
               </p>
             </div>
@@ -683,7 +792,7 @@ export default function OnboardingPage() {
                         className={cx(
                           'flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left text-sm transition',
                           active
-                            ? 'border-l-4 border-l-[#151717] bg-zinc-100 font-semibold text-zinc-950 dark:border-l-white dark:bg-white/10 dark:text-white'
+                            ? 'border-l-4 border-l-[#2E5E4E] bg-[#E7EFEA] font-semibold text-[#1F2421] dark:border-l-white dark:bg-white/10 dark:text-white'
                             : 'text-zinc-800 hover:bg-zinc-50 dark:text-zinc-200 dark:hover:bg-white/[0.06]',
                         )}
                       >
@@ -695,7 +804,7 @@ export default function OnboardingPage() {
                           />
                           <span className="truncate">{country.name}</span>
                         </span>
-                        {active && <Check className="h-4 w-4 shrink-0 text-[#151717] dark:text-white" aria-hidden />}
+                        {active && <Check className="h-4 w-4 shrink-0 text-[#2E5E4E] dark:text-white" aria-hidden />}
                       </button>
                     );
                   })
@@ -728,7 +837,7 @@ export default function OnboardingPage() {
                       className={cx(
                         'flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-left text-sm transition',
                         active
-                          ? 'border-[#151717] bg-zinc-100 font-semibold text-zinc-950 ring-1 ring-[#151717]/15 dark:border-white dark:bg-white/10 dark:text-white dark:ring-white/20'
+                          ? 'border-[#2E5E4E] bg-[#E7EFEA] font-semibold text-[#1F2421] ring-1 ring-[#2E5E4E]/20 dark:border-white dark:bg-white/10 dark:text-white dark:ring-white/20'
                           : 'border-zinc-200 bg-white text-zinc-800 hover:border-zinc-400 hover:bg-zinc-50 dark:border-white/10 dark:bg-[#121214]/80 dark:text-zinc-200 dark:hover:border-white/30 dark:hover:bg-white/[0.05]',
                       )}
                     >
@@ -746,7 +855,7 @@ export default function OnboardingPage() {
                         )}
                       </span>
                       {active ? (
-                        <Check className="h-4 w-4 shrink-0 text-[#151717] dark:text-white" aria-hidden />
+                        <Check className="h-4 w-4 shrink-0 text-[#2E5E4E] dark:text-white" aria-hidden />
                       ) : isLocal ? (
                         <span className="rounded bg-zinc-200 px-1.5 py-0.5 text-[10px] text-zinc-700 dark:bg-white/10 dark:text-zinc-300">
                           Local
@@ -767,9 +876,9 @@ export default function OnboardingPage() {
           </section>
         )}
 
-        {/* STAGE 1: The 5 Questions (Monochrome Light Mode: White, Black & Grey) */}
+        {/* STAGE 1: The 5 Questions (Cream White & Botanical Sage) */}
         {stage === 'questions' && (
-          <section className="space-y-6 rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm sm:p-7 dark:border-white/12 dark:bg-[#0b0b0f] dark:shadow-2xl">
+          <section className="space-y-6 rounded-2xl border border-[#DCE5DF] bg-[#FFFDF9] p-6 shadow-sm sm:p-7 dark:border-white/12 dark:bg-[#0b0b0f] dark:shadow-2xl">
             {questionStep === 1 && (
               <div className="space-y-4">
                 <div>
@@ -792,21 +901,21 @@ export default function OnboardingPage() {
                         className={cx(
                           'flex items-start gap-3 rounded-xl border p-3.5 text-left transition',
                           active
-                            ? 'border-[#151717] bg-zinc-100 text-zinc-950 ring-1 ring-[#151717]/15 dark:border-white dark:bg-white/10 dark:text-white dark:ring-white/20'
+                            ? 'border-[#2E5E4E] bg-[#E7EFEA] text-[#1F2421] ring-1 ring-[#2E5E4E]/20 dark:border-white dark:bg-white/10 dark:text-white dark:ring-white/20'
                             : 'border-zinc-200 bg-white text-zinc-800 hover:border-zinc-400 hover:bg-zinc-50 dark:border-white/12 dark:bg-[#121214]/80 dark:text-zinc-200 dark:hover:border-white/30 dark:hover:bg-white/[0.05]',
                         )}
                       >
                         <Icon
                           className={cx(
                             'mt-0.5 h-4 w-4 shrink-0',
-                            active ? 'text-[#151717] dark:text-white' : 'text-zinc-500 dark:text-zinc-400',
+                            active ? 'text-[#2E5E4E] dark:text-white' : 'text-zinc-500 dark:text-zinc-400',
                           )}
                           aria-hidden
                         />
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-sm font-semibold">{option.title}</span>
-                            {active && <Check className="h-4 w-4 shrink-0 text-[#151717] dark:text-white" aria-hidden />}
+                            {active && <Check className="h-4 w-4 shrink-0 text-[#2E5E4E] dark:text-white" aria-hidden />}
                           </div>
                           <p
                             className={cx(
@@ -845,12 +954,12 @@ export default function OnboardingPage() {
                         className={cx(
                           'flex items-center justify-between rounded-xl border px-4 py-3 text-sm font-medium transition',
                           active
-                            ? 'border-[#151717] bg-zinc-100 font-semibold text-zinc-950 ring-1 ring-[#151717]/15 dark:border-white dark:bg-white/10 dark:text-white dark:ring-white/20'
+                            ? 'border-[#2E5E4E] bg-[#E7EFEA] font-semibold text-[#1F2421] ring-1 ring-[#2E5E4E]/20 dark:border-white dark:bg-white/10 dark:text-white dark:ring-white/20'
                             : 'border-zinc-200 bg-white text-zinc-800 hover:border-zinc-400 hover:bg-zinc-50 dark:border-white/12 dark:bg-[#121214]/80 dark:text-zinc-200 dark:hover:border-white/30 dark:hover:bg-white/[0.05]',
                         )}
                       >
                         <span>{option}</span>
-                        {active && <Check className="h-4 w-4 text-[#151717] dark:text-white" aria-hidden />}
+                        {active && <Check className="h-4 w-4 text-[#2E5E4E] dark:text-white" aria-hidden />}
                       </button>
                     );
                   })}
@@ -888,7 +997,7 @@ export default function OnboardingPage() {
                         className={cx(
                           'rounded-xl border px-4 py-2.5 text-sm font-medium transition',
                           active
-                            ? 'border-[#151717] bg-zinc-100 font-semibold text-zinc-950 ring-1 ring-[#151717]/15 dark:border-white dark:bg-white/10 dark:text-white dark:ring-white/20'
+                            ? 'border-[#2E5E4E] bg-[#E7EFEA] font-semibold text-[#1F2421] ring-1 ring-[#2E5E4E]/20 dark:border-white dark:bg-white/10 dark:text-white dark:ring-white/20'
                             : 'border-zinc-200 bg-white text-zinc-800 hover:border-zinc-400 hover:bg-zinc-50 dark:border-white/12 dark:bg-[#121214]/80 dark:text-zinc-200 dark:hover:border-white/30 dark:hover:bg-white/[0.05]',
                         )}
                       >
@@ -936,12 +1045,12 @@ export default function OnboardingPage() {
                         className={cx(
                           'flex items-center justify-between rounded-xl border px-4 py-3 text-left text-sm font-medium transition',
                           active
-                            ? 'border-[#151717] bg-zinc-100 font-semibold text-zinc-950 ring-1 ring-[#151717]/15 dark:border-white dark:bg-white/10 dark:text-white dark:ring-white/20'
+                            ? 'border-[#2E5E4E] bg-[#E7EFEA] font-semibold text-[#1F2421] ring-1 ring-[#2E5E4E]/20 dark:border-white dark:bg-white/10 dark:text-white dark:ring-white/20'
                             : 'border-zinc-200 bg-white text-zinc-800 hover:border-zinc-400 hover:bg-zinc-50 dark:border-white/12 dark:bg-[#121214]/80 dark:text-zinc-200 dark:hover:border-white/30 dark:hover:bg-white/[0.05]',
                         )}
                       >
                         <span>{option}</span>
-                        {active && <Check className="h-4 w-4 text-[#151717] dark:text-white" aria-hidden />}
+                        {active && <Check className="h-4 w-4 text-[#2E5E4E] dark:text-white" aria-hidden />}
                       </button>
                     );
                   })}
@@ -970,11 +1079,11 @@ export default function OnboardingPage() {
                         className={cx(
                           'inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold transition',
                           active
-                            ? 'border-[#151717] bg-zinc-100 text-zinc-950 ring-1 ring-[#151717]/15 dark:border-white dark:bg-white/10 dark:text-white dark:ring-white/20'
+                            ? 'border-[#2E5E4E] bg-[#E7EFEA] text-[#1F2421] ring-1 ring-[#2E5E4E]/20 dark:border-white dark:bg-white/10 dark:text-white dark:ring-white/20'
                             : 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-400 hover:text-zinc-950 dark:border-white/15 dark:bg-[#121214]/80 dark:text-zinc-300 dark:hover:border-white/35 dark:hover:text-white',
                         )}
                       >
-                        {active && <Check className="h-3.5 w-3.5 text-[#151717] dark:text-white" aria-hidden />}
+                        {active && <Check className="h-3.5 w-3.5 text-[#2E5E4E] dark:text-white" aria-hidden />}
                         {skill}
                       </button>
                     );
@@ -986,9 +1095,9 @@ export default function OnboardingPage() {
                         key={custom}
                         type="button"
                         onClick={() => toggleSkill(custom)}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-[#151717] bg-zinc-100 px-3.5 py-2 text-xs font-semibold text-zinc-950 ring-1 ring-[#151717]/15 dark:border-white dark:bg-white/10 dark:text-white dark:ring-white/20"
+                        className="inline-flex items-center gap-1.5 rounded-full border border-[#2E5E4E] bg-[#E7EFEA] px-3.5 py-2 text-xs font-semibold text-[#1F2421] ring-1 ring-[#2E5E4E]/20 dark:border-white dark:bg-white/10 dark:text-white dark:ring-white/20"
                       >
-                        <Check className="h-3.5 w-3.5 text-[#151717] dark:text-white" aria-hidden />
+                        <Check className="h-3.5 w-3.5 text-[#2E5E4E] dark:text-white" aria-hidden />
                         {custom}
                       </button>
                     ))}
@@ -1028,29 +1137,29 @@ export default function OnboardingPage() {
           </section>
         )}
 
-        {/* STAGE 2: Black, White & Grey Building Animation */}
+        {/* STAGE 2: Cream White & Botanical Sage Building Animation */}
         {stage === 'building' && (
-          <section className="rounded-2xl border border-zinc-200 bg-white p-7 shadow-sm dark:border-white/12 dark:bg-[#0b0b0f] dark:shadow-2xl">
+          <section className="rounded-2xl border border-[#DCE5DF] bg-[#FFFDF9] p-7 shadow-sm dark:border-white/12 dark:bg-[#0b0b0f] dark:shadow-2xl">
             <div className="flex flex-col items-center space-y-6 py-4 text-center">
               <RingLoader label="Building your personalized Dove app" />
 
               <div>
-                <h2 className="text-xl font-semibold text-zinc-950 dark:text-white sm:text-2xl">
+                <h2 className="text-xl font-semibold text-[#1F2421] dark:text-white sm:text-2xl">
                   Building your custom {modeOption.title} experience
                 </h2>
-                <p className="mt-1 max-w-md text-sm text-zinc-600 dark:text-zinc-400">
-                  Calibrating Dove in black, white &amp; precision monochrome for your goals.
+                <p className="mt-1 max-w-md text-sm text-[#4A554E] dark:text-zinc-400">
+                  Calibrating your {selectedCountry.name} schedule &amp; focus modules before signup.
                 </p>
               </div>
 
               <div className="w-full max-w-md space-y-2">
-                <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
+                <div className="h-2 w-full overflow-hidden rounded-full bg-[#E4ECE7] dark:bg-zinc-800">
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-zinc-500 via-zinc-900 to-zinc-700 transition-all duration-500 dark:from-zinc-400 dark:via-white dark:to-zinc-300"
+                    className="h-full rounded-full bg-[#2E5E4E] transition-all duration-500 dark:from-zinc-400 dark:via-white dark:to-zinc-300"
                     style={{ width: `${buildProgress}%` }}
                   />
                 </div>
-                <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">{buildProgress}% configured</p>
+                <p className="text-xs font-medium text-[#2E5E4E] dark:text-zinc-400">{buildProgress}% configured</p>
               </div>
 
               <ul className="w-full max-w-md space-y-2 text-left">
@@ -1063,16 +1172,16 @@ export default function OnboardingPage() {
                       className={cx(
                         'flex items-center gap-3 rounded-xl border px-3.5 py-2.5 text-xs transition',
                         done
-                          ? 'border-zinc-300 bg-zinc-100 text-zinc-950 dark:border-white/25 dark:bg-white/[0.08] dark:text-white'
-                          : 'border-zinc-200 bg-zinc-50/70 text-zinc-400 dark:border-white/[0.07] dark:bg-[#121214]/70 dark:text-zinc-500',
+                          ? 'border-[#C9DAD0] bg-[#E7EFEA] text-[#1F2421] dark:border-white/25 dark:bg-white/[0.08] dark:text-white'
+                          : 'border-[#E7ECE8] bg-[#FAF6EE] text-[#6B7870] dark:border-white/[0.07] dark:bg-[#121214]/70 dark:text-zinc-500',
                       )}
                     >
                       <span
                         className={cx(
                           'flex h-4 w-4 shrink-0 items-center justify-center rounded-full border',
                           done
-                            ? 'border-[#151717] bg-[#151717] text-white dark:border-white dark:bg-white dark:text-black'
-                            : 'border-zinc-300 bg-transparent dark:border-zinc-700',
+                            ? 'border-[#2E5E4E] bg-[#2E5E4E] text-[#FAF6EE] dark:border-white dark:bg-white dark:text-black'
+                            : 'border-[#C9DAD0] bg-transparent dark:border-zinc-700',
                         )}
                       >
                         {done && <Check className="h-3 w-3 stroke-[3]" aria-hidden />}
@@ -1285,9 +1394,9 @@ export default function OnboardingPage() {
           </section>
         )}
 
-        {/* STAGE 4: Dream Input (dorian_8749/grumpy-impala-60) — Dove speaks "What is your dream?" */}
+        {/* STAGE 4: Dream Input (Cream White & Botanical Sage) — Dove speaks "What is your dream?" */}
         {stage === 'dream' && (
-          <section className="space-y-5 rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm sm:p-7 dark:border-white/12 dark:bg-[#0b0b0f] dark:shadow-2xl">
+          <section className="space-y-5 rounded-2xl border border-[#DCE5DF] bg-[#FFFDF9] p-6 shadow-sm sm:p-7 dark:border-white/12 dark:bg-[#0b0b0f] dark:shadow-2xl">
             {analyzingDream || submitting ? (
               <div className="py-4">
                 <DoveThinking3D
@@ -1371,8 +1480,8 @@ export default function OnboardingPage() {
                               className={cx(
                                 'rounded-lg border p-2 transition-colors',
                                 listening
-                                  ? 'animate-pulse border-[#151717] bg-[#151717] text-white dark:border-white dark:bg-white dark:text-black'
-                                  : 'border-zinc-200 bg-zinc-50 text-zinc-600 hover:border-zinc-400 hover:text-zinc-950 dark:border-white/15 dark:bg-transparent dark:text-white/65 dark:hover:border-white/30 dark:hover:text-white',
+                                  ? 'animate-pulse border-[#2E5E4E] bg-[#2E5E4E] text-[#FAF6EE] dark:border-white dark:bg-white dark:text-black'
+                                  : 'border-[#DCE5DF] bg-[#FAF6EE] text-[#2E5E4E] hover:border-[#2E5E4E] hover:bg-[#E7EFEA] dark:border-white/15 dark:bg-transparent dark:text-white/65 dark:hover:border-white/30 dark:hover:text-white',
                               )}
                             >
                               {listening ? (
@@ -1382,8 +1491,8 @@ export default function OnboardingPage() {
                               )}
                             </button>
                             {listening && (
-                              <span className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                                Listening…
+                              <span className="text-xs font-medium text-[#2E5E4E] dark:text-zinc-300">
+                                Listening… auto-sends after 3s pause
                               </span>
                             )}
                           </div>
@@ -1393,7 +1502,7 @@ export default function OnboardingPage() {
                             disabled={dreamsText.trim().length < 5 || submitting}
                             onClick={() => void submitDream()}
                             aria-label="Send dream"
-                            className="p-2 text-[#151717] transition-colors hover:text-zinc-600 disabled:cursor-not-allowed disabled:opacity-35 dark:text-white dark:hover:text-zinc-300"
+                            className="p-2 text-[#2E5E4E] transition-colors hover:text-[#234A3D] disabled:cursor-not-allowed disabled:opacity-35 dark:text-white dark:hover:text-zinc-300"
                           >
                             <svg
                               className="h-6 w-6"
@@ -1425,16 +1534,25 @@ export default function OnboardingPage() {
                 <div className="flex items-center justify-between pt-1">
                   <button
                     type="button"
-                    onClick={() => setStage('permissions')}
-                    className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-500 transition hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white"
+                    onClick={() => {
+                      if (isPreSignup) {
+                        setQuestionStep(TOTAL_QUESTIONS);
+                        setStage('questions');
+                      } else {
+                        setStage('permissions');
+                      }
+                    }}
+                    className="inline-flex items-center gap-1.5 text-xs font-medium text-[#2E5E4E] transition hover:underline dark:text-zinc-400 dark:hover:text-white"
                   >
                     <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
-                    Back to permissions
+                    {isPreSignup ? 'Back to your 5 cards' : 'Back to permissions'}
                   </button>
-                  <span className="text-[11px] text-zinc-500">
+                  <span className="text-[11px] text-[#4A554E] dark:text-zinc-400">
                     {dreamsText.trim().length < 5
-                      ? 'Speak or type at least 5 characters to launch'
-                      : 'Press the send arrow for Dove to review your dream'}
+                      ? 'Speak (3s pause sends) or type 5+ characters'
+                      : isPreSignup
+                        ? 'Continue to save & create your account'
+                        : 'Press send for Dove to review your dream'}
                   </span>
                 </div>
               </>
@@ -1527,7 +1645,7 @@ export default function OnboardingPage() {
 
                   <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-100 dark:bg-white/10">
                     <div
-                      className="h-full rounded-full bg-[#151717] transition-all duration-500 dark:bg-white"
+                      className="h-full rounded-full bg-[#2E5E4E] transition-all duration-500 dark:bg-white"
                       style={{ width: `${dreamAnalysis.specificityScore}%` }}
                     />
                   </div>

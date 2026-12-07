@@ -21,8 +21,8 @@
   }
 
   body {
-    background-color: #fafaf8;
-    color: #18181b;
+    background-color: #FAF6EE;
+    color: #1F2421;
     font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue",
       Arial, "Noto Sans", sans-serif;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
@@ -36,7 +36,7 @@
 
   * {
     scrollbar-width: thin;
-    scrollbar-color: rgba(15, 23, 42, 0.18) transparent;
+    scrollbar-color: rgba(46, 94, 78, 0.24) transparent;
   }
 
   html.dark * {
@@ -44,8 +44,8 @@
   }
 
   ::selection {
-    background-color: rgba(24, 24, 27, 0.14);
-    color: #09090b;
+    background-color: rgba(46, 94, 78, 0.18);
+    color: #1F2421;
   }
 
   html.dark ::selection {
@@ -55,7 +55,7 @@
 
   /* WCAG 2.1 AA Focus Ring & Skip-to-Content Link */
   :focus-visible {
-    outline: 2px solid #18181b;
+    outline: 2px solid #2E5E4E;
     outline-offset: 2px;
   }
 
@@ -69,8 +69,8 @@
     top: 0.5rem;
     z-index: 100;
     border-radius: 0.5rem;
-    background: #151717;
-    color: #ffffff;
+    background: #2E5E4E;
+    color: #FAF6EE;
     padding: 0.5rem 0.875rem;
     font-size: 0.75rem;
     font-weight: 600;
@@ -306,8 +306,8 @@
   }
 
   .btn-primary {
-    @apply bg-[#151717] text-white hover:bg-zinc-800 active:scale-[0.98]
-      shadow-[0_4px_14px_-4px_rgba(0,0,0,0.28)]
+    @apply bg-[#2E5E4E] text-[#FAF6EE] hover:bg-[#234A3D] active:scale-[0.98]
+      shadow-[0_4px_14px_-4px_rgba(46,94,78,0.34)]
       dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200
       dark:shadow-[0_4px_16px_-4px_rgba(255,255,255,0.2)];
   }
@@ -1164,20 +1164,20 @@ html.dark .uiverse-ring-loader .uiverse-ring-d {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  background-color: #ffffff;
-  color: #151717;
+  background-color: #FFFDF9;
+  color: #1F2421;
   padding: 30px;
   width: 100%;
   max-width: 450px;
   border-radius: 20px;
-  border: 1px solid #e4e4e7;
-  box-shadow: 0 20px 50px -20px rgba(0, 0, 0, 0.14);
+  border: 1px solid #DCE5DF;
+  box-shadow: 0 20px 50px -20px rgba(46, 94, 78, 0.16);
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
 }
 
 .uiverse-cheetah-form ::placeholder {
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
-  color: #9ca3af;
+  color: #7A867F;
 }
 
 .uiverse-cheetah-label-col {
@@ -1186,20 +1186,20 @@ html.dark .uiverse-ring-loader .uiverse-ring-d {
 }
 
 .uiverse-cheetah-label-col > label {
-  color: #151717;
+  color: #1F2421;
   font-weight: 600;
   font-size: 14px;
 }
 
 .uiverse-cheetah-input-wrap {
-  border: 1.5px solid #ecedec;
+  border: 1.5px solid #DCE5DF;
   border-radius: 10px;
   height: 50px;
   display: flex;
   align-items: center;
   padding-left: 10px;
   padding-right: 10px;
-  background-color: #ffffff;
+  background-color: #FAF6EE;
   transition: 0.2s ease-in-out;
 }
 
@@ -1210,7 +1210,7 @@ html.dark .uiverse-ring-loader .uiverse-ring-d {
   width: 100%;
   height: 100%;
   background: transparent;
-  color: #151717;
+  color: #1F2421;
   font-size: 14px;
 }
 
@@ -1219,7 +1219,8 @@ html.dark .uiverse-ring-loader .uiverse-ring-d {
 }
 
 .uiverse-cheetah-input-wrap:focus-within {
-  border: 1.5px solid #151717;
+  border: 1.5px solid #2E5E4E;
+  background-color: #FFFDF9;
 }
 
 .uiverse-cheetah-row {
@@ -1238,7 +1239,7 @@ html.dark .uiverse-ring-loader .uiverse-ring-d {
 
 .uiverse-cheetah-remember > label {
   font-size: 14px;
-  color: #000000;
+  color: #1F2421;
   font-weight: 400;
   cursor: pointer;
 }
@@ -1246,7 +1247,7 @@ html.dark .uiverse-ring-loader .uiverse-ring-d {
 .uiverse-cheetah-span {
   font-size: 14px;
   margin-left: 5px;
-  color: #151717;
+  color: #2E5E4E;
   font-weight: 600;
   text-decoration: underline;
   cursor: pointer;
@@ -1261,20 +1262,20 @@ html.dark .uiverse-ring-loader .uiverse-ring-d {
 
 .uiverse-cheetah-submit {
   margin: 20px 0 10px 0;
-  background-color: #151717;
+  background-color: #2E5E4E;
   border: none;
-  color: #ffffff;
+  color: #FAF6EE;
   font-size: 15px;
-  font-weight: 500;
+  font-weight: 600;
   border-radius: 10px;
   height: 50px;
   width: 100%;
   cursor: pointer;
-  transition: opacity 0.2s ease-in-out, transform 0.1s ease-in-out;
+  transition: background-color 0.2s ease-in-out, transform 0.1s ease-in-out;
 }
 
 .uiverse-cheetah-submit:hover:not(:disabled) {
-  opacity: 0.92;
+  background-color: #234A3D;
 }
 
 .uiverse-cheetah-submit:active:not(:disabled) {
@@ -1288,7 +1289,7 @@ html.dark .uiverse-ring-loader .uiverse-ring-d {
 
 .uiverse-cheetah-p {
   text-align: center;
-  color: #000000;
+  color: #1F2421;
   font-size: 14px;
   margin: 5px 0;
 }
@@ -1303,16 +1304,17 @@ html.dark .uiverse-ring-loader .uiverse-ring-d {
   align-items: center;
   font-weight: 500;
   font-size: 14px;
-  color: #151717;
+  color: #2E5E4E;
   gap: 10px;
-  border: 1px solid #ededef;
-  background-color: #ffffff;
+  border: 1px solid #DCE5DF;
+  background-color: #FAF6EE;
   cursor: pointer;
   transition: 0.2s ease-in-out;
 }
 
 .uiverse-cheetah-btn:hover:not(:disabled) {
-  border: 1px solid #151717;
+  border: 1px solid #2E5E4E;
+  background-color: #E7EFEA;
 }
 
 .uiverse-cheetah-btn:disabled {

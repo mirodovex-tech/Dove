@@ -101,6 +101,8 @@ export function useSpeechInput(options: UseSpeechInputOptions) {
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const mediaChunksRef = useRef<Blob[]>([]);
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const vadIntervalRef = useRef<number | null>(null);
   const restartTimerRef = useRef<number | null>(null);
   const silenceTimerRef = useRef<number | null>(null);
   const startTimerRef = useRef<number | null>(null);
@@ -147,6 +149,18 @@ export function useSpeechInput(options: UseSpeechInputOptions) {
     if (startTimerRef.current !== null) {
       window.clearTimeout(startTimerRef.current);
       startTimerRef.current = null;
+    }
+    if (vadIntervalRef.current !== null) {
+      window.clearInterval(vadIntervalRef.current);
+      vadIntervalRef.current = null;
+    }
+    if (audioContextRef.current) {
+      try {
+        void audioContextRef.current.close();
+      } catch {
+        // ignore
+      }
+      audioContextRef.current = null;
     }
   }, []);
 
@@ -299,13 +313,67 @@ export function useSpeechInput(options: UseSpeechInputOptions) {
 
       mediaRecorderRef.current = recorder;
       recorder.start(250);
+
+      // Voice activity + silence auto-stop detection for MediaRecorder fallback (e.g. Android WebView)
+      const silenceMs = optionsRef.current.autoSendSilenceMs;
+      if (silenceMs && silenceMs > 0) {
+        try {
+          const AudioCtx =
+            window.AudioContext ||
+            (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+          if (AudioCtx) {
+            const ctx = new AudioCtx();
+            audioContextRef.current = ctx;
+            const source = ctx.createMediaStreamSource(stream);
+            const analyser = ctx.createAnalyser();
+            analyser.fftSize = 512;
+            source.connect(analyser);
+            const samples = new Uint8Array(analyser.fftSize);
+            let hasSpoken = false;
+            let speechFrames = 0;
+            let lastSoundAt = Date.now();
+
+            vadIntervalRef.current = window.setInterval(() => {
+              if (!wantsListeningRef.current || cancelledRef.current) return;
+              analyser.getByteTimeDomainData(samples);
+              let sumSquares = 0;
+              for (let i = 0; i < samples.length; i += 1) {
+                const normalized = (samples[i] - 128) / 128;
+                sumSquares += normalized * normalized;
+              }
+              const rms = Math.sqrt(sumSquares / samples.length);
+              const now = Date.now();
+              if (rms > 0.018) {
+                speechFrames += 1;
+                if (speechFrames >= 2) hasSpoken = true;
+                lastSoundAt = now;
+              } else {
+                speechFrames = 0;
+                if (hasSpoken && now - lastSoundAt >= silenceMs) {
+                  wantsListeningRef.current = false;
+                  clearTimers();
+                  try {
+                    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+                      mediaRecorderRef.current.stop();
+                    }
+                  } catch {
+                    // ignore
+                  }
+                }
+              }
+            }, 120);
+          }
+        } catch {
+          // AudioContext unavailable; user can tap Stop manually
+        }
+      }
     } catch {
       wantsListeningRef.current = false;
       setListening(false);
       optionsRef.current.onPauseWake?.(false);
       setError('Microphone permission was blocked or no microphone was found.');
     }
-  }, [finalizeSession]);
+  }, [clearTimers, finalizeSession]);
 
   const launchRecognition = useCallback(() => {
     const Ctor = getSpeechRecognitionCtor();

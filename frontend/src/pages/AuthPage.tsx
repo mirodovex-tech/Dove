@@ -13,6 +13,7 @@ import { Alert, ErrorAlert } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { ApiError, api } from '../lib/api';
 import { PRIMARY_MODE_OPTIONS } from '../lib/modes';
+import { loadPreSignupOnboarding } from '../lib/preSignupOnboarding';
 import { sanitizePlainText, validatePasswordStrength } from '../lib/sanitize';
 import type { PrimaryModeId } from '../lib/types';
 
@@ -29,11 +30,22 @@ export default function AuthPage() {
   const { status, user, clerkEnabled, login, register } = useAuth();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [mode, setMode] = useState<'login' | 'register' | 'forgot' | 'reset'>(() =>
-    searchParams.get('resetToken') ? 'reset' : 'login',
-  );
+  const preSignup = loadPreSignupOnboarding();
+  const [mode, setMode] = useState<'login' | 'register' | 'forgot' | 'reset'>(() => {
+    if (searchParams.get('resetToken')) return 'reset';
+    if (
+      searchParams.get('mode') === 'register' ||
+      searchParams.get('fromOnboarding') === '1' ||
+      preSignup?.completedPreSignup
+    ) {
+      return 'register';
+    }
+    return 'login';
+  });
   const [resetToken, setResetToken] = useState(() => searchParams.get('resetToken') ?? '');
-  const [selectedMode, setSelectedMode] = useState<PrimaryModeId>('coach');
+  const [selectedMode, setSelectedMode] = useState<PrimaryModeId>(
+    () => preSignup?.primaryMode ?? 'coach',
+  );
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -213,7 +225,7 @@ export default function AuthPage() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-[#f4f4f5] px-4 py-8 text-zinc-900 dark:bg-[#050507] dark:text-zinc-100">
+    <div className="flex min-h-screen flex-col items-center justify-center bg-[#FAF6EE] px-4 py-8 text-[#1F2421] dark:bg-[#050507] dark:text-zinc-100">
       <a href="#auth-form" className="skip-link">
         Skip to sign-in form
       </a>
@@ -221,116 +233,140 @@ export default function AuthPage() {
       {/* Subtle brand wordmark */}
       <div className="mb-5 flex items-center gap-2.5">
         <Logo className="h-9 w-9 shadow-sm" />
-        <span className="text-lg font-semibold tracking-tight text-[#151717] dark:text-white">
+        <span className="text-lg font-semibold tracking-tight text-[#2E5E4E] dark:text-white">
           Dove
         </span>
       </div>
 
-      {/* Link 16: Guest-first value before auth wall */}
-      <div className="mb-4 w-full max-w-[450px] rounded-[20px] border border-zinc-200 bg-white p-3.5 shadow-xs dark:border-white/15 dark:bg-[#0c0c10]">
-        <div className="flex items-center justify-between gap-2">
-          <div className="min-w-0">
-            <p className="text-xs font-bold text-[#0C0C0C] dark:text-white">
-              Try Dove Before Signing Up
-            </p>
-            <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-              Test your daily check-in streak or run a sample 100-buyer Mom Test first.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setShowGuestLab((v) => !v)}
-            className="min-h-[42px] shrink-0 rounded-xl border border-[#0C0C0C] bg-[#0C0C0C] px-3 text-xs font-semibold text-[#FFFFF4] transition hover:opacity-90 active:scale-[0.98] dark:border-white dark:bg-white dark:text-[#0C0C0C]"
-          >
-            {showGuestLab ? 'Hide Preview' : 'Preview Free'}
-          </button>
-        </div>
-
-        {showGuestLab && (
-          <div className="mt-3 space-y-3 border-t border-zinc-200 pt-3 dark:border-white/10">
-            <div>
-              <p className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold text-zinc-700 dark:text-zinc-300">
-                <Sparkles className="h-3.5 w-3.5" aria-hidden />
-                1. Interactive Daily Rhythm Preview
+      {/* Saved 5-card + Country + Dream preview card (Cream White + Botanical Sage) */}
+      {preSignup?.completedPreSignup ? (
+        <div className="mb-4 w-full max-w-[450px] rounded-[20px] border border-[#CFE0D6] bg-[#FFFDF9] p-4 shadow-xs dark:border-white/15 dark:bg-[#0c0c10]">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E7EFEA] px-2.5 py-0.5 text-[11px] font-semibold text-[#2E5E4E] dark:bg-white/10 dark:text-white">
+                <Check className="h-3 w-3" aria-hidden />
+                {preSignup.flag} {preSignup.countryName} · Ready to Unlock
+              </span>
+              <p className="mt-2 text-xs font-semibold text-[#1F2421] dark:text-white">
+                Your 5-card profile &amp; dream are saved
               </p>
-              <div className="space-y-1.5">
-                {GUEST_PREVIEW_HABITS.map((gh) => {
-                  const done = Boolean(guestChecked[gh.id]);
-                  return (
-                    <button
-                      key={gh.id}
-                      type="button"
-                      onClick={() =>
-                        setGuestChecked((prev) => ({ ...prev, [gh.id]: !prev[gh.id] }))
-                      }
-                      className={`flex min-h-[42px] w-full items-center justify-between rounded-xl border px-3 py-1.5 text-left text-xs font-medium transition ${
-                        done
-                          ? 'border-[#0C0C0C] bg-[#0C0C0C] text-[#FFFFF4] dark:border-white dark:bg-white dark:text-[#0C0C0C]'
-                          : 'border-zinc-200 bg-zinc-50 text-zinc-800 dark:border-white/15 dark:bg-white/[0.04] dark:text-zinc-200'
-                      }`}
-                    >
-                      <span className="flex items-center gap-2">
-                        <Check className={`h-3.5 w-3.5 ${done ? 'opacity-100' : 'opacity-25'}`} />
-                        {gh.label}
-                      </span>
-                      <span className="text-[10px] font-bold opacity-80">{gh.xp}</span>
-                    </button>
-                  );
-                })}
-              </div>
+              <p className="mt-0.5 line-clamp-2 text-[11px] leading-relaxed text-[#4A554E] dark:text-zinc-400">
+                “{preSignup.dreamsText}”
+              </p>
             </div>
+            <Link
+              to="/onboarding"
+              className="shrink-0 rounded-xl border border-[#CFE0D6] bg-[#FAF6EE] px-2.5 py-1.5 text-[11px] font-semibold text-[#2E5E4E] transition hover:bg-[#E7EFEA] dark:border-white/20 dark:bg-white/10 dark:text-white"
+            >
+              Edit
+            </Link>
+          </div>
+        </div>
+      ) : (
+        <div className="mb-4 w-full max-w-[450px] rounded-[20px] border border-[#DCE5DF] bg-[#FFFDF9] p-3.5 shadow-xs dark:border-white/15 dark:bg-[#0c0c10]">
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-xs font-bold text-[#2E5E4E] dark:text-white">
+                Try Dove Before Signing Up
+              </p>
+              <p className="text-[11px] text-[#4A554E] dark:text-zinc-400">
+                Complete your 5 cards, country &amp; dream or preview your daily rhythm first.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowGuestLab((v) => !v)}
+              className="min-h-[42px] shrink-0 rounded-xl bg-[#2E5E4E] px-3 text-xs font-semibold text-[#FAF6EE] transition hover:bg-[#234A3D] active:scale-[0.98] dark:bg-white dark:text-[#0C0C0C]"
+            >
+              {showGuestLab ? 'Hide Preview' : 'Preview Free'}
+            </button>
+          </div>
 
-            <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-2.5 dark:border-white/15 dark:bg-white/[0.03]">
-              <div className="flex items-center justify-between gap-2">
-                <span className="flex items-center gap-1.5 text-[11px] font-semibold text-zinc-800 dark:text-zinc-200">
-                  <Users className="h-3.5 w-3.5" aria-hidden />
-                  2. 100-Buyer Sim Sample
-                </span>
+          {showGuestLab && (
+            <div className="mt-3 space-y-3 border-t border-[#DCE5DF] pt-3 dark:border-white/10">
+              <div>
+                <p className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold text-[#2E5E4E] dark:text-zinc-300">
+                  <Sparkles className="h-3.5 w-3.5" aria-hidden />
+                  1. Interactive Daily Rhythm Preview
+                </p>
+                <div className="space-y-1.5">
+                  {GUEST_PREVIEW_HABITS.map((gh) => {
+                    const done = Boolean(guestChecked[gh.id]);
+                    return (
+                      <button
+                        key={gh.id}
+                        type="button"
+                        onClick={() =>
+                          setGuestChecked((prev) => ({ ...prev, [gh.id]: !prev[gh.id] }))
+                        }
+                        className={`flex min-h-[42px] w-full items-center justify-between rounded-xl border px-3 py-1.5 text-left text-xs font-medium transition ${
+                          done
+                            ? 'border-[#2E5E4E] bg-[#2E5E4E] text-[#FAF6EE] dark:border-white dark:bg-white dark:text-[#0C0C0C]'
+                            : 'border-[#DCE5DF] bg-[#FAF6EE] text-[#1F2421] dark:border-white/15 dark:bg-white/[0.04] dark:text-zinc-200'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2">
+                          <Check className={`h-3.5 w-3.5 ${done ? 'opacity-100' : 'opacity-25'}`} />
+                          {gh.label}
+                        </span>
+                        <span className="text-[10px] font-bold opacity-85">{gh.xp}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-[#DCE5DF] bg-[#FAF6EE] p-2.5 dark:border-white/15 dark:bg-white/[0.03]">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-1.5 text-[11px] font-semibold text-[#1F2421] dark:text-zinc-200">
+                    <Users className="h-3.5 w-3.5 text-[#2E5E4E]" aria-hidden />
+                    2. 100-Buyer Sim Sample
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setGuestSimRun(true)}
+                    className="rounded-lg border border-[#CFE0D6] bg-[#FFFDF9] px-2.5 py-1 text-[11px] font-semibold text-[#2E5E4E] hover:bg-[#E7EFEA] dark:border-white/25 dark:bg-white/10 dark:text-white"
+                  >
+                    {guestSimRun ? '38% Buy Intent' : 'Run Sample Sim'}
+                  </button>
+                </div>
+                {guestSimRun && (
+                  <p className="mt-1.5 text-[11px] leading-relaxed text-[#4A554E] dark:text-zinc-400">
+                    38% Likely to buy · Median $14/mo. Top Mom Test truth: buyers want outcome proof on Day 1 before subscribing.
+                  </p>
+                )}
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                <Link
+                  to="/onboarding"
+                  className="flex min-h-[44px] flex-1 items-center justify-center rounded-xl bg-[#2E5E4E] px-3 text-xs font-semibold text-[#FAF6EE] transition hover:bg-[#234A3D] dark:bg-white dark:text-[#0C0C0C]"
+                >
+                  Start 5 Cards + Dream
+                </Link>
                 <button
                   type="button"
-                  onClick={() => setGuestSimRun(true)}
-                  className="rounded-lg border border-zinc-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-zinc-900 hover:border-zinc-900 dark:border-white/25 dark:bg-white/10 dark:text-white"
+                  onClick={fillDemoAndSignIn}
+                  disabled={busy}
+                  className="min-h-[44px] flex-1 rounded-xl border border-[#CFE0D6] bg-[#FFFDF9] px-3 text-xs font-semibold text-[#2E5E4E] transition hover:bg-[#E7EFEA] dark:border-white/20 dark:bg-transparent dark:text-white"
                 >
-                  {guestSimRun ? '38% Buy Intent' : 'Run Sample Sim'}
+                  Open Live Demo
                 </button>
               </div>
-              {guestSimRun && (
-                <p className="mt-1.5 text-[11px] leading-relaxed text-zinc-600 dark:text-zinc-400">
-                  38% Likely to buy · Median $14/mo. Top Mom Test truth: buyers want outcome proof on Day 1 before subscribing.
-                </p>
-              )}
             </div>
-
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={fillDemoAndSignIn}
-                disabled={busy}
-                className="min-h-[44px] flex-1 rounded-xl bg-[#0C0C0C] px-3 text-xs font-semibold text-[#FFFFF4] transition hover:opacity-90 dark:bg-white dark:text-[#0C0C0C]"
-              >
-                Open Full Live Demo
-              </button>
-              <button
-                type="button"
-                onClick={() => switchMode('register')}
-                className="min-h-[44px] flex-1 rounded-xl border border-zinc-300 bg-white px-3 text-xs font-semibold text-zinc-900 transition hover:border-zinc-900 dark:border-white/20 dark:bg-transparent dark:text-white"
-              >
-                Save My Progress
-              </button>
-            </div>
-          </div>
-        )}
-      </div>
+          )}
+        </div>
+      )}
 
       <form id="auth-form" className="uiverse-cheetah-form" onSubmit={submit} noValidate={false}>
         {mode === 'register' && (
           <>
-            {/* IKEA & Endowment + Goal Gradient: Build your Dove workspace before signing up */}
-            <div className="mb-2 rounded-2xl border border-zinc-200 bg-zinc-50 p-3 text-xs text-zinc-800">
+            {/* Cream White & Botanical Sage mode picker */}
+            <div className="mb-2 rounded-2xl border border-[#DCE5DF] bg-[#FAF6EE] p-3 text-xs text-[#1F2421]">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-bold text-zinc-950">Step 1 · Pick your Dove style</span>
-                <span className="rounded-full bg-[#151717] px-2 py-0.5 text-[10px] font-bold text-white">
-                  20% head start
+                <span className="font-bold text-[#1F2421]">Dove Style</span>
+                <span className="rounded-full bg-[#2E5E4E] px-2.5 py-0.5 text-[10px] font-bold text-[#FAF6EE]">
+                  {preSignup?.completedPreSignup ? 'Profile ready' : 'Head start'}
                 </span>
               </div>
               <div className="mt-2 grid grid-cols-2 gap-1.5">
@@ -341,8 +377,8 @@ export default function AuthPage() {
                     onClick={() => setSelectedMode(opt.id)}
                     className={`rounded-xl border px-2.5 py-2 text-left text-[11px] font-semibold transition ${
                       selectedMode === opt.id
-                        ? 'border-[#151717] bg-[#151717] text-white'
-                        : 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-400'
+                        ? 'border-[#2E5E4E] bg-[#2E5E4E] text-[#FAF6EE]'
+                        : 'border-[#DCE5DF] bg-[#FFFDF9] text-[#2E5E4E] hover:bg-[#E7EFEA]'
                     }`}
                   >
                     {opt.shortLabel}
@@ -361,7 +397,7 @@ export default function AuthPage() {
                 height="20"
                 viewBox="0 0 24 24"
                 fill="none"
-                stroke="#151717"
+                stroke="#2E5E4E"
                 strokeWidth="1.75"
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -538,7 +574,7 @@ export default function AuthPage() {
                   type="checkbox"
                   checked={ageConfirmed}
                   onChange={(e) => setAgeConfirmed(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 accent-[#151717]"
+                  className="mt-0.5 h-4 w-4 accent-[#2E5E4E]"
                   required
                 />
                 <span>I confirm that I am at least 13 years of age.</span>
@@ -550,7 +586,7 @@ export default function AuthPage() {
                   type="checkbox"
                   checked={agreedToTerms}
                   onChange={(e) => setAgreedToTerms(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 accent-[#151717]"
+                  className="mt-0.5 h-4 w-4 accent-[#2E5E4E]"
                   required
                 />
                 <span>
@@ -577,7 +613,7 @@ export default function AuthPage() {
                 type="checkbox"
                 checked={rememberMe}
                 onChange={(e) => setRememberMe(e.target.checked)}
-                className="h-4 w-4 accent-[#151717]"
+                className="h-4 w-4 accent-[#2E5E4E]"
               />
               <label htmlFor="remember-me">Remember me</label>
             </div>
@@ -709,15 +745,25 @@ export default function AuthPage() {
       </form>
 
       <div className="mt-5 flex flex-col items-center gap-2 text-center">
-        <button
-          type="button"
-          onClick={fillDemoAndSignIn}
-          disabled={busy}
-          className="min-h-[48px] rounded-xl border border-zinc-300 bg-white px-5 py-2.5 text-xs font-semibold text-zinc-900 shadow-xs transition hover:border-zinc-900 active:scale-[0.98] disabled:opacity-50 dark:border-white/20 dark:bg-white/[0.06] dark:text-white dark:hover:border-white"
-        >
-          Enter Live Demo Workspace (No Sign-Up Needed)
-        </button>
-        <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          {!preSignup?.completedPreSignup && (
+            <Link
+              to="/onboarding"
+              className="flex min-h-[46px] items-center rounded-xl bg-[#2E5E4E] px-5 py-2.5 text-xs font-semibold text-[#FAF6EE] shadow-xs transition hover:bg-[#234A3D] active:scale-[0.98]"
+            >
+              New here? Start 5 Cards + Dream
+            </Link>
+          )}
+          <button
+            type="button"
+            onClick={fillDemoAndSignIn}
+            disabled={busy}
+            className="min-h-[46px] rounded-xl border border-[#CFE0D6] bg-[#FFFDF9] px-5 py-2.5 text-xs font-semibold text-[#2E5E4E] shadow-xs transition hover:bg-[#E7EFEA] active:scale-[0.98] disabled:opacity-50 dark:border-white/20 dark:bg-white/[0.06] dark:text-white dark:hover:border-white"
+          >
+            Enter Live Demo Workspace
+          </button>
+        </div>
+        <p className="text-[11px] text-[#4A554E] dark:text-zinc-400">
           Explore AI coaching, habit streaks, and the 100-persona simulator before creating an account.
         </p>
       </div>

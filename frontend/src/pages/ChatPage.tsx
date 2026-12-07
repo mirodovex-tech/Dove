@@ -125,7 +125,6 @@ export default function ChatPage() {
   const aiReady = ai.data?.configured === true;
   const primaryMode = user.primaryMode ?? 'coach';
   const entitlements = getTierEntitlements(user.subscriptionTier, primaryMode);
-  const handsFreeAllowed = entitlements.capabilities.handsFreeAutoSend;
   const [searchParams, setSearchParams] = useSearchParams();
   const [marketPitchDraft, setMarketPitchDraft] = useState('');
   const [marketTargetDraft, setMarketTargetDraft] = useState('');
@@ -165,14 +164,14 @@ export default function ChatPage() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const autoSendEnabled = handsFreeAllowed && autoSendVoice;
+  const autoSendEnabled = autoSendVoice;
   const sendLatestRef = useRef<(text: string, intent?: ChatIntent) => Promise<void>>(async () => {});
   const autoTriggeredRef = useRef(false);
 
   const speech = useSpeechInput({
     lang: 'en-US',
     continuous: true,
-    autoSendSilenceMs: autoSendEnabled ? 1350 : null,
+    autoSendSilenceMs: autoSendEnabled ? 3000 : null,
     onBeforeStart: () => voice.stop(),
     onPauseWake: (paused) => wake.pauseWakeListener(paused),
     onTranscript: (fullText) => {
@@ -706,8 +705,8 @@ export default function ChatPage() {
                 {speech.transcribing
                   ? 'Transcribing voice…'
                   : input.trim()
-                    ? `Transcript: "${input.trim()}"`
-                    : 'Listening… speak your message to Dove'}
+                    ? `Transcript: "${input.trim()}" · auto-sends after 3s pause`
+                    : 'Listening… speak now (auto-sends after 3s pause)'}
               </span>
             </div>
             {listening && (
@@ -760,7 +759,7 @@ export default function ChatPage() {
             onChange={(event) => setInput(event.target.value)}
             placeholder={
               listening
-                ? 'Listening… speak to Dove'
+                ? 'Listening… pauses 3s to auto-send'
                 : 'Ask Dove anything or chat freely…'
             }
             aria-label="Message"

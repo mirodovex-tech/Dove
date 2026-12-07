@@ -17,7 +17,12 @@ import {
   setSessionExpiredHandler,
 } from '../lib/api';
 import { browserTimezone } from '../lib/dates';
+import { saveUserLocale } from '../lib/countries';
 import { resetAiStatus } from '../lib/hooks';
+import {
+  clearPreSignupOnboarding,
+  loadPreSignupOnboarding,
+} from '../lib/preSignupOnboarding';
 import type { PrimaryModeId, User } from '../lib/types';
 
 export type AuthStatus = 'loading' | 'authenticated' | 'anonymous';
@@ -174,10 +179,45 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const register = useCallback(
     async (input: { email: string; password: string; name: string } & OptionalProfileExtras) => {
-      const result = await api.register({ ...input, timezone: browserTimezone() });
+      const preSignup = loadPreSignupOnboarding();
+      const result = await api.register({
+        ...input,
+        timezone: preSignup?.timezone || browserTimezone(),
+      });
       resetAiStatus();
       setSession(result);
-      setUser(result.user);
+      let nextUser = result.user;
+
+      if (preSignup?.completedPreSignup && preSignup.dreamsText.trim().length >= 5) {
+        try {
+          saveUserLocale(
+            {
+              countryCode: preSignup.countryCode,
+              countryName: preSignup.countryName,
+              flag: preSignup.flag,
+              timezone: preSignup.timezone,
+              languageCode: preSignup.languageCode,
+              languageName: preSignup.languageName,
+            },
+            nextUser.id,
+          );
+          const completed = await api.completeOnboarding({
+            gender: preSignup.gender,
+            age: preSignup.age,
+            educationLevel: preSignup.educationLevel,
+            primaryMode: input.primaryMode ?? preSignup.primaryMode,
+            useCases: preSignup.useCases,
+            interestedSkills: preSignup.interestedSkills,
+            dreamsText: preSignup.dreamsText,
+          });
+          nextUser = completed.user;
+          clearPreSignupOnboarding();
+        } catch {
+          // If network/AI step temporarily fails, authenticated OnboardingPage will finish it
+        }
+      }
+
+      setUser(nextUser);
       setStatus('authenticated');
     },
     [],

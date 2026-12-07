@@ -11,6 +11,7 @@ import { VoiceProvider } from './context/VoiceContext';
 import { WakeWordProvider } from './context/WakeWordContext';
 import { getApiBaseUrl } from './lib/api';
 import { useDelayedLoading } from './lib/hooks';
+import { loadPreSignupOnboarding } from './lib/preSignupOnboarding';
 import AuthPage from './pages/AuthPage';
 import ChatPage from './pages/ChatPage';
 import CoachPage from './pages/CoachPage';
@@ -25,7 +26,7 @@ import TodayPage from './pages/TodayPage';
 import TokensPage from './pages/TokensPage';
 import WorkoutsPage from './pages/WorkoutsPage';
 
-/** Sends signed-out visitors to the sign-in page. */
+/** Sends first-time anonymous visitors through onboarding (5 cards + country + dream) before signup. */
 function RequireAuth() {
   const { status } = useAuth();
   const location = useLocation();
@@ -35,7 +36,11 @@ function RequireAuth() {
     return showLoader ? <AppLoadingSplash statusLabel="Checking your session…" /> : null;
   }
   if (status === 'anonymous') {
-    return <Navigate to="/login" state={{ from: location.pathname }} replace />;
+    const preSignup = loadPreSignupOnboarding();
+    if (!preSignup?.completedPreSignup) {
+      return <Navigate to="/onboarding" replace />;
+    }
+    return <Navigate to="/login?mode=register&fromOnboarding=1" state={{ from: location.pathname }} replace />;
   }
   return <Outlet />;
 }
@@ -132,11 +137,11 @@ function AppRoutes() {
     <BrowserRouter>
       <Routes>
         <Route path="/login" element={<AuthPage />} />
+        <Route path="/onboarding" element={<OnboardingPage />} />
         <Route path="/terms" element={<TermsOfServicePage />} />
         <Route path="/privacy" element={<PrivacyPolicyPage />} />
         <Route path="/dmca" element={<DmcaPolicyPage />} />
         <Route element={<RequireAuth />}>
-          <Route path="onboarding" element={<OnboardingPage />} />
           <Route element={<AuthenticatedLayout />}>
             <Route index element={<ModeHomeView />} />
             <Route

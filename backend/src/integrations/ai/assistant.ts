@@ -238,6 +238,40 @@ function tryParseDoveReply(content: string | null): ModelDoveReply | null {
   return null;
 }
 
+function coercePlainTextToDoveReply(content: string | null): ModelDoveReply | null {
+  if (!content) return null;
+  const cleaned = content
+    .replace(/<think>[\s\S]*?<\/think>/gi, '')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/__([^_]+)__/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/^#{1,6}\s+/gm, '')
+    .trim();
+  if (cleaned.length < 15) return null;
+  // If it looks like broken/truncated JSON, let generateObject repair it properly.
+  if (cleaned.startsWith('{') || cleaned.startsWith('```')) return null;
+
+  const lines = cleaned.split(/\n+/).map((l) => l.trim()).filter(Boolean);
+  const firstSentence = lines[0].split(/(?<=[.!?])\s+/)[0] ?? 'Dove';
+  const titleWords = firstSentence.replace(/[.!?]+$/, '').split(/\s+/).slice(0, 6).join(' ');
+  const title = (titleWords || 'Here is my take').slice(0, 80);
+
+  return normalizeDoveReply({
+    bubble_mood: 'encouraging',
+    cards: [
+      {
+        type: 'dove_message',
+        title,
+        body: cleaned.slice(0, 1950),
+        items: null,
+        video_query: null,
+        action_label: null,
+      },
+    ],
+    quick_replies: ['Tell me more', 'Turn into a habit'],
+  });
+}
+
 function serializeReplyForHistory(reply: ModelDoveReply): string {
   const compact = {
     bubble_mood: reply.bubble_mood,
@@ -512,17 +546,17 @@ export async function runAssistant(options: {
     activity: resolveDoveActivity(task, message),
     complexity,
     thinkingMode,
-    escalateOnLowConfidence: normalizedTier !== 'free' && thinkingMode !== 'fast',
+    escalateOnLowConfidence: thinkingMode !== 'fast',
     tier: normalizedTier,
     userId: user.id,
   };
 
   const tokenCap =
     thinkingMode === 'deep' || complexity === 'high'
-      ? 1500
+      ? 1800
       : complexity === 'low'
-        ? 700
-        : 1100;
+        ? 1000
+        : 1300;
 
   const recentHistory = compressHistory(history, complexity, thinkingMode);
   const messages: ChatMessage[] = [
@@ -689,20 +723,26 @@ export async function runAssistant(options: {
         label: 'Formatting your Dove cards…',
         model: lastRouting.model,
       });
-      const formatted = await ai.generateObject({
-        name: 'dove_reply',
-        schema: modelDoveReplySchema,
-        maxTokens: tokenCap,
-        meta: { ...meta, preferredSlotName: pinnedSlotName },
-        messages: [
-          ...messages,
-          {
-            role: 'user',
-            content: 'Reply now using only the required Dove JSON object.',
-          },
-        ],
-      });
-      return finish(formatted);
+      try {
+        const formatted = await ai.generateObject({
+          name: 'dove_reply',
+          schema: modelDoveReplySchema,
+          maxTokens: tokenCap,
+          meta: { ...meta, preferredSlotName: pinnedSlotName },
+          messages: [
+            ...messages,
+            {
+              role: 'user',
+              content: 'Reply now using only the required Dove JSON object.',
+            },
+          ],
+        });
+        return finish(formatted);
+      } catch (err) {
+        const rescued = coercePlainTextToDoveReply(result.message.content);
+        if (rescued) return finish(rescued);
+        throw err;
+      }
     }
 
     for (const call of result.message.toolCalls) {
