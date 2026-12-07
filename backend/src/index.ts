@@ -31,6 +31,7 @@ if (resolvedStaticDir) {
     if (
       p.startsWith('/api/') ||
       p === '/health' ||
+      p === '/ready' ||
       p === '/docs' ||
       p === '/openapi.json'
     ) {
