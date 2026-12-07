@@ -222,7 +222,13 @@ export function createApp({
   app.use(
     '*',
     cors({
-      origin: config.corsOrigins,
+      origin: Array.isArray(config.corsOrigins)
+        ? (origin) => {
+            const list = config.corsOrigins as string[];
+            if (origin && list.includes(origin)) return origin;
+            return list[0] ?? 'https://dove-vqpqz.sevalla.app';
+          }
+        : config.corsOrigins,
       allowHeaders: ['Authorization', 'Content-Type', 'X-Access-Token'],
       allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
       exposeHeaders: ['X-Request-Id', 'X-Voice-Provider', 'X-Voice-Cached'],
