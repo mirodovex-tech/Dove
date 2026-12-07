@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
 import type { AppDatabase } from '../db/client.js';
 import { users } from '../db/schema.js';
@@ -404,10 +404,15 @@ export function createTokenRoutes(db: AppDatabase) {
       throw notFound('No Dove user matches that referral code.', 'REFERRAL_NOT_FOUND');
     }
 
-    await db
+    const claimedRows = await db
       .update(users)
       .set({ referredByUserId: referrer.id, updatedAt: new Date().toISOString() })
-      .where(and(eq(users.id, user.id), eq(users.id, user.id)));
+      .where(and(eq(users.id, user.id), isNull(users.referredByUserId)))
+      .returning({ id: users.id });
+
+    if (claimedRows.length === 0) {
+      throw new AppError(409, 'REFERRAL_ALREADY_CLAIMED', 'You have already claimed a referral bonus.');
+    }
 
     const guestAward = await awardTokens(db, {
       userId: user.id,

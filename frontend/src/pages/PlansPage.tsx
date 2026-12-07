@@ -262,8 +262,8 @@ export default function PlansPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Plans & Billing"
-        subtitle="Compare capabilities and subscribe securely via Stripe (Cards/Apple Pay) or Flutterwave (Cards & Mobile Money)."
+        title="Plans Built Around Real Outcomes"
+        subtitle="Pay for finished routines, rescued workweeks, and validated customer demand—not empty software seats. Annual plans save up to 2 months, backed by Stripe & Flutterwave."
       />
 
       {verifyingReturn && (

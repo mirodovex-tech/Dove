@@ -1,0 +1,224 @@
+[
+  {
+    "verdict": "confirmed",
+    "fingerprint": "dove:auth:stale-jwt-after-password-change",
+    "title": "Access JWTs Remained Valid After Password Change (Remediated)",
+    "description": "Prior to Pass 1 remediation, POST /api/v1/auth/change-password revoked refresh tokens only, leaving previously issued short-lived access JWTs valid until natural expiry.",
+    "root_cause": "users lacked a token_valid_after revocation boundary checked during Bearer/cookie access JWT verification.",
+    "intended_behavior": "Changing or resetting a password must immediately invalidate all previously issued access JWTs as well as refresh sessions.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "habit-tracker/backend/src/routes/auth.ts",
+        "line": 584,
+        "scope": "POST /api/v1/auth/change-password",
+        "description": "Updates user password and revokes refresh sessions."
+      },
+      {
+        "kind": "sink",
+        "file": "habit-tracker/backend/src/middleware/auth.ts",
+        "line": 208,
+        "scope": "createRequireAuth",
+        "description": "Verified JWT signature and expiry without comparing issuedAtMs against users.tokenValidAfter."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "habit-tracker/backend/drizzle-pg/0007_security_audit_hardening.sql",
+        "line": 2,
+        "description": "Added token_valid_after column; auth.ts sets tokenValidAfter on password change/reset and middleware/auth.ts rejects tokens with issuedAtMs < validAfterMs."
+      }
+    ],
+    "conditions": [
+      {
+        "kind": "authentication_level",
+        "description": "Requires a previously captured access JWT before password change."
+      }
+    ],
+    "execution": {
+      "attacker_perspective": "Holder of a stolen access JWT continues calling /api/v1/auth/me after the victim changes their password.",
+      "payloads": [
+        "GET /api/v1/auth/me with pre-change Authorization: Bearer <jwt>"
+      ],
+      "instructions": [
+        "Register user and retain initial accessToken.",
+        "Call POST /api/v1/auth/change-password.",
+        "Replay initial accessToken against GET /api/v1/auth/me."
+      ],
+      "observed_result": "Remediated: GET /api/v1/auth/me immediately returns HTTP 401 after password change."
+    },
+    "remediation": {
+      "strategy": "Embed millisecond iatMs in access JWTs, persist users.token_valid_after via migration 0007, and reject tokens predating token_valid_after.",
+      "code_changes": [
+        {
+          "file_name": "habit-tracker/backend/src/middleware/auth.ts",
+          "fixed_code": "if (row?.tokenValidAfter) { const validAfterMs = Date.parse(row.tokenValidAfter); if (Number.isFinite(validAfterMs) && issuedAtMs < validAfterMs) throw unauthorized(...); }"
+        }
+      ]
+    },
+    "severity": {
+      "likelihood": {
+        "score": "medium",
+        "reason": "Applies whenever a victim rotates credentials after suspected token leakage."
+      },
+      "impact": {
+        "score": "high",
+        "reason": "Leaves compromised access window open until JWT expiry."
+      },
+      "overall_severity": "high"
+    },
+    "confidence": {
+      "score": "high",
+      "reason": "Verified via automated test in backend/tests/security.test.ts."
+    }
+  },
+  {
+    "verdict": "confirmed",
+    "fingerprint": "dove:tokens:redeem-double-spend-race",
+    "title": "Token Store Redemption Double-Spend Race Condition (Remediated)",
+    "description": "Prior to Pass 1 remediation, redeemStoreItem read wallet powerBalance outside a database transaction before inserting negative tokenLedger and tokenRewards rows, allowing concurrent POST /api/v1/tokens/redeem calls to double-spend Token Power.",
+    "root_cause": "Read-then-write balance check in habit-tracker/backend/src/lib/dove-tokens.ts executed without a PostgreSQL transaction or row-level lock (SELECT ... FOR UPDATE).",
+    "intended_behavior": "Concurrent redemption attempts by the same user must serialize on the user row inside a transaction so only the first call within available powerBalance succeeds and subsequent concurrent calls receive HTTP 400 INSUFFICIENT_TOKEN_POWER.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "habit-tracker/backend/src/routes/tokens.ts",
+        "line": 170,
+        "scope": "POST /api/v1/tokens/redeem",
+        "description": "Authenticated user triggers store item redemption."
+      },
+      {
+        "kind": "sink",
+        "file": "habit-tracker/backend/src/lib/dove-tokens.ts",
+        "line": 793,
+        "scope": "redeemStoreItem",
+        "description": "Checked powerBalance outside transaction before inserting negative ledger debit."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "habit-tracker/backend/src/lib/dove-tokens.ts",
+        "line": 806,
+        "description": "Remediated with db.transaction(...) + SELECT id FROM users WHERE id = user.id FOR UPDATE and verified via 5-way concurrent test in backend/tests/tokens.test.ts."
+      }
+    ],
+    "conditions": [
+      {
+        "kind": "authentication_level",
+        "description": "Requires an authenticated user with Token Power >= 1x item cost."
+      },
+      {
+        "kind": "timing_dependency",
+        "description": "Required parallel requests arriving before the first ledger insert committed."
+      }
+    ],
+    "execution": {
+      "attacker_perspective": "Authenticated user fires 5 concurrent POST /api/v1/tokens/redeem requests with exactly 15 Token Power.",
+      "payloads": [
+        "POST /api/v1/tokens/redeem {\"itemId\":\"rank_boost_250\"}"
+      ],
+      "instructions": [
+        "Accumulate 15 Token Power on a test user.",
+        "Send 5 parallel Promise.all POST /api/v1/tokens/redeem calls for rank_boost_250 (cost 15).",
+        "Verify only 1 succeeds (HTTP 200) and 4 return HTTP 400 after remediation."
+      ],
+      "observed_result": "Remediated: 1 request returns 200, 4 concurrent requests return 400 INSUFFICIENT_TOKEN_POWER, final powerBalance is 0."
+    },
+    "remediation": {
+      "strategy": "Wrap balance aggregation, negative ledger debit, and reward grant inside db.transaction with SELECT id FROM users WHERE id = $1 FOR UPDATE.",
+      "code_changes": [
+        {
+          "file_name": "habit-tracker/backend/src/lib/dove-tokens.ts",
+          "fixed_code": "await db.transaction(async (tx) => { await tx.execute(sql`SELECT id FROM users WHERE id = ${user.id} FOR UPDATE`); ... });"
+        }
+      ]
+    },
+    "severity": {
+      "likelihood": {
+        "score": "medium",
+        "reason": "Trivial to trigger using Promise.all or HTTP/2 multiplexed requests."
+      },
+      "impact": {
+        "score": "high",
+        "reason": "Allows minting multiple subscription trial passes, discount coupons, and rank boosts from a single balance."
+      },
+      "overall_severity": "high"
+    },
+    "confidence": {
+      "score": "high",
+      "reason": "Verified both by source inspection and concurrent regression test in tests/tokens.test.ts."
+    }
+  },
+  {
+    "verdict": "confirmed",
+    "fingerprint": "dove:web:production-cors-wildcard-default",
+    "title": "Production CORS Defaulted to Wildcard and Lacked Cookie CSRF Origin Guard (Remediated)",
+    "description": "When CORS_ORIGINS was unset in NODE_ENV=production, config.ts defaulted corsOrigins to '*' and app.ts had no Origin validation for cookie-authenticated mutations.",
+    "root_cause": "envSchema in config.ts set CORS_ORIGINS default to '*' unconditionally.",
+    "intended_behavior": "Production deployments without explicit CORS_ORIGINS must lock down allowed origins to Dove's public origins and Capacitor localhost origins, and reject cross-origin cookie-only mutations.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "habit-tracker/backend/src/config.ts",
+        "line": 135,
+        "scope": "loadConfig",
+        "description": "Parsed CORS_ORIGINS with '*' default."
+      },
+      {
+        "kind": "sink",
+        "file": "habit-tracker/backend/src/app.ts",
+        "line": 224,
+        "scope": "cors middleware",
+        "description": "Applied config.corsOrigins globally across API routes."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "habit-tracker/backend/src/config.ts",
+        "line": 544,
+        "description": "Production default now resolves to explicit Dove origins when CORS_ORIGINS is omitted, plus CSRF Origin guard in app.ts."
+      }
+    ],
+    "conditions": [
+      {
+        "kind": "system_configuration",
+        "description": "Occurred when CORS_ORIGINS environment variable was unset in production."
+      }
+    ],
+    "execution": {
+      "attacker_perspective": "Third-party site sends cross-origin request with ambient dove_access_token cookie.",
+      "payloads": [
+        "POST /api/v1/habits with Origin: https://evil-attacker.example and Cookie: dove_access_token=..."
+      ],
+      "instructions": [
+        "Evaluate loadConfig({ NODE_ENV: 'production', JWT_SECRET: '...' }).",
+        "Send POST /api/v1/habits with cookie auth and untrusted Origin."
+      ],
+      "observed_result": "Remediated: loadConfig returns allowlist array and CSRF middleware returns 403 CSRF_ORIGIN_REJECTED."
+    },
+    "remediation": {
+      "strategy": "Restrict default production corsOrigins to explicit Dove & Capacitor origins and enforce Origin matching for cookie-authenticated mutations.",
+      "code_changes": [
+        {
+          "file_name": "habit-tracker/backend/src/config.ts",
+          "fixed_code": "origins === '*' || (origins === '' && data.NODE_ENV !== 'production') ? '*' : [ ...explicitOrigins ]"
+        }
+      ]
+    },
+    "severity": {
+      "likelihood": {
+        "score": "low",
+        "reason": "Mitigated partially by SameSite=Lax cookies and Bearer headers."
+      },
+      "impact": {
+        "score": "medium",
+        "reason": "Broad cross-origin reflection weakens defense-in-depth."
+      },
+      "overall_severity": "medium"
+    },
+    "confidence": {
+      "score": "high",
+      "reason": "Verified via automated test in backend/tests/security.test.ts."
+    }
+  }
+]

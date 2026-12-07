@@ -1,5 +1,5 @@
-import { randomUUID } from 'node:crypto';
-import { eq } from 'drizzle-orm';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { and, eq, gt, isNull } from 'drizzle-orm';
 import { deleteCookie, setCookie } from 'hono/cookie';
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
 import { config } from '../config.js';
@@ -15,6 +15,7 @@ import {
   habitOverrides,
   habits,
   oauthAccounts,
+  passwordResetTokens,
   paymentTransactions,
   refreshTokens,
   users,
@@ -25,6 +26,7 @@ import {
 import {
   isEmailUnsubscribed,
   sendAccountSecurityEmail,
+  sendPasswordResetEmail,
   sendWelcomeEmail,
 } from '../integrations/email/resend.js';
 import { AppError, badRequest, conflict, forbidden, unauthorized } from '../lib/errors.js';
@@ -44,9 +46,11 @@ import {
   changeEmailSchema,
   changePasswordSchema,
   deleteAccountSchema,
+  forgotPasswordSchema,
   loginSchema,
   refreshSchema,
   registerSchema,
+  resetPasswordSchema,
   tokenResponseSchema,
   updateProfileSchema,
   userSchema,
@@ -177,6 +181,38 @@ const changeEmailRoute = createRoute({
   },
 });
 
+const forgotPasswordRoute = createRoute({
+  method: 'post',
+  path: '/forgot-password',
+  tags: TAGS,
+  summary: 'Request a 30-minute single-use password reset token',
+  request: { body: { required: true, ...jsonContent(forgotPasswordSchema) } },
+  responses: {
+    200: {
+      description: 'Uniform response whether or not an account exists',
+      ...jsonContent(
+        z.object({
+          requested: z.boolean(),
+          expiresInMinutes: z.number(),
+        }),
+      ),
+    },
+    400: commonErrors[400],
+  },
+});
+
+const resetPasswordRoute = createRoute({
+  method: 'post',
+  path: '/reset-password',
+  tags: TAGS,
+  summary: 'Reset password using a 30-minute single-use token',
+  request: { body: { required: true, ...jsonContent(resetPasswordSchema) } },
+  responses: {
+    204: { description: 'Password reset and all sessions signed out' },
+    ...commonErrors,
+  },
+});
+
 const exportDataRoute = createRoute({
   method: 'get',
   path: '/export',
@@ -290,8 +326,10 @@ export function createAuthRoutes(
   };
 
   const clientIpFor = (c: { req: { header: (name: string) => string | undefined } }) => {
+    const cfIp = c.req.header('cf-connecting-ip')?.trim();
+    const realIp = c.req.header('x-real-ip')?.trim();
     const forwarded = c.req.header('x-forwarded-for')?.split(',')[0]?.trim();
-    return forwarded || c.req.header('x-real-ip')?.trim() || 'local';
+    return cfIp || realIp || forwarded || 'local';
   };
 
   const cookieOptions = {
@@ -433,6 +471,7 @@ export function createAuthRoutes(
       weeklyXpWeek: null,
       fullDayStreak: 0,
       lastFullDayDate: null,
+      tokenValidAfter: null,
       createdAt: now,
       updatedAt: now,
     };
@@ -582,18 +621,124 @@ export function createAuthRoutes(
       throw unauthorized('Current password is incorrect', 'INVALID_CREDENTIALS');
     }
 
+    const now = new Date().toISOString();
     await db
       .update(users)
-      .set({ passwordHash: await hashPassword(newPassword), updatedAt: new Date().toISOString() })
+      .set({
+        passwordHash: await hashPassword(newPassword),
+        tokenValidAfter: now,
+        updatedAt: now,
+      })
       .where(eq(users.id, user.id));
 
     await revokeAllSessions(db, user.id);
+    deleteCookie(c, ACCESS_TOKEN_COOKIE, { path: '/' });
     await sendAccountSecurityEmail(db, {
       userId: user.id,
       to: user.email,
       name: user.name,
       event: 'password_changed',
       summary: 'Your account password was changed and all active sessions were signed out.',
+    });
+    return c.body(null, 204);
+  });
+
+  app.openapi(forgotPasswordRoute, async (c) => {
+    const { email } = c.req.valid('json');
+    const normalizedEmail = email.toLowerCase();
+    consumeAuthLimit(`forgot:ip:${clientIpFor(c)}`);
+    consumeAuthLimit(`forgot:email:${normalizedEmail}`);
+
+    const [row] = await db
+      .select({ id: users.id, email: users.email, name: users.name })
+      .from(users)
+      .where(eq(users.email, normalizedEmail))
+      .limit(1);
+
+    if (row) {
+      const now = new Date();
+      const nowIso = now.toISOString();
+      // Link 14: Password reset links expire in <= 30 minutes and are single-use.
+      const expiresAt = new Date(now.getTime() + 30 * 60_000).toISOString();
+      const rawToken = randomBytes(32).toString('base64url');
+      const tokenHash = createHash('sha256').update(rawToken).digest('hex');
+
+      await db
+        .update(passwordResetTokens)
+        .set({ usedAt: nowIso })
+        .where(and(eq(passwordResetTokens.userId, row.id), isNull(passwordResetTokens.usedAt)));
+
+      await db.insert(passwordResetTokens).values({
+        id: randomUUID(),
+        userId: row.id,
+        tokenHash,
+        expiresAt,
+        usedAt: null,
+        createdAt: nowIso,
+      });
+
+      if (config.resend.apiKey) {
+        void sendPasswordResetEmail(row.email, row.name, rawToken).catch(() => {});
+      }
+    }
+
+    return c.json({ requested: true, expiresInMinutes: 30 }, 200);
+  });
+
+  app.openapi(resetPasswordRoute, async (c) => {
+    const { token, newPassword } = c.req.valid('json');
+    consumeAuthLimit(`reset:ip:${clientIpFor(c)}`);
+
+    const tokenHash = createHash('sha256').update(token).digest('hex');
+    const nowIso = new Date().toISOString();
+
+    const consumed = await db
+      .update(passwordResetTokens)
+      .set({ usedAt: nowIso })
+      .where(
+        and(
+          eq(passwordResetTokens.tokenHash, tokenHash),
+          isNull(passwordResetTokens.usedAt),
+          gt(passwordResetTokens.expiresAt, nowIso),
+        ),
+      )
+      .returning({ id: passwordResetTokens.id, userId: passwordResetTokens.userId });
+
+    if (consumed.length === 0) {
+      throw badRequest(
+        'Reset link is invalid or expired (links expire after 30 minutes).',
+        'INVALID_OR_EXPIRED_RESET_TOKEN',
+      );
+    }
+
+    const userId = consumed[0].userId;
+    const [userRow] = await db
+      .select({ id: users.id, email: users.email, name: users.name })
+      .from(users)
+      .where(eq(users.id, userId))
+      .limit(1);
+
+    if (!userRow) {
+      throw badRequest('Account no longer exists.', 'ACCOUNT_NOT_FOUND');
+    }
+
+    await db
+      .update(users)
+      .set({
+        passwordHash: await hashPassword(newPassword),
+        tokenValidAfter: nowIso,
+        updatedAt: nowIso,
+      })
+      .where(eq(users.id, userId));
+
+    await revokeAllSessions(db, userId);
+    deleteCookie(c, ACCESS_TOKEN_COOKIE, { path: '/' });
+    await sendAccountSecurityEmail(db, {
+      userId,
+      to: userRow.email,
+      name: userRow.name,
+      event: 'password_changed',
+      summary: 'Your account password was reset using a 30-minute recovery token and all sessions were signed out.',
     });
     return c.body(null, 204);
   });

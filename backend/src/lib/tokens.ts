@@ -11,7 +11,7 @@ const AUDIENCE = 'habit-tracker-api';
  * just the user id as the `sub` claim.
  */
 export async function signAccessToken(userId: string): Promise<string> {
-  return new SignJWT()
+  return new SignJWT({ iatMs: Date.now() })
     .setProtectedHeader({ alg: 'HS256', typ: 'JWT' })
     .setSubject(userId)
     .setIssuer(ISSUER)
@@ -22,12 +22,20 @@ export async function signAccessToken(userId: string): Promise<string> {
 }
 
 /** Verifies signature, issuer, audience and expiry. Throws if any check fails. */
-export async function verifyAccessToken(token: string): Promise<{ userId: string }> {
+export async function verifyAccessToken(
+  token: string,
+): Promise<{ userId: string; issuedAtMs: number }> {
   const { payload } = await jwtVerify(token, secret, { issuer: ISSUER, audience: AUDIENCE });
   if (typeof payload.sub !== 'string' || payload.sub === '') {
     throw new Error('Access token has no subject');
   }
-  return { userId: payload.sub };
+  const issuedAtMs =
+    typeof payload.iatMs === 'number' && Number.isFinite(payload.iatMs)
+      ? payload.iatMs
+      : typeof payload.iat === 'number'
+        ? payload.iat * 1000
+        : 0;
+  return { userId: payload.sub, issuedAtMs };
 }
 
 /**

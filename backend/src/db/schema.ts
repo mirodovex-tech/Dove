@@ -105,6 +105,8 @@ export const users = pgTable(
     weeklyXpWeek: text('weekly_xp_week'),
     fullDayStreak: integer('full_day_streak').notNull().default(0),
     lastFullDayDate: text('last_full_day_date'),
+    /** Epoch ISO timestamp before which JWT access tokens are rejected (set on password change/reset). */
+    tokenValidAfter: text('token_valid_after'),
     createdAt: text('created_at').notNull(),
     updatedAt: text('updated_at').notNull(),
   },
@@ -153,6 +155,21 @@ export const refreshTokens = pgTable(
     createdAt: text('created_at').notNull(),
   },
   (table) => [index('refresh_tokens_user_idx').on(table.userId)],
+);
+
+export const passwordResetTokens = pgTable(
+  'password_reset_tokens',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    tokenHash: text('token_hash').notNull().unique(),
+    expiresAt: text('expires_at').notNull(),
+    usedAt: text('used_at'),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => [index('password_reset_tokens_user_idx').on(table.userId)],
 );
 
 export const habits = pgTable(

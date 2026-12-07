@@ -348,7 +348,7 @@ export default function NewHabitPage() {
           </div>
         </div>
 
-        <form onSubmit={suggest} className="mt-4 flex flex-col gap-3 sm:flex-row">
+        <form onSubmit={suggest} className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
           <input
             className="input flex-1"
             value={goal}
@@ -357,20 +357,29 @@ export default function NewHabitPage() {
             placeholder="Sleep better"
             aria-label="Your goal"
           />
-          <select
-            className="input sm:w-36"
-            value={count}
-            onChange={(event) => setCount(Number(event.target.value))}
+          <div
+            role="group"
             aria-label="How many suggestions"
+            className="inline-flex shrink-0 rounded-xl border border-zinc-200 bg-zinc-100 p-1 dark:border-white/15 dark:bg-white/[0.04]"
           >
             {COUNTS.map((value) => (
-              <option key={value} value={value}>
+              <button
+                key={value}
+                type="button"
+                aria-pressed={count === value}
+                onClick={() => setCount(value)}
+                className={`min-h-[40px] rounded-lg px-3 text-xs font-semibold transition ${
+                  count === value
+                    ? 'bg-[#0C0C0C] text-[#FFFFF4] shadow-xs dark:bg-white dark:text-[#0C0C0C]'
+                    : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white'
+                }`}
+              >
                 {value} ideas
-              </option>
+              </button>
             ))}
-          </select>
+          </div>
           <Button type="submit" loading={suggesting} disabled={!goal.trim()}>
-            Suggest
+            Generate Habit Plan
           </Button>
         </form>
 

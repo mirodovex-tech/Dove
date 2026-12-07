@@ -1,0 +1,183 @@
+[
+  {
+    "coverage_id": "cov:http-auth:session-and-reset",
+    "canonical_refs": {
+      "surface": "http-api",
+      "boundary": "auth-session",
+      "subsystem": "auth-routes-and-jwt",
+      "attack_class": "auth-bypass-and-stale-tokens"
+    },
+    "surface": "http-api",
+    "boundary": "auth-session",
+    "subsystem": "auth-routes-and-jwt",
+    "attack_class": "auth-bypass-and-stale-tokens",
+    "starting_paths": [
+      "habit-tracker/backend/src/routes/auth.ts",
+      "habit-tracker/backend/src/middleware/auth.ts",
+      "habit-tracker/backend/src/lib/tokens.ts"
+    ],
+    "ordinary_attack_class_block": "web-protocol-and-auth",
+    "selected_companion_blocks": ["data-isolation-and-lifecycle"],
+    "excluded_blocks": ["memory-safety-and-binary"],
+    "prior_status": "new",
+    "attempts": [
+      {
+        "wave": 1,
+        "status": "covered",
+        "agent_id": "audit-agent-1",
+        "reviewed_paths": [
+          "habit-tracker/backend/src/routes/auth.ts",
+          "habit-tracker/backend/src/middleware/auth.ts",
+          "habit-tracker/backend/src/lib/tokens.ts",
+          "habit-tracker/backend/drizzle-pg/0007_security_audit_hardening.sql"
+        ],
+        "local_checks": [
+          "Verified timing-safe password check with DUMMY_PASSWORD_HASH.",
+          "Remediated stale access JWTs on change-password via tokenValidAfter.",
+          "Added 30-min SHA-256 single-use password reset flow and cf-connecting-ip priority."
+        ],
+        "result_fingerprints": ["dove:auth:stale-jwt-after-password-change"],
+        "unresolved": [],
+        "reassignment_reason": null
+      }
+    ],
+    "wave": 1,
+    "status": "covered",
+    "agent_id": "audit-agent-1",
+    "reviewed_paths": [
+      "habit-tracker/backend/src/routes/auth.ts",
+      "habit-tracker/backend/src/middleware/auth.ts",
+      "habit-tracker/backend/src/lib/tokens.ts",
+      "habit-tracker/backend/drizzle-pg/0007_security_audit_hardening.sql"
+    ],
+    "local_checks": [
+      "Verified timing-safe password check with DUMMY_PASSWORD_HASH.",
+      "Remediated stale access JWTs on change-password via tokenValidAfter.",
+      "Added 30-min SHA-256 single-use password reset flow and cf-connecting-ip priority."
+    ],
+    "result_fingerprints": ["dove:auth:stale-jwt-after-password-change"],
+    "unresolved": []
+  },
+  {
+    "coverage_id": "cov:economy:token-redemption-race",
+    "canonical_refs": {
+      "surface": "http-api",
+      "boundary": "user-wallet-ledger",
+      "subsystem": "dove-tokens",
+      "attack_class": "race-condition-double-spend"
+    },
+    "surface": "http-api",
+    "boundary": "user-wallet-ledger",
+    "subsystem": "dove-tokens",
+    "attack_class": "race-condition-double-spend",
+    "starting_paths": [
+      "habit-tracker/backend/src/lib/dove-tokens.ts",
+      "habit-tracker/backend/src/routes/tokens.ts"
+    ],
+    "ordinary_attack_class_block": "data-isolation-and-lifecycle",
+    "selected_companion_blocks": ["web-protocol-and-auth"],
+    "excluded_blocks": ["memory-safety-and-binary"],
+    "prior_status": "new",
+    "attempts": [
+      {
+        "wave": 1,
+        "status": "covered",
+        "agent_id": "audit-agent-1",
+        "reviewed_paths": [
+          "habit-tracker/backend/src/lib/dove-tokens.ts",
+          "habit-tracker/backend/src/routes/tokens.ts"
+        ],
+        "local_checks": [
+          "Remediated redeemStoreItem with db.transaction and SELECT ... FOR UPDATE.",
+          "Hardened claimReferralRoute with atomic WHERE referred_by_user_id IS NULL check."
+        ],
+        "result_fingerprints": ["dove:tokens:redeem-double-spend-race"],
+        "unresolved": [],
+        "reassignment_reason": null
+      }
+    ],
+    "wave": 1,
+    "status": "covered",
+    "agent_id": "audit-agent-1",
+    "reviewed_paths": [
+      "habit-tracker/backend/src/lib/dove-tokens.ts",
+      "habit-tracker/backend/src/routes/tokens.ts"
+    ],
+    "local_checks": [
+      "Remediated redeemStoreItem with db.transaction and SELECT ... FOR UPDATE.",
+      "Hardened claimReferralRoute with atomic WHERE referred_by_user_id IS NULL check."
+    ],
+    "result_fingerprints": ["dove:tokens:redeem-double-spend-race"],
+    "unresolved": []
+  },
+  {
+    "coverage_id": "cov:web:cors-csrf-headers-and-static",
+    "canonical_refs": {
+      "surface": "http-api",
+      "boundary": "browser-origin",
+      "subsystem": "app-and-waitlist-server",
+      "attack_class": "cors-csrf-and-ssrf-xss"
+    },
+    "surface": "http-api",
+    "boundary": "browser-origin",
+    "subsystem": "app-and-waitlist-server",
+    "attack_class": "cors-csrf-and-ssrf-xss",
+    "starting_paths": [
+      "habit-tracker/backend/src/config.ts",
+      "habit-tracker/backend/src/app.ts",
+      "habit-tracker/backend/src/routes/calendar.ts",
+      "habit-tracker/backend/src/routes/storage.ts",
+      "habit-tracker/frontend/src",
+      "dove-waitlist/server.mjs"
+    ],
+    "ordinary_attack_class_block": "client-side",
+    "selected_companion_blocks": ["web-protocol-and-auth", "cloud-and-deployment"],
+    "excluded_blocks": ["memory-safety-and-binary"],
+    "prior_status": "new",
+    "attempts": [
+      {
+        "wave": 1,
+        "status": "covered",
+        "agent_id": "audit-agent-2",
+        "reviewed_paths": [
+          "habit-tracker/backend/src/config.ts",
+          "habit-tracker/backend/src/app.ts",
+          "habit-tracker/backend/src/routes/calendar.ts",
+          "habit-tracker/backend/src/routes/storage.ts",
+          "habit-tracker/frontend/src/lib/api.ts",
+          "dove-waitlist/server.mjs"
+        ],
+        "local_checks": [
+          "Locked production default corsOrigins away from '*'.",
+          "Added Origin CSRF guard for cookie-authenticated mutations.",
+          "Verified 0 dangerouslySetInnerHTML/innerHTML/eval sinks in frontend/src.",
+          "Verified DNS-rebinding SSRF check in calendar.ts and magic-byte R2 check in storage.ts.",
+          "Hardened dove-waitlist/server.mjs with cf-connecting-ip and statSync().isFile()."
+        ],
+        "result_fingerprints": ["dove:web:production-cors-wildcard-default"],
+        "unresolved": [],
+        "reassignment_reason": null
+      }
+    ],
+    "wave": 1,
+    "status": "covered",
+    "agent_id": "audit-agent-2",
+    "reviewed_paths": [
+      "habit-tracker/backend/src/config.ts",
+      "habit-tracker/backend/src/app.ts",
+      "habit-tracker/backend/src/routes/calendar.ts",
+      "habit-tracker/backend/src/routes/storage.ts",
+      "habit-tracker/frontend/src/lib/api.ts",
+      "dove-waitlist/server.mjs"
+    ],
+    "local_checks": [
+      "Locked production default corsOrigins away from '*'.",
+      "Added Origin CSRF guard for cookie-authenticated mutations.",
+      "Verified 0 dangerouslySetInnerHTML/innerHTML/eval sinks in frontend/src.",
+      "Verified DNS-rebinding SSRF check in calendar.ts and magic-byte R2 check in storage.ts.",
+      "Hardened dove-waitlist/server.mjs with cf-connecting-ip and statSync().isFile()."
+    ],
+    "result_fingerprints": ["dove:web:production-cors-wildcard-default"],
+    "unresolved": []
+  }
+]

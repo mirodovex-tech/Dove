@@ -230,6 +230,30 @@ export function createApp({
     }),
   );
 
+  // Protect cookie-authenticated state-changing requests against cross-site request forgery (CSRF).
+  app.use('/api/*', async (c, next) => {
+    const method = c.req.method.toUpperCase();
+    if (method === 'POST' || method === 'PUT' || method === 'PATCH' || method === 'DELETE') {
+      const hasBearer = Boolean(c.req.header('Authorization') || c.req.header('X-Access-Token'));
+      const cookieHeader = c.req.header('Cookie') ?? '';
+      const usesAuthCookie = !hasBearer && cookieHeader.includes('dove_access_token=');
+      const origin = c.req.header('Origin');
+      if (usesAuthCookie && origin) {
+        const reqHost = c.req.header('host');
+        const allowed =
+          (reqHost && (origin === `https://${reqHost}` || origin === `http://${reqHost}`)) ||
+          (Array.isArray(config.corsOrigins) && config.corsOrigins.includes(origin));
+        if (!allowed) {
+          return c.json(
+            { error: { code: 'CSRF_ORIGIN_REJECTED', message: 'Cross-origin cookie mutation rejected.' } },
+            403,
+          );
+        }
+      }
+    }
+    await next();
+  });
+
   app.use('/api/*', async (c, next) => {
     await next();
     c.header('X-API-Version', '1');

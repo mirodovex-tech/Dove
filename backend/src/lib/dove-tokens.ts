@@ -813,51 +813,71 @@ export async function redeemStoreItem(db: AppDatabase, user: AuthUser, itemId: s
     throw badRequest(`Unknown Token Store item "${itemId}".`, 'UNKNOWN_STORE_ITEM');
   }
 
-  const wallet = await getWalletSummary(db, user);
-  if (wallet.balances.powerBalance < item.powerCost) {
-    throw new AppError(
-      400,
-      'INSUFFICIENT_TOKEN_POWER',
-      `You need ${item.powerCost} Token Power for "${item.name}", and currently have ${wallet.balances.powerBalance}. Complete more daily habits or full-day milestones!`,
-    );
-  }
-
   const now = new Date();
   const nowIso = now.toISOString();
   const expiresAt = item.durationHours
     ? new Date(now.getTime() + item.durationHours * 3_600_000).toISOString()
     : null;
+  const spec = getTokenSpecForTier(user.subscriptionTier);
 
-  await db.insert(tokenLedger).values({
-    id: randomUUID(),
-    userId: user.id,
-    metal: wallet.currentMetal.metal,
-    delta: 0,
-    powerDelta: -item.powerCost,
-    xpDelta: 0,
-    source: item.kind === 'rank_boost' || item.kind === 'cosmetic_crown' ? 'rank_boost' : 'shop_redeem',
-    idempotencyKey: null,
-    description: `Redeemed "${item.name}" (-${item.powerCost} Power)`,
-    metadataJson: { itemId: item.id, kind: item.kind, powerCost: item.powerCost },
-    createdAt: nowIso,
-  });
+  const reward = await db.transaction(async (tx) => {
+    // Serialize concurrent redemptions per user row to prevent double-spend races.
+    await tx.execute(sql`SELECT id FROM users WHERE id = ${user.id} FOR UPDATE`);
 
-  const [reward] = await db
-    .insert(tokenRewards)
-    .values({
+    const ledgerRows = await tx
+      .select({ powerDelta: tokenLedger.powerDelta })
+      .from(tokenLedger)
+      .where(eq(tokenLedger.userId, user.id));
+
+    let powerEarned = 0;
+    let powerSpent = 0;
+    for (const row of ledgerRows) {
+      if (row.powerDelta > 0) powerEarned += row.powerDelta;
+      if (row.powerDelta < 0) powerSpent += Math.abs(row.powerDelta);
+    }
+    const powerBalance = Math.max(0, powerEarned - powerSpent);
+
+    if (powerBalance < item.powerCost) {
+      throw new AppError(
+        400,
+        'INSUFFICIENT_TOKEN_POWER',
+        `You need ${item.powerCost} Token Power for "${item.name}", and currently have ${powerBalance}. Complete more daily habits or full-day milestones!`,
+      );
+    }
+
+    await tx.insert(tokenLedger).values({
       id: randomUUID(),
       userId: user.id,
-      itemId: item.id,
-      kind: item.kind,
-      tierGrant: item.tierGrant ?? null,
-      discountPercent: item.discountPercent ?? null,
-      bonusAmount: item.bonusAmount ?? 1,
-      remainingUses: 1,
-      expiresAt,
-      consumedAt: null,
+      metal: spec.metal,
+      delta: 0,
+      powerDelta: -item.powerCost,
+      xpDelta: 0,
+      source: item.kind === 'rank_boost' || item.kind === 'cosmetic_crown' ? 'rank_boost' : 'shop_redeem',
+      idempotencyKey: null,
+      description: `Redeemed "${item.name}" (-${item.powerCost} Power)`,
+      metadataJson: { itemId: item.id, kind: item.kind, powerCost: item.powerCost },
       createdAt: nowIso,
-    })
-    .returning();
+    });
+
+    const [insertedReward] = await tx
+      .insert(tokenRewards)
+      .values({
+        id: randomUUID(),
+        userId: user.id,
+        itemId: item.id,
+        kind: item.kind,
+        tierGrant: item.tierGrant ?? null,
+        discountPercent: item.discountPercent ?? null,
+        bonusAmount: item.bonusAmount ?? 1,
+        remainingUses: 1,
+        expiresAt,
+        consumedAt: null,
+        createdAt: nowIso,
+      })
+      .returning();
+
+    return insertedReward;
+  });
 
   const updatedWallet = await getWalletSummary(db, user);
   return {

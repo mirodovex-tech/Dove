@@ -132,7 +132,7 @@ const envSchema = z.object({
     .regex(/^\d+[smhd]$/, 'ACCESS_TOKEN_TTL must look like 30s, 15m, 2h or 7d')
     .default('15m'),
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(365).default(30),
-  CORS_ORIGINS: z.string().default('*'),
+  CORS_ORIGINS: z.string().optional(),
   CLERK_SECRET_KEY: z.string().trim().min(1).optional(),
   CLERK_PUBLISHABLE_KEY: z.string().trim().min(1).optional(),
   RESEND_API_KEY: z.string().trim().min(1).optional(),
@@ -387,7 +387,7 @@ export function loadConfig(env: Record<string, string | undefined> = typeof proc
     );
   }
 
-  const origins = data.CORS_ORIGINS.trim();
+  const origins = (data.CORS_ORIGINS ?? '').trim();
   const baseUrl = data.AI_BASE_URL.replace(/\/+$/, '');
   const slots = loadAiSlots(env, data.AI_TIMEOUT_MS);
 
@@ -542,14 +542,20 @@ export function loadConfig(env: Record<string, string | undefined> = typeof proc
     accessTokenTtl: data.ACCESS_TOKEN_TTL,
     refreshTokenTtlDays: data.REFRESH_TOKEN_TTL_DAYS,
     corsOrigins:
-      origins === '' || origins === '*'
+      origins === '*' || (origins === '' && data.NODE_ENV !== 'production')
         ? '*'
         : Array.from(
             new Set([
-              ...origins
-                .split(',')
-                .map((origin) => origin.trim())
-                .filter(Boolean),
+              ...(origins
+                ? origins
+                    .split(',')
+                    .map((origin) => origin.trim())
+                    .filter(Boolean)
+                : [
+                    ...(data.APP_PUBLIC_URL ? [data.APP_PUBLIC_URL.replace(/\/+$/, '')] : []),
+                    'https://dove-vqpqz.sevalla.app',
+                    'https://dove-waitlist-79zsy.sevalla.app',
+                  ]),
               'https://localhost',
               'http://localhost',
               'capacitor://localhost',

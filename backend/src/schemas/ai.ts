@@ -294,6 +294,54 @@ export const customerTestResponseSchema = doveReplySchema
   })
   .openapi('CustomerTestResponse');
 
+export const customerInterviewRequestSchema = z
+  .object({
+    pitch: z
+      .string()
+      .trim()
+      .transform(sanitizeText)
+      .pipe(z.string().min(3).max(4000))
+      .optional(),
+    question: z
+      .string()
+      .trim()
+      .transform(sanitizeText)
+      .pipe(z.string().min(2, 'Ask a question').max(600)),
+    persona: z.object({
+      id: z.union([z.number(), z.string()]),
+      name: z.string().trim().transform(sanitizeText).pipe(z.string().min(1).max(100)),
+      age: z.number().int().min(13).max(110),
+      role: z.string().trim().transform(sanitizeText).pipe(z.string().min(1).max(140)),
+      income: z.string().trim().transform(sanitizeText).pipe(z.string().max(60)).optional(),
+      location: z.string().trim().transform(sanitizeText).pipe(z.string().min(1).max(120)),
+      wouldBuy: z.enum(['yes', 'maybe', 'no']),
+      interest: z.number().int().min(1).max(5),
+      maxPrice: z.number().nullable(),
+      currency: z.string().trim().max(10).optional(),
+      liked: z.string().trim().transform(sanitizeText).pipe(z.string().max(400)),
+      objection: z.string().trim().transform(sanitizeText).pipe(z.string().max(400)),
+    }),
+    history: z
+      .array(
+        z.object({
+          role: z.enum(['user', 'buyer']),
+          text: z.string().trim().transform(sanitizeText).pipe(z.string().min(1).max(800)),
+        }),
+      )
+      .max(10)
+      .optional(),
+  })
+  .openapi('CustomerInterviewRequest');
+
+export const customerInterviewResponseSchema = z
+  .object({
+    personaName: z.string(),
+    reply: z.string(),
+    followUpSuggestions: z.array(z.string()),
+    mode: z.enum(['ai', 'grounded']),
+  })
+  .openapi('CustomerInterviewResponse');
+
 export const aiStatusSchema = z
   .object({
     configured: z.boolean(),

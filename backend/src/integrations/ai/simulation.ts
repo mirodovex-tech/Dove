@@ -943,3 +943,111 @@ export async function runCustomerTest(options: {
 
   return output;
 }
+
+export async function interviewSimulatedPersona(options: {
+  ai: AiClient | null;
+  pitch?: string;
+  question: string;
+  persona: {
+    name: string;
+    age: number;
+    role: string;
+    income?: string;
+    location: string;
+    wouldBuy: 'yes' | 'maybe' | 'no';
+    interest: number;
+    maxPrice: number | null;
+    currency?: string;
+    liked: string;
+    objection: string;
+  };
+  history?: Array<{ role: 'user' | 'buyer'; text: string }>;
+  tier?: SubscriptionTierId;
+  userId?: string;
+}): Promise<{
+  personaName: string;
+  reply: string;
+  followUpSuggestions: string[];
+  mode: 'ai' | 'grounded';
+}> {
+  const { ai, pitch, question, persona, history = [], tier = 'free', userId } = options;
+  const firstName = persona.name.split(/\s+/)[0] || persona.name;
+  const priceTag =
+    persona.maxPrice !== null
+      ? `${persona.currency || 'USD'} ${persona.maxPrice}`
+      : 'no budget allocated right now';
+
+  const followUpSuggestions = [
+    'What did you try last time?',
+    'What would make you pay today?',
+    'What feels risky or missing?',
+  ];
+
+  if (ai) {
+    try {
+      const systemPrompt = `You are role-playing a single simulated customer in a 1-on-1 Mom Test interview.
+Persona: ${persona.name}, age ${persona.age}, ${persona.role} in ${persona.location} (${persona.income ?? 'Middle'} class).
+Your prior verdict on "${pitch ?? 'the offer'}": wouldBuy=${persona.wouldBuy}, interest=${persona.interest}/5, maxPrice=${priceTag}.
+What resonated: "${persona.liked}"
+Main objection: "${persona.objection}"
+
+Rules (The Mom Test):
+- Speak naturally in first person ("I...") in 2 to 4 crisp plain-text sentences (no markdown).
+- Be brutally honest, never flattering. Ground your answer in your real-world schedule, current workaround, budget (${priceTag}), and exact objection ("${persona.objection}").
+- Never say "as an AI" or break character.`;
+
+      const messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }> = [
+        { role: 'system', content: systemPrompt },
+        ...history.slice(-6).map((m) => ({
+          role: (m.role === 'user' ? 'user' : 'assistant') as 'user' | 'assistant',
+          content: m.text,
+        })),
+        { role: 'user', content: question },
+      ];
+
+      const res = await ai.chat({
+        messages,
+        maxTokens: 240,
+        meta: {
+          task: 'customer_interview',
+          activity: 'customer_interview',
+          complexity: 'low',
+          tier: normalizeTier(tier),
+          userId,
+        },
+      });
+
+      const cleanReply = (res.message.content || '').replace(/\*\*/g, '').trim();
+      if (cleanReply) {
+        return {
+          personaName: persona.name,
+          reply: cleanReply,
+          followUpSuggestions,
+          mode: 'ai',
+        };
+      }
+    } catch {
+      // Fall through cleanly to grounded persona synthesis when provider quota/network is unavailable.
+    }
+  }
+
+  const qLower = question.toLowerCase();
+  let reply: string;
+  if (/last time|currently|today|workaround|already|instead/.test(qLower)) {
+    reply = `Honestly, as a ${persona.role} in ${persona.location}, I usually patch this together with free notes or WhatsApp reminders rather than paying for another tool. "${persona.liked}" caught my eye, but ${persona.objection.charAt(0).toLowerCase() + persona.objection.slice(1)}`;
+  } else if (/price|pay|cost|worth|budget|money|buy/.test(qLower)) {
+    reply =
+      persona.wouldBuy === 'yes'
+        ? `At ${priceTag}, I'd test it for a month if it saves me real time right away—especially because ${persona.liked.charAt(0).toLowerCase() + persona.liked.slice(1)} If the price jumps above that without proving results in week one, I'd cancel.`
+        : `Right now my ceiling is ${priceTag}, and ${persona.objection.charAt(0).toLowerCase() + persona.objection.slice(1)} Show me one concrete result before asking me to subscribe.`;
+  } else {
+    reply = `Speaking candidly (${firstName}, ${persona.role}): I appreciated that ${persona.liked.charAt(0).toLowerCase() + persona.liked.slice(1)} Still, my honest blocker is: ${persona.objection} Solve that friction clearly and my ${persona.interest}/5 interest moves up fast.`;
+  }
+
+  return {
+    personaName: persona.name,
+    reply,
+    followUpSuggestions,
+    mode: 'grounded',
+  };
+}

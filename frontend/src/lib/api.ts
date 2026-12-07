@@ -674,6 +674,18 @@ export const api = {
     isOfflineStandalone()
       ? Promise.resolve()
       : request<void>('/api/v1/auth/change-password', { method: 'POST', body }),
+  forgotPassword: (body: { email: string }) =>
+    request<{ requested: boolean; expiresInMinutes: number }>('/api/v1/auth/forgot-password', {
+      method: 'POST',
+      body,
+      auth: false,
+    }),
+  resetPassword: (body: { token: string; newPassword: string }) =>
+    request<void>('/api/v1/auth/reset-password', {
+      method: 'POST',
+      body,
+      auth: false,
+    }),
   changeEmail: (body: { newEmail: string; currentPassword?: string }) =>
     request<{ user: User }>('/api/v1/auth/change-email', { method: 'POST', body }),
   exportMyData: (format: 'json' | 'csv') =>
@@ -1047,6 +1059,35 @@ export const api = {
     request<CustomerTestResponse>('/api/v1/ai/customer-test', {
       method: 'POST',
       body: catalog?.trim() ? { pitch, catalog: catalog.trim() } : { pitch },
+      timeoutMs: AI_TIMEOUT_MS,
+    }),
+  interviewSimulatedBuyer: (body: {
+    pitch?: string;
+    question: string;
+    persona: {
+      id: number | string;
+      name: string;
+      age: number;
+      role: string;
+      income?: string;
+      location: string;
+      wouldBuy: 'yes' | 'maybe' | 'no';
+      interest: number;
+      maxPrice: number | null;
+      currency?: string;
+      liked: string;
+      objection: string;
+    };
+    history?: Array<{ role: 'user' | 'buyer'; text: string }>;
+  }) =>
+    request<{
+      personaName: string;
+      reply: string;
+      followUpSuggestions: string[];
+      mode: 'ai' | 'grounded';
+    }>('/api/v1/ai/customer-test/interview', {
+      method: 'POST',
+      body,
       timeoutMs: AI_TIMEOUT_MS,
     }),
 

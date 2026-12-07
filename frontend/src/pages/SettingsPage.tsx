@@ -865,18 +865,33 @@ export default function SettingsPage() {
           </div>
 
           <div>
-            <label className="label" htmlFor="profile-week">
+            <p className="label" id="profile-week-label">
               Weeks start on
-            </label>
-            <select
-              id="profile-week"
-              className="input sm:w-56"
-              value={weekStartsOn}
-              onChange={(event) => setWeekStartsOn(Number(event.target.value))}
+            </p>
+            <div
+              role="group"
+              aria-labelledby="profile-week-label"
+              className="inline-flex rounded-xl border border-zinc-200 bg-zinc-100 p-1 dark:border-white/15 dark:bg-white/[0.04]"
             >
-              <option value={1}>Monday</option>
-              <option value={0}>Sunday</option>
-            </select>
+              {[
+                { value: 1, label: 'Monday' },
+                { value: 0, label: 'Sunday' },
+              ].map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  aria-pressed={weekStartsOn === opt.value}
+                  onClick={() => setWeekStartsOn(opt.value)}
+                  className={`min-h-[44px] rounded-lg px-4 text-sm font-semibold transition ${
+                    weekStartsOn === opt.value
+                      ? 'bg-[#0C0C0C] text-[#FFFFF4] shadow-xs dark:bg-white dark:text-[#0C0C0C]'
+                      : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
           </div>
 
           <ErrorAlert error={profileError} />

@@ -41,6 +41,7 @@ const USER_SELECT = {
   paymentProvider: users.paymentProvider,
   billingCycle: users.billingCycle,
   subscriptionCurrentPeriodEnd: users.subscriptionCurrentPeriodEnd,
+  tokenValidAfter: users.tokenValidAfter,
   createdAt: users.createdAt,
 };
 
@@ -200,13 +201,20 @@ export function createRequireAuth(db: AppDatabase) {
           paymentProvider: string | null;
           billingCycle: string | null;
           subscriptionCurrentPeriodEnd: string | null;
+          tokenValidAfter: string | null;
           createdAt: string;
         }
       | undefined;
 
     try {
-      const { userId } = await verifyAccessToken(token);
+      const { userId, issuedAtMs } = await verifyAccessToken(token);
       [row] = await db.select(USER_SELECT).from(users).where(eq(users.id, userId)).limit(1);
+      if (row?.tokenValidAfter) {
+        const validAfterMs = Date.parse(row.tokenValidAfter);
+        if (Number.isFinite(validAfterMs) && issuedAtMs < validAfterMs) {
+          throw unauthorized('Session has been invalidated. Please sign in again.');
+        }
+      }
     } catch {
       const clerkSecret =
         (typeof c.env?.CLERK_SECRET_KEY === 'string' && c.env.CLERK_SECRET_KEY) ||

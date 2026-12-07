@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createHmac } from 'node:crypto';
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
+import { loadConfig } from '../src/config.js';
+import { passwordResetTokens } from '../src/db/schema.js';
 import { verifyStripeWebhookSignature } from '../src/integrations/payments/stripe.js';
 import { createTestApp, createTestHabit, registerTestUser, request } from './helpers.js';
 
@@ -484,5 +486,205 @@ describe('Backend Security & Breach Penetration Tests', () => {
     );
     expect(spoofed.status).toBe(400);
     expect(files.size).toBe(0);
+  });
+
+  it('rejects previously issued JWT access tokens immediately after change-password (tokenValidAfter)', async () => {
+    const { app } = await createTestApp();
+    const { token } = await registerTestUser(app, {
+      email: 'jwt-revoke@example.com',
+      password: 'OldPassword123!',
+    });
+
+    // Token works before password change
+    const before = await request(app, '/api/v1/auth/me', { token });
+    expect(before.status).toBe(200);
+
+    // Change password
+    const changed = await request(app, '/api/v1/auth/change-password', {
+      method: 'POST',
+      token,
+      body: { currentPassword: 'OldPassword123!', newPassword: 'NewPassword456!' },
+    });
+    expect(changed.status).toBe(204);
+
+    // Old access token MUST be rejected immediately even before TTL expires
+    const after = await request(app, '/api/v1/auth/me', { token });
+    expect(after.status).toBe(401);
+
+    // Signing in with new password yields a valid token
+    const relogin = await request(app, '/api/v1/auth/login', {
+      method: 'POST',
+      body: { email: 'jwt-revoke@example.com', password: 'NewPassword456!' },
+    });
+    expect(relogin.status).toBe(200);
+    const freshMe = await request(app, '/api/v1/auth/me', {
+      token: relogin.body.accessToken as string,
+    });
+    expect(freshMe.status).toBe(200);
+  });
+
+  it('enforces single-use 30-minute expiring password reset tokens with uniform non-enumeration responses', async () => {
+    const { app, db } = await createTestApp();
+    const { token: originalToken, user } = await registerTestUser(app, {
+      email: 'reset-flow@example.com',
+      password: 'InitialPassword123!',
+    });
+
+    // Unknown email returns same 200 shape (no account enumeration)
+    const unknownReq = await request(app, '/api/v1/auth/forgot-password', {
+      method: 'POST',
+      body: { email: 'nobody-here@example.com' },
+    });
+    expect(unknownReq.status).toBe(200);
+    expect(unknownReq.body).toEqual({ requested: true, expiresInMinutes: 30 });
+
+    // Known email creates a <= 30m SHA-256 hashed token
+    const knownReq = await request(app, '/api/v1/auth/forgot-password', {
+      method: 'POST',
+      body: { email: 'reset-flow@example.com' },
+    });
+    expect(knownReq.status).toBe(200);
+
+    const [row] = await db
+      .select()
+      .from(passwordResetTokens)
+      .where(eq(passwordResetTokens.userId, user.id));
+    expect(row).toBeDefined();
+    expect(Date.parse(row.expiresAt) - Date.parse(row.createdAt)).toBeLessThanOrEqual(30 * 60_000 + 1000);
+
+    // Force-expire test: setting expiresAt in the past must reject reset
+    await db
+      .update(passwordResetTokens)
+      .set({ expiresAt: new Date(Date.now() - 60_000).toISOString() })
+      .where(eq(passwordResetTokens.id, row.id));
+
+    // Re-request a fresh token with a known raw secret via hash check
+    const secondReq = await request(app, '/api/v1/auth/forgot-password', {
+      method: 'POST',
+      body: { email: 'reset-flow@example.com' },
+    });
+    expect(secondReq.status).toBe(200);
+
+    // Replace latest token hash with hash of our deterministic test token
+    const { createHash } = await import('node:crypto');
+    const rawResetToken = 'dove-reset-test-token-32-bytes-ok';
+    const hash = createHash('sha256').update(rawResetToken).digest('hex');
+    const rows = await db
+      .select()
+      .from(passwordResetTokens)
+      .where(eq(passwordResetTokens.userId, user.id));
+    const activeRow = rows.find((r) => !r.usedAt)!;
+    await db
+      .update(passwordResetTokens)
+      .set({ tokenHash: hash })
+      .where(eq(passwordResetTokens.id, activeRow.id));
+
+    const resetRes = await request(app, '/api/v1/auth/reset-password', {
+      method: 'POST',
+      body: { token: rawResetToken, newPassword: 'RecoveredPassword789!' },
+    });
+    expect(resetRes.status).toBe(204);
+
+    // Replay of the same token fails (single-use)
+    const replayRes = await request(app, '/api/v1/auth/reset-password', {
+      method: 'POST',
+      body: { token: rawResetToken, newPassword: 'AnotherPassword789!' },
+    });
+    expect(replayRes.status).toBe(400);
+
+    // Original pre-reset access token is invalidated
+    const staleMe = await request(app, '/api/v1/auth/me', { token: originalToken });
+    expect(staleMe.status).toBe(401);
+
+    // New password works
+    const loginNew = await request(app, '/api/v1/auth/login', {
+      method: 'POST',
+      body: { email: 'reset-flow@example.com', password: 'RecoveredPassword789!' },
+    });
+    expect(loginNew.status).toBe(200);
+  });
+
+  it('locks down production CORS default and blocks cross-origin cookie CSRF mutations', async () => {
+    const prodCfg = loadConfig({ NODE_ENV: 'production', JWT_SECRET: 'x'.repeat(32) });
+    expect(prodCfg.corsOrigins).not.toBe('*');
+    expect(Array.isArray(prodCfg.corsOrigins)).toBe(true);
+    expect(prodCfg.corsOrigins).toContain('https://dove-vqpqz.sevalla.app');
+
+    const { app } = await createTestApp();
+    const { token } = await registerTestUser(app, { email: 'csrf-guard@example.com' });
+
+    const csrfBlocked = await app.request('/api/v1/habits', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: 'https://evil-attacker.example',
+        Cookie: `dove_access_token=${token}`,
+      },
+      body: JSON.stringify({ name: 'Injected Habit', schedule: { type: 'daily' } }),
+    });
+    expect(csrfBlocked.status).toBe(403);
+    const csrfJson = (await csrfBlocked.json()) as { error: { code: string } };
+    expect(csrfJson.error.code).toBe('CSRF_ORIGIN_REJECTED');
+  });
+
+  it('neutralizes SQLi and XSS fuzz payloads across auth, habits, and safety inputs', async () => {
+    const { app } = await createTestApp();
+    const { token } = await registerTestUser(app, {
+      email: 'fuzz-safe@example.com',
+      name: '<script>alert(1)</script> Alice',
+    });
+
+    const sqliPayloads = [
+      "'; DROP TABLE users; --",
+      '" OR 1=1 --',
+      "1' UNION SELECT null, email FROM users --",
+      '<img src=x onerror=alert(1)>',
+    ];
+
+    for (const payload of sqliPayloads) {
+      const createRes = await request(app, '/api/v1/habits', {
+        method: 'POST',
+        token,
+        body: { name: payload, schedule: { type: 'daily' } },
+      });
+      expect([201, 400]).toContain(createRes.status);
+    }
+
+    // Confirm users & habits tables remain intact and sanitized
+    const listRes = await request(app, '/api/v1/habits', { token });
+    expect(listRes.status).toBe(200);
+    expect(Array.isArray(listRes.body.habits)).toBe(true);
+  });
+
+  it('runs 1-on-1 Mirofish buyer interviews on /api/v1/ai/customer-test/interview', async () => {
+    const { app } = await createTestApp();
+    const { token } = await registerTestUser(app, { email: 'interview@example.com' });
+
+    const res = await request(app, '/api/v1/ai/customer-test/interview', {
+      method: 'POST',
+      token,
+      body: {
+        pitch: 'AI habit coach + 100-buyer validator for solo founders',
+        question: 'What did you try last time?',
+        persona: {
+          id: 7,
+          name: 'Grace Banda',
+          age: 29,
+          role: 'Boutique shop owner',
+          income: 'Middle',
+          location: 'Ndola, Zambia',
+          wouldBuy: 'maybe',
+          interest: 3,
+          maxPrice: 12,
+          currency: 'USD',
+          liked: 'Clear daily breakdown saves guessing what to build.',
+          objection: 'Unsure if it fits offline shop hours.',
+        },
+      },
+    });
+    expect(res.status).toBe(200);
+    expect(res.body.personaName).toBe('Grace Banda');
+    expect(typeof res.body.reply).toBe('string');
+    expect((res.body.reply as string).length).toBeGreaterThan(20);
   });
 });

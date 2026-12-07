@@ -493,54 +493,79 @@ export default function WorkoutsPage() {
             </div>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="space-y-4">
             <div>
-              <label className="label" htmlFor="workout-level">
+              <p className="label" id="workout-level-label">
                 Fitness Level
-              </label>
-              <select
-                id="workout-level"
-                className="input"
-                value={fitnessLevel}
-                onChange={(e) => setFitnessLevel(e.target.value as ExerciseDifficulty)}
-              >
-                <option value="beginner">Beginner</option>
-                <option value="intermediate">Intermediate</option>
-                <option value="advanced">Advanced</option>
-              </select>
-            </div>
-            <div>
-              <label className="label" htmlFor="workout-equipment">
-                Equipment
-              </label>
-              <select
-                id="workout-equipment"
-                className="input"
-                value={equipment}
-                onChange={(e) => setEquipment(e.target.value as ExerciseEquipment)}
-              >
-                <option value="bodyweight">Bodyweight (No gear)</option>
-                <option value="dumbbells">Dumbbells + Bodyweight</option>
-                <option value="bands">Resistance Bands</option>
-                <option value="gym">Full Gym</option>
-              </select>
-            </div>
-            <div>
-              <label className="label" htmlFor="workout-days">
-                Days per Week
-              </label>
-              <select
-                id="workout-days"
-                className="input"
-                value={daysPerWeek}
-                onChange={(e) => setDaysPerWeek(Number(e.target.value))}
-              >
-                {[3, 4, 5, 6, 7].map((d) => (
-                  <option key={d} value={d}>
-                    {d} days / week
-                  </option>
+              </p>
+              <div role="group" aria-labelledby="workout-level-label" className="flex flex-wrap gap-2">
+                {(['beginner', 'intermediate', 'advanced'] as const).map((lvl) => (
+                  <button
+                    key={lvl}
+                    type="button"
+                    aria-pressed={fitnessLevel === lvl}
+                    onClick={() => setFitnessLevel(lvl)}
+                    className={`min-h-[44px] rounded-xl border px-4 py-2 text-xs font-semibold capitalize transition ${
+                      fitnessLevel === lvl
+                        ? 'border-white bg-white text-black'
+                        : 'border-white/15 bg-white/[0.04] text-zinc-300 hover:border-white/30 hover:text-white'
+                    }`}
+                  >
+                    {lvl}
+                  </button>
                 ))}
-              </select>
+              </div>
+            </div>
+
+            <div>
+              <p className="label" id="workout-equipment-label">
+                Equipment
+              </p>
+              <div role="group" aria-labelledby="workout-equipment-label" className="flex flex-wrap gap-2">
+                {[
+                  { id: 'bodyweight', label: 'Bodyweight (No gear)' },
+                  { id: 'dumbbells', label: 'Dumbbells + Bodyweight' },
+                  { id: 'bands', label: 'Resistance Bands' },
+                  { id: 'gym', label: 'Full Gym' },
+                ].map((eqOpt) => (
+                  <button
+                    key={eqOpt.id}
+                    type="button"
+                    aria-pressed={equipment === eqOpt.id}
+                    onClick={() => setEquipment(eqOpt.id as ExerciseEquipment)}
+                    className={`min-h-[44px] rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
+                      equipment === eqOpt.id
+                        ? 'border-white bg-white text-black'
+                        : 'border-white/15 bg-white/[0.04] text-zinc-300 hover:border-white/30 hover:text-white'
+                    }`}
+                  >
+                    {eqOpt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <p className="label" id="workout-days-label">
+                Days per Week
+              </p>
+              <div role="group" aria-labelledby="workout-days-label" className="flex flex-wrap gap-2">
+                {[3, 4, 5, 6, 7].map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    aria-pressed={daysPerWeek === d}
+                    onClick={() => setDaysPerWeek(d)}
+                    className={`min-h-[44px] rounded-xl border px-3.5 py-2 text-xs font-semibold tabular-nums transition ${
+                      daysPerWeek === d
+                        ? 'border-white bg-white text-black'
+                        : 'border-white/15 bg-white/[0.04] text-zinc-300 hover:border-white/30 hover:text-white'
+                    }`}
+                  >
+                    {d} days / wk
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 

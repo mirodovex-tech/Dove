@@ -14,7 +14,7 @@ import {
   toHabitProposal,
 } from '../integrations/ai/proposals.js';
 import { createAiRateLimiter } from '../integrations/ai/rate-limit.js';
-import { runCustomerTest } from '../integrations/ai/simulation.js';
+import { interviewSimulatedPersona, runCustomerTest } from '../integrations/ai/simulation.js';
 import type { AiClient } from '../integrations/ai/types.js';
 import { createVideoLookup, type VideoLookup } from '../integrations/ai/videos.js';
 import { todayInTimezone } from '../lib/dates.js';
@@ -41,6 +41,8 @@ import {
   chatResponseSchema,
   checklistHabitsRequestSchema,
   checklistHabitsResponseSchema,
+  customerInterviewRequestSchema,
+  customerInterviewResponseSchema,
   customerTestRequestSchema,
   customerTestResponseSchema,
   parseHabitsRequestSchema,
@@ -178,6 +180,24 @@ const customerTestRoute = createRoute({
     200: {
       description: '100-persona simulation results and Dove summary',
       ...jsonContent(customerTestResponseSchema),
+    },
+    ...aiErrors,
+  },
+});
+
+const customerInterviewRoute = createRoute({
+  method: 'post',
+  path: '/customer-test/interview',
+  tags: TAGS,
+  summary: 'Interview any simulated buyer 1-on-1 (Mirofish-style Mom Test)',
+  description:
+    'Runs a 1-on-1 in-character interview with one of the 100 simulated buyer personas so founders can probe objections, pricing triggers, and current workarounds.',
+  security: [{ bearerAuth: [] }],
+  request: { body: { required: true, ...jsonContent(customerInterviewRequestSchema) } },
+  responses: {
+    200: {
+      description: 'In-character buyer interview reply',
+      ...jsonContent(customerInterviewResponseSchema),
     },
     ...aiErrors,
   },
@@ -750,6 +770,22 @@ export function createAiRoutes({
       userId: user.id,
       cache,
       costTracker,
+    });
+    return c.json(result, 200);
+  });
+
+  app.openapi(customerInterviewRoute, async (c) => {
+    const user = c.get('user');
+    const body = c.req.valid('json');
+    const bonuses = await resolveEffectiveTierAndBonuses(db, user);
+    const result = await interviewSimulatedPersona({
+      ai,
+      pitch: body.pitch,
+      question: body.question,
+      persona: body.persona,
+      history: body.history,
+      tier: bonuses.effectiveTier,
+      userId: user.id,
     });
     return c.json(result, 200);
   });

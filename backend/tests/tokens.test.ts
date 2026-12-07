@@ -233,4 +233,46 @@ describe('Dove Tokens, Tier Metals, Store Unlocks & XP Leaderboard', () => {
     });
     expect(board.body.myEntry.rank).toBe(1);
   });
+
+  it('prevents concurrent double-spend race conditions on POST /api/v1/tokens/redeem', async () => {
+    const referrer = await registerTestUser(app, { email: 'race-ref@example.com' });
+    const buyer = await registerTestUser(app, { email: 'race-buyer@example.com' });
+
+    // Upgrade referrer to Ultra (5x) so referral claim awards 50 power to referrer? No, buyer gets Wood (1x).
+    // Give buyer exactly 15 power via Ultra tier + 1 habit completion (3 tokens * 5 = 15 power).
+    await request(app, '/api/v1/subscriptions/select', {
+      method: 'POST',
+      token: buyer.token,
+      body: { tier: 'ultra' },
+    });
+    const h = await createTestHabit(app, buyer.token, { name: 'Race Test Habit' });
+    await request(app, `/api/v1/habits/${h.id}/checkins/${today}`, {
+      method: 'PUT',
+      token: buyer.token,
+      body: {},
+    });
+
+    const beforeWallet = await request(app, '/api/v1/tokens/wallet', { token: buyer.token });
+    expect(beforeWallet.body.balances.powerBalance).toBe(15);
+
+    // Fire 5 parallel redemptions for rank_boost_250 (cost 15 Power): only 1 may succeed!
+    const responses = await Promise.all(
+      Array.from({ length: 5 }, () =>
+        request(app, '/api/v1/tokens/redeem', {
+          method: 'POST',
+          token: buyer.token,
+          body: { itemId: 'rank_boost_250' },
+        }),
+      ),
+    );
+
+    const successes = responses.filter((r) => r.status === 200);
+    const failures = responses.filter((r) => r.status === 400);
+    expect(successes.length).toBe(1);
+    expect(failures.length).toBe(4);
+
+    const afterWallet = await request(app, '/api/v1/tokens/wallet', { token: buyer.token });
+    expect(afterWallet.body.balances.powerBalance).toBe(0);
+    void referrer;
+  });
 });

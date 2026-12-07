@@ -280,6 +280,56 @@ function MarketTestInlineCard({ report }: { report: MarketTestReport }) {
   const [expanded, setExpanded] = useState(false);
   const [filter, setFilter] = useState<'all' | 'yes' | 'maybe' | 'no'>('all');
   const [blockedIds, setBlockedIds] = useState<string[]>([]);
+  const [interviewPersonaId, setInterviewPersonaId] = useState<number | null>(null);
+  const [interviewQuestion, setInterviewQuestion] = useState('');
+  const [interviewBusy, setInterviewBusy] = useState(false);
+  const [interviewChats, setInterviewChats] = useState<
+    Record<number, Array<{ role: 'user' | 'buyer'; text: string }>>
+  >({});
+
+  const askBuyer = async (
+    persona: MarketTestReport['personas'][number],
+    rawQuestion: string,
+  ) => {
+    const q = rawQuestion.trim();
+    if (q.length < 2 || interviewBusy) return;
+    const prev = interviewChats[persona.id] ?? [];
+    setInterviewQuestion('');
+    setInterviewChats((state) => ({
+      ...state,
+      [persona.id]: [...prev, { role: 'user', text: q }],
+    }));
+    setInterviewBusy(true);
+    try {
+      const res = await api.interviewSimulatedBuyer({
+        pitch: report.productPitch,
+        question: q,
+        persona: {
+          id: persona.id,
+          name: persona.name,
+          age: persona.age,
+          role: persona.role,
+          income: persona.income,
+          location: persona.location,
+          wouldBuy: persona.wouldBuy,
+          interest: persona.interest,
+          maxPrice: persona.maxPrice,
+          currency: report.stats.currency,
+          liked: persona.liked,
+          objection: persona.objection,
+        },
+        history: prev,
+      });
+      setInterviewChats((state) => ({
+        ...state,
+        [persona.id]: [...(state[persona.id] ?? prev), { role: 'buyer', text: res.reply }],
+      }));
+    } catch (caught) {
+      toast.show(errorMessage(caught), 'error');
+    } finally {
+      setInterviewBusy(false);
+    }
+  };
 
   const { stats, topPositiveFeedback, topReasonsNotToBuy, personas, simulationDepth } = report;
   const total = Math.max(1, stats.tested);
@@ -712,7 +762,24 @@ function MarketTestInlineCard({ report }: { report: MarketTestReport }) {
                     <span className="font-semibold text-zinc-300">Concern:</span> {p.objection}
                     {p.maxPrice !== null ? ` · Max price: ${stats.currency} ${p.maxPrice}` : ''}
                   </p>
-                  <div className="mt-2 flex justify-end">
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setInterviewPersonaId((cur) => (cur === p.id ? null : p.id))
+                      }
+                      className={cx(
+                        'inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition',
+                        interviewPersonaId === p.id
+                          ? 'border-white bg-white text-black'
+                          : 'border-white/20 bg-white/[0.06] text-white hover:bg-white/[0.12]',
+                      )}
+                    >
+                      <MessageSquareText className="h-3.5 w-3.5" aria-hidden />
+                      {interviewPersonaId === p.id
+                        ? 'Close Interview'
+                        : `Interview ${p.name.split(/\s+/)[0]}`}
+                    </button>
                     <SafetyActionMenu
                       compact
                       targetType="persona_post"
@@ -723,6 +790,75 @@ function MarketTestInlineCard({ report }: { report: MarketTestReport }) {
                       onBlocked={(id) => setBlockedIds((prev) => [...prev, id])}
                     />
                   </div>
+
+                  {interviewPersonaId === p.id && (
+                    <div className="mt-2.5 space-y-2 rounded-xl border border-white/15 bg-black/60 p-2.5">
+                      <p className="text-[11px] font-semibold text-zinc-300">
+                        1-on-1 Mom Test Interview with {p.name} ({p.role})
+                      </p>
+                      {(interviewChats[p.id] ?? []).length > 0 && (
+                        <div className="max-h-40 space-y-1.5 overflow-y-auto pr-1">
+                          {(interviewChats[p.id] ?? []).map((msg, mIdx) => (
+                            <div
+                              key={mIdx}
+                              className={cx(
+                                'rounded-lg px-2.5 py-1.5 text-[11px] leading-relaxed',
+                                msg.role === 'user'
+                                  ? 'ml-6 bg-white/15 text-white'
+                                  : 'mr-4 border border-white/10 bg-white/[0.04] text-zinc-200',
+                              )}
+                            >
+                              <span className="font-semibold">
+                                {msg.role === 'user' ? 'You: ' : `${p.name.split(/\s+/)[0]}: `}
+                              </span>
+                              {msg.text}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      <div className="flex flex-wrap gap-1">
+                        {[
+                          'What did you try last time?',
+                          'What would make you pay today?',
+                          'What feels risky or missing?',
+                        ].map((prompt) => (
+                          <button
+                            key={prompt}
+                            type="button"
+                            disabled={interviewBusy}
+                            onClick={() => void askBuyer(p, prompt)}
+                            className="rounded-md border border-white/15 bg-white/[0.04] px-2 py-1 text-[10px] font-medium text-zinc-200 transition hover:bg-white/[0.1] disabled:opacity-50"
+                          >
+                            {prompt}
+                          </button>
+                        ))}
+                      </div>
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          void askBuyer(p, interviewQuestion);
+                        }}
+                        className="flex gap-1.5"
+                      >
+                        <input
+                          type="text"
+                          value={interviewQuestion}
+                          onChange={(e) => setInterviewQuestion(e.target.value)}
+                          placeholder={`Ask ${p.name.split(/\s+/)[0]} why they did or wouldn't buy…`}
+                          className="input h-9 flex-1 text-xs"
+                          disabled={interviewBusy}
+                        />
+                        <button
+                          type="submit"
+                          disabled={interviewBusy || interviewQuestion.trim().length < 2}
+                          className="inline-flex h-9 items-center gap-1 rounded-lg bg-white px-3 text-xs font-semibold text-black transition hover:opacity-90 disabled:opacity-45"
+                        >
+                          <Send className="h-3 w-3" aria-hidden />
+                          {interviewBusy ? 'Asking…' : 'Ask'}
+                        </button>
+                      </form>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>

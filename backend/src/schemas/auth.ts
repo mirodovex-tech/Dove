@@ -119,6 +119,19 @@ export const changeEmailSchema = z
   })
   .openapi('ChangeEmailRequest');
 
+export const forgotPasswordSchema = z
+  .object({
+    email: emailSchema,
+  })
+  .openapi('ForgotPasswordRequest');
+
+export const resetPasswordSchema = z
+  .object({
+    token: z.string().trim().min(16, 'Reset token is invalid').max(256),
+    newPassword: passwordSchema,
+  })
+  .openapi('ResetPasswordRequest');
+
 export const deleteAccountSchema = z
   .object({
     password: z.string().min(1).optional(),

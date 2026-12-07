@@ -226,6 +226,41 @@ export async function sendAccountSecurityEmail(
   return result;
 }
 
+export async function sendPasswordResetEmail(
+  to: string,
+  name: string,
+  resetToken: string,
+  overrides?: { apiKey?: string; fromEmail?: string },
+): Promise<SendEmailResult> {
+  const firstName = name.trim().split(/\s+/)[0] || 'there';
+  const base = (config.appPublicUrl ?? 'https://dove-vqpqz.sevalla.app').replace(/\/+$/, '');
+  const resetUrl = `${base}/?resetToken=${encodeURIComponent(resetToken)}`;
+
+  return sendEmail(
+    {
+      to,
+      subject: 'Reset your Dove OS password (expires in 30 minutes)',
+      text: `Hi ${firstName},\n\nWe received a request to reset your Dove OS password. This single-use link expires in 30 minutes:\n\n${resetUrl}\n\nIf you did not request this, you can safely ignore this email — your password will not change.\n\n— Dove Security`,
+      html: `
+        <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 520px; margin: 0 auto; padding: 24px; color: #0f172a;">
+          <h2 style="margin: 0 0 12px; color: #0f172a;">Reset your Dove OS password</h2>
+          <p style="line-height: 1.6; color: #334155;">Hi ${escapeHtml(firstName)},</p>
+          <p style="line-height: 1.6; color: #334155;">
+            Use the button below to choose a new password. For your security, this link works once and expires in <strong>30 minutes</strong>.
+          </p>
+          <p style="margin: 24px 0;">
+            <a href="${escapeHtml(resetUrl)}" style="display: inline-block; background: #0C0C0C; color: #FFFFF4; text-decoration: none; padding: 12px 20px; border-radius: 10px; font-weight: 600;">Reset Password</a>
+          </p>
+          <p style="font-size: 12px; color: #64748b; line-height: 1.5;">
+            If you didn&rsquo;t request a password reset, you can ignore this email safely.
+          </p>
+        </div>
+      `,
+    },
+    overrides,
+  );
+}
+
 function escapeHtml(text: string): string {
   return text
     .replace(/&/g, '&amp;')

@@ -3,15 +3,15 @@
  * MIT License, Copyright (c) JohnnyCSilva (João Silva)
  */
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link, Navigate, useLocation } from 'react-router-dom';
+import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom';
+import { Check, Eye, EyeOff, Globe, KeyRound, ShieldAlert, Sparkles, Users } from 'lucide-react';
 import { SignInButton } from '@clerk/clerk-react';
-import { Check, Eye, EyeOff, Globe, KeyRound, ShieldAlert } from 'lucide-react';
 import { LegalFooter } from '../components/ComplianceChrome';
 import { Logo } from '../components/Layout';
 import { RingLoader } from '../components/RingLoader';
 import { Alert, ErrorAlert } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
-import { ApiError } from '../lib/api';
+import { ApiError, api } from '../lib/api';
 import { PRIMARY_MODE_OPTIONS } from '../lib/modes';
 import { sanitizePlainText, validatePasswordStrength } from '../lib/sanitize';
 import type { PrimaryModeId } from '../lib/types';
@@ -19,10 +19,20 @@ import type { PrimaryModeId } from '../lib/types';
 const DEMO = { email: 'demo@example.com', password: 'Demo1234!' };
 const REMEMBERED_EMAIL_KEY = 'dove.rememberedEmail';
 
+const GUEST_PREVIEW_HABITS = [
+  { id: 'gh1', label: '06:30 · Deep Focus Block (45m)', xp: '+15 XP' },
+  { id: 'gh2', label: '12:30 · Mobility + Pushups', xp: '+15 XP' },
+  { id: 'gh3', label: '18:00 · Interview 3 Target Buyers', xp: '+25 XP' },
+] as const;
+
 export default function AuthPage() {
   const { status, user, clerkEnabled, login, register } = useAuth();
   const location = useLocation();
-  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [mode, setMode] = useState<'login' | 'register' | 'forgot' | 'reset'>(() =>
+    searchParams.get('resetToken') ? 'reset' : 'login',
+  );
+  const [resetToken, setResetToken] = useState(() => searchParams.get('resetToken') ?? '');
   const [selectedMode, setSelectedMode] = useState<PrimaryModeId>('coach');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -35,6 +45,11 @@ export default function AuthPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
+
+  // Link 16: Guest-first value preview before sign-up wall
+  const [showGuestLab, setShowGuestLab] = useState(false);
+  const [guestChecked, setGuestChecked] = useState<Record<string, boolean>>({ gh1: true });
+  const [guestSimRun, setGuestSimRun] = useState(false);
 
   useEffect(() => {
     try {
@@ -101,6 +116,37 @@ export default function AuthPage() {
     event.preventDefault();
     persistRememberedEmail(email);
 
+    if (mode === 'forgot') {
+      void run(async () => {
+        const res = await api.forgotPassword({ email: email.trim() });
+        setNotice(
+          `If an account exists for ${email.trim()}, a single-use password reset link (expires in ${res.expiresInMinutes} minutes) has been sent.`,
+        );
+      });
+      return;
+    }
+
+    if (mode === 'reset') {
+      if (!strength.valid) {
+        setError(
+          new ApiError(
+            400,
+            'WEAK_PASSWORD',
+            'Password must be at least 8 characters and include uppercase, lowercase, number, and special character.',
+          ),
+        );
+        return;
+      }
+      void run(async () => {
+        await api.resetPassword({ token: resetToken.trim(), newPassword: password });
+        setSearchParams({}, { replace: true });
+        setMode('login');
+        setPassword('');
+        setNotice('Password updated! All older sessions were signed out—sign in with your new password.');
+      });
+      return;
+    }
+
     if (mode === 'register') {
       if (isUnder13ByYear || !ageConfirmed) {
         setError(
@@ -152,7 +198,7 @@ export default function AuthPage() {
     );
   };
 
-  const switchMode = (next: 'login' | 'register') => {
+  const switchMode = (next: 'login' | 'register' | 'forgot' | 'reset') => {
     setMode(next);
     setError(null);
     setNotice(null);
@@ -173,11 +219,107 @@ export default function AuthPage() {
       </a>
 
       {/* Subtle brand wordmark */}
-      <div className="mb-6 flex items-center gap-2.5">
+      <div className="mb-5 flex items-center gap-2.5">
         <Logo className="h-9 w-9 shadow-sm" />
         <span className="text-lg font-semibold tracking-tight text-[#151717] dark:text-white">
           Dove
         </span>
+      </div>
+
+      {/* Link 16: Guest-first value before auth wall */}
+      <div className="mb-4 w-full max-w-[450px] rounded-[20px] border border-zinc-200 bg-white p-3.5 shadow-xs dark:border-white/15 dark:bg-[#0c0c10]">
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <p className="text-xs font-bold text-[#0C0C0C] dark:text-white">
+              Try Dove Before Signing Up
+            </p>
+            <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+              Test your daily check-in streak or run a sample 100-buyer Mom Test first.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowGuestLab((v) => !v)}
+            className="min-h-[42px] shrink-0 rounded-xl border border-[#0C0C0C] bg-[#0C0C0C] px-3 text-xs font-semibold text-[#FFFFF4] transition hover:opacity-90 active:scale-[0.98] dark:border-white dark:bg-white dark:text-[#0C0C0C]"
+          >
+            {showGuestLab ? 'Hide Preview' : 'Preview Free'}
+          </button>
+        </div>
+
+        {showGuestLab && (
+          <div className="mt-3 space-y-3 border-t border-zinc-200 pt-3 dark:border-white/10">
+            <div>
+              <p className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold text-zinc-700 dark:text-zinc-300">
+                <Sparkles className="h-3.5 w-3.5" aria-hidden />
+                1. Interactive Daily Rhythm Preview
+              </p>
+              <div className="space-y-1.5">
+                {GUEST_PREVIEW_HABITS.map((gh) => {
+                  const done = Boolean(guestChecked[gh.id]);
+                  return (
+                    <button
+                      key={gh.id}
+                      type="button"
+                      onClick={() =>
+                        setGuestChecked((prev) => ({ ...prev, [gh.id]: !prev[gh.id] }))
+                      }
+                      className={`flex min-h-[42px] w-full items-center justify-between rounded-xl border px-3 py-1.5 text-left text-xs font-medium transition ${
+                        done
+                          ? 'border-[#0C0C0C] bg-[#0C0C0C] text-[#FFFFF4] dark:border-white dark:bg-white dark:text-[#0C0C0C]'
+                          : 'border-zinc-200 bg-zinc-50 text-zinc-800 dark:border-white/15 dark:bg-white/[0.04] dark:text-zinc-200'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2">
+                        <Check className={`h-3.5 w-3.5 ${done ? 'opacity-100' : 'opacity-25'}`} />
+                        {gh.label}
+                      </span>
+                      <span className="text-[10px] font-bold opacity-80">{gh.xp}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-2.5 dark:border-white/15 dark:bg-white/[0.03]">
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-1.5 text-[11px] font-semibold text-zinc-800 dark:text-zinc-200">
+                  <Users className="h-3.5 w-3.5" aria-hidden />
+                  2. 100-Buyer Sim Sample
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setGuestSimRun(true)}
+                  className="rounded-lg border border-zinc-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-zinc-900 hover:border-zinc-900 dark:border-white/25 dark:bg-white/10 dark:text-white"
+                >
+                  {guestSimRun ? '38% Buy Intent' : 'Run Sample Sim'}
+                </button>
+              </div>
+              {guestSimRun && (
+                <p className="mt-1.5 text-[11px] leading-relaxed text-zinc-600 dark:text-zinc-400">
+                  38% Likely to buy · Median $14/mo. Top Mom Test truth: buyers want outcome proof on Day 1 before subscribing.
+                </p>
+              )}
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={fillDemoAndSignIn}
+                disabled={busy}
+                className="min-h-[44px] flex-1 rounded-xl bg-[#0C0C0C] px-3 text-xs font-semibold text-[#FFFFF4] transition hover:opacity-90 dark:bg-white dark:text-[#0C0C0C]"
+              >
+                Open Full Live Demo
+              </button>
+              <button
+                type="button"
+                onClick={() => switchMode('register')}
+                className="min-h-[44px] flex-1 rounded-xl border border-zinc-300 bg-white px-3 text-xs font-semibold text-zinc-900 transition hover:border-zinc-900 dark:border-white/20 dark:bg-transparent dark:text-white"
+              >
+                Save My Progress
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       <form id="auth-form" className="uiverse-cheetah-form" onSubmit={submit} noValidate={false}>
@@ -243,69 +385,104 @@ export default function AuthPage() {
           </>
         )}
 
-        <div className="uiverse-cheetah-label-col">
-          <label htmlFor="auth-email">Email</label>
-        </div>
-        <div className="uiverse-cheetah-input-wrap">
-          <svg
-            height="20"
-            viewBox="0 0 32 32"
-            width="20"
-            xmlns="http://www.w3.org/2000/svg"
-            aria-hidden
-          >
-            <g id="Layer_3" data-name="Layer 3">
-              <path d="m30.853 13.87a15 15 0 0 0 -29.729 4.082 15.1 15.1 0 0 0 12.876 12.918 15.6 15.6 0 0 0 2.016.13 14.85 14.85 0 0 0 7.715-2.145 1 1 0 1 0 -1.031-1.711 13.007 13.007 0 1 1 5.458-6.529 2.149 2.149 0 0 1 -4.158-.759v-10.856a1 1 0 0 0 -2 0v1.726a8 8 0 1 0 .2 10.325 4.135 4.135 0 0 0 7.83.274 15.2 15.2 0 0 0 .823-7.455zm-14.853 8.13a6 6 0 1 1 6-6 6.006 6.006 0 0 1 -6 6z" />
-            </g>
-          </svg>
-          <input
-            id="auth-email"
-            type="email"
-            className="uiverse-cheetah-input"
-            placeholder="Enter your Email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-            autoComplete="email"
-            disabled={busy}
-          />
-        </div>
+        {mode !== 'reset' && (
+          <>
+            <div className="uiverse-cheetah-label-col">
+              <label htmlFor="auth-email">Email</label>
+            </div>
+            <div className="uiverse-cheetah-input-wrap">
+              <svg
+                height="20"
+                viewBox="0 0 32 32"
+                width="20"
+                xmlns="http://www.w3.org/2000/svg"
+                aria-hidden
+              >
+                <g id="Layer_3" data-name="Layer 3">
+                  <path d="m30.853 13.87a15 15 0 0 0 -29.729 4.082 15.1 15.1 0 0 0 12.876 12.918 15.6 15.6 0 0 0 2.016.13 14.85 14.85 0 0 0 7.715-2.145 1 1 0 1 0 -1.031-1.711 13.007 13.007 0 1 1 5.458-6.529 2.149 2.149 0 0 1 -4.158-.759v-10.856a1 1 0 0 0 -2 0v1.726a8 8 0 1 0 .2 10.325 4.135 4.135 0 0 0 7.83.274 15.2 15.2 0 0 0 .823-7.455zm-14.853 8.13a6 6 0 1 1 6-6 6.006 6.006 0 0 1 -6 6z" />
+                </g>
+              </svg>
+              <input
+                id="auth-email"
+                type="email"
+                className="uiverse-cheetah-input"
+                placeholder="Enter your Email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                autoComplete="email"
+                disabled={busy}
+              />
+            </div>
+          </>
+        )}
 
-        <div className="uiverse-cheetah-label-col">
-          <label htmlFor="auth-password">Password</label>
-        </div>
-        <div className="uiverse-cheetah-input-wrap">
-          <svg
-            height="20"
-            viewBox="-64 0 512 512"
-            width="20"
-            xmlns="http://www.w3.org/2000/svg"
-            aria-hidden
-          >
-            <path d="m336 512h-288c-26.453125 0-48-21.523438-48-48v-224c0-26.476562 21.546875-48 48-48h288c26.453125 0 48 21.523438 48 48v224c0 26.476562-21.546875 48-48 48zm-288-288c-8.8125 0-16 7.167969-16 16v224c0 8.832031 7.1875 16 16 16h288c8.8125 0 16-7.167969 16-16v-224c0-8.832031-7.1875-16-16-16zm0 0" />
-            <path d="m304 224c-8.832031 0-16-7.167969-16-16v-80c0-52.929688-43.070312-96-96-96s-96 43.070312-96 96v80c0 8.832031-7.167969 16-16 16s-16-7.167969-16-16v-80c0-70.59375 57.40625-128 128-128s128 57.40625 128 128v80c0 8.832031-7.167969 16-16 16zm0 0" />
-          </svg>
-          <input
-            id="auth-password"
-            type={showPassword ? 'text' : 'password'}
-            className="uiverse-cheetah-input"
-            placeholder={mode === 'register' ? 'Strong Password (8+ chars, A-z, 0-9, !@#)' : 'Enter your Password'}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-            minLength={mode === 'register' ? 8 : undefined}
-            autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-            disabled={busy}
-          />
-          <button
-            type="button"
-            onClick={() => setShowPassword((prev) => !prev)}
-            className="ml-2 shrink-0 rounded-md p-1 text-zinc-500 transition hover:text-zinc-800"
-            aria-label={showPassword ? 'Hide password' : 'Show password'}
-          >
-            {showPassword ? <EyeOff className="h-4 w-4" aria-hidden /> : <Eye className="h-4 w-4" aria-hidden />}
-          </button>
-        </div>
+        {mode === 'reset' && (
+          <>
+            <div className="uiverse-cheetah-label-col">
+              <label htmlFor="auth-reset-token">30-Minute Reset Token</label>
+            </div>
+            <div className="uiverse-cheetah-input-wrap">
+              <KeyRound className="h-5 w-5 text-[#151717]" aria-hidden />
+              <input
+                id="auth-reset-token"
+                type="text"
+                className="uiverse-cheetah-input"
+                placeholder="Paste your 30-min reset token"
+                value={resetToken}
+                onChange={(e) => setResetToken(e.target.value)}
+                required
+                disabled={busy}
+              />
+            </div>
+          </>
+        )}
+
+        {mode !== 'forgot' && (
+          <>
+            <div className="uiverse-cheetah-label-col">
+              <label htmlFor="auth-password">
+                {mode === 'reset' ? 'New Password' : 'Password'}
+              </label>
+            </div>
+            <div className="uiverse-cheetah-input-wrap">
+              <svg
+                height="20"
+                viewBox="-64 0 512 512"
+                width="20"
+                xmlns="http://www.w3.org/2000/svg"
+                aria-hidden
+              >
+                <path d="m336 512h-288c-26.453125 0-48-21.523438-48-48v-224c0-26.476562 21.546875-48 48-48h288c26.453125 0 48 21.523438 48 48v224c0 26.476562-21.546875 48-48 48zm-288-288c-8.8125 0-16 7.167969-16 16v224c0 8.832031 7.1875 16 16 16h288c8.8125 0 16-7.167969 16-16v-224c0-8.832031-7.1875-16-16-16zm0 0" />
+                <path d="m304 224c-8.832031 0-16-7.167969-16-16v-80c0-52.929688-43.070312-96-96-96s-96 43.070312-96 96v80c0 8.832031-7.167969 16-16 16s-16-7.167969-16-16v-80c0-70.59375 57.40625-128 128-128s128 57.40625 128 128v80c0 8.832031-7.167969 16-16 16zm0 0" />
+              </svg>
+              <input
+                id="auth-password"
+                type={showPassword ? 'text' : 'password'}
+                className="uiverse-cheetah-input"
+                placeholder={
+                  mode === 'register' || mode === 'reset'
+                    ? 'Strong Password (8+ chars, A-z, 0-9, !@#)'
+                    : 'Enter your Password'
+                }
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                minLength={mode === 'register' || mode === 'reset' ? 8 : undefined}
+                autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                disabled={busy}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                className="ml-2 shrink-0 rounded-md p-1 text-zinc-500 transition hover:text-zinc-800"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" aria-hidden /> : <Eye className="h-4 w-4" aria-hidden />}
+              </button>
+            </div>
+          </>
+        )}
 
         {mode === 'register' && (
           <div className="space-y-3 rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-xs text-zinc-700">
@@ -393,27 +570,33 @@ export default function AuthPage() {
         )}
 
         <div className="uiverse-cheetah-row mt-1">
-          <div className="uiverse-cheetah-remember">
-            <input
-              id="remember-me"
-              type="checkbox"
-              checked={rememberMe}
-              onChange={(e) => setRememberMe(e.target.checked)}
-              className="h-4 w-4 accent-[#151717]"
-            />
-            <label htmlFor="remember-me">Remember me</label>
-          </div>
+          {mode !== 'forgot' && mode !== 'reset' && (
+            <div className="uiverse-cheetah-remember">
+              <input
+                id="remember-me"
+                type="checkbox"
+                checked={rememberMe}
+                onChange={(e) => setRememberMe(e.target.checked)}
+                className="h-4 w-4 accent-[#151717]"
+              />
+              <label htmlFor="remember-me">Remember me</label>
+            </div>
+          )}
           {mode === 'login' ? (
             <button
               type="button"
               className="uiverse-cheetah-span"
-              onClick={() =>
-                setNotice(
-                  'Use your email & password, SSO sign-in, or Try Demo Account below to enter right away.',
-                )
-              }
+              onClick={() => switchMode('forgot')}
             >
               Forgot password?
+            </button>
+          ) : mode === 'forgot' || mode === 'reset' ? (
+            <button
+              type="button"
+              className="uiverse-cheetah-span"
+              onClick={() => switchMode('login')}
+            >
+              Back to Sign In
             </button>
           ) : (
             <span className="flex items-center gap-1 text-[11px] text-zinc-600">
@@ -436,7 +619,18 @@ export default function AuthPage() {
 
         {busy ? (
           <div className="flex flex-col items-center justify-center py-3">
-            <RingLoader label={mode === 'login' ? 'Signing in' : 'Creating account'} className="scale-75" />
+            <RingLoader
+              label={
+                mode === 'login'
+                  ? 'Signing in'
+                  : mode === 'forgot'
+                    ? 'Sending 30-min reset link'
+                    : mode === 'reset'
+                      ? 'Updating password'
+                      : 'Creating account'
+              }
+              className="scale-75"
+            />
           </div>
         ) : (
           <button
@@ -444,7 +638,13 @@ export default function AuthPage() {
             disabled={mode === 'register' && isUnder13ByYear}
             className="uiverse-cheetah-submit disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {mode === 'login' ? 'Sign In' : 'Continue & Save My Dove'}
+            {mode === 'login'
+              ? 'Open My Daily Workspace'
+              : mode === 'forgot'
+                ? 'Send 30-Min Reset Link'
+                : mode === 'reset'
+                  ? 'Save New Password'
+                  : 'Create & Start My Rhythm'}
           </button>
         )}
 
@@ -513,9 +713,9 @@ export default function AuthPage() {
           type="button"
           onClick={fillDemoAndSignIn}
           disabled={busy}
-          className="rounded-xl border border-zinc-300 bg-white px-4 py-2 text-xs font-semibold text-zinc-900 shadow-xs transition hover:border-zinc-900 disabled:opacity-50 dark:border-white/20 dark:bg-white/[0.06] dark:text-white dark:hover:border-white"
+          className="min-h-[48px] rounded-xl border border-zinc-300 bg-white px-5 py-2.5 text-xs font-semibold text-zinc-900 shadow-xs transition hover:border-zinc-900 active:scale-[0.98] disabled:opacity-50 dark:border-white/20 dark:bg-white/[0.06] dark:text-white dark:hover:border-white"
         >
-          Preview Live Workspace Now (Demo Account · No Sign-Up Needed)
+          Enter Live Demo Workspace (No Sign-Up Needed)
         </button>
         <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
           Explore AI coaching, habit streaks, and the 100-persona simulator before creating an account.
