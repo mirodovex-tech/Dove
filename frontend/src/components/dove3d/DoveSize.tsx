@@ -18,10 +18,10 @@
 
 /** dp. 48dp is the conventional Android launcher icon. */
 export const ICON_DP = 48;
-/** Hard ceiling: he must not read as bigger than an app icon. */
-export const MAX_OVERLAY_DP = 46;
+/** Ceiling: comfortably under an icon, not merely equal to one. */
+export const MAX_OVERLAY_DP = 40;
 /** Floor: below this he stops being recognisable. */
-export const MIN_OVERLAY_DP = 34;
+export const MIN_OVERLAY_DP = 32;
 
 /** Sprite aspect, height / width. Matches DoveOverlay.SPRITE_ASPECT. */
 export const SPRITE_ASPECT = 102 / 72;
@@ -45,15 +45,13 @@ export function overlayWidthPx(
 ): number {
   const dp = (n: number) => Math.round(n * density);
 
-  // Even on our own app the overlay must stay UNDER icon size — the in-app
+  // Even on our own app the overlay stays under icon size — the in-app
   // character is Dove3D, which renders inside the page, not in this window.
-  // This used to allow a full 48dp on 'own-app', which the test caught as a
-  // rule violation on a tablet: exactly an icon is still not "icon-sized".
-  const ceiling = context === 'own-app' ? MAX_OVERLAY_DP - 1 : MAX_OVERLAY_DP;
+  const ceiling = context === 'own-app' ? MAX_OVERLAY_DP - 2 : MAX_OVERLAY_DP;
 
-  // Start from 11% of the screen and clamp. The percentage only matters on
-  // odd densities; the clamp is what enforces the rule.
-  const ideal = Math.round(widthPx * 0.11);
+  // 9% of width, firmly clamped. The clamp is what enforces the rule; the
+  // percentage only stops him looking lost on very wide screens.
+  const ideal = Math.round(widthPx * 0.09);
   return Math.max(dp(MIN_OVERLAY_DP), Math.min(ideal, dp(ceiling)));
 }
 

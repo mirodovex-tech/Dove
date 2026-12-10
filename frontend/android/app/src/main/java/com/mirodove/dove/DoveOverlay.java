@@ -110,9 +110,9 @@ public class DoveOverlay {
         // Mirrored in TS at src/components/dove3d/DoveSize.tsx (with tests) —
         // change both or they will drift.
         final int ICON_DP = 48;
-        final int MAX_OVERLAY_DP = 46;   // must stay under ICON_DP
-        final int MIN_OVERLAY_DP = 34;   // below this he is a speck
-        int ideal = (int) (dm0.widthPixels * 0.11f);
+        final int MAX_OVERLAY_DP = 40;   // ~83% of an icon, comfortably under
+        final int MIN_OVERLAY_DP = 32;   // below this he is a speck
+        int ideal = (int) (dm0.widthPixels * 0.09f);
         sizePx = Math.max(dp(MIN_OVERLAY_DP), Math.min(ideal, dp(MAX_OVERLAY_DP)));
         heightPx = Math.round(sizePx * SPRITE_ASPECT);
 

@@ -22,3 +22,4 @@ android/app/src/main/assets/public/
 android/key.properties
 *.jks
 *.keystore
+.vercel
