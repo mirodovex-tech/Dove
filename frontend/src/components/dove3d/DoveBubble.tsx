@@ -137,11 +137,13 @@ export function DoveBubble() {
 
   return (
     <div className="pointer-events-none fixed inset-0 z-[60]" data-dove-companion="">
-      <div className="absolute right-3 bottom-20 flex flex-col items-end gap-1.5 md:bottom-6">
+      {/* bottom-28 clears the 64px tab bar plus a card row, so the bubble never
+          sits on top of a habit's Log button. */}
+      <div className="absolute right-3 bottom-28 flex flex-col items-end gap-1.5 md:bottom-6">
         {line ? (
           <p
             key={line}
-            className="pointer-events-auto mb-0.5 max-w-[210px] rounded-2xl rounded-br-sm bg-white/95 px-3 py-2 text-[12px] font-medium leading-snug text-[#1F2421] shadow-lg ring-1 ring-[#E2DBCB] dark:bg-[#15161c]/95 dark:text-zinc-100 dark:ring-white/15"
+            className="pointer-events-auto mb-0.5 max-w-[200px] rounded-2xl rounded-br-sm bg-white/95 px-3 py-1.5 text-[11.5px] font-medium leading-snug text-[#1F2421] shadow-lg ring-1 ring-[#E2DBCB] dark:bg-[#15161c]/95 dark:text-zinc-100 dark:ring-white/15"
             aria-live="polite"
           >
             {line}
