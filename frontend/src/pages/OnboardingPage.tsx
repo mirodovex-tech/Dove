@@ -5,6 +5,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
+  Clock,
   ArrowLeft,
   ArrowRight,
   Check,
@@ -42,7 +43,7 @@ import {
   type CountryOption,
   type UserLocale,
 } from '../lib/countries';
-import { describeSchedule } from '../lib/dates';
+import { describeSchedule, browserTimezone, localTimeIn } from '../lib/dates';
 import {
   PURPOSE_OPTIONS,
   allocateTierClient,
@@ -126,6 +127,19 @@ export default function OnboardingPage() {
   const [requestingPermissions, setRequestingPermissions] = useState(false);
 
   const preSignupDraft = useMemo(() => (isPreSignup ? loadPreSignupOnboarding() : null), [isPreSignup]);
+
+  // The device's own clock is the source of truth. A country never decides
+  // what time it is for the person — the phone does.
+  const deviceTz = useMemo(
+    () => user?.timezone || browserTimezone(),
+    [user?.timezone],
+  );
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(new Date()), 30_000);
+    return () => window.clearInterval(id);
+  }, []);
+  const localNow = localTimeIn(deviceTz, now);
   const savedLocale = useMemo(
     () => getSavedUserLocale(user?.id),
     [user?.id],
@@ -284,7 +298,7 @@ export default function OnboardingPage() {
       countryCode: selectedCountry.code,
       countryName: selectedCountry.name,
       flag: selectedCountry.flag,
-      timezone: selectedCountry.timezone,
+      timezone: deviceTz || selectedCountry.timezone,
       languageCode: langObj.code,
       languageName: langObj.name,
       primaryMode,
@@ -342,7 +356,9 @@ export default function OnboardingPage() {
       countryCode: selectedCountry.code,
       countryName: selectedCountry.name,
       flag: selectedCountry.flag,
-      timezone: selectedCountry.timezone,
+      // Keep the device's real timezone. A country default is only a fallback
+      // for people whose browser reports nothing useful.
+      timezone: deviceTz || selectedCountry.timezone,
       languageCode: langObj.code,
       languageName: langObj.name,
     };
@@ -354,7 +370,7 @@ export default function OnboardingPage() {
     }
     setSavingLocale(true);
     try {
-      const res = await api.updateProfile({ timezone: selectedCountry.timezone });
+      const res = await api.updateProfile({ timezone: deviceTz || selectedCountry.timezone });
       updateUser(res.user);
     } catch {
       // Non-blocking: local preference is saved even if offline
@@ -727,6 +743,10 @@ export default function OnboardingPage() {
               </h1>
               <p className="mt-1 text-sm text-[#4A554E] dark:text-zinc-400">
                 Search for your country and choose your preferred language.
+              </p>
+              <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-[#CFE0D6] bg-[#E7EFEA] px-3 py-1 text-xs font-semibold text-[#2E5E4E] dark:border-white/15 dark:bg-white/10 dark:text-zinc-200">
+                <Clock className="h-3.5 w-3.5" aria-hidden />
+                On your phone it is {localNow.clock} · {localNow.weekday}
               </p>
             </div>
 

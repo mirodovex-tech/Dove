@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   CalendarCheck,
+  Clock,
   Crown,
   Sparkles,
   Dumbbell,
@@ -18,6 +19,7 @@ import {
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useUser } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
+import { browserTimezone, cityForTimezone, localTimeIn } from '../lib/dates';
 import { useTheme } from '../context/ThemeContext';
 import { api } from '../lib/api';
 import { computeLevel, computeTopStreak, computeTotalXp } from '../lib/gamification';
@@ -124,6 +126,15 @@ export default function Layout() {
   const location = useLocation();
   const isChatRoute = location.pathname === '/chat' || location.pathname.startsWith('/chat/');
   const { version } = useData();
+
+  // The user's own clock, ticking. Never the server's timezone.
+  const timezone = user.timezone || browserTimezone();
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(new Date()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+  const local = localTimeIn(timezone, now);
   const { theme, toggleTheme } = useTheme();
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -173,6 +184,22 @@ export default function Layout() {
           <div className="flex items-center justify-between rounded-2xl border-[1.5px] border-zinc-200 bg-zinc-50 px-3.5 py-2 text-xs dark:border-white/[0.12] dark:bg-white/[0.04]">
             <span className="font-bold text-zinc-900 dark:text-zinc-100">Personal Secretary</span>
             <span className="font-medium text-zinc-600 dark:text-zinc-400">{thinking.shortLabel}</span>
+          </div>
+
+          <div
+            className="flex items-center justify-between rounded-2xl border-[1.5px] border-zinc-200 bg-zinc-50 px-3.5 py-2 dark:border-white/[0.12] dark:bg-white/[0.04]"
+            title={`Your time — ${timezone}`}
+          >
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-600 dark:text-zinc-400">
+              <Clock className="h-3.5 w-3.5" aria-hidden />
+              {cityForTimezone(timezone)}
+            </span>
+            <span
+              className="font-mono text-sm font-bold tabular-nums text-zinc-950 dark:text-white"
+              aria-live="off"
+            >
+              {local.clock}
+            </span>
           </div>
           
         </div>

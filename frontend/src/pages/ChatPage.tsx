@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Fragment, type FormEvent, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Check,
@@ -19,6 +19,7 @@ import { useData } from '../context/DataContext';
 import { useVoice } from '../context/VoiceContext';
 import { useWakeWord } from '../context/WakeWordContext';
 import { ApiError, api } from '../lib/api';
+import { browserTimezone, messageDay, messageTime } from '../lib/dates';
 import { toDate } from '../lib/dates';
 import { useAiStatus, useDraftState } from '../lib/hooks';
 import { generateLocalDoveReply, routeOfflineIntent } from '../lib/offlineAgent';
@@ -57,8 +58,8 @@ function friendlySummary(summary: string): string {
 }
 
 type ConversationEntry =
-  | { role: 'user'; content: string }
-  | { role: 'assistant'; response: ChatResponse };
+  | { role: 'user'; content: string; at: string }
+  | { role: 'assistant'; response: ChatResponse; at: string };
 
 const STARTERS: Array<{ label: string; message: string; intent: ChatIntent }> = [
   {
@@ -131,6 +132,7 @@ export default function ChatPage() {
   const [marketCurrencyDraft, setMarketCurrencyDraft] = useState('USD');
   const [thinkingMode, setThinkingMode] = useState<ThinkingMode>('auto');
 
+  const timezone = user.timezone || browserTimezone();
   const [entries, setEntries] = useState<ConversationEntry[]>([]);
   const [history, setHistory] = useState<ChatTurn[]>([]);
   const [input, setInput] = useDraftState('dove.draft.chat.input', '');
@@ -232,8 +234,8 @@ export default function ChatPage() {
       };
       const nextEntries: ConversationEntry[] = [
         ...entries,
-        { role: 'user', content: message },
-        { role: 'assistant', response: localResponse },
+        { role: 'user', content: message, at: new Date().toISOString() },
+        { role: 'assistant', response: localResponse, at: new Date().toISOString() },
       ];
       setEntries(nextEntries);
       setInput('');
@@ -250,7 +252,10 @@ export default function ChatPage() {
       return;
     }
 
-    const pendingEntries: ConversationEntry[] = [...entries, { role: 'user', content: message }];
+    const pendingEntries: ConversationEntry[] = [
+      ...entries,
+      { role: 'user', content: message, at: new Date().toISOString() },
+    ];
     setEntries(pendingEntries);
     setInput('');
     setAttachedFile(null);
@@ -330,7 +335,10 @@ export default function ChatPage() {
         setPendingMarketResult({ pendingEntries, result });
       } else {
         const replyIndex = pendingEntries.length;
-        setEntries([...pendingEntries, { role: 'assistant', response: result }]);
+        setEntries([
+        ...pendingEntries,
+        { role: 'assistant', response: result, at: new Date().toISOString() },
+      ]);
         setHistory(result.history);
         if (result.actions.length > 0) invalidate();
         if (voice.autoSpeak) {
@@ -358,7 +366,10 @@ export default function ChatPage() {
     if (!pendingMarketResult) return;
     const { pendingEntries, result } = pendingMarketResult;
     const replyIndex = pendingEntries.length;
-    setEntries([...pendingEntries, { role: 'assistant', response: result }]);
+    setEntries([
+        ...pendingEntries,
+        { role: 'assistant', response: result, at: new Date().toISOString() },
+      ]);
     setHistory(result.history);
     if (result.actions.length > 0) invalidate();
     if (voice.autoSpeak) {
@@ -576,13 +587,31 @@ export default function ChatPage() {
         )}
 
         {entries.map((entry, index) => {
+          const day = messageDay(entry.at, timezone);
+          const newDay = index === 0 || messageDay(entries[index - 1].at, timezone) !== day;
+          const dayDivider = newDay ? (
+            <div className="flex items-center gap-3 py-1" key={`day-${index}`}>
+              <span className="h-px flex-1 bg-white/10" />
+              <span className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-0.5 text-[10px] font-semibold tracking-wide text-zinc-400 uppercase">
+                {day}
+              </span>
+              <span className="h-px flex-1 bg-white/10" />
+            </div>
+          ) : null;
+
           if (entry.role === 'user') {
             return (
-              <div key={index} className="flex justify-end">
+              <Fragment key={index}>
+                {dayDivider}
+              <div className="flex flex-col items-end gap-1">
                 <div className="max-w-[85%] rounded-2xl border border-slate-900/10 bg-slate-900 px-4 py-2.5 text-sm font-medium whitespace-pre-wrap text-white dark:border-white/15 dark:bg-white dark:text-zinc-950">
                   {entry.content}
                 </div>
+                <span className="pr-1 font-mono text-[10px] tabular-nums text-zinc-500 dark:text-zinc-500">
+                  {messageTime(entry.at, timezone)}
+                </span>
               </div>
+              </Fragment>
             );
           }
 
@@ -592,7 +621,9 @@ export default function ChatPage() {
           const isLatest = index === entries.length - 1;
 
           return (
-            <div key={index} className="space-y-2.5">
+            <Fragment key={index}>
+              {dayDivider}
+            <div className="space-y-2.5">
               <DoveCardList
                 reply={entry.response}
                 replyId={`chat-${index}`}
@@ -600,6 +631,9 @@ export default function ChatPage() {
                 disabledQuickReplies={sending}
                 onQuickReply={(text) => void send(text)}
               />
+              <span className="block pl-1 font-mono text-[10px] tabular-nums text-zinc-500">
+                Dove · {messageTime(entry.at, timezone)}
+              </span>
               {entry.response.routing && (
                 <div className="flex flex-wrap items-center gap-1.5 px-1 text-[11px] text-zinc-500">
                   <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.03] px-2 py-0.5">
@@ -639,6 +673,7 @@ export default function ChatPage() {
                 </ul>
               )}
             </div>
+            </Fragment>
           );
         })}
 

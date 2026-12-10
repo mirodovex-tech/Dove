@@ -30,6 +30,7 @@ import { useData } from '../context/DataContext';
 import { useVoice } from '../context/VoiceContext';
 import { useWakeWord } from '../context/WakeWordContext';
 import { ApiError, api, errorMessage } from '../lib/api';
+import { browserTimezone, messageTime } from '../lib/dates';
 import { generateLocalDoveReply } from '../lib/offlineAgent';
 import { useSpeechInput } from '../lib/useSpeechInput';
 import type { ChatTurn } from '../lib/types';
@@ -283,7 +284,7 @@ function readStoredBubblePosition(): { pos: BubblePoint; customized: boolean } {
   return { pos: defaultBubblePosition(), customized: false };
 }
 
-type BubbleChatMsg = { role: 'user' | 'assistant'; text: string };
+type BubbleChatMsg = { role: 'user' | 'assistant'; text: string; at: string };
 
 type CharacterPersona = {
   id: string;
@@ -415,6 +416,7 @@ export function FloatingDoveWidget() {
   const setOpen = wake.setBubbleOpen;
 
   const firstName = user?.name?.trim().split(/\s+/)[0] || 'there';
+  const bubbleTimezone = user?.timezone || browserTimezone();
   // One Dove. The bubble never asks you which character to talk to.
   const activePersona = buildCharacterGreeting(undefined, firstName, undefined).active;
 
@@ -464,7 +466,7 @@ export function FloatingDoveWidget() {
     if (open) {
       if (messages.length === 0 && !greetedRef.current) {
         greetedRef.current = true;
-        setMessages([{ role: 'assistant', text: activePersona.greeting }]);
+        setMessages([{ role: 'assistant', text: activePersona.greeting, at: new Date().toISOString() }]);
         if (voice.supported) {
           voice.speakText(`bubble-greet-${activePersona.id}`, activePersona.greeting);
         }
@@ -545,7 +547,7 @@ export function FloatingDoveWidget() {
       speech.stop(true);
     }
 
-    setMessages((prev) => [...prev, { role: 'user', text: trimmed }]);
+    setMessages((prev) => [...prev, { role: 'user', text: trimmed, at: new Date().toISOString() }]);
     setInput('');
     setSending(true);
     try {
@@ -555,7 +557,7 @@ export function FloatingDoveWidget() {
           .map((c) => (c.title && c.body ? `${c.title}: ${c.body}` : c.body || c.title))
           .filter(Boolean)
           .join('\n\n') || 'Done!';
-      setMessages((prev) => [...prev, { role: 'assistant', text: replyText }]);
+      setMessages((prev) => [...prev, { role: 'assistant', text: replyText, at: new Date().toISOString() }]);
       setHistory(res.history);
       if (res.actions.length > 0) invalidate();
     } catch (err) {
@@ -576,12 +578,12 @@ export function FloatingDoveWidget() {
             .map((c) => (c.title && c.body ? `${c.title}: ${c.body}` : c.body || c.title))
             .filter(Boolean)
             .join('\n\n') || 'Done!';
-        setMessages((prev) => [...prev, { role: 'assistant', text: replyText }]);
+        setMessages((prev) => [...prev, { role: 'assistant', text: replyText, at: new Date().toISOString() }]);
         setHistory(localRes.history);
       } else {
         setMessages((prev) => [
           ...prev,
-          { role: 'assistant', text: errorMessage(err) },
+          { role: 'assistant', text: errorMessage(err), at: new Date().toISOString() },
         ]);
       }
     } finally {
@@ -671,7 +673,10 @@ export function FloatingDoveWidget() {
             {messages.map((msg, idx) => (
               <div
                 key={idx}
-                className={cx('flex', msg.role === 'user' ? 'justify-end' : 'justify-start')}
+                className={cx(
+                  'flex flex-col gap-0.5',
+                  msg.role === 'user' ? 'items-end' : 'items-start',
+                )}
               >
                 <div
                   className={cx(
@@ -683,6 +688,9 @@ export function FloatingDoveWidget() {
                 >
                   {msg.text}
                 </div>
+                <span className="px-1 font-mono text-[10px] tabular-nums text-zinc-400 dark:text-zinc-500">
+                  {messageTime(msg.at, bubbleTimezone)}
+                </span>
               </div>
             ))}
 

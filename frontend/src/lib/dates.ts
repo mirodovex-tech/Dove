@@ -204,3 +204,110 @@ export function greeting(): string {
   if (hour < 18) return 'Good afternoon';
   return 'Good evening';
 }
+
+/* ------------------------------------------------------------------ *
+ * Local time — everything the user sees must read in THEIR clock.
+ * ------------------------------------------------------------------ */
+
+export type LocalTimeParts = {
+  hour: number;
+  minute: number;
+  weekday: string;
+  day: string;
+  month: string;
+  /** "07:42" */
+  clock: string;
+  /** "07:42:09" */
+  clockSeconds: string;
+  /** "morning" | "afternoon" | "evening" | "night" */
+  part: 'morning' | 'afternoon' | 'evening' | 'night';
+};
+
+/** Read the current time in `timezone` without ever round-tripping through UTC dates. */
+export function localTimeIn(timezone: string, at: Date = new Date()): LocalTimeParts {
+  const tz = timezone || 'UTC';
+  let parts: Intl.DateTimeFormatPart[];
+  try {
+    parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: tz,
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      hour12: false,
+    }).formatToParts(at);
+  } catch {
+    return localTimeIn('UTC', at);
+  }
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
+  // Intl may hand back "24" at midnight in some ICU builds.
+  const hour = Number(get('hour')) % 24;
+  const minute = get('minute');
+  const second = get('second');
+  const hh = String(hour).padStart(2, '0');
+  return {
+    hour,
+    minute: Number(minute),
+    weekday: get('weekday'),
+    day: get('day'),
+    month: get('month'),
+    clock: `${hh}:${minute}`,
+    clockSeconds: `${hh}:${minute}:${second}`,
+    part: hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : hour < 21 ? 'evening' : 'night',
+  };
+}
+
+/** "Africa/Lusaka" -> "Lusaka". Good enough for a greeting, no permission prompt. */
+export function cityForTimezone(timezone: string): string {
+  if (!timezone || timezone === 'UTC') return 'your city';
+  const last = timezone.split('/').pop() ?? '';
+  if (!last) return 'your city';
+  return last.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+/** "07:42" for a message that was sent at `when`. */
+export function messageTime(when: string | number | Date, timezone: string): string {
+  const date = when instanceof Date ? when : new Date(when);
+  if (Number.isNaN(date.getTime())) return '';
+  try {
+    return new Intl.DateTimeFormat('en-GB', {
+      timeZone: timezone || 'UTC',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).format(date);
+  } catch {
+    return '';
+  }
+}
+
+/** Day label for grouping a chat thread: "Today", "Yesterday", or "3 December". */
+export function messageDay(when: string | number | Date, timezone: string): string {
+  const date = when instanceof Date ? when : new Date(when);
+  if (Number.isNaN(date.getTime())) return '';
+  const tz = timezone || 'UTC';
+  const dayOf = (d: Date) =>
+    new Intl.DateTimeFormat('en-CA', {
+      timeZone: tz,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(d);
+  const today = dayOf(new Date());
+  const target = dayOf(date);
+  if (target === today) return 'Today';
+  const y = new Date();
+  y.setDate(y.getDate() - 1);
+  if (target === dayOf(y)) return 'Yesterday';
+  try {
+    return new Intl.DateTimeFormat('en-GB', {
+      timeZone: tz,
+      day: 'numeric',
+      month: 'long',
+    }).format(date);
+  } catch {
+    return '';
+  }
+}
