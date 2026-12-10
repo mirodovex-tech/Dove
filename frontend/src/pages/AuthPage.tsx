@@ -242,7 +242,7 @@ export default function AuthPage() {
                 {preSignup.flag} {preSignup.countryName} · Ready to Unlock
               </span>
               <p className="mt-2 text-xs font-semibold text-[#1F2421] dark:text-white">
-                Your 5-card profile &amp; dream are saved
+                Your answers are saved — one step left
               </p>
               <p className="mt-0.5 line-clamp-2 text-[11px] leading-relaxed text-[#4A554E] dark:text-zinc-400">
                 “{preSignup.dreamsText}”
@@ -264,7 +264,7 @@ export default function AuthPage() {
                 Try Dove Before Signing Up
               </p>
               <p className="text-[11px] text-[#4A554E] dark:text-zinc-400">
-                Complete your 5 cards, country &amp; dream or preview your daily rhythm first.
+                Answer four quick questions and tell Dove your dream. Country comes last.
               </p>
             </div>
             <button

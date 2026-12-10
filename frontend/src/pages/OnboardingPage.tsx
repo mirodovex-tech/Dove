@@ -144,8 +144,10 @@ export default function OnboardingPage() {
     () => getSavedUserLocale(user?.id),
     [user?.id],
   );
+  // Dove never opens by asking where you're from. It opens by asking about
+  // you, and country & language come at the end, just before the account.
   const [stage, setStage] = useState<OnboardingStage>(() =>
-    savedLocale || preSignupDraft?.countryCode ? 'questions' : 'locale',
+    savedLocale && preSignupDraft?.countryCode ? 'questions' : 'questions',
   );
 
   // Step 0: Country & Preferred Language
@@ -324,7 +326,7 @@ export default function OnboardingPage() {
       window.setTimeout(() => setBuildProgress(96), 1350),
       window.setTimeout(() => {
         setBuildProgress(100);
-        // Pre-signup users go straight from 5 cards -> Dream -> Signup!
+        // Pre-signup: questions -> Dream -> country & language -> account.
         setStage(isPreSignup ? 'dream' : 'tiers');
       }, 1850),
     ];
@@ -365,7 +367,8 @@ export default function OnboardingPage() {
     saveUserLocale(nextLocale, user?.id);
     if (isPreSignup) {
       persistDraftState(false);
-      setStage('questions');
+      toast.show('Saved. Create your account to unlock your plan.', 'success');
+      navigate('/login?mode=register&fromOnboarding=1', { replace: true });
       return;
     }
     setSavingLocale(true);
@@ -376,7 +379,7 @@ export default function OnboardingPage() {
       // Non-blocking: local preference is saved even if offline
     } finally {
       setSavingLocale(false);
-      setStage('questions');
+      setStage('permissions');
     }
   };
 
@@ -421,9 +424,8 @@ export default function OnboardingPage() {
   const prevQuestion = () => {
     if (questionStep > 1) {
       setQuestionStep((s) => s - 1);
-    } else {
-      setStage('locale');
     }
+    // Question 1 is the first screen of Dove now — there is nothing behind it.
   };
 
   const handleSelectTier = async (tier: SubscriptionTierId, billing: BillingCycle) => {
@@ -508,9 +510,9 @@ export default function OnboardingPage() {
     }
 
     if (isPreSignup) {
+      // Save what they said, then ask where they are — country last.
       persistDraftState(true, activeDream);
-      toast.show('Dream & 5-card profile saved! Create your account to unlock your plan.', 'success');
-      navigate('/login?mode=register&fromOnboarding=1', { replace: true });
+      setStage('locale');
       return;
     }
 
@@ -696,7 +698,7 @@ export default function OnboardingPage() {
             </div>
           </div>
           <p className="mt-3 text-xs font-semibold tracking-widest text-[#2E5E4E] uppercase dark:text-zinc-400">
-            {stage === 'locale' && (isPreSignup ? 'Step 1 · Country & Language' : 'Step 2 · Country & Language (18% Ready)')}
+            {stage === 'locale' && (isPreSignup ? 'Last step · Country & Language' : 'Almost done · Country & Language')}
             {stage === 'questions' &&
               (isPreSignup
                 ? `Card ${questionStep} of ${TOTAL_QUESTIONS} · Teach Dove About You`
@@ -704,7 +706,7 @@ export default function OnboardingPage() {
             {stage === 'building' && 'Preparing Your Blueprint'}
             {stage === 'tiers' && 'Your Preview & Plan'}
             {stage === 'permissions' && 'Protect Your Sync & Voice'}
-            {stage === 'dream' && (isPreSignup ? 'Final Preview Step · Your Dream' : 'Your Dream')}
+            {stage === 'dream' && (isPreSignup ? 'Your Dream · What Dove is building for' : 'Your Dream')}
             {stage === 'dream-review' && 'Dream Review'}
           </p>
           {(stage === 'locale' || stage === 'questions' || stage === 'dream') && (
@@ -715,17 +717,17 @@ export default function OnboardingPage() {
                   style={{
                     width: `${
                       stage === 'locale'
-                        ? 16
+                        ? 88
                         : stage === 'dream'
-                          ? 90
-                          : Math.min(82, 18 + questionStep * 12)
+                          ? 74
+                          : Math.min(70, questionStep * 17)
                     }%`,
                   }}
                 />
               </div>
               <span className="text-[11px] font-semibold text-[#2E5E4E] dark:text-zinc-400">
                 {isPreSignup
-                  ? 'No account required yet · Fill 5 cards + say your dream first'
+                  ? 'No account required yet · Country comes last'
                   : 'Account created · Smart defaults pre-selected for you'}
               </span>
             </div>
@@ -738,11 +740,11 @@ export default function OnboardingPage() {
             <div>
               <h1 className="text-xl font-semibold text-[#1F2421] dark:text-white sm:text-2xl">
                 {isPreSignup
-                  ? 'Where are you joining from?'
-                  : `Where are you joining from, ${firstName}?`}
+                  ? 'Last thing — where are you joining from?'
+                  : `Last thing, ${firstName} — where are you joining from?`}
               </h1>
               <p className="mt-1 text-sm text-[#4A554E] dark:text-zinc-400">
-                Search for your country and choose your preferred language.
+                This sets your language and your local clock. You can change it any time in Settings.
               </p>
               <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-[#CFE0D6] bg-[#E7EFEA] px-3 py-1 text-xs font-semibold text-[#2E5E4E] dark:border-white/15 dark:bg-white/10 dark:text-zinc-200">
                 <Clock className="h-3.5 w-3.5" aria-hidden />
@@ -868,9 +870,17 @@ export default function OnboardingPage() {
               </div>
             </div>
 
-            <div className="flex items-center justify-end pt-2">
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => setStage('dream')}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-500 transition hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
+                Back to your dream
+              </button>
               <Button type="button" loading={savingLocale} onClick={() => void confirmLocale()}>
-                Select &amp; Continue
+                {isPreSignup ? 'Create my account' : 'Save country & language'}
                 <ArrowRight className="h-4 w-4" aria-hidden />
               </Button>
             </div>
@@ -1492,7 +1502,7 @@ export default function OnboardingPage() {
                     className="inline-flex items-center gap-1.5 text-xs font-medium text-[#2E5E4E] transition hover:underline dark:text-zinc-400 dark:hover:text-white"
                   >
                     <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
-                    {isPreSignup ? 'Back to your 5 cards' : 'Back to permissions'}
+                    {isPreSignup ? 'Back to your answers' : 'Back to permissions'}
                   </button>
                   <span className="text-[11px] text-[#4A554E] dark:text-zinc-400">
                     {dreamsText.trim().length < 5
