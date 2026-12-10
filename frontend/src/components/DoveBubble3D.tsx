@@ -12,8 +12,8 @@ import {
   type ReactNode,
 } from 'react';
 import { Link } from 'react-router-dom';
-import { DoveChipmunk, type DoveMood } from './DoveChipmunk';
-import type { DovePose } from './doveSprites';
+import { DoveCharacter, type DoveMood } from './dove/DoveCharacter';
+type DovePose = keyof typeof import('./dove/rig').EXPRESSIONS;
 import {
   ArrowRight,
   Flame,
@@ -57,6 +57,9 @@ export function DoveOrb3D({
   speaking = false,
   dragging = false,
   gesture = null,
+  speechText = '',
+  speechKey = '',
+  speechRate = 1,
   onClick,
   label,
   className,
@@ -66,6 +69,11 @@ export function DoveOrb3D({
   speaking?: boolean;
   dragging?: boolean;
   gesture?: DovePose | null;
+  /** The line being spoken — this is what moves the mouth. */
+  speechText?: string;
+  /** Changes when a new line starts, so the same words can replay. */
+  speechKey?: string;
+  speechRate?: number;
   onClick?: () => void;
   label?: string;
   /** Kept for call-site compatibility; the chipmunk does not print a word. */
@@ -73,12 +81,15 @@ export function DoveOrb3D({
   className?: string;
 }) {
   return (
-    <DoveChipmunk
+    <DoveCharacter
       size={size}
       mood={mood}
       speaking={speaking}
       dragging={dragging}
       gesture={gesture}
+      speechText={speechText}
+      speechKey={speechKey}
+      speechRate={speechRate}
       onClick={onClick}
       label={label}
       className={className}
@@ -764,6 +775,9 @@ export function FloatingDoveWidget() {
           mood={wake.justWoke ? 'celebratory' : open ? 'focused' : 'encouraging'}
           speaking={voice.isSpeaking || wake.justWoke}
           dragging={dragging}
+          speechText={voice.speakingText}
+          speechKey={voice.speakingId ?? ''}
+          speechRate={voice.rate}
         />
       </button>
     </div>

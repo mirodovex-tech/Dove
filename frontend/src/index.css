@@ -2511,86 +2511,73 @@ html.dark .uiverse-ring-loader .uiverse-ring-d {
 }
 
 /* ==========================================================================
-   Dove — the chipmunk (pixel character)
-   Replaces the rotating-letter orb. Levitation, blink, and a "breathing"
-   idle bob. Everything is transform/opacity only, so it stays cheap on
-   the low-end Android phones most Dove users are on.
+   Dove — the chipmunk (vector character)
+   The SVG is injected as a string, so all animation lives here on the host.
+   transform/opacity only: this has to stay smooth on a cheap Android phone.
    ========================================================================== */
 
-.dove-chipmunk {
+.dove-vec {
+  display: block;
   position: relative;
-  display: inline-flex;
-  align-items: flex-end;
-  justify-content: center;
-  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.28));
-  /* the hover */
-  animation: dove-levitate 3.6s ease-in-out infinite;
   will-change: transform;
 }
 
-.dove-chipmunk__img {
-  image-rendering: pixelated;
-  /* Slight breathing so it never looks frozen */
-  animation: dove-breathe 2.8s ease-in-out infinite;
-  transform-origin: bottom center;
+.dove-vec svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
 }
 
-/* Levitate in place — the character floats, it does not walk */
-@keyframes dove-levitate {
+/* Levitation: a slow hover, not a bounce. Dove floats. */
+.dove-vec--float {
+  animation: dove-hover 4.2s ease-in-out infinite;
+}
+
+@keyframes dove-hover {
   0%,
   100% {
     transform: translate3d(0, 0, 0);
   }
   50% {
-    transform: translate3d(0, -4px, 0);
+    transform: translate3d(0, -5px, 0);
   }
 }
 
-@keyframes dove-breathe {
-  0%,
-  100% {
-    transform: scaleY(1) scaleX(1);
-  }
-  50% {
-    transform: scaleY(0.985) scaleX(1.012);
-  }
-}
-
-/* A soft glow pool under the floating character */
-.dove-chipmunk::after {
+/* Shadow pool under the floating character, sells the height */
+.dove-host::after {
   content: '';
   position: absolute;
   left: 50%;
-  bottom: -6px;
-  width: 62%;
-  height: 7px;
+  bottom: -4px;
+  width: 58%;
+  height: 8px;
   transform: translateX(-50%);
   border-radius: 50%;
+  pointer-events: none;
   background: radial-gradient(
     50% 50% at 50% 50%,
-    rgba(217, 75, 43, 0.28),
-    rgba(217, 75, 43, 0) 72%
+    rgba(217, 70, 42, 0.26),
+    rgba(217, 70, 42, 0) 72%
   );
-  pointer-events: none;
-  animation: dove-glow 3.6s ease-in-out infinite;
+  animation: dove-shadow 4.2s ease-in-out infinite;
 }
 
-@keyframes dove-glow {
+@keyframes dove-shadow {
   0%,
   100% {
-    opacity: 0.75;
+    opacity: 0.8;
     transform: translateX(-50%) scaleX(1);
   }
   50% {
     opacity: 0.45;
-    transform: translateX(-50%) scaleX(1.14);
+    transform: translateX(-50%) scaleX(1.16);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dove-chipmunk,
-  .dove-chipmunk__img,
-  .dove-chipmunk::after {
+  .dove-vec--float,
+  .dove-host::after {
     animation: none;
   }
 }

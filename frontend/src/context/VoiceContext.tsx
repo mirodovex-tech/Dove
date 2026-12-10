@@ -57,6 +57,8 @@ type VoiceContextValue = {
   autoSpeak: boolean;
   setAutoSpeak: (enabled: boolean) => void;
   speakingId: string | null;
+  /** The exact text currently being spoken — drives Dove's mouth. */
+  speakingText: string;
   isSpeaking: boolean;
   voices: SpeechSynthesisVoice[];
   selectedVoiceUri: string;
@@ -163,6 +165,7 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>(() => getAvailableVoices());
   const [cloudStatus, setCloudStatus] = useState<VoiceStatus>(EMPTY_CLOUD_STATUS);
   const [speakingId, setSpeakingId] = useState<string | null>(null);
+  const [speakingText, setSpeakingTextState] = useState('');
 
   const runTokenRef = useRef(0);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -294,6 +297,7 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
   const stop = useCallback(() => {
     runTokenRef.current += 1;
     setSpeakingId(null);
+    setSpeakingTextState('');
     cleanupAudio();
     if (browserSupported) {
       try {
@@ -435,11 +439,13 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
     (id: string, text: string, mood: BubbleMood, token: number) => {
       if (!browserSupported) {
         setSpeakingId((curr) => (curr === id ? null : curr));
+          setSpeakingTextState((currTxt) => (currTxt ? '' : currTxt));
         return;
       }
       const chunks = chunkSpeechText(text);
       if (chunks.length === 0) {
         setSpeakingId((curr) => (curr === id ? null : curr));
+          setSpeakingTextState((currTxt) => (currTxt ? '' : currTxt));
         return;
       }
 
@@ -451,6 +457,7 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
         if (runTokenRef.current !== token) return;
         if (index >= chunks.length) {
           setSpeakingId((curr) => (curr === id ? null : curr));
+          setSpeakingTextState((currTxt) => (currTxt ? '' : currTxt));
           return;
         }
 
@@ -488,12 +495,14 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
         utterance.onerror = () => {
           if (runTokenRef.current !== token) return;
           setSpeakingId((curr) => (curr === id ? null : curr));
+          setSpeakingTextState((currTxt) => (currTxt ? '' : currTxt));
         };
 
         try {
           window.speechSynthesis.speak(utterance);
         } catch {
           setSpeakingId((curr) => (curr === id ? null : curr));
+          setSpeakingTextState((currTxt) => (currTxt ? '' : currTxt));
         }
       };
 
@@ -702,6 +711,7 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
       }
 
       setSpeakingId(id);
+      setSpeakingTextState(cleaned);
 
       const getCachedBlob = (cacheKey: string) => blobCacheRef.current.get(cacheKey);
       const putCachedBlob = (cacheKey: string, blob: Blob) => {
@@ -769,6 +779,7 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
             if (runTokenRef.current === token) {
               cleanupAudio();
               setSpeakingId((curr) => (curr === id ? null : curr));
+          setSpeakingTextState((currTxt) => (currTxt ? '' : currTxt));
             }
           } catch {
             if (runTokenRef.current !== token) return;
@@ -826,6 +837,7 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
                 if (runTokenRef.current === token) {
                   cleanupAudio();
                   setSpeakingId((curr) => (curr === id ? null : curr));
+          setSpeakingTextState((currTxt) => (currTxt ? '' : currTxt));
                 }
                 return;
               }
@@ -855,6 +867,7 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
               if (runTokenRef.current === token) {
                 cleanupAudio();
                 setSpeakingId((curr) => (curr === id ? null : curr));
+          setSpeakingTextState((currTxt) => (currTxt ? '' : currTxt));
               }
               return;
             } catch (err) {
@@ -914,11 +927,13 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
             if (runTokenRef.current === token) {
               cleanupAudio();
               setSpeakingId((curr) => (curr === id ? null : curr));
+          setSpeakingTextState((currTxt) => (currTxt ? '' : currTxt));
             }
           } catch (err) {
             if (runTokenRef.current !== token) return;
             cleanupAudio();
             setSpeakingId((curr) => (curr === id ? null : curr));
+          setSpeakingTextState((currTxt) => (currTxt ? '' : currTxt));
             if (!(err instanceof DOMException && err.name === 'AbortError')) {
               console.warn('[dove-voice] Neural synthesis failed after retry:', err);
             }
@@ -963,6 +978,7 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
       autoSpeak,
       setAutoSpeak,
       speakingId,
+      speakingText,
       isSpeaking: speakingId !== null,
       voices,
       selectedVoiceUri,
@@ -996,6 +1012,7 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
       autoSpeak,
       setAutoSpeak,
       speakingId,
+      speakingText,
       voices,
       selectedVoiceUri,
       setSelectedVoiceUri,
