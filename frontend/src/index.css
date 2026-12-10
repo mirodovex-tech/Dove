@@ -2511,7 +2511,7 @@ html.dark .uiverse-ring-loader .uiverse-ring-d {
 }
 
 /* ==========================================================================
-   Dove — the chipmunk (vector character)
+   Dove — the character (vector, black & white + blue tee)
    The SVG is injected as a string, so all animation lives here on the host.
    transform/opacity only: this has to stay smooth on a cheap Android phone.
    ========================================================================== */
@@ -2529,7 +2529,7 @@ html.dark .uiverse-ring-loader .uiverse-ring-d {
   overflow: visible;
 }
 
-/* Levitation: a slow hover, not a bounce. Dove floats. */
+/* Levitation: a slow hover. Dove floats rather than stands, even now. */
 .dove-vec--float {
   animation: dove-hover 4.2s ease-in-out infinite;
 }
@@ -2544,21 +2544,21 @@ html.dark .uiverse-ring-loader .uiverse-ring-d {
   }
 }
 
-/* Shadow pool under the floating character, sells the height */
+/* A blue pool of light under it when it speaks — the shirt colour, echoed */
 .dove-host::after {
   content: '';
   position: absolute;
   left: 50%;
-  bottom: -4px;
-  width: 58%;
-  height: 8px;
+  bottom: -3px;
+  width: 54%;
+  height: 7px;
   transform: translateX(-50%);
   border-radius: 50%;
   pointer-events: none;
   background: radial-gradient(
     50% 50% at 50% 50%,
-    rgba(217, 70, 42, 0.26),
-    rgba(217, 70, 42, 0) 72%
+    rgba(47, 107, 255, 0.3),
+    rgba(47, 107, 255, 0) 72%
   );
   animation: dove-shadow 4.2s ease-in-out infinite;
 }
@@ -2566,12 +2566,12 @@ html.dark .uiverse-ring-loader .uiverse-ring-d {
 @keyframes dove-shadow {
   0%,
   100% {
-    opacity: 0.8;
+    opacity: 0.85;
     transform: translateX(-50%) scaleX(1);
   }
   50% {
-    opacity: 0.45;
-    transform: translateX(-50%) scaleX(1.16);
+    opacity: 0.5;
+    transform: translateX(-50%) scaleX(1.14);
   }
 }
 
