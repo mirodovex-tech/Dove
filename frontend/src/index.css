@@ -1707,3 +1707,805 @@ html.dark .uiverse-ring-loader .uiverse-ring-d {
     to { opacity: 1; transform: none; }
   }
 }
+
+/* ------------------------------------------------------------------ *
+ * Eating loader
+ * From Uiverse.io by louloudev59 - https://uiverse.io/louloudev59/modern-cougar-64
+ * MIT License, Copyright (c) miocene - https://codepen.io/miocene/pen/eYbazKN, louloudev59 (Louis)
+ *
+ * Adapted: every class is scoped under .uiverse-eating-* and every animation
+ * frame is renamed uiverse-eat-* so nothing collides with the app.
+ * ------------------------------------------------------------------ */
+.uiverse-eating-frame {
+  position: relative;
+  width: 800px;
+  height: 600px;
+  overflow: hidden;
+  /* scaled down by the wrapper; the artwork itself keeps its exact geometry */
+  --time: 22s;
+  --uiverse-eat-ink: #303083;
+}
+
+.uiverse-eating-frame *,
+.uiverse-eating-frame *::before,
+.uiverse-eating-frame *::after {
+  content: "";
+  position: absolute;
+}
+
+.uiverse-eating-scene1 {
+  width: 100%;
+  height: 100%;
+}
+
+.uiverse-eating-scene1::after {
+  top: 50%;
+  left: 50%;
+  width: 390px;
+  height: 12px;
+  border-radius: 50%;
+  background-color: #d6c2a6;
+  box-shadow:
+    0 10px #fadebd,
+    0 20px #fadebd;
+  translate: -50% 170px;
+}
+
+.uiverse-eating-boy {
+  top: 50%;
+  left: 50%;
+  width: 140px;
+  height: 130px;
+  background:
+    radial-gradient(closest-side, #f78265 100%, transparent 0) center -5px / 60px 40px no-repeat,
+    white;
+  border-radius: 25px 25px 0 0;
+  animation: uiverse-eat-boy var(--time) linear infinite;
+}
+@keyframes uiverse-eat-boy {
+  0%, 66.41%, 100% { translate: -50% 43px; }
+  66.42%, 91.8% { translate: -50% 67px; }
+  93.42% { translate: -50% 44px; }
+}
+
+.uiverse-eating-boy::before {
+  top: -30px;
+  left: 50%;
+  width: 42px;
+  height: 40px;
+  background-color: #f78265;
+  translate: -50%;
+}
+
+.uiverse-eating-boy__head {
+  top: -220px;
+  left: 50%;
+  width: 160px;
+  height: 140px;
+  background-color: #ff977b;
+  box-shadow: inset 0 -4px 0 12px #715538;
+  border-radius: 60px 60px 10px 10px;
+  animation: uiverse-eat-boyHead var(--time) linear infinite;
+}
+@keyframes uiverse-eat-boyHead {
+  0%, 100% { translate: -50%; }
+  0.54% { translate: -50% 22px; }
+  1.08%, 5.4% { translate: -50% 31px; }
+  5.4%, 66.41% { translate: -50% -2px; }
+  66.42% { translate: -50% 33px; }
+  86.67% { translate: -50% 46px; }
+  87.75%, 90.99% { translate: -50% -2px; }
+  91.52% { translate: -50% 16px; }
+  93.42% { translate: -50% -3px; }
+}
+
+.uiverse-eating-boy__head::before {
+  top: 60px;
+  left: 50%;
+  width: 190px;
+  height: 155px;
+  background-color: #ff977b;
+  border-radius: 50%;
+  animation: uiverse-eat-boyFace var(--time) linear infinite;
+}
+@keyframes uiverse-eat-boyFace {
+  0%, 100% { translate: -50%; }
+  0.54% { translate: -50% -9px; }
+  1.08%, 99.36% { translate: -50% -16px; }
+}
+
+.uiverse-eating-boy__head::after {
+  top: 78px;
+  left: -45px;
+  width: 50px;
+  height: 50px;
+  background:
+    conic-gradient(from 270deg, #ff977b 0deg 61deg, transparent 0),
+    radial-gradient(#ff977b 8px, var(--uiverse-eat-ink) 8px 10px, #ff977b 0);
+  border-radius: 100%;
+  -webkit-box-reflect: right 150px;
+  animation: uiverse-eat-boyEars var(--time) linear infinite;
+}
+@keyframes uiverse-eat-boyEars {
+  0%, 100% { translate: 0 0px; }
+  0.54% { translate: 0 -15px; }
+  1.08%, 99.36% { translate: 0 -22px; }
+}
+
+.uiverse-eating-boy__hair {
+  top: -20px;
+  left: 31px;
+  width: 43px;
+  height: 28px;
+  background: radial-gradient(circle at 109px 60px, transparent 70%, #715537 0);
+  border-radius: 90% 2px 0 0 / 100% 2px 0 0;
+}
+.uiverse-eating-boy__hair::before {
+  top: 4px;
+  left: 30px;
+  width: 33px;
+  height: 17px;
+  background: radial-gradient(circle at 79px 49px, transparent 70%, #715537 0);
+  border-radius: 90% 2px 0 0 / 100% 2px 0 0;
+}
+
+.uiverse-eating-boy__eyes {
+  top: 17px;
+  left: 17px;
+  width: 64px;
+  height: 64px;
+  background: #f78569;
+  border-radius: 50%;
+  box-shadow: 60px 0 #f78569;
+  animation: uiverse-eat-boyEyesPosition var(--time) linear infinite;
+}
+@keyframes uiverse-eat-boyEyesPosition {
+  0%, 100% { translate: 0 0px; }
+  0.54%, 99.36% { translate: 0 10px; }
+}
+
+.uiverse-eating-boy__eyes::before,
+.uiverse-eating-boy__eyes::after {
+  width: 100%;
+  height: 100%;
+  background:
+    linear-gradient(transparent 32px, black 0) 32px 0px / 2px 100% no-repeat,
+    white;
+  border-radius: 50%;
+  animation:
+    uiverse-eat-boyEyesSize var(--time) linear infinite,
+    uiverse-eat-boyEyesDirection var(--time) linear infinite;
+}
+@keyframes uiverse-eat-boyEyesSize {
+  0%, 19.44%, 100% { scale: 1 1; }
+  19.71% { scale: 1 0.2; }
+  20.25%, 38.34% { scale: 1 1; }
+  38.88% { scale: 1 0.2; }
+  39.15%, 66.41% { scale: 1 1; }
+  66.42% { scale: 1 0.2; }
+  86.67% { scale: 1 0.05; }
+  87.21%, 90.99% { scale: 1 1; }
+  91.52% { scale: 1 0; }
+  92.07% { scale: 1 1; }
+}
+@keyframes uiverse-eat-boyEyesDirection {
+  0%, 19.44%, 100% { background-position: 32px 0px; }
+  19.71%, 39.14% { background-position: 32px -15px; }
+  39.15%, 66.41% { background-position: 32px 0px; }
+  66.42%, 91.52% { background-position: 32px -15px; }
+  92.07% { background-position: 32px 0px; }
+}
+.uiverse-eating-boy__eyes::before { top: 0px; left: 0px; }
+.uiverse-eating-boy__eyes::after { top: 0px; left: 60px; }
+
+.uiverse-eating-boy__mouth { top: 50%; left: 50%; }
+.uiverse-eating-boy__mouth::before {
+  top: 22px;
+  left: 50%;
+  width: 136px;
+  height: 100px;
+  background: #ff4559;
+  border-radius: 30px 30px 70px 70px;
+  box-shadow: inset -65px 50px 0 -20px #be1520;
+  animation: uiverse-eat-mouthOpen var(--time) linear infinite;
+}
+@keyframes uiverse-eat-mouthOpen {
+  0%, 100% { translate: -50%; scale: 1; }
+  0.54%, 91.53% { translate: -50% 22px; scale: 0; }
+  94.77%, 95.58% { translate: -50%; scale: 0.7; }
+}
+
+.uiverse-eating-boy__mouth::after {
+  top: 79px;
+  left: -28px;
+  width: 49px;
+  height: 30px;
+  background:
+    radial-gradient(circle at -20% 50%, #ff977b 8px, var(--uiverse-eat-ink) 8px 10px, transparent 0)
+      10px 1px / 20px 20px no-repeat,
+    radial-gradient(transparent 15px, var(--uiverse-eat-ink) 15px 17px, transparent 0) 33px -12px
+      no-repeat,
+    linear-gradient(var(--uiverse-eat-ink), var(--uiverse-eat-ink)) 15px 11px / 34px 2px no-repeat;
+  animation:
+    uiverse-eat-mouthClose var(--time) linear infinite,
+    uiverse-eat-mouthMovement 0.7s linear infinite;
+}
+@keyframes uiverse-eat-mouthClose {
+  0%, 0.53%, 91.54%, 100% { opacity: 0; }
+  0.54%, 91.53% { opacity: 1; }
+  1.08%, 66.41% { translate: 0px -4px; }
+  66.42%, 86.67% { translate: 0px -30px; }
+  86.94%, 90.99% { translate: -7px -30px; }
+}
+@keyframes uiverse-eat-mouthMovement {
+  0%, 100% { background-position: 8px 1px, 33px -12px, 15px 11px; }
+  25% { background-position: 12px 1px, 33px -12px, 15px 11px; }
+  50% { background-position: 12px 5px, 33px -12px, 15px 11px; }
+  75% { background-position: 8px 5px, 33px -12px, 15px 11px; }
+}
+
+.uiverse-eating-boy__cheeks {
+  top: 96px;
+  left: 6px;
+  width: 20px;
+  height: 20px;
+  background: #ff4559;
+  border-radius: 50%;
+  box-shadow: 126px 0 #ff4559;
+}
+.uiverse-eating-boy__cheeks::before {
+  top: -37px;
+  left: 73px;
+  width: 20px;
+  height: 22px;
+  background: #ff977b;
+  transform-origin: top right;
+  rotate: 10deg;
+  border-radius: 0 8px 100% 0 / 0 8px 60% 0;
+  animation: uiverse-eat-boyNose var(--time) linear infinite;
+}
+@keyframes uiverse-eat-boyNose {
+  0%, 100% { translate: 0 0px; }
+  0.54%, 2.16% { translate: 0 10px; }
+  5.4%, 98.55% { translate: 0 15px; }
+}
+
+.uiverse-eating-boy__leftArm {
+  top: 0px;
+  left: -10px;
+  width: 170px;
+  height: 50px;
+  background: #ff977b;
+  transform-origin: 25px 25px;
+  border-radius: 99em;
+  box-shadow: inset 90px 0 0 -20px white;
+  animation: uiverse-eat-boyArm var(--time) linear infinite;
+}
+@keyframes uiverse-eat-boyArm {
+  0%, 100% { rotate: 163deg; }
+  0.54%, 66.41% { rotate: 173deg; }
+  66.42%, 90.99% { rotate: 150deg; }
+  93.42%, 95.58% { rotate: 170deg; }
+  96.93% { rotate: 149deg; }
+  98.55% { rotate: 138deg; }
+}
+
+.uiverse-eating-boy__leftArm::before {
+  top: 0px;
+  left: calc(100% - 50px);
+  width: 152px;
+  height: 50px;
+  background: inherit;
+  border-radius: inherit;
+  transform-origin: inherit;
+  animation: uiverse-eat-boyArmBefore var(--time) linear infinite;
+}
+@keyframes uiverse-eat-boyArmBefore {
+  0%, 100% { rotate: 159deg; }
+  0.54%, 66.41% { rotate: 153deg; }
+  66.42%, 90.99% { rotate: 209deg; }
+  93.42%, 94.77% { rotate: 114deg; }
+  95.58% { rotate: 138deg; }
+  96.93%, 98.55% { rotate: 189deg; }
+}
+
+.uiverse-eating-boy__leftArm::after {
+  top: 0px;
+  left: calc(100% - 50px);
+  width: 70px;
+  height: 70px;
+  background:
+    radial-gradient(closest-side, #ff977b 100%, transparent 0) -25px 21px no-repeat,
+    radial-gradient(closest-side, transparent calc(80% - 2px), var(--uiverse-eat-ink) calc(80% - 2px) 80%, #ff977b 0) -8px -19px / 120% 120% no-repeat,
+    radial-gradient(closest-side, #ff977b calc(100% - 2px), var(--uiverse-eat-ink) calc(100% - 2px) 100%, transparent 0) -23px 17px no-repeat,
+    radial-gradient(closest-side, #ff977b calc(100% - 2px), var(--uiverse-eat-ink) calc(100% - 2px) 100%, transparent 0) -13px 5px no-repeat,
+    radial-gradient(closest-side, #ff977b calc(100% - 2px), var(--uiverse-eat-ink) calc(100% - 2px) 100%, transparent 0) -9px -3px no-repeat,
+    radial-gradient(closest-side, #ff977b calc(100% - 2px), var(--uiverse-eat-ink) calc(100% - 2px) 100%, transparent 0) -2px -10px no-repeat,
+    #ff977b;
+  border-radius: 50%;
+  transform-origin: inherit;
+  animation: uiverse-eat-boyArmAfter var(--time) linear infinite;
+}
+@keyframes uiverse-eat-boyArmAfter {
+  0%, 100% { transform: rotate(155deg) translate(95px, -4px); }
+  0.54%, 66.41% { transform: rotate(159deg) translate(95px, -18px); }
+  66.42%, 90.99% { transform: rotate(209deg) translate(95px, -18px); }
+  93.42%, 94.77% { transform: rotate(114deg) translate(100px, -8px); }
+  95.58% { transform: rotate(138deg) translate(100px, -8px); }
+  96.93%, 98.55% { transform: rotate(189deg) translate(100px, -8px); }
+}
+
+.uiverse-eating-chopsticks {
+  top: 0px;
+  left: calc(100% - 50px);
+  animation: uiverse-eat-chopsticks var(--time) linear infinite;
+}
+@keyframes uiverse-eat-chopsticks {
+  0%, 100% { transform: rotate(155deg) translate(115px, -30px) rotate(0deg); }
+  0.54%, 66.41% { transform: rotate(159deg) translate(115px, -44px) rotate(-11deg); }
+  66.42%, 90.99% { transform: rotate(209deg) translate(85px, -24px) rotate(-11deg); }
+  93.42%, 94.77% { transform: rotate(114deg) translate(142px, -30px) rotate(64deg); }
+  95.58% { transform: rotate(138deg) translate(126px, -32px) rotate(50deg); }
+  96.93% { transform: rotate(189deg) translate(93px, -20px) rotate(50deg); }
+  98.55% { transform: rotate(183deg) translate(93px, -9px) rotate(50deg); }
+}
+
+.uiverse-eating-chopsticks::before {
+  top: 0px;
+  left: 0px;
+  width: 160px;
+  height: 6px;
+  background: linear-gradient(1deg, var(--uiverse-eat-ink) 70%, transparent 0);
+  border-radius: 99em;
+  translate: -50% -6px;
+  transform-origin: center center;
+  animation: uiverse-eat-chopsticksBefore var(--time) linear infinite;
+}
+@keyframes uiverse-eat-chopsticksBefore {
+  0%, 93.15%, 100% { rotate: 37deg; }
+  93.69% { rotate: 42deg; }
+  93.96%, 94.23% { rotate: 37deg; }
+  94.5% { rotate: 42deg; }
+  94.77% { rotate: 37deg; }
+}
+
+.uiverse-eating-chopsticks::after {
+  top: 0px;
+  left: 0px;
+  width: 160px;
+  height: 6px;
+  background: linear-gradient(1deg, var(--uiverse-eat-ink) 70%, transparent 0);
+  border-radius: 99em;
+  transform-origin: center center;
+  animation: uiverse-eat-chopsticksAfter var(--time) linear infinite;
+}
+@keyframes uiverse-eat-chopsticksAfter {
+  0%, 90.99%, 100% { translate: calc(-50% - 3px) -1px; rotate: 34deg; }
+  93.42% { translate: calc(-50% - 3px) 5px; rotate: 36deg; }
+}
+
+.uiverse-eating-plate {
+  top: 50%;
+  left: 50%;
+  width: 70px;
+  height: 6px;
+  background-color: #202465;
+  border-radius: 6px 6px 0 0;
+  translate: -50% 170px;
+  z-index: 1;
+}
+.uiverse-eating-plate::after {
+  top: -55px;
+  left: 50%;
+  width: 125px;
+  height: 55px;
+  background:
+    linear-gradient(180deg, white 1px, transparent 1px 14px, white 14px 15px, transparent 0) 0 10px,
+    #303083;
+  border-radius: 0 0 35px 35px / 0 0 50px 50px;
+  translate: -50%;
+}
+
+.uiverse-eating-noodle {
+  top: -28px;
+  left: 50%;
+  animation:
+    uiverse-eat-noodle var(--time) linear infinite,
+    uiverse-eat-noodleLength var(--time) linear infinite;
+}
+@keyframes uiverse-eat-noodle {
+  0%, 1.08%, 100% { translate: -50%; }
+  5.4%, 66.41% { translate: -50% -36px; }
+  66.42% { translate: -50% -27px; }
+  86.67%, 98.81% { translate: -50% -14px; }
+  98.82% { translate: -50% 105px; }
+}
+.uiverse-eating-noodle,
+.uiverse-eating-noodle::before,
+.uiverse-eating-noodle::after {
+  width: 6px;
+  height: 160px;
+  background:
+    radial-gradient(circle at -7px 50%, transparent 6px 8px, #ffcf8b 8px 10px, transparent 0) 3px 11px / 4px 22px repeat-y,
+    radial-gradient(circle at 10px 50%, transparent 6px 8px, #ffcf8b 8px 10px, transparent 0) 0 0 / 3px 22px repeat-y;
+}
+.uiverse-eating-noodle::before,
+.uiverse-eating-noodle::after {
+  animation: uiverse-eat-noodleLength var(--time) linear infinite;
+}
+@keyframes uiverse-eat-noodleLength {
+  0%, 2.16% { background-position: 3px 11px, 0 0; }
+  97.2%, 100% { background-position: 3px -1489px, 0 -1500px; }
+}
+.uiverse-eating-noodle::before { left: -7px; }
+.uiverse-eating-noodle::after { left: 7px; }
+
+.uiverse-eating-rightArm {
+  top: 50%;
+  left: 50%;
+  width: 192px;
+  height: 50px;
+  background: #ff977b;
+  transform-origin: 25px 25px;
+  border-radius: 99em;
+  box-shadow: inset 90px 0 0 -20px white;
+  z-index: 1;
+  animation: uiverse-eat-rightArm var(--time) linear infinite;
+}
+@keyframes uiverse-eat-rightArm {
+  0%, 66.41%, 100% { translate: 28px 43px; rotate: 35deg; }
+  66.42%, 90.99% { translate: 28px 69px; rotate: 23deg; }
+  93.42% { translate: 28px 43px; rotate: 35deg; }
+}
+.uiverse-eating-rightArm::before {
+  top: 0px;
+  left: calc(100% - 50px);
+  width: 152px;
+  height: 50px;
+  background: inherit;
+  border-radius: inherit;
+  transform-origin: inherit;
+  animation: uiverse-eat-rightArmBefore var(--time) linear infinite;
+}
+@keyframes uiverse-eat-rightArmBefore {
+  0%, 66.41%, 100% { rotate: 144deg; }
+  66.42%, 90.99% { rotate: 156deg; }
+  93.42% { rotate: 144deg; }
+}
+.uiverse-eating-rightArm::after {
+  top: 0px;
+  left: calc(100% - 50px);
+  width: 70px;
+  height: 70px;
+  background:
+    radial-gradient(closest-side, #ff977b 100%, transparent 0) 43px -33px no-repeat,
+    radial-gradient(closest-side, #ff977b calc(100% - 2px), var(--uiverse-eat-ink) calc(100% - 2px) 100%, transparent 0) 25px 12px / 70% 40% no-repeat,
+    radial-gradient(closest-side, #ff977b 100%, transparent 0) -15px -35px no-repeat,
+    radial-gradient(closest-side, transparent calc(100% - 2px), var(--uiverse-eat-ink) calc(100% - 2px) 100%, transparent 0) -35px 13px / 100% 70% no-repeat,
+    radial-gradient(closest-side, transparent calc(100% - 2px), var(--uiverse-eat-ink) calc(100% - 2px) 100%, transparent 0) -24px 7px no-repeat,
+    radial-gradient(closest-side, transparent calc(100% - 2px), var(--uiverse-eat-ink) calc(100% - 2px) 100%, transparent 0) -10px 14px no-repeat,
+    #ff977b;
+  border-radius: 50%;
+  transform-origin: inherit;
+  animation: uiverse-eat-rightArmAfter var(--time) linear infinite;
+}
+@keyframes uiverse-eat-rightArmAfter {
+  0%, 66.41%, 100% { transform: rotate(144deg) translate(104px, -3px); }
+  66.42%, 90.99% { transform: rotate(156deg) translate(104px, -3px); }
+  93.42% { transform: rotate(144deg) translate(104px, -3px); }
+}
+
+.uiverse-eating-scene2 {
+  width: 100%;
+  height: 100%;
+  background-color: #fadebd;
+  text-align: center;
+  line-height: 600px;
+  font-size: 4em;
+  font-family: "Indie Flower", cursive;
+  color: var(--uiverse-eat-ink);
+  z-index: 1;
+  animation: uiverse-eat-scene2 var(--time) linear infinite;
+}
+@keyframes uiverse-eat-scene2 {
+  0%, 47.78%, 66.43%, 100% { opacity: 0; }
+  47.79%, 66.42% { opacity: 1; }
+}
+
+/* Wrapper: shrinks the 800x600 artwork to fit any screen without rescaling
+   the internal pixel geometry. */
+.uiverse-eating-fit {
+  position: relative;
+  width: 100%;
+  max-width: 800px;
+  aspect-ratio: 800 / 600;
+  overflow: hidden;
+  border-radius: 20px;
+}
+.uiverse-eating-fit > .uiverse-eating-frame {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: top left;
+  transform: scale(var(--uiverse-eat-scale, 0.5));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .uiverse-eating-frame *,
+  .uiverse-eating-frame *::before,
+  .uiverse-eating-frame *::after {
+    animation-duration: 60s !important;
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ * Dog loader
+ * From Uiverse.io by Emmaline-ozi - https://uiverse.io/Emmaline-ozi/angry-dragon-5
+ * MIT License, Copyright (c) elijahgummer (Elijah W Gummer), Emmaline-ozi (Ngozi O-G)
+ *
+ * Adapted: scoped under .uiverse-dog-*, animations renamed uiverse-doggy-*,
+ * vmax units kept so the artwork scales exactly as designed.
+ * ------------------------------------------------------------------ */
+.uiverse-dog-main {
+  position: relative;
+  width: 23.5vmax;
+  height: 23.5vmax;
+  max-width: 420px;
+  max-height: 420px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.uiverse-dog-leg {
+  position: absolute;
+  bottom: 0;
+  width: 2vmax;
+  height: 2.125vmax;
+}
+
+.uiverse-dog-paw {
+  position: absolute;
+  bottom: 2px;
+  left: 0;
+  width: 1.95vmax;
+  height: 1.8vmax;
+  overflow: hidden;
+}
+.uiverse-dog-paw::before {
+  content: "";
+  position: absolute;
+  width: 5vmax;
+  height: 3vmax;
+  border-radius: 50%;
+}
+
+.uiverse-dog-top {
+  position: absolute;
+  bottom: 0;
+  left: 0.75vmax;
+  height: 4.5vmax;
+  width: 2.625vmax;
+  border-top-left-radius: 1.425vmax;
+  border-top-right-radius: 1.425vmax;
+  transform-origin: bottom right;
+  transform: rotateZ(90deg) translateX(-0.1vmax) translateY(1.5vmax);
+  z-index: -1;
+  background-image: linear-gradient(70deg, transparent 20%, #deac80 20%);
+}
+
+.uiverse-dog {
+  position: relative;
+  width: 20vmax;
+  height: 8vmax;
+}
+.uiverse-dog::before {
+  content: "";
+  position: absolute;
+  bottom: -0.75vmax;
+  right: -0.15vmax;
+  width: 100%;
+  height: 1.5vmax;
+  background-color: #b5c18e;
+  border-radius: 50%;
+  z-index: -1000;
+  animation: uiverse-doggy-shadow 10s cubic-bezier(0.3, 0.41, 0.18, 1.01) infinite;
+}
+
+.uiverse-dog-head {
+  position: absolute;
+  left: 4.5vmax;
+  bottom: 0;
+  width: 8vmax;
+  height: 5vmax;
+  border-top-left-radius: 4.05vmax;
+  border-top-right-radius: 4.05vmax;
+  border-bottom-right-radius: 3.3vmax;
+  border-bottom-left-radius: 3.3vmax;
+  background-color: #deac80;
+  animation: uiverse-doggy-head 10s cubic-bezier(0.3, 0.41, 0.18, 1.01) infinite;
+}
+
+.uiverse-dog-head-c {
+  position: absolute;
+  left: 1.5vmax;
+  bottom: 0;
+  width: 9.75vmax;
+  height: 8.25vmax;
+  animation: uiverse-doggy-head 10s cubic-bezier(0.3, 0.41, 0.18, 1.01) infinite;
+  z-index: -1;
+}
+
+.uiverse-dog-snout {
+  position: absolute;
+  left: -1.5vmax;
+  bottom: 0;
+  width: 7.5vmax;
+  height: 3.75vmax;
+  border-top-right-radius: 3vmax;
+  border-bottom-right-radius: 3vmax;
+  border-bottom-left-radius: 4.5vmax;
+  background-color: #f7dcb9;
+  animation: uiverse-doggy-snout 10s cubic-bezier(0.3, 0.41, 0.18, 1.01) infinite;
+}
+.uiverse-dog-snout::before {
+  content: "";
+  position: absolute;
+  left: -0.1125vmax;
+  top: -0.15vmax;
+  width: 1.875vmax;
+  height: 1.125vmax;
+  border-top-right-radius: 3vmax;
+  border-bottom-right-radius: 3vmax;
+  border-bottom-left-radius: 4.5vmax;
+  background-color: #6c4e31;
+  animation: uiverse-doggy-snout-b 10s cubic-bezier(0.3, 0.41, 0.18, 1.01) infinite;
+}
+
+.uiverse-dog-nose {
+  position: absolute;
+  top: -1.95vmax;
+  left: 40%;
+  width: 0.75vmax;
+  height: 2.4vmax;
+  border-radius: 0.525vmax;
+  transform-origin: bottom;
+  transform: rotateZ(10deg);
+  background-color: #d7dbd2;
+}
+
+.uiverse-dog-eye-l,
+.uiverse-dog-eye-r {
+  position: absolute;
+  top: -0.9vmax;
+  width: 0.675vmax;
+  height: 0.375vmax;
+  border-radius: 50%;
+  background-color: #1c3130;
+  animation: uiverse-doggy-eye 10s cubic-bezier(0.3, 0.41, 0.18, 1.01) infinite;
+}
+.uiverse-dog-eye-l { left: 27%; }
+.uiverse-dog-eye-r { left: 65%; }
+
+.uiverse-dog-ear-l,
+.uiverse-dog-ear-r {
+  position: absolute;
+  width: 5vmax;
+  height: 3.3vmax;
+  border-top-left-radius: 3.3vmax;
+  border-top-right-radius: 3vmax;
+  border-bottom-right-radius: 5vmax;
+  border-bottom-left-radius: 5vmax;
+  background-color: #deac80;
+}
+.uiverse-dog-ear-l {
+  top: 1.5vmax;
+  left: 10vmax;
+  transform-origin: bottom left;
+  transform: rotateZ(-50deg);
+  z-index: -1;
+  animation: uiverse-doggy-ear-l 10s cubic-bezier(0.3, 0.41, 0.18, 1.01) infinite;
+}
+.uiverse-dog-ear-r {
+  top: 1.5vmax;
+  right: 3vmax;
+  transform-origin: bottom right;
+  transform: rotateZ(25deg);
+  z-index: -2;
+  animation: uiverse-doggy-ear-r 10s cubic-bezier(0.3, 0.41, 0.18, 1.01) infinite;
+}
+
+.uiverse-dog-body {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  position: absolute;
+  bottom: 0.3vmax;
+  left: 6vmax;
+  width: 18vmax;
+  height: 4vmax;
+  border-top-left-radius: 3vmax;
+  border-top-right-radius: 6vmax;
+  border-bottom-right-radius: 1.5vmax;
+  border-bottom-left-radius: 6vmax;
+  background-color: #914f1e;
+  z-index: -2;
+  animation: uiverse-doggy-body 10s cubic-bezier(0.3, 0.41, 0.18, 1.01) infinite;
+}
+
+.uiverse-dog-tail {
+  position: absolute;
+  top: 20px;
+  right: -1.5vmax;
+  height: 3vmax;
+  width: 4vmax;
+  background-color: #914f1e;
+  border-radius: 1.5vmax;
+}
+
+.uiverse-dog-paws {
+  position: absolute;
+  bottom: 0;
+  left: 7.5vmax;
+  width: 10vmax;
+  height: 3vmax;
+}
+.uiverse-dog-bl-leg { left: -3vmax; z-index: -10; }
+.uiverse-dog-bl-paw::before { background-color: #fffbe6; }
+.uiverse-dog-bl-top { background-image: linear-gradient(80deg, transparent 20%, #deac80 20%); }
+.uiverse-dog-fl-leg { z-index: 10; left: 0; }
+.uiverse-dog-fl-paw::before { background-color: #fffbe6; }
+.uiverse-dog-fr-leg { right: 0; }
+.uiverse-dog-fr-paw::before { background-color: #fffbe6; }
+
+@keyframes uiverse-doggy-head {
+  0%, 10%, 20%, 26%, 28%, 90%, 100% { height: 8.25vmax; bottom: 0; transform-origin: bottom right; transform: rotateZ(0); }
+  5%, 15%, 22%, 24%, 30% { height: 8.1vmax; }
+  32%, 50% { height: 8.25vmax; }
+  55%, 60% { bottom: 0.75vmax; transform-origin: bottom right; transform: rotateZ(0); }
+  70%, 80% { bottom: 0.75vmax; transform-origin: bottom right; transform: rotateZ(10deg); }
+}
+@keyframes uiverse-doggy-body {
+  0%, 10%, 20%, 26%, 28%, 32%, 100% { height: 7.2vmax; }
+  5%, 15%, 22%, 24%, 30% { height: 7.05vmax; }
+}
+@keyframes uiverse-doggy-ear-l {
+  0%, 10%, 20%, 26%, 28%, 82%, 100% { transform: rotateZ(-50deg); }
+  5%, 15%, 22%, 24% { transform: rotateZ(-48deg); }
+  30%, 31% { transform: rotateZ(-30deg); }
+  32%, 80% { transform: rotateZ(-60deg); }
+}
+@keyframes uiverse-doggy-ear-r {
+  0%, 10%, 20%, 26%, 28% { transform: rotateZ(20deg); }
+  5%, 15%, 22%, 24% { transform: rotateZ(18deg); }
+  30%, 31% { transform: rotateZ(10deg); }
+  32% { transform: rotateZ(25deg); }
+}
+@keyframes uiverse-doggy-snout {
+  0%, 10%, 20%, 26%, 28%, 82%, 100% { height: 3.75vmax; }
+  5%, 15%, 22%, 24% { height: 3.45vmax; }
+}
+@keyframes uiverse-doggy-snout-b {
+  0%, 10%, 20%, 26%, 28%, 98%, 100% { width: 1.875vmax; }
+  5%, 15%, 22%, 24% { width: 1.8vmax; }
+  34%, 98% { width: 1.275vmax; }
+}
+@keyframes uiverse-doggy-shadow {
+  0%, 10%, 20%, 26%, 28%, 30%, 84%, 100% { width: 99%; }
+  5%, 15%, 22%, 24% { width: 101%; }
+  34%, 81% { width: 96%; }
+}
+@keyframes uiverse-doggy-eye {
+  0%, 30% { width: 0.675vmax; height: 0.3vmax; }
+  32%, 59%, 90%, 100% { width: 0.525vmax; height: 0.525vmax; transform: translateY(0); }
+  60%, 75% { transform: translateY(-0.3vmax); }
+  80%, 85% { transform: translateY(0.15vmax); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .uiverse-dog *,
+  .uiverse-dog *::before,
+  .uiverse-dog *::after {
+    animation-duration: 90s !important;
+  }
+}

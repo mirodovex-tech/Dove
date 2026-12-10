@@ -23,6 +23,7 @@ import {
   Volume2,
 } from 'lucide-react';
 import { BuildingSchedule } from '../components/BuildingSchedule';
+import { DogLoader } from '../components/DogLoader';
 import { CountryFlag } from '../components/CountryFlag';
 import { AiDisclaimerBanner } from '../components/ComplianceChrome';
 import { HabitIcon } from '../components/HabitIcon';
@@ -1535,6 +1536,9 @@ export default function OnboardingPage() {
           <section className="space-y-5 rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm sm:p-7 dark:border-white/12 dark:bg-[#0b0b0f] dark:shadow-2xl">
             {analyzingDream || submitting ? (
               <div className="py-4">
+                {!analyzingDream ? (
+                  <DogLoader label="Dove is building the thing it just promised you…" />
+                ) : null}
                 <DoveThinking3D
                   variant="hero"
                   title={analyzingDream ? 'Refining Plan' : 'Creating Schedule'}

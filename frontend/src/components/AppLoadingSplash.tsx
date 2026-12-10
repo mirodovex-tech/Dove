@@ -1,8 +1,11 @@
 /*
  * From Uiverse.io by ZacharyCrespin - https://uiverse.io/ZacharyCrespin/soft-bear-48
  * MIT License, Copyright (c) Nawsome, Nawsome, ZacharyCrespin (Zachary Crespin)
+ *
+ * Shows while the workspace boots. The eating loader is the scene from
+ * louloudev59; its credit lives at the top of EatingLoader.tsx.
  */
-import { RingLoader } from './RingLoader';
+import { EatingLoader } from './EatingLoader';
 import { Button } from './ui';
 
 export function AppLoadingSplash({
@@ -13,9 +16,8 @@ export function AppLoadingSplash({
   onContinue?: () => void;
 }) {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center gap-5 bg-[#fafafa] px-4 py-10 text-zinc-900 dark:bg-[#050507] dark:text-zinc-100">
-      <RingLoader label={statusLabel} />
-      <p className="text-xs font-medium tracking-wide text-zinc-500 dark:text-zinc-400">{statusLabel}</p>
+    <div className="flex min-h-screen flex-col items-center justify-center gap-2 bg-[#FFFDF9] px-4 py-8 text-zinc-900 dark:bg-[#050507] dark:text-zinc-100">
+      <EatingLoader label={statusLabel} className="max-w-[min(92vw,640px)]" />
       {onContinue && (
         <Button size="sm" variant="secondary" onClick={onContinue}>
           Continue
