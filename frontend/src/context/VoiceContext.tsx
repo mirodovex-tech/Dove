@@ -465,15 +465,15 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
                 ? -0.04
                 : emotion === 'focused'
                   ? -0.02
-                  : 0.01;
+                  : 0.03;
         const emotionRateFactor =
           emotion === 'celebratory'
             ? 1.03
             : emotion === 'empathetic'
               ? 0.92
               : emotion === 'inquisitive'
-                ? 0.96
-                : 0.97;
+                ? 0.98
+                : 1.0;
 
         const utterance = new SpeechSynthesisUtterance(chunkText);
         if (chosenVoice) utterance.voice = chosenVoice;

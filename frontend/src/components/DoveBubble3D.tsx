@@ -12,6 +12,8 @@ import {
   type ReactNode,
 } from 'react';
 import { Link } from 'react-router-dom';
+import { DoveChipmunk, type DoveMood } from './DoveChipmunk';
+import type { DovePose } from './doveSprites';
 import {
   ArrowRight,
   Flame,
@@ -39,73 +41,48 @@ import { AiDisclaimerBanner } from './ComplianceChrome';
 import { cx } from './ui';
 
 type OrbSize = 'sm' | 'md' | 'lg';
-type OrbMood = 'encouraging' | 'focused' | 'celebratory';
-
-const SIZE_CLASSES: Record<OrbSize, string> = {
-  sm: 'h-14 w-14 text-[11px] tracking-wide',
-  md: 'h-24 w-24 text-sm tracking-wide',
-  lg: 'h-36 w-36 text-base tracking-wider',
-};
+type OrbMood = DoveMood;
 
 /**
- * Monochrome Black & White Rotating AI Bubble (dexter-st/bright-lizard-8).
+ * Dove, the chipmunk.
+ *
+ * This used to be a rotating-letter orb. It is now the pixel chipmunk in the
+ * red sweater — same props, so every call site kept working unchanged.
+ * The pose is derived from `mood` + `speaking` + `dragging`; nothing here is
+ * random, so the character always reflects what the app is actually doing.
  */
 export function DoveOrb3D({
   size = 'md',
+  mood = 'encouraging',
   speaking = false,
   dragging = false,
+  gesture = null,
   onClick,
   label,
-  text,
   className,
 }: {
   size?: OrbSize;
   mood?: OrbMood;
   speaking?: boolean;
   dragging?: boolean;
+  gesture?: DovePose | null;
   onClick?: () => void;
   label?: string;
+  /** Kept for call-site compatibility; the chipmunk does not print a word. */
   text?: string;
   className?: string;
 }) {
-  const displayWord = text ?? 'Dove';
-  const letters = Array.from(displayWord);
-
-  const orb = (
-    <span
-      className={cx(
-        'uiverse-lizard-wrapper transition-transform duration-200',
-        SIZE_CLASSES[size],
-        size === 'lg' && 'is-lg',
-        speaking && 'is-speaking',
-        dragging && 'scale-105',
-        className,
-      )}
-    >
-      {letters.map((char, index) => (
-        <span
-          key={`${char}-${index}`}
-          className="uiverse-lizard-letter"
-          style={{ animationDelay: `${index * 0.1}s` }}
-        >
-          {char === ' ' ? '\u00A0' : char}
-        </span>
-      ))}
-      <span className="uiverse-lizard-loader" aria-hidden />
-    </span>
-  );
-
-  if (!onClick) return orb;
-
   return (
-    <button
-      type="button"
+    <DoveChipmunk
+      size={size}
+      mood={mood}
+      speaking={speaking}
+      dragging={dragging}
+      gesture={gesture}
       onClick={onClick}
-      aria-label={label ?? 'Talk to Dove'}
-      className="group relative inline-flex items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-2 dark:focus-visible:ring-white"
-    >
-      {orb}
-    </button>
+      label={label}
+      className={className}
+    />
   );
 }
 

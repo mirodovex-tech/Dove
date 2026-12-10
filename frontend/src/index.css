@@ -2509,3 +2509,88 @@ html.dark .uiverse-ring-loader .uiverse-ring-d {
     animation-duration: 90s !important;
   }
 }
+
+/* ==========================================================================
+   Dove — the chipmunk (pixel character)
+   Replaces the rotating-letter orb. Levitation, blink, and a "breathing"
+   idle bob. Everything is transform/opacity only, so it stays cheap on
+   the low-end Android phones most Dove users are on.
+   ========================================================================== */
+
+.dove-chipmunk {
+  position: relative;
+  display: inline-flex;
+  align-items: flex-end;
+  justify-content: center;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.28));
+  /* the hover */
+  animation: dove-levitate 3.6s ease-in-out infinite;
+  will-change: transform;
+}
+
+.dove-chipmunk__img {
+  image-rendering: pixelated;
+  /* Slight breathing so it never looks frozen */
+  animation: dove-breathe 2.8s ease-in-out infinite;
+  transform-origin: bottom center;
+}
+
+/* Levitate in place — the character floats, it does not walk */
+@keyframes dove-levitate {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -4px, 0);
+  }
+}
+
+@keyframes dove-breathe {
+  0%,
+  100% {
+    transform: scaleY(1) scaleX(1);
+  }
+  50% {
+    transform: scaleY(0.985) scaleX(1.012);
+  }
+}
+
+/* A soft glow pool under the floating character */
+.dove-chipmunk::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  width: 62%;
+  height: 7px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(
+    50% 50% at 50% 50%,
+    rgba(217, 75, 43, 0.28),
+    rgba(217, 75, 43, 0) 72%
+  );
+  pointer-events: none;
+  animation: dove-glow 3.6s ease-in-out infinite;
+}
+
+@keyframes dove-glow {
+  0%,
+  100% {
+    opacity: 0.75;
+    transform: translateX(-50%) scaleX(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: translateX(-50%) scaleX(1.14);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dove-chipmunk,
+  .dove-chipmunk__img,
+  .dove-chipmunk::after {
+    animation: none;
+  }
+}
