@@ -1217,11 +1217,8 @@ export default function OnboardingPage() {
               </span>
               <p className="text-sm leading-relaxed text-[#2C3A33] dark:text-zinc-200">
                 <strong className="font-semibold text-zinc-950 dark:text-white">Dove says:</strong>{' '}
-                Look, I know what this screen looks like. A doubter with a debit card, that is
-                you. So: <strong>Free works — it always works</strong>, and you keep everything I
-                just built. But if you want to see the good version of me first, take the{' '}
-                <strong>3-day trial</strong>. Three days, full Plus, cancel before it ends and you
-                pay nothing. I would take the trial. Or do not. I am not your mother.
+                A doubter with a debit card — that's you. <strong>Free works</strong>, always. Want
+                the good version first? Take the <strong>3-day trial</strong>.
               </p>
             </div>
 

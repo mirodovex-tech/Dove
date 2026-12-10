@@ -41,8 +41,18 @@ const IDLE_LINES = [
   { line: 'I have been dancing for eleven minutes. Nobody noticed.', mood: 'celebratory' as Dove3DMood },
 ];
 
-/** Dance clips that definitely exist in the GLB. */
-const DANCES = ['dance_1', 'dance_2', 'dance_3', 'sway_loop', 'hop_small'];
+/**
+ * Which dance he does depends on how the screen feels, not on a fixed rotation.
+ * A round of applause and a waiting room should not look the same.
+ */
+const DANCE_FOR_MOOD: Record<Dove3DMood, string[]> = {
+  celebratory: ['dance_3', 'hop_small', 'spin', 'jump'],
+  encouraging: ['dance_1', 'sway_loop', 'hop_small'],
+  focused: ['sway_loop', 'dance_2'],
+  inquisitive: ['dance_2', 'listen_tilt', 'sway_loop'],
+  empathetic: ['sway_loop', 'sway'],
+  idle: ['sway_loop', 'sway', 'dance_1'],
+};
 
 export interface DoveBubbleHandle {
   say: (line: string, mood?: Dove3DMood, clip?: string) => void;
@@ -65,10 +75,21 @@ export function DoveBubble() {
   const lastSaid = useRef('');
   const said = useRef<Set<string>>(new Set());
   const danceIdx = useRef(0);
+  const lastMood = useRef<Dove3DMood>('idle');
+  const lastClip = useRef('');
+  const [lastClipShown, setLastClip] = useState('');
 
   const dance = useCallback(() => {
-    const clip = DANCES[danceIdx.current % DANCES.length];
+    const pool = DANCE_FOR_MOOD[lastMood.current] ?? DANCE_FOR_MOOD.idle;
+    // Step past the clip we just used so he never dances the same move twice.
+    let clip = pool[danceIdx.current % pool.length];
+    if (clip === lastClip.current && pool.length > 1) {
+      danceIdx.current += 1;
+      clip = pool[danceIdx.current % pool.length];
+    }
     danceIdx.current += 1;
+    lastClip.current = clip;
+    setLastClip(clip);
     host.current?.react(clip);
   }, []);
 
@@ -77,6 +98,7 @@ export function DoveBubble() {
       if (Date.now() < busyUntil.current) return;
       if (text === lastSaid.current) return;
       lastSaid.current = text;
+      lastMood.current = nextMood;
       setLine(text);
       setMood(nextMood);
       setSpeaking(true);
@@ -104,21 +126,23 @@ export function DoveBubble() {
     return () => window.clearTimeout(t);
   }, [pathname, say, hidden]);
 
-  /* ---- his own agenda: dance between lines, one remark per ~70s ---- */
+  /* ---- his own agenda: he dances every ~13s; he speaks about once a minute.
+     Dancing is the default state — speech is the exception, not the rhythm. ---- */
   useEffect(() => {
     if (hidden) return;
     let tick = 0;
     const id = window.setInterval(() => {
       if (document.visibilityState !== 'visible') return;
+      // Skips are not counted, so a line never swallows a dance.
       if (Date.now() < busyUntil.current) return;
       tick += 1;
-      if (tick % 3 === 0) {
-        const l = IDLE_LINES[(tick / 3) % IDLE_LINES.length];
+      if (tick % 5 === 0) {
+        const l = IDLE_LINES[(tick / 5) % IDLE_LINES.length];
         say(l.line, l.mood, 'notice_you');
       } else {
         dance();
       }
-    }, 23_000);
+    }, 13_000);
     return () => window.clearInterval(id);
   }, [say, dance, hidden]);
 
@@ -136,7 +160,12 @@ export function DoveBubble() {
   if (hidden) return null;
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-[60]" data-dove-companion="">
+    <div
+      className="pointer-events-none fixed inset-0 z-[60]"
+      data-dove-companion=""
+      data-dove-mood={mood}
+      data-dove-clip={lastClipShown}
+    >
       {/* bottom-28 clears the 64px tab bar plus a card row, so the bubble never
           sits on top of a habit's Log button. */}
       <div className="absolute right-3 bottom-28 flex flex-col items-end gap-1.5 md:bottom-6">
@@ -151,8 +180,13 @@ export function DoveBubble() {
         ) : null}
 
         <div
-          className="pointer-events-auto relative transition-transform duration-300 ease-in-out"
-          style={{ transform: bob ? 'translateY(-6px)' : 'translateY(2px)' }}
+          className="pointer-events-auto relative transition-transform duration-700 ease-in-out"
+          style={{
+            // bob on the way up, and a slow sideways drift so he is floating
+            // around the corner instead of standing in it. Deliberately small:
+            // he must never reach a field or a button.
+            transform: `${bob ? 'translateY(-6px)' : 'translateY(2px)'} translateX(${bob ? -10 : 4}px)`,
+          }}
         >
           {use3D ? (
             <Dove3D
