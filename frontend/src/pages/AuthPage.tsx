@@ -58,6 +58,34 @@ export default function AuthPage() {
   /* ---- Dove coaching the form ------------------------------------------- */
   // He is allowed to be useful while you sign up, but only once per subject.
   // Repeated hints would be nagging, and the brief says silence is valid.
+  // One field per screen. The register form used to be six controls on a single
+  // card — name, email, password, birth year, age confirm, terms — which is
+  // where people leave. Each step now asks for exactly one thing, and Dove
+  // reacts to it as it lands.
+  const [regStep, setRegStep] = useState(0);
+  const REG_STEPS = 4;
+  // One field per screen. Dove walks you in, one step at a time.
+  const REG_NEXT_LABEL = ['Next: your email', 'Next: your password', 'Next: keep me safe'];
+  const regFieldValid = (i: number): boolean => {
+    if (i === 0) return name.trim().length >= 2;
+    if (i === 1) return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim());
+    if (i === 2) return strength.valid;
+    return !isUnder13ByYear;
+  };
+  const nextRegStep = () => {
+    if (!regFieldValid(regStep)) {
+      const msg =
+        regStep === 0 ? "Pop a name in first — Dove likes to know who he's talking to."
+        : regStep === 1 ? 'That email looks a little off. Mind checking it?'
+        : regStep === 2 ? 'Password needs 8+ characters with a number and a symbol.'
+        : 'Add your birth year so I keep this room 13+.';
+      setError(new ApiError(400, 'STEP_INCOMPLETE', msg));
+      return;
+    }
+    setError(null);
+    setRegStep((s) => Math.min(s + 1, REG_STEPS - 1));
+  }; // name · email · password · age & terms
+
   const doveRef = useRef<DoveIntroHandle>(null);
   const hinted = useRef<Set<string>>(new Set());
   // priority 2 = a correction about the field you just left; 1 = chatter.
@@ -85,6 +113,27 @@ export default function AuthPage() {
       // ignore storage errors
     }
   }, []);
+
+  // Each register screen focuses its one field, so you never hunt for it —
+  // and Dove introduces that screen like a host, not a form label.
+  useEffect(() => {
+    if (mode !== 'register') return;
+    const id = ['auth-name', 'auth-email', 'auth-password', 'auth-birth-year'][regStep];
+    const el = document.getElementById(id);
+    if (el) (el as HTMLInputElement).focus({ preventScroll: true });
+    const intro = [
+      "One thing at a time. What do I call you?",
+      "Good. Now the email you actually check.",
+      "Next: a password. Eight plus, one number, one symbol. I'll watch the bars.",
+      "Last one. Year of birth, and tick that I'm not a kid's app.",
+    ][regStep];
+    if (intro && regStep > 0) {
+      const t = window.setTimeout(() => {
+        doveRef.current?.nudge(intro, ['notice_you', 'nod_hello', 'think_hmm', 'listen_tilt'][regStep], 'encouraging', 1);
+      }, 260);
+      return () => window.clearTimeout(t);
+    }
+  }, [mode, regStep]);
 
   if (status === 'authenticated') {
     if (user && !user.onboardingCompleted) {
@@ -137,6 +186,12 @@ export default function AuthPage() {
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    // Register is a conversation now, not a form: each Enter/Continue moves one
+    // field forward, and only the last step actually calls the API.
+    if (mode === 'register' && regStep < REG_STEPS - 1) {
+      nextRegStep();
+      return;
+    }
     persistRememberedEmail(email);
 
     if (mode === 'forgot') {
@@ -224,7 +279,9 @@ export default function AuthPage() {
     setMode(next);
     setError(null);
     setNotice(null);
+    setRegStep(0); // always start the register conversation at the top
   };
+
 
   const fillDemoAndSignIn = () => {
     setMode('login');
@@ -377,7 +434,7 @@ export default function AuthPage() {
       )}
 
       <form id="auth-form" className="uiverse-cheetah-form" onSubmit={submit} noValidate={false}>
-        {mode === 'register' && (
+        {mode === 'register' && regStep === 0 && (
           <>
             <div className="uiverse-cheetah-label-col">
               <label htmlFor="auth-name">Name</label>
@@ -413,7 +470,7 @@ export default function AuthPage() {
           </>
         )}
 
-        {mode !== 'reset' && (
+        {((mode !== 'register' && mode !== 'reset') || (mode === 'register' && regStep === 1)) && (
           <>
             <div className="uiverse-cheetah-label-col">
               <label htmlFor="auth-email">Email</label>
@@ -487,7 +544,7 @@ export default function AuthPage() {
           </>
         )}
 
-        {mode !== 'forgot' && (
+        {mode !== 'forgot' && (mode !== 'register' || regStep === 2) && (
           <>
             <div className="uiverse-cheetah-label-col">
               <label htmlFor="auth-password">
@@ -553,7 +610,7 @@ export default function AuthPage() {
           </>
         )}
 
-        {mode === 'register' && (
+        {mode === 'register' && regStep >= 2 && (
           <div className="space-y-3 rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-xs text-zinc-700">
             <div>
               <p className="font-semibold text-zinc-900">Password requirements:</p>
@@ -576,6 +633,7 @@ export default function AuthPage() {
               </ul>
             </div>
 
+            {regStep === 3 && (
             <div className="border-t border-zinc-200 pt-2.5 space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <label htmlFor="auth-birth-year" className="font-semibold text-zinc-900">
@@ -643,11 +701,12 @@ export default function AuthPage() {
                 </span>
               </label>
             </div>
+            )}
           </div>
         )}
 
         <div className="uiverse-cheetah-row mt-1">
-          {mode !== 'forgot' && mode !== 'reset' && (
+          {mode === 'login' && (
             <div className="uiverse-cheetah-remember">
               <input
                 id="remember-me"
@@ -710,6 +769,36 @@ export default function AuthPage() {
             />
           </div>
         ) : (
+          <>
+          {mode === 'register' && (
+            <div className="flex items-center justify-between gap-3 pb-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setError(null);
+                  setRegStep((s) => Math.max(0, s - 1));
+                }}
+                disabled={regStep === 0 || busy}
+                className="text-xs font-semibold text-zinc-500 transition hover:text-zinc-900 disabled:opacity-0"
+              >
+                ← Back
+              </button>
+              <div className="flex items-center gap-1.5" aria-label={`Step ${regStep + 1} of ${REG_STEPS}`}>
+                {Array.from({ length: REG_STEPS }).map((_, i) => (
+                  <span
+                    key={i}
+                    className={
+                      'h-1.5 rounded-full transition-all ' +
+                      (i === regStep ? 'w-5 bg-zinc-900' : i < regStep ? 'w-1.5 bg-zinc-400' : 'w-1.5 bg-zinc-200')
+                    }
+                  />
+                ))}
+              </div>
+              <span className="text-[10px] tabular-nums text-zinc-400">
+                {regStep + 1}/{REG_STEPS}
+              </span>
+            </div>
+          )}
           <button
             type="submit"
             disabled={mode === 'register' && isUnder13ByYear}
@@ -721,8 +810,11 @@ export default function AuthPage() {
                 ? 'Send 30-Min Reset Link'
                 : mode === 'reset'
                   ? 'Save New Password'
-                  : 'Create & Start My Rhythm'}
+                  : regStep < REG_STEPS - 1
+                    ? REG_NEXT_LABEL[regStep] ?? 'Continue'
+                    : 'Create & Start My Rhythm'}
           </button>
+          </>
         )}
 
         <p className="uiverse-cheetah-p">

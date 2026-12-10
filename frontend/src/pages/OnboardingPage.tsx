@@ -230,6 +230,9 @@ export default function OnboardingPage() {
   const [analyzingDream, setAnalyzingDream] = useState(false);
   const [dreamAnalysis, setDreamAnalysis] = useState<DreamAnalysisResponse | null>(null);
   const [clarificationAnswers, setClarificationAnswers] = useState<Record<string, string>>({});
+  // Dove asks them one at a time. Four cards stacked with two inputs each is
+  // the exact wall we just deleted from signup.
+  const [clarifyIndex, setClarifyIndex] = useState(0);
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
@@ -1204,13 +1207,49 @@ export default function OnboardingPage() {
               </div>
             </div>
 
+            {/* Dove's advice at the moment of decision. He is allowed an opinion
+                here — this is the one screen in the app where the user is
+                genuinely stuck — but he does not push: the free path is stated
+                plainly and the trial is offered, not sold. */}
+            <div className="mx-auto flex max-w-4xl items-start gap-3 rounded-2xl border-[1.5px] border-[#DCE5DF] bg-[#FFFDF9] p-4 dark:border-white/12 dark:bg-white/[0.04]">
+              <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#E8F0EA] text-sm dark:bg-white/10" aria-hidden>
+                🦝
+              </span>
+              <p className="text-sm leading-relaxed text-[#2C3A33] dark:text-zinc-200">
+                <strong className="font-semibold text-zinc-950 dark:text-white">Dove says:</strong>{' '}
+                Look, I know what this screen looks like. A doubter with a debit card, that is
+                you. So: <strong>Free works — it always works</strong>, and you keep everything I
+                just built. But if you want to see the good version of me first, take the{' '}
+                <strong>3-day trial</strong>. Three days, full Plus, cancel before it ends and you
+                pay nothing. I would take the trial. Or do not. I am not your mother.
+              </p>
+            </div>
+
             <TierPlansShowcase
               currentTier={chosenTier}
               recommendedTier={recommendedAllocation.tier}
               busyTier={busyTier}
-              subtitle={`You’ve already built 85% of your workspace. Pick Free to continue or save 20%+ with Plus ($0.40/day).`}
+              subtitle={`You’ve already built 85% of your workspace. Free keeps it. Or try Plus free for 3 days.`}
               onSelectTier={(tier, billing) => void handleSelectTier(tier, billing)}
             />
+
+            {/* A live plan card is a disabled button, which reads as a dead end.
+                Keep the straight road: staying on Free is one obvious click. */}
+            <div className="flex flex-col items-center gap-2">
+              <button
+                type="button"
+                disabled={Boolean(busyTier)}
+                onClick={() => void handleSelectTier('free', 'monthly')}
+                className="inline-flex items-center gap-2 rounded-full border border-zinc-300 bg-white px-5 py-2.5 text-sm font-semibold text-zinc-900 transition hover:border-zinc-900 hover:bg-zinc-50 active:scale-[0.985] disabled:opacity-60 dark:border-white/20 dark:bg-white/5 dark:text-white dark:hover:border-white/40"
+              >
+                Keep it Free and finish setup
+                <span aria-hidden>→</span>
+              </button>
+              <p className="mx-auto max-w-4xl text-center text-xs text-zinc-500 dark:text-zinc-400">
+                3-day free trial on paid plans · cancel anytime in Settings · your 85% workspace is
+                never taken away for staying on Free
+              </p>
+            </div>
 
             <div className="flex justify-center">
               <button
@@ -1525,6 +1564,20 @@ export default function OnboardingPage() {
                         ? 'Continue to save & create your account'
                         : 'Press send for Dove to review your dream'}
                   </span>
+                  {/* Dove asks, he never demands. A blank page is a wall; give
+                      people a door that isn't a five-word essay at 11pm. */}
+                  <button
+                    type="button"
+                    disabled={submitting || analyzingDream}
+                    onClick={() => {
+                      setDreamsText(
+                        'Set up my first week for me. Start with one morning routine, one focus block and a streak I can keep.',
+                      );
+                    }}
+                    className="inline-flex items-center gap-1 text-[11px] font-medium text-zinc-500 underline decoration-dotted underline-offset-2 transition hover:text-zinc-900 disabled:opacity-50 dark:text-zinc-400 dark:hover:text-white"
+                  >
+                    Not sure what to write? Let Dove draft it
+                  </button>
                 </div>
               </>
             )}
@@ -1658,7 +1711,7 @@ export default function OnboardingPage() {
                     </div>
 
                     <div className="space-y-3">
-                      {dreamAnalysis.followUpQuestions.map((q) => {
+                      {dreamAnalysis.followUpQuestions.slice(clarifyIndex, clarifyIndex + 1).map((q) => {
                         const answerVal = clarificationAnswers[q.id] ?? '';
                         return (
                           <div
@@ -1715,18 +1768,33 @@ export default function OnboardingPage() {
                       })}
                     </div>
 
-                    {buildClarificationsPayload().length > 0 && (
-                      <div className="flex justify-end">
-                        <Button
+                    <div className="flex items-center justify-between gap-3">
+                      <button
+                        type="button"
+                        disabled={clarifyIndex === 0}
+                        onClick={() => setClarifyIndex((i) => Math.max(0, i - 1))}
+                        className="text-xs font-semibold text-zinc-500 transition hover:text-zinc-900 disabled:opacity-0 dark:text-zinc-400 dark:hover:text-white"
+                      >
+                        ← Back
+                      </button>
+                      <span className="text-[10px] tabular-nums text-zinc-400">
+                        {Math.min(clarifyIndex + 1, dreamAnalysis.followUpQuestions.length)} /{' '}
+                        {dreamAnalysis.followUpQuestions.length}
+                      </span>
+                      {clarifyIndex < dreamAnalysis.followUpQuestions.length - 1 ? (
+                        <button
                           type="button"
-                          variant="secondary"
-                          onClick={() => void analyzeDreamInput(buildClarificationsPayload())}
+                          onClick={() => setClarifyIndex((i) => i + 1)}
+                          className="rounded-full bg-zinc-900 px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-zinc-700 dark:bg-white dark:text-zinc-900"
                         >
-                          <Sparkles className="h-3.5 w-3.5" aria-hidden />
-                          Update Analysis With My Answers
-                        </Button>
-                      </div>
-                    )}
+                          Next question →
+                        </button>
+                      ) : (
+                        <span className="text-[11px] font-medium text-[#2E5E4E] dark:text-emerald-300">
+                          That's all of them
+                        </span>
+                      )}
+                    </div>
                   </div>
                 )}
 
@@ -1737,7 +1805,15 @@ export default function OnboardingPage() {
                     <ArrowLeft className="h-4 w-4" aria-hidden />
                     Edit Dream
                   </Button>
-                  <Button type="button" onClick={() => void finalizeSchedule()}>
+                  <Button
+                    type="button"
+                    onClick={() => {
+                      if (buildClarificationsPayload().length > 0) {
+                        void analyzeDreamInput(buildClarificationsPayload());
+                      }
+                      void finalizeSchedule();
+                    }}
+                  >
                     Proceed to My Schedule
                     <ArrowRight className="h-4 w-4" aria-hidden />
                   </Button>

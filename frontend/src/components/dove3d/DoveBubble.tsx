@@ -1,0 +1,185 @@
+/**
+ * DoveBubble — the floating Dove that lives over the whole authenticated app.
+ *
+ * This replaces the old `FloatingDoveWidget` from `DoveBubble3D`, which drew the
+ * **chipmunk** rig (`DoveCharacter`) — the rejected character. So the app was
+ * showing the raccoon on the signup screen and a chipmunk everywhere else.
+ *
+ * Behaviour the user asked for:
+ *   - "floating around dancing and stuff"  → he bobs, drifts, and dances on a
+ *     loop with a real 3D Dance clip, not a CSS shimmy
+ *   - "part of the entire thing"           → mounted in the authenticated
+ *     layout, so he is on today / habits / coach / chat / tokens / plans
+ *   - never in the way                     → container is pointer-events:none;
+ *     only the body takes taps; he can be hidden
+ *
+ * One WebGL context: this is a single mount in the layout, never re-mounted per
+ * route. The canvas is sized by `size` and only rebuilt when that changes.
+ */
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
+import { Dove3D, type Dove3DHandle, type Dove3DMood } from './Dove3D';
+import { DoveFallback } from './DoveFallback';
+
+/* ------------------------------------------------------------------ lines */
+
+const ROUTE_LINES: Record<string, { line: string; mood: Dove3DMood; clip: string }> = {
+  '/': { line: 'Right. Let me show you what we are doing today.', mood: 'encouraging', clip: 'notice_you' },
+  '/onboarding': { line: 'Four questions. I will be here, judging silently.', mood: 'inquisitive', clip: 'listen_tilt' },
+  '/today': { line: 'This is the day. Yours to win or lose.', mood: 'focused', clip: 'look_up' },
+  '/habits': { line: 'Habits. Tiny things, repeated. Annoyingly effective.', mood: 'focused', clip: 'think_hmm' },
+  '/coach': { line: 'Ask me something. I have opinions.', mood: 'inquisitive', clip: 'smug' },
+  '/chat': { line: 'Talk to me. I keep up.', mood: 'inquisitive', clip: 'notice_you' },
+  '/tokens': { line: 'Tokens. You have been busy. Suspiciously busy.', mood: 'celebratory', clip: 'dance_1' },
+  '/plans': { line: 'Plans. Pick one, or do not. I still work.', mood: 'inquisitive', clip: 'bored' },
+  '/settings': { line: 'Change what you like. I remember all of it.', mood: 'idle', clip: 'side_eye' },
+};
+
+const IDLE_LINES = [
+  { line: 'Still here. Still useful. Mostly.', mood: 'idle' as Dove3DMood },
+  { line: 'You are doing the staring-at-the-screen thing again.', mood: 'inquisitive' as Dove3DMood },
+  { line: 'I have been dancing for eleven minutes. Nobody noticed.', mood: 'celebratory' as Dove3DMood },
+];
+
+/** Dance clips that definitely exist in the GLB. */
+const DANCES = ['dance_1', 'dance_2', 'dance_3', 'sway_loop', 'hop_small'];
+
+export interface DoveBubbleHandle {
+  say: (line: string, mood?: Dove3DMood, clip?: string) => void;
+  dance: () => void;
+}
+
+/* -------------------------------------------------------------- component */
+
+export function DoveBubble() {
+  const { pathname } = useLocation();
+  const host = useRef<Dove3DHandle | null>(null);
+  const [line, setLine] = useState('');
+  const [mood, setMood] = useState<Dove3DMood>('idle');
+  const [speaking, setSpeaking] = useState(false);
+  const [use3D, setUse3D] = useState(true);
+  const [hidden, setHidden] = useState(false);
+  const [bob, setBob] = useState(false);
+
+  const busyUntil = useRef(0);
+  const lastSaid = useRef('');
+  const said = useRef<Set<string>>(new Set());
+  const danceIdx = useRef(0);
+
+  const dance = useCallback(() => {
+    const clip = DANCES[danceIdx.current % DANCES.length];
+    danceIdx.current += 1;
+    host.current?.react(clip);
+  }, []);
+
+  const say = useCallback(
+    (text: string, nextMood: Dove3DMood = 'inquisitive', clip = 'notice_you') => {
+      if (Date.now() < busyUntil.current) return;
+      if (text === lastSaid.current) return;
+      lastSaid.current = text;
+      setLine(text);
+      setMood(nextMood);
+      setSpeaking(true);
+      host.current?.react(clip);
+      const ms = Math.max(1700, Math.min(9000, text.length * 52));
+      busyUntil.current = Date.now() + ms;
+      window.setTimeout(() => setSpeaking(false), ms);
+    },
+    [],
+  );
+
+  /* ---- floats: a slow vertical bob, done in CSS so it costs nothing ---- */
+  useEffect(() => {
+    const id = window.setInterval(() => setBob((b) => !b), 3200);
+    return () => window.clearInterval(id);
+  }, []);
+
+  /* ---- announce each route once ---- */
+  useEffect(() => {
+    if (hidden) return;
+    const entry = ROUTE_LINES[pathname];
+    if (!entry || said.current.has(pathname)) return;
+    said.current.add(pathname);
+    const t = window.setTimeout(() => say(entry.line, entry.mood, entry.clip), 1100);
+    return () => window.clearTimeout(t);
+  }, [pathname, say, hidden]);
+
+  /* ---- his own agenda: dance between lines, one remark per ~70s ---- */
+  useEffect(() => {
+    if (hidden) return;
+    let tick = 0;
+    const id = window.setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      if (Date.now() < busyUntil.current) return;
+      tick += 1;
+      if (tick % 3 === 0) {
+        const l = IDLE_LINES[(tick / 3) % IDLE_LINES.length];
+        say(l.line, l.mood, 'notice_you');
+      } else {
+        dance();
+      }
+    }, 23_000);
+    return () => window.clearInterval(id);
+  }, [say, dance, hidden]);
+
+  /* ---- celebrate when the user actually achieves something ---- */
+  useEffect(() => {
+    const onDone = () => {
+      say('That counts. Logged. Do that again tomorrow.', 'celebratory', 'hop_small');
+    };
+    window.addEventListener('dove:checkin', onDone);
+    return () => window.removeEventListener('dove:checkin', onDone);
+  }, [say]);
+
+  const size = useMemo(() => (pathname.startsWith('/onboarding') ? 128 : 116), [pathname]);
+
+  if (hidden) return null;
+
+  return (
+    <div className="pointer-events-none fixed inset-0 z-[60]" data-dove-companion="">
+      <div className="absolute right-3 bottom-20 flex flex-col items-end gap-1.5 md:bottom-6">
+        {line ? (
+          <p
+            key={line}
+            className="pointer-events-auto mb-0.5 max-w-[210px] rounded-2xl rounded-br-sm bg-white/95 px-3 py-2 text-[12px] font-medium leading-snug text-[#1F2421] shadow-lg ring-1 ring-[#E2DBCB] dark:bg-[#15161c]/95 dark:text-zinc-100 dark:ring-white/15"
+            aria-live="polite"
+          >
+            {line}
+          </p>
+        ) : null}
+
+        <div
+          className="pointer-events-auto relative transition-transform duration-300 ease-in-out"
+          style={{ transform: bob ? 'translateY(-6px)' : 'translateY(2px)' }}
+        >
+          {use3D ? (
+            <Dove3D
+              size="md"
+              mood={mood}
+              speaking={speaking}
+              speechText={line}
+              speakingKey={line}
+              label="Dove"
+              onReady={(h) => {
+                host.current = h;
+              }}
+              onFail={() => setUse3D(false)}
+            />
+          ) : (
+            <DoveFallback size={size} speaking={speaking} speechText={line} />
+          )}
+
+          <button
+            type="button"
+            onClick={() => setHidden(true)}
+            title="Hide Dove"
+            aria-label="Hide Dove"
+            className="absolute -top-1.5 -left-1.5 grid h-5 w-5 place-items-center rounded-full bg-white/90 text-[11px] font-bold text-zinc-500 shadow ring-1 ring-zinc-200 transition hover:text-zinc-900 dark:bg-[#1b1d24] dark:text-zinc-400 dark:ring-white/15"
+          >
+            ×
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

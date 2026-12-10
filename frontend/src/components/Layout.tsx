@@ -26,7 +26,7 @@ import { computeLevel, computeTopStreak, computeTotalXp } from '../lib/gamificat
 import { useAsync } from '../lib/hooks';
 import { getThinkingPowerInfo } from '../lib/modes';
 import type { PrimaryModeId } from '../lib/types';
-import { FloatingDoveWidget } from './DoveBubble3D';
+import { DoveBubble } from './dove3d/DoveBubble';
 import { LegalFooter } from './ComplianceChrome';
 import { ProfileAvatar } from './ProfileAvatar';
 import { StreakXpPill, TierBadge, cx } from './ui';
@@ -380,8 +380,11 @@ export default function Layout() {
         </main>
       </div>
 
-      {/* Movable Floating 3D Dove AI Bubble (available on all screens except dedicated /chat composer) */}
-      {!isChatRoute && <FloatingDoveWidget />}
+      {/* The floating 3D Dove. This used to be FloatingDoveWidget, which drew
+          the rejected chipmunk rig — and leaked one WebGL context per mount.
+          DoveBubble is the traced raccoon in real 3D, single instance, dancing
+          and floating over every authenticated screen. */}
+      {!isChatRoute && <DoveBubble />}
 
       {/* Google Play Store–style Docked Bottom Navigation Bar on small screens */}
       <nav
