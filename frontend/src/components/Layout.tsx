@@ -1,10 +1,8 @@
 import { useState } from 'react';
 import {
-  Briefcase,
   CalendarCheck,
-  CalendarClock,
-  Cpu,
   Crown,
+  Sparkles,
   Dumbbell,
   Feather,
   ListChecks,
@@ -12,56 +10,33 @@ import {
   Moon,
   Plus,
   Settings,
-  Sparkles,
   Sun,
   Trophy,
   X,
   Zap,
 } from 'lucide-react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
-import { useAuth, useUser } from '../context/AuthContext';
+import { useUser } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { useTheme } from '../context/ThemeContext';
 import { api } from '../lib/api';
 import { computeLevel, computeTopStreak, computeTotalXp } from '../lib/gamification';
 import { useAsync } from '../lib/hooks';
-import { PRIMARY_MODE_OPTIONS, getModeOption, getThinkingPowerInfo } from '../lib/modes';
+import { getThinkingPowerInfo } from '../lib/modes';
 import type { PrimaryModeId } from '../lib/types';
 import { FloatingDoveWidget } from './DoveBubble3D';
 import { LegalFooter } from './ComplianceChrome';
 import { ProfileAvatar } from './ProfileAvatar';
 import { StreakXpPill, TierBadge, cx } from './ui';
 
-function getNavForMode(mode: PrimaryModeId, useCases: string[] = []) {
-  const wantsFitness = useCases.includes('fitness_workouts');
-  if (mode === 'coach') {
-    return [
-      { to: '/', label: 'Coach', icon: Sparkles, end: true },
-      { to: '/today', label: 'Today', icon: CalendarCheck, end: false },
-      { to: '/habits', label: 'Habits', icon: ListChecks, end: false },
-      { to: '/workouts', label: 'Workouts', icon: Dumbbell, end: false },
-      { to: '/chat', label: 'Dove', icon: Feather, end: false },
-    ];
-  }
-  if (mode === 'business') {
-    return [
-      { to: '/', label: 'Business', icon: Briefcase, end: true },
-      { to: '/today', label: 'Today', icon: CalendarCheck, end: false },
-      ...(wantsFitness ? [{ to: '/workouts', label: 'Workouts', icon: Dumbbell, end: false }] : []),
-    ];
-  }
-  if (mode === 'secretary') {
-    return [
-      { to: '/', label: 'Schedule', icon: CalendarClock, end: true },
-      { to: '/habits', label: 'Habits', icon: ListChecks, end: false },
-      ...(wantsFitness ? [{ to: '/workouts', label: 'Workouts', icon: Dumbbell, end: false }] : []),
-      { to: '/chat', label: 'Dove', icon: Feather, end: false },
-    ];
-  }
+// One Dove. No mode selector — every user gets the whole secretary,
+// and the tier decides how hard it thinks, not which persona you get.
+function getNav(_mode: PrimaryModeId, _useCases: string[] = []) {
   return [
     { to: '/', label: 'Today', icon: CalendarCheck, end: true },
     { to: '/habits', label: 'Habits', icon: ListChecks, end: false },
-    ...(wantsFitness ? [{ to: '/workouts', label: 'Workouts', icon: Dumbbell, end: false }] : []),
+    { to: '/workouts', label: 'Fitness', icon: Dumbbell, end: false },
+    { to: '/coach', label: 'Advice', icon: Sparkles, end: false },
     { to: '/chat', label: 'Dove', icon: Feather, end: false },
   ];
 }
@@ -146,33 +121,18 @@ export function Logo({ className = 'h-8 w-8' }: { className?: string }) {
 
 export default function Layout() {
   const user = useUser();
-  const { updateUser } = useAuth();
   const location = useLocation();
   const isChatRoute = location.pathname === '/chat' || location.pathname.startsWith('/chat/');
   const { version } = useData();
   const { theme, toggleTheme } = useTheme();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [switchingMode, setSwitchingMode] = useState<PrimaryModeId | null>(null);
 
   const primaryMode = user.primaryMode ?? 'coach';
-  const modeMeta = getModeOption(primaryMode);
   const thinking = getThinkingPowerInfo(user.subscriptionTier);
-  const primaryNav = getNavForMode(primaryMode, user.useCases ?? []);
+  const primaryNav = getNav(primaryMode, user.useCases ?? []);
   const mobileNav = [...primaryNav.slice(0, 3), ACCOUNT_NAV[0], ACCOUNT_NAV[2]];
 
-  const switchModeQuickly = async (nextMode: PrimaryModeId) => {
-    if (nextMode === primaryMode || switchingMode) return;
-    setSwitchingMode(nextMode);
-    try {
-      const updated = await api.updateProfile({ primaryMode: nextMode });
-      updateUser(updated.user);
-      setMenuOpen(false);
-    } catch {
-      // ignore transient error
-    } finally {
-      setSwitchingMode(null);
-    }
-  };
+
 
   const habitsQuery = useAsync((signal) => api.habits(false, signal), [version]);
   const walletQuery = useAsync((signal) => api.tokenWallet(signal), [version]);
@@ -182,73 +142,6 @@ export default function Layout() {
   const topStreak = computeTopStreak(habitList, completedTodayCount);
   const levelInfo = computeLevel(computeTotalXp(habitList, completedTodayCount, habitList.length));
 
-  // Mode 1: "To Chat" — clean, distraction-free Dove screen
-  if (primaryMode === 'chat') {
-    return (
-      <div className="min-h-screen bg-[#fafafa] text-zinc-900 dark:bg-[#050507] dark:text-zinc-100">
-        <a href="#main-content" className="skip-link">
-          Skip to main content
-        </a>
-        <header className="sticky top-0 z-20 border-b-[1.5px] border-zinc-200 bg-white/95 backdrop-blur dark:border-white/[0.12] dark:bg-[#08080b]/95">
-          <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4 sm:px-6">
-            <Link to="/" className="flex items-center gap-3">
-              <Logo className="h-9 w-9" />
-              <div className="flex items-center gap-2 leading-tight">
-                <span className="text-xl font-bold tracking-tight text-zinc-950 dark:text-white">
-                  Dove
-                </span>
-                <span className="rounded-full border-[1.5px] border-zinc-300 bg-zinc-100 px-3 py-1 text-xs font-semibold text-zinc-800 dark:border-white/20 dark:bg-white/10 dark:text-zinc-200">
-                  Chat Friend
-                </span>
-              </div>
-            </Link>
-
-            <div className="flex items-center gap-2.5">
-              <span className="hidden items-center gap-1.5 rounded-full border-[1.5px] border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs font-semibold text-zinc-700 sm:inline-flex dark:border-white/15 dark:bg-white/[0.04] dark:text-zinc-300">
-                <Cpu className="h-3.5 w-3.5 text-zinc-700 dark:text-zinc-300" aria-hidden />
-                {thinking.shortLabel}
-              </span>
-              <button
-                type="button"
-                disabled={switchingMode !== null}
-                onClick={() => void switchModeQuickly('coach')}
-                className="hidden min-h-[42px] items-center rounded-xl border-[1.5px] border-zinc-200 bg-zinc-50 px-3.5 py-2 text-xs font-semibold text-zinc-800 transition hover:bg-zinc-100 sm:inline-flex dark:border-white/18 dark:bg-white/[0.05] dark:text-zinc-200"
-              >
-                Switch mode
-              </button>
-              <TierBadge tier={user.subscriptionTier} />
-              <button
-                type="button"
-                onClick={toggleTheme}
-                aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
-                className="flex h-11 w-11 items-center justify-center rounded-xl border-[1.5px] border-zinc-200 bg-zinc-50 text-zinc-700 transition hover:bg-zinc-100 dark:border-white/[0.16] dark:bg-white/[0.05] dark:text-zinc-200"
-              >
-                {theme === 'light' ? (
-                  <Moon className="h-5 w-5" aria-hidden />
-                ) : (
-                  <Sun className="h-5 w-5" aria-hidden />
-                )}
-              </button>
-              <Link
-                to="/settings"
-                aria-label="Settings and mode switch"
-                title="Settings & switch Dove mode"
-                className="flex h-11 w-11 items-center justify-center rounded-xl border-[1.5px] border-zinc-200 bg-zinc-50 text-zinc-700 transition hover:bg-zinc-100 dark:border-white/[0.16] dark:bg-white/[0.05] dark:text-zinc-200"
-              >
-                <Settings className="h-5 w-5" aria-hidden />
-              </Link>
-            </div>
-          </div>
-        </header>
-
-        <main id="main-content" className="mx-auto w-full max-w-5xl px-4 py-6 pb-28 sm:px-6 md:px-8">
-          <Outlet />
-          <LegalFooter />
-        </main>
-        {!isChatRoute && <FloatingDoveWidget />}
-      </div>
-    );
-  }
 
   return (
     <div className="min-h-screen bg-[#fafafa] text-zinc-900 dark:bg-[#050507] dark:text-zinc-100">
@@ -278,28 +171,10 @@ export default function Layout() {
 
         <div className="px-4 pb-3 space-y-2.5">
           <div className="flex items-center justify-between rounded-2xl border-[1.5px] border-zinc-200 bg-zinc-50 px-3.5 py-2 text-xs dark:border-white/[0.12] dark:bg-white/[0.04]">
-            <span className="font-bold text-zinc-900 dark:text-zinc-100">{modeMeta.shortLabel}</span>
+            <span className="font-bold text-zinc-900 dark:text-zinc-100">Personal Secretary</span>
             <span className="font-medium text-zinc-600 dark:text-zinc-400">{thinking.shortLabel}</span>
           </div>
-          <div className="grid grid-cols-4 gap-1.5" role="group" aria-label="Quick mode switch">
-            {PRIMARY_MODE_OPTIONS.map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                disabled={switchingMode !== null}
-                onClick={() => void switchModeQuickly(opt.id)}
-                title={`Switch to ${opt.title}`}
-                className={cx(
-                  'min-h-[38px] rounded-xl border-[1.5px] px-1.5 py-1.5 text-xs font-semibold transition',
-                  primaryMode === opt.id
-                    ? 'border-zinc-900 bg-[#151717] text-white dark:border-white dark:bg-white dark:text-black'
-                    : 'border-zinc-200 bg-transparent text-zinc-600 hover:text-zinc-950 dark:border-white/12 dark:text-zinc-400 dark:hover:text-white',
-                )}
-              >
-                {opt.shortLabel.split(' ')[0]}
-              </button>
-            ))}
-          </div>
+          
         </div>
 
         <div className="space-y-3 px-4">
@@ -444,24 +319,7 @@ export default function Layout() {
               <TierBadge tier={user.subscriptionTier} />
             </div>
 
-            <div className="grid grid-cols-4 gap-2" role="group" aria-label="Quick mode switch">
-              {PRIMARY_MODE_OPTIONS.map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  disabled={switchingMode !== null}
-                  onClick={() => void switchModeQuickly(opt.id)}
-                  className={cx(
-                    'min-h-[42px] rounded-xl border-[1.5px] px-2 py-2 text-xs font-semibold transition',
-                    primaryMode === opt.id
-                      ? 'border-zinc-900 bg-[#151717] text-white dark:border-white dark:bg-white dark:text-black'
-                      : 'border-zinc-200 bg-zinc-50 text-zinc-700 dark:border-white/14 dark:bg-white/[0.04] dark:text-zinc-300',
-                  )}
-                >
-                  {opt.shortLabel.split(' ')[0]}
-                </button>
-              ))}
-            </div>
+            
 
             <div className="grid grid-cols-2 gap-2.5">
               {[...primaryNav, ...ACCOUNT_NAV].map((item) => (

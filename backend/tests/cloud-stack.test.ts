@@ -50,13 +50,17 @@ describe('Cloudflare + Neon + Clerk + Resend + R2 stack endpoints', () => {
     expect(stack.status).toBe(200);
     expect(stack.body).toMatchObject({
       hosting: { runtime: 'node' },
-      database: { provider: 'pglite-postgres', connected: true },
+      database: { connected: true },
       auth: { provider: 'jwt', clerkConfigured: false },
       email: { provider: 'resend', configured: false },
       storage: { provider: 'cloudflare-r2', configured: false },
     });
     expect(['node', 'sevalla', 'cloudflare-workers']).toContain(
       (stack.body as { hosting: { provider: string } }).hosting.provider,
+    );
+    // Provider is environment-dependent: pglite locally, neon-postgres in the cloud.
+    expect(['pglite-postgres', 'neon-postgres']).toContain(
+      (stack.body as { database: { provider: string } }).database.provider,
     );
 
     const authCfg = await request(app, '/api/v1/auth/config');

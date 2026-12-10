@@ -1,6 +1,5 @@
 import { Link } from 'react-router-dom';
 import { ArrowDown, ArrowUp, ListChecks, Pencil, Plus } from 'lucide-react';
-import { getModeOption } from '../lib/modes';
 import type { User } from '../lib/types';
 import { XP_PER_HABIT } from '../lib/gamification';
 import { cx } from './ui';
@@ -29,7 +28,6 @@ export function HomescreenSummaryCard({
   const firstName = user.name.trim().split(/\s+/)[0] || user.name;
   const remainingCount = Math.max(0, dueCount - doneCount);
   const xpEarnedToday = doneCount * XP_PER_HABIT;
-  const modeMeta = getModeOption(user.primaryMode ?? 'coach');
 
   return (
     <div className="space-y-2.5">
@@ -104,7 +102,7 @@ export function HomescreenSummaryCard({
 
         <div className="mt-4 text-center">
           <span className="border-b border-zinc-600 pb-0.5 text-[11px] font-medium text-zinc-400">
-            {modeMeta.shortLabel} · Lv.{level} · {streakDays}d streak
+            Dove · Lv.{level} · {streakDays}d streak
           </span>
         </div>
       </section>

@@ -12,10 +12,8 @@ import { RingLoader } from '../components/RingLoader';
 import { Alert, ErrorAlert } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { ApiError, api } from '../lib/api';
-import { PRIMARY_MODE_OPTIONS } from '../lib/modes';
 import { loadPreSignupOnboarding } from '../lib/preSignupOnboarding';
 import { sanitizePlainText, validatePasswordStrength } from '../lib/sanitize';
-import type { PrimaryModeId } from '../lib/types';
 
 const DEMO = { email: 'demo@example.com', password: 'Demo1234!' };
 const REMEMBERED_EMAIL_KEY = 'dove.rememberedEmail';
@@ -43,9 +41,6 @@ export default function AuthPage() {
     return 'login';
   });
   const [resetToken, setResetToken] = useState(() => searchParams.get('resetToken') ?? '');
-  const [selectedMode, setSelectedMode] = useState<PrimaryModeId>(
-    () => preSignup?.primaryMode ?? 'coach',
-  );
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -196,12 +191,11 @@ export default function AuthPage() {
 
     void run(() =>
       mode === 'login'
-        ? login(email.trim(), password, { primaryMode: selectedMode })
+        ? login(email.trim(), password)
         : register({
             email: email.trim(),
             password,
             name: sanitizePlainText(name),
-            primaryMode: selectedMode,
             acceptedTerms: true,
             termsVersion: '2026-12',
             isAtLeast13: true,
@@ -361,32 +355,6 @@ export default function AuthPage() {
       <form id="auth-form" className="uiverse-cheetah-form" onSubmit={submit} noValidate={false}>
         {mode === 'register' && (
           <>
-            {/* Cream White & Botanical Sage mode picker */}
-            <div className="mb-2 rounded-2xl border border-[#DCE5DF] bg-[#FAF6EE] p-3 text-xs text-[#1F2421]">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-bold text-[#1F2421]">Dove Style</span>
-                <span className="rounded-full bg-[#2E5E4E] px-2.5 py-0.5 text-[10px] font-bold text-[#FAF6EE]">
-                  {preSignup?.completedPreSignup ? 'Profile ready' : 'Head start'}
-                </span>
-              </div>
-              <div className="mt-2 grid grid-cols-2 gap-1.5">
-                {PRIMARY_MODE_OPTIONS.map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => setSelectedMode(opt.id)}
-                    className={`rounded-xl border px-2.5 py-2 text-left text-[11px] font-semibold transition ${
-                      selectedMode === opt.id
-                        ? 'border-[#2E5E4E] bg-[#2E5E4E] text-[#FAF6EE]'
-                        : 'border-[#DCE5DF] bg-[#FFFDF9] text-[#2E5E4E] hover:bg-[#E7EFEA]'
-                    }`}
-                  >
-                    {opt.shortLabel}
-                  </button>
-                ))}
-              </div>
-            </div>
-
             <div className="uiverse-cheetah-label-col">
               <label htmlFor="auth-name">Name</label>
             </div>

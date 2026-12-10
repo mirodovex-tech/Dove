@@ -7,15 +7,12 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
   ArrowRight,
-  Briefcase,
-  CalendarClock,
   Check,
   CheckCircle2,
   Cpu,
   Globe,
   HardDrive,
   MapPin,
-  MessageCircleHeart,
   Mic,
   MicOff,
   Plus,
@@ -47,10 +44,8 @@ import {
 } from '../lib/countries';
 import { describeSchedule } from '../lib/dates';
 import {
-  PRIMARY_MODE_OPTIONS,
   PURPOSE_OPTIONS,
   allocateTierClient,
-  getModeOption,
   getThinkingPowerInfo,
 } from '../lib/modes';
 import {
@@ -65,20 +60,6 @@ import type {
   PrimaryModeId,
   SubscriptionTierId,
 } from '../lib/types';
-
-const MODE_ICONS: Record<PrimaryModeId, typeof MessageCircleHeart> = {
-  chat: MessageCircleHeart,
-  coach: Sparkles,
-  business: Briefcase,
-  secretary: CalendarClock,
-};
-
-const DEFAULT_USE_CASE_BY_MODE: Record<PrimaryModeId, string[]> = {
-  chat: ['chat_friend'],
-  coach: ['personal_coach', 'fitness_workouts'],
-  business: ['business_market', 'finance_hustle'],
-  secretary: ['personal_secretary', 'career_productivity'],
-};
 
 const GENDER_OPTIONS = ['Woman', 'Man', 'Non-binary', 'Prefer not to say'];
 
@@ -111,7 +92,19 @@ const SKILL_OPTIONS = [
   'Languages',
 ];
 
-const TOTAL_QUESTIONS = 5;
+const TOTAL_QUESTIONS = 4;
+
+// Everybody gets the whole secretary: health, fitness, goals, business.
+const ALL_USE_CASES = [
+  'personal_secretary',
+  'personal_coach',
+  'health_mindfulness',
+  'fitness_workouts',
+  'career_productivity',
+  'finance_hustle',
+  'business_market',
+  'education',
+];
 
 type OnboardingStage =
   | 'locale'
@@ -168,17 +161,17 @@ export default function OnboardingPage() {
   );
   const [savingLocale, setSavingLocale] = useState(false);
 
-  // Step 1: The 5 Questions
+  // Five questions about the person (not about a mode)
   const [questionStep, setQuestionStep] = useState(1);
-  const [primaryMode, setPrimaryMode] = useState<PrimaryModeId>(
-    user?.primaryMode ?? preSignupDraft?.primaryMode ?? 'coach',
-  );
-  const [selectedUseCases, setSelectedUseCases] = useState<string[]>(() =>
+  // Dove is one product. `primaryMode` is now only a legacy rendering default —
+  // the person never picks a mode; every account gets the full secretary.
+  const primaryMode: PrimaryModeId = user?.primaryMode ?? preSignupDraft?.primaryMode ?? 'coach';
+  const [selectedUseCases] = useState<string[]>(() =>
     user?.useCases && user.useCases.length > 0
       ? user.useCases
       : preSignupDraft?.useCases && preSignupDraft.useCases.length > 0
         ? preSignupDraft.useCases
-        : DEFAULT_USE_CASE_BY_MODE[user?.primaryMode ?? preSignupDraft?.primaryMode ?? 'coach'],
+        : ALL_USE_CASES,
   );
   const [gender, setGender] = useState(() => preSignupDraft?.gender ?? 'Prefer not to say');
   const [customGender, setCustomGender] = useState('');
@@ -241,7 +234,6 @@ export default function OnboardingPage() {
   const firstName = user?.name?.trim().split(/\s+/)[0] || 'there';
   const effectiveGender = gender === 'Other' ? customGender.trim() : gender;
   const parsedAge = Number(age);
-  const modeOption = getModeOption(primaryMode);
 
   const filteredCountries = useMemo(() => {
     const q = countrySearch.trim().toLowerCase();
@@ -270,20 +262,14 @@ export default function OnboardingPage() {
 
   const buildSteps = useMemo(() => {
     const skillsPreview =
-      selectedSkills.length > 0 ? selectedSkills.slice(0, 3).join(', ') : modeOption.title;
+      selectedSkills.length > 0 ? selectedSkills.slice(0, 3).join(', ') : 'your aims';
     return [
-      `Calibrating "${modeOption.title}" workspace for ${selectedCountry.name}`,
+      `Setting up your workspace for ${selectedCountry.name}`,
       `Personalizing guidance profile (${effectiveGender || 'Standard'}, ${educationLevel || 'Custom'})`,
       `Configuring daily modules for ${skillsPreview}`,
       'Preparing your Monthly & Annual Dove plans…',
     ];
-  }, [
-    educationLevel,
-    effectiveGender,
-    modeOption.title,
-    selectedCountry.name,
-    selectedSkills,
-  ]);
+  }, [educationLevel, effectiveGender, selectedCountry.name, selectedSkills]);
 
   const persistDraftState = (completed: boolean, overrideDream?: string) => {
     const langObj =
@@ -378,10 +364,7 @@ export default function OnboardingPage() {
     }
   };
 
-  const handleModeSwitch = (nextMode: PrimaryModeId) => {
-    setPrimaryMode(nextMode);
-    setSelectedUseCases(DEFAULT_USE_CASE_BY_MODE[nextMode]);
-  };
+
 
   const toggleSkill = (skill: string) => {
     setSelectedSkills((prev) =>
@@ -403,11 +386,10 @@ export default function OnboardingPage() {
   };
 
   const canAdvanceQuestion = (): boolean => {
-    if (questionStep === 1) return Boolean(primaryMode);
-    if (questionStep === 2) return effectiveGender.length > 0;
-    if (questionStep === 3) return Number.isInteger(parsedAge) && parsedAge >= 10 && parsedAge <= 120;
-    if (questionStep === 4) return educationLevel.trim().length > 0;
-    if (questionStep === 5) return selectedSkills.length > 0;
+    if (questionStep === 1) return effectiveGender.length > 0;
+    if (questionStep === 2) return Number.isInteger(parsedAge) && parsedAge >= 10 && parsedAge <= 120;
+    if (questionStep === 3) return educationLevel.trim().length > 0;
+    if (questionStep === 4) return selectedSkills.length > 0;
     return false;
   };
 
@@ -600,7 +582,6 @@ export default function OnboardingPage() {
   if (result) {
     const finalTier = chosenTier || result.allocatedTier;
     const power = getThinkingPowerInfo(finalTier);
-    const chosenMode = getModeOption(result.user.primaryMode);
 
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#fafafa] px-4 py-10 text-zinc-900 dark:bg-[#050507] dark:text-zinc-100">
@@ -625,10 +606,10 @@ export default function OnboardingPage() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p className="text-[11px] font-semibold tracking-wider text-zinc-500 uppercase dark:text-zinc-400">
-                  Active Plan &amp; Mode
+                  Your Plan
                 </p>
                 <p className="mt-0.5 text-base font-bold text-zinc-950 capitalize dark:text-white">
-                  {finalTier === 'free' ? 'Free · Starter' : `${finalTier} Plan`} · {chosenMode.title}
+                  {finalTier === 'free' ? 'Free · Starter' : `${finalTier} Plan`} · Personal Secretary
                 </p>
               </div>
               <div className="flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-zinc-100 px-3 py-1.5 text-xs text-zinc-800 dark:border-white/12 dark:bg-white/[0.05] dark:text-zinc-200">
@@ -639,7 +620,7 @@ export default function OnboardingPage() {
             <p className="text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">{result.tierAllocationReason}</p>
           </div>
 
-          {result.user.primaryMode !== 'chat' && result.habits.length > 0 && (
+          {result.habits.length > 0 && (
             <div className="divide-y divide-zinc-200 overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm dark:divide-white/[0.08] dark:border-white/12 dark:bg-[#0b0b0f]">
               <div className="bg-zinc-50 px-4 py-3 text-xs font-semibold tracking-wide text-zinc-500 uppercase dark:bg-white/[0.03] dark:text-zinc-400">
                 Tailored daily structure ({result.habits.length})
@@ -702,8 +683,8 @@ export default function OnboardingPage() {
             {stage === 'locale' && (isPreSignup ? 'Step 1 · Country & Language' : 'Step 2 · Country & Language (18% Ready)')}
             {stage === 'questions' &&
               (isPreSignup
-                ? `Card ${questionStep} of ${TOTAL_QUESTIONS} · Tailor Your Plan`
-                : `Account Done + Question ${questionStep} of ${TOTAL_QUESTIONS} (${15 + questionStep * 14}% Complete)`)}
+                ? `Card ${questionStep} of ${TOTAL_QUESTIONS} · Teach Dove About You`
+                : `Account Done + Question ${questionStep} of ${TOTAL_QUESTIONS} (${20 + questionStep * 20}% Complete)`)}
             {stage === 'building' && 'Preparing Your Blueprint'}
             {stage === 'tiers' && 'Your Preview & Plan'}
             {stage === 'permissions' && 'Protect Your Sync & Voice'}
@@ -883,61 +864,7 @@ export default function OnboardingPage() {
               <div className="space-y-4">
                 <div>
                   <h1 className="text-xl font-semibold text-zinc-950 dark:text-white sm:text-2xl">
-                    1. How will you primarily use Dove?
-                  </h1>
-                  <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-                    Pick the mode that fits your main focus right now.
-                  </p>
-                </div>
-                <div className="grid gap-2.5 sm:grid-cols-2">
-                  {PRIMARY_MODE_OPTIONS.map((option) => {
-                    const Icon = MODE_ICONS[option.id];
-                    const active = primaryMode === option.id;
-                    return (
-                      <button
-                        key={option.id}
-                        type="button"
-                        onClick={() => handleModeSwitch(option.id)}
-                        className={cx(
-                          'flex items-start gap-3 rounded-xl border p-3.5 text-left transition',
-                          active
-                            ? 'border-[#2E5E4E] bg-[#E7EFEA] text-[#1F2421] ring-1 ring-[#2E5E4E]/20 dark:border-white dark:bg-white/10 dark:text-white dark:ring-white/20'
-                            : 'border-zinc-200 bg-white text-zinc-800 hover:border-zinc-400 hover:bg-zinc-50 dark:border-white/12 dark:bg-[#121214]/80 dark:text-zinc-200 dark:hover:border-white/30 dark:hover:bg-white/[0.05]',
-                        )}
-                      >
-                        <Icon
-                          className={cx(
-                            'mt-0.5 h-4 w-4 shrink-0',
-                            active ? 'text-[#2E5E4E] dark:text-white' : 'text-zinc-500 dark:text-zinc-400',
-                          )}
-                          aria-hidden
-                        />
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-sm font-semibold">{option.title}</span>
-                            {active && <Check className="h-4 w-4 shrink-0 text-[#2E5E4E] dark:text-white" aria-hidden />}
-                          </div>
-                          <p
-                            className={cx(
-                              'mt-0.5 text-xs',
-                              active ? 'text-zinc-700 dark:text-zinc-300' : 'text-zinc-500 dark:text-zinc-400',
-                            )}
-                          >
-                            {option.tagline}
-                          </p>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            {questionStep === 2 && (
-              <div className="space-y-4">
-                <div>
-                  <h1 className="text-xl font-semibold text-zinc-950 dark:text-white sm:text-2xl">
-                    2. How do you identify?
+                    1. How do you identify?
                   </h1>
                   <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
                     Helps Dove personalize tone, routines, and fitness guidance.
@@ -976,11 +903,11 @@ export default function OnboardingPage() {
               </div>
             )}
 
-            {questionStep === 3 && (
+            {questionStep === 2 && (
               <div className="space-y-4">
                 <div>
                   <h1 className="text-xl font-semibold text-zinc-950 dark:text-white sm:text-2xl">
-                    3. How old are you?
+                    2. How old are you?
                   </h1>
                   <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
                     Choose an age bracket or enter your exact age.
@@ -1024,11 +951,11 @@ export default function OnboardingPage() {
               </div>
             )}
 
-            {questionStep === 4 && (
+            {questionStep === 3 && (
               <div className="space-y-4">
                 <div>
                   <h1 className="text-xl font-semibold text-zinc-950 dark:text-white sm:text-2xl">
-                    4. What is your education level?
+                    3. What is your education level?
                   </h1>
                   <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
                     Tailors explanation depth, study habits, and coaching vocabulary.
@@ -1058,11 +985,11 @@ export default function OnboardingPage() {
               </div>
             )}
 
-            {questionStep === 5 && (
+            {questionStep === 4 && (
               <div className="space-y-4">
                 <div>
                   <h1 className="text-xl font-semibold text-zinc-950 dark:text-white sm:text-2xl">
-                    5. Which skills do you want to master?
+                    4. Which skills do you want to master?
                   </h1>
                   <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
                     Pick at least one skill or focus area ({selectedSkills.length}/12 selected).
@@ -1145,7 +1072,7 @@ export default function OnboardingPage() {
 
               <div>
                 <h2 className="text-xl font-semibold text-[#1F2421] dark:text-white sm:text-2xl">
-                  Building your custom {modeOption.title} experience
+                  Building your secretary
                 </h2>
                 <p className="mt-1 max-w-md text-sm text-[#4A554E] dark:text-zinc-400">
                   Calibrating your {selectedCountry.name} schedule &amp; focus modules before signup.
@@ -1203,13 +1130,13 @@ export default function OnboardingPage() {
                 <div>
                   <span className="inline-flex items-center gap-1.5 rounded-full border border-zinc-300 bg-zinc-100 px-3 py-1 text-xs font-bold text-zinc-900 dark:border-white/20 dark:bg-white/10 dark:text-white">
                     <Sparkles className="h-3.5 w-3.5" aria-hidden />
-                    Your Custom {modeOption.title} Blueprint Ready
+                    Your Dove Is Ready
                   </span>
                   <h2 className="mt-2.5 text-lg font-bold text-zinc-950 dark:text-white sm:text-xl">
                     Here is what Dove already built for {firstName} ({selectedCountry.name})
                   </h2>
                   <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-                    Tailored around {selectedSkills.slice(0, 3).join(', ') || modeOption.title} — yours to keep even on Free.
+                    Tuned around {selectedSkills.slice(0, 3).join(', ')} — yours to keep even on Free.
                   </p>
                 </div>
                 <span className="rounded-2xl border border-zinc-200 bg-zinc-50 px-3.5 py-2 text-xs font-bold text-zinc-900 dark:border-white/15 dark:bg-white/[0.05] dark:text-zinc-100">
@@ -1219,7 +1146,7 @@ export default function OnboardingPage() {
               <div className="mt-4 grid gap-2.5 sm:grid-cols-3">
                 {[
                   { title: '1. Morning Anchor (15m)', desc: `Starter ${selectedSkills[0] ?? 'Focus'} sprint` },
-                  { title: '2. Midday Check-In', desc: `${modeOption.shortLabel} AI accountability` },
+                  { title: '2. Midday Check-In', desc: 'Dove AI accountability' },
                   { title: '3. Streak Shield', desc: 'Daily review & XP token reward' },
                 ].map((block) => (
                   <div

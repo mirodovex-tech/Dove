@@ -2,9 +2,7 @@ import { useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Ban,
-  Briefcase,
   Calendar,
-  CalendarClock,
   Check,
   Cloud,
   Cpu,
@@ -15,7 +13,6 @@ import {
   Heart,
   LogOut,
   Mail,
-  MessageCircleHeart,
   Mic,
   Moon,
   Plane,
@@ -24,7 +21,6 @@ import {
   RefreshCw,
   ShieldAlert,
   ShieldCheck,
-  Sparkles,
   Square,
   Sun,
   Trash2,
@@ -42,10 +38,10 @@ import { ApiError, api, errorMessage } from '../lib/api';
 import { WEEKDAYS, browserTimezone, orderedWeekdays, todayIn } from '../lib/dates';
 import { computeLevel, computeTopStreak, computeTotalXp } from '../lib/gamification';
 import { useAsync } from '../lib/hooks';
-import { PRIMARY_MODE_OPTIONS, PURPOSE_OPTIONS, getThinkingPowerInfo } from '../lib/modes';
+import { PURPOSE_OPTIONS, getThinkingPowerInfo } from '../lib/modes';
 import { sanitizePlainText, validatePasswordStrength } from '../lib/sanitize';
 import { getTierEntitlements } from '../lib/subscriptions';
-import type { PrimaryModeId, WorkWindow } from '../lib/types';
+import type { WorkWindow } from '../lib/types';
 
 const FALLBACK_TIMEZONES = [
   'UTC',
@@ -92,7 +88,6 @@ export default function SettingsPage() {
   const entitlements = getTierEntitlements(user.subscriptionTier, user.primaryMode);
   const thinking = getThinkingPowerInfo(user.subscriptionTier);
 
-  const [primaryMode, setPrimaryMode] = useState<PrimaryModeId>(user.primaryMode ?? 'coach');
   const [useCases, setUseCases] = useState<string[]>(user.useCases ?? []);
   const [savingMode, setSavingMode] = useState(false);
 
@@ -538,7 +533,7 @@ export default function SettingsPage() {
         className="flex flex-wrap items-center gap-2 rounded-2xl border-[1.5px] border-white/[0.14] bg-[#16161a] p-2"
       >
         {[
-          { href: '#mode', label: 'Dove Mode' },
+          { href: '#mode', label: 'Focus Areas' },
           { href: '#appearance', label: 'Appearance' },
           { href: '#profile', label: 'Profile' },
           { href: '#schedule', label: 'Schedule & Calendar' },
@@ -560,9 +555,9 @@ export default function SettingsPage() {
       <section id="mode" className="card-tactile space-y-4 p-4 sm:p-5 scroll-mt-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-sm font-semibold text-white">Dove Mode &amp; Focus Areas</h2>
+            <h2 className="text-sm font-semibold text-white">Your Secretary &amp; Focus Areas</h2>
             <p className="mt-0.5 text-xs text-zinc-400">
-              Switch how Dove composes your workspace and which modules are active.
+              Dove runs your whole life at once — money, health, fitness, admin. Nothing to switch on.
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -580,52 +575,16 @@ export default function SettingsPage() {
           </p>
         )}
 
-        <div className="grid gap-2 sm:grid-cols-2">
-          {PRIMARY_MODE_OPTIONS.map((opt) => {
-            const Icon =
-              opt.id === 'chat'
-                ? MessageCircleHeart
-                : opt.id === 'coach'
-                  ? Sparkles
-                  : opt.id === 'business'
-                    ? Briefcase
-                    : CalendarClock;
-            const active = primaryMode === opt.id;
-            return (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => setPrimaryMode(opt.id)}
-                className={cx(
-                  'flex min-h-[58px] items-start gap-3 rounded-2xl border-[1.5px] p-4 text-left transition',
-                  active
-                    ? 'border-white bg-white text-zinc-950'
-                    : 'border-white/14 bg-white/[0.03] text-zinc-200 hover:border-white/30',
-                )}
-              >
-                <Icon
-                  className={cx(
-                    'mt-0.5 h-5 w-5 shrink-0',
-                    active ? 'text-zinc-950' : 'text-zinc-300',
-                  )}
-                  aria-hidden
-                />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="text-sm font-bold">{opt.title}</span>
-                    {active && <Check className="h-4 w-4 shrink-0" aria-hidden />}
-                  </div>
-                  <p className={cx('mt-1 text-xs leading-snug', active ? 'text-zinc-700' : 'text-zinc-400')}>
-                    {opt.tagline}
-                  </p>
-                </div>
-              </button>
-            );
-          })}
+        <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-3.5">
+          <p className="text-xs leading-relaxed text-zinc-300">
+            <strong className="text-white">Everything is included.</strong> Briefing, planning, reminders,
+            coaching, fitness, health, business and device checks. Your plan changes how deep Dove goes —
+            not what it can do.
+          </p>
         </div>
 
         <div>
-          <p className="label">Your 10 focus options ({useCases.length} selected)</p>
+          <p className="label">What Dove watches for you ({useCases.length} selected)</p>
           <div className="flex flex-wrap gap-1.5">
             {PURPOSE_OPTIONS.map((opt) => {
               const checked = useCases.includes(opt.id);
@@ -662,10 +621,10 @@ export default function SettingsPage() {
             onClick={async () => {
               setSavingMode(true);
               try {
-                const res = await api.updateProfile({ primaryMode, useCases });
+                const res = await api.updateProfile({ useCases });
                 updateUser(res.user);
                 invalidate();
-                toast.show('Dove mode & focus areas updated', 'success');
+                toast.show('Focus areas updated', 'success');
               } catch (err) {
                 toast.show(errorMessage(err), 'error');
               } finally {
@@ -673,7 +632,7 @@ export default function SettingsPage() {
               }
             }}
           >
-            Save Mode &amp; Focus Areas
+            Save Focus Areas
           </Button>
         </div>
       </section>

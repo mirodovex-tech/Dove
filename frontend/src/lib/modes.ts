@@ -1,45 +1,8 @@
 import type { PrimaryModeId, SubscriptionTierId } from './types';
 
-export type PrimaryModeOption = {
-  id: PrimaryModeId;
-  title: string;
-  shortLabel: string;
-  tagline: string;
-  description: string;
-  badge?: string;
-};
-
-export const PRIMARY_MODE_OPTIONS: PrimaryModeOption[] = [
-  {
-    id: 'chat',
-    title: 'To Chat',
-    shortLabel: 'Chat Friend',
-    tagline: 'Pure chatting friend & live companion',
-    description: 'Opens a clean Dove chat-only space for everyday conversations, ideas, and support.',
-  },
-  {
-    id: 'coach',
-    title: 'As My Personal Coach',
-    shortLabel: 'Personal Coach',
-    tagline: 'Coach screen with daily advice & growth',
-    description: 'Guides your habits, workouts, and mindset with tailored daily advice and check-ins.',
-  },
-  {
-    id: 'business',
-    title: 'For Business',
-    shortLabel: 'Business',
-    tagline: '100 Dove Personas Market Test always enabled',
-    description: 'Test products with 100 simulated customers, analyze pricing, and strategize growth.',
-    badge: '100 Personas On',
-  },
-  {
-    id: 'secretary',
-    title: 'As My Personal Secretary',
-    shortLabel: 'Secretary',
-    tagline: 'Schedule, calendar & task management',
-    description: 'Organizes your daily blocks, calendar sync, schedule conflicts, and priorities.',
-  },
-];
+// Dove no longer ships selectable modes. Everything below is what a person
+// chooses to FOCUS on; the whole secretary is always present.
+// Kept `getThinkingPowerInfo` — that is the tier-depth ladder, not a persona.
 
 export type PurposeOption = {
   id: string;
@@ -121,10 +84,6 @@ export const PURPOSE_OPTIONS: PurposeOption[] = [
     skillHint: 'Writing & Content',
   },
 ];
-
-export function getModeOption(mode: PrimaryModeId | string | null | undefined): PrimaryModeOption {
-  return PRIMARY_MODE_OPTIONS.find((m) => m.id === mode) ?? PRIMARY_MODE_OPTIONS[1];
-}
 
 export function getThinkingPowerInfo(tier: SubscriptionTierId | string | null | undefined): {
   label: string;

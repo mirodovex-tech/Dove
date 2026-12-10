@@ -415,16 +415,8 @@ export function FloatingDoveWidget() {
   const setOpen = wake.setBubbleOpen;
 
   const firstName = user?.name?.trim().split(/\s+/)[0] || 'there';
-  const characterGreeting = buildCharacterGreeting(
-    user?.primaryMode,
-    firstName,
-    user?.useCases,
-  );
-  const [selectedPersonaId, setSelectedPersonaId] = useState<string | null>(null);
-  const activePersona =
-    [characterGreeting.active, ...characterGreeting.extras].find(
-      (p) => p.id === selectedPersonaId,
-    ) ?? characterGreeting.active;
+  // One Dove. The bubble never asks you which character to talk to.
+  const activePersona = buildCharacterGreeting(undefined, firstName, undefined).active;
 
   const [messages, setMessages] = useState<BubbleChatMsg[]>([]);
   const [history, setHistory] = useState<ChatTurn[]>([]);
@@ -616,14 +608,6 @@ export function FloatingDoveWidget() {
   const openBelow = pos.y < vh * 0.45;
   const alignLeft = pos.x < vw * 0.45;
 
-  const switchCharacter = (persona: CharacterPersona) => {
-    setSelectedPersonaId(persona.id);
-    setMessages([{ role: 'assistant', text: persona.greeting }]);
-    setHistory([]);
-    if (voice.supported) {
-      voice.speakText(`bubble-greet-${persona.id}-${Date.now()}`, persona.greeting);
-    }
-  };
 
   return (
     <div
@@ -654,7 +638,7 @@ export function FloatingDoveWidget() {
                   Dove
                 </p>
                 <p className="text-[10px] font-medium text-zinc-500 dark:text-zinc-400">
-                  {activePersona.subtitle}
+                  Personal Secretary
                 </p>
               </div>
             </div>
@@ -679,29 +663,7 @@ export function FloatingDoveWidget() {
             </div>
           </div>
 
-          {/* Chosen Characters Quick Switcher (when user selected multiple characters) */}
-          {characterGreeting.extras.length > 0 && (
-            <div className="flex items-center gap-1.5 overflow-x-auto border-b border-zinc-200/70 bg-zinc-50/70 px-3 py-1.5 dark:border-white/[0.06] dark:bg-white/[0.02]">
-              {[characterGreeting.active, ...characterGreeting.extras].map((p) => {
-                const isSel = p.id === activePersona.id;
-                return (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => switchCharacter(p)}
-                    className={cx(
-                      'shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition',
-                      isSel
-                        ? 'border-[#151717] bg-zinc-200/80 text-zinc-950 dark:border-white/40 dark:bg-white/15 dark:text-white'
-                        : 'border-zinc-200 bg-white text-zinc-600 hover:border-zinc-400 dark:border-white/10 dark:bg-transparent dark:text-zinc-400',
-                    )}
-                  >
-                    {p.label}
-                  </button>
-                );
-              })}
-            </div>
-          )}
+
 
           {/* Chat Messages */}
           <div className="flex-1 space-y-3 overflow-y-auto px-3.5 py-3">
