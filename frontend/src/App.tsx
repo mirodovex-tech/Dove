@@ -1,4 +1,4 @@
-import { Component, useEffect, type ReactNode } from 'react';
+import { Component, useEffect, useState, type ReactNode } from 'react';
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { AppLoadingSplash } from './components/AppLoadingSplash';
 import { CookieConsentBanner } from './components/ComplianceChrome';
@@ -88,6 +88,15 @@ function reportClientCrash(message: string, source: string) {
   }
 }
 
+/**
+ * The eating-loader scene's first bite lands at ~0.54% of a 22s loop ≈ 120ms,
+ * and the "5 minutes later" beat is much later. We hold the splash until the
+ * boy has visibly started eating, and never longer than 1.6s — long enough for
+ * the scene to read, short enough that nobody waits on an animation.
+ */
+const SPLASH_MIN_VISIBLE_MS = 1400;
+const SPLASH_MAX_VISIBLE_MS = 4000;
+
 function AppRoutes() {
   const { status } = useAuth();
   const showBootLoader = useDelayedLoading(status === 'loading', 350);
@@ -129,8 +138,32 @@ function AppRoutes() {
     return () => document.removeEventListener('focusin', onFocusIn);
   }, []);
 
-  if (status === 'loading') {
-    return showBootLoader ? <AppLoadingSplash statusLabel="Loading your workspace…" /> : null;
+  // Once the eating-loader scene has appeared we hold it just long enough for
+  // the boy to start eating, because its charm is watching him take the bite.
+  // The hold is capped so a fast load never feels slower than it is.
+  const [splashStartedAt, setSplashStartedAt] = useState<number | null>(null);
+  const [minElapsed, setMinElapsed] = useState(false);
+
+  useEffect(() => {
+    if (!showBootLoader) {
+      setSplashStartedAt(null);
+      setMinElapsed(false);
+      return undefined;
+    }
+    if (splashStartedAt === null) setSplashStartedAt(Date.now());
+    const id = window.setTimeout(() => setMinElapsed(true), SPLASH_MIN_VISIBLE_MS);
+    return () => window.clearTimeout(id);
+  }, [showBootLoader, splashStartedAt]);
+
+  const splashTooLong =
+    splashStartedAt !== null && Date.now() - splashStartedAt > SPLASH_MAX_VISIBLE_MS;
+  const holdSplash =
+    splashStartedAt !== null && !minElapsed && status !== 'loading' && !splashTooLong;
+
+  if (status === 'loading' || holdSplash) {
+    return showBootLoader || holdSplash ? (
+      <AppLoadingSplash statusLabel="Loading your workspace…" />
+    ) : null;
   }
 
   return (
