@@ -206,7 +206,7 @@ export function DoveCharacter({
     <div
       ref={hostRef}
       className={`dove-vec${levitate ? ' dove-vec--float' : ''}`}
-      style={{ width: px, height: px * (202 / 196), imageRendering: 'auto' }}
+      style={{ width: px, height: px * (272 / 210), imageRendering: 'auto' }}
       aria-hidden
     />
   );
