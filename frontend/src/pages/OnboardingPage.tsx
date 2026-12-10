@@ -22,12 +22,12 @@ import {
   Sparkles,
   Volume2,
 } from 'lucide-react';
+import { BuildingSchedule } from '../components/BuildingSchedule';
 import { CountryFlag } from '../components/CountryFlag';
 import { AiDisclaimerBanner } from '../components/ComplianceChrome';
 import { HabitIcon } from '../components/HabitIcon';
 import { DoveThinking3D } from '../components/DoveThinking3D';
 import { Logo } from '../components/Layout';
-import { RingLoader } from '../components/RingLoader';
 import { TierPlansShowcase, type BillingCycle } from '../components/TierPlansShowcase';
 import { Alert, Button, ErrorAlert, cx } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
@@ -43,7 +43,7 @@ import {
   type CountryOption,
   type UserLocale,
 } from '../lib/countries';
-import { describeSchedule, browserTimezone, localTimeIn } from '../lib/dates';
+import { cityForTimezone, describeSchedule, browserTimezone, localTimeIn } from '../lib/dates';
 import {
   PURPOSE_OPTIONS,
   allocateTierClient,
@@ -62,9 +62,19 @@ import type {
   SubscriptionTierId,
 } from '../lib/types';
 
-const GENDER_OPTIONS = ['Woman', 'Man', 'Non-binary', 'Prefer not to say'];
+// The first question is a plain choice. Everything else lives under "a bit more".
+const GENDER_QUICK = [
+  { value: 'Woman', emoji: '👩🏾', hint: 'She / her' },
+  { value: 'Man', emoji: '👨🏾', hint: 'He / him' },
+];
+const GENDER_DETAIL = [
+  { value: 'Non-binary', hint: 'They / them' },
+  { value: 'Prefer not to say', hint: 'Dove will keep it neutral' },
+];
 
 const AGE_PRESETS = [
+  { label: '13–15', value: 14 },
+  { label: '16–17', value: 16 },
   { label: '18–24', value: 21 },
   { label: '25–34', value: 29 },
   { label: '35–44', value: 39 },
@@ -152,21 +162,18 @@ export default function OnboardingPage() {
 
   // Step 0: Country & Preferred Language
   const [countrySearch, setCountrySearch] = useState('');
+  // Country is a choice, not a detection. We only pre-fill it if the person
+  // already told us before (a saved draft), never from the device.
+  // Nothing is pre-picked for them: they must choose a country themselves.
+  const [countryConfirmed, setCountryConfirmed] = useState<boolean>(() =>
+    Boolean(savedLocale?.countryCode ?? preSignupDraft?.countryCode),
+  );
   const [selectedCountry, setSelectedCountry] = useState<CountryOption>(() => {
     const code = savedLocale?.countryCode ?? preSignupDraft?.countryCode;
     if (code) {
-      return (
-        COUNTRIES.find((c) => c.code === code) ??
-        COUNTRIES.find((c) => c.code === 'US') ??
-        COUNTRIES[0]
-      );
+      return COUNTRIES.find((c) => c.code === code) ?? COUNTRIES[0];
     }
-    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    return (
-      COUNTRIES.find((c) => c.timezone === tz) ??
-      COUNTRIES.find((c) => c.code === 'US') ??
-      COUNTRIES[0]
-    );
+    return COUNTRIES[COUNTRIES.length - 1];
   });
   const [selectedLangCode, setSelectedLangCode] = useState<string>(
     () =>
@@ -191,6 +198,7 @@ export default function OnboardingPage() {
   );
   const [gender, setGender] = useState(() => preSignupDraft?.gender ?? 'Prefer not to say');
   const [customGender, setCustomGender] = useState('');
+  const [showGenderDetail, setShowGenderDetail] = useState(false);
   const [age, setAge] = useState<string>(() =>
     preSignupDraft?.age ? String(preSignupDraft.age) : '29',
   );
@@ -276,17 +284,6 @@ export default function OnboardingPage() {
     [primaryMode, selectedUseCases, dreamsText],
   );
 
-  const buildSteps = useMemo(() => {
-    const skillsPreview =
-      selectedSkills.length > 0 ? selectedSkills.slice(0, 3).join(', ') : 'your aims';
-    return [
-      `Setting up your workspace for ${selectedCountry.name}`,
-      `Personalizing guidance profile (${effectiveGender || 'Standard'}, ${educationLevel || 'Custom'})`,
-      `Configuring daily modules for ${skillsPreview}`,
-      'Preparing your Monthly & Annual Dove plans…',
-    ];
-  }, [educationLevel, effectiveGender, selectedCountry.name, selectedSkills]);
-
   const persistDraftState = (completed: boolean, overrideDream?: string) => {
     const langObj =
       LANGUAGES.find((l) => l.code === selectedLangCode) ?? LANGUAGES[0];
@@ -316,19 +313,23 @@ export default function OnboardingPage() {
     });
   };
 
-  // Animate the Cream & Sage RingLoader building screen and advance
+  // Drive the schedule-building screen, then advance.
   useEffect(() => {
     if (stage !== 'building') return;
-    setBuildProgress(14);
+    setBuildProgress(6);
+    // Roughly 4.6s: long enough for the week to visibly fill in, short enough
+    // that nobody taps their foot.
     const timers = [
-      window.setTimeout(() => setBuildProgress(42), 450),
-      window.setTimeout(() => setBuildProgress(72), 900),
-      window.setTimeout(() => setBuildProgress(96), 1350),
+      window.setTimeout(() => setBuildProgress(22), 420),
+      window.setTimeout(() => setBuildProgress(43), 980),
+      window.setTimeout(() => setBuildProgress(64), 1580),
+      window.setTimeout(() => setBuildProgress(82), 2180),
+      window.setTimeout(() => setBuildProgress(94), 2780),
+      window.setTimeout(() => setBuildProgress(100), 3400),
       window.setTimeout(() => {
-        setBuildProgress(100);
         // Pre-signup: questions -> Dream -> country & language -> account.
         setStage(isPreSignup ? 'dream' : 'tiers');
-      }, 1850),
+      }, 4600),
     ];
     return () => timers.forEach((t) => window.clearTimeout(t));
   }, [isPreSignup, stage]);
@@ -346,6 +347,7 @@ export default function OnboardingPage() {
 
   const handleSelectCountry = (country: CountryOption) => {
     setSelectedCountry(country);
+    setCountryConfirmed(true);
     if (!country.languages.includes(selectedLangCode)) {
       setSelectedLangCode(country.languages[0] ?? 'en-US');
     }
@@ -748,7 +750,7 @@ export default function OnboardingPage() {
               </p>
               <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-[#CFE0D6] bg-[#E7EFEA] px-3 py-1 text-xs font-semibold text-[#2E5E4E] dark:border-white/15 dark:bg-white/10 dark:text-zinc-200">
                 <Clock className="h-3.5 w-3.5" aria-hidden />
-                On your phone it is {localNow.clock} · {localNow.weekday}
+                Your phone says {localNow.clock} · we only read the time, never your country
               </p>
             </div>
 
@@ -879,7 +881,12 @@ export default function OnboardingPage() {
                 <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
                 Back to your dream
               </button>
-              <Button type="button" loading={savingLocale} onClick={() => void confirmLocale()}>
+              <Button
+                type="button"
+                loading={savingLocale}
+                disabled={!countryConfirmed}
+                onClick={() => void confirmLocale()}
+              >
                 {isPreSignup ? 'Create my account' : 'Save country & language'}
                 <ArrowRight className="h-4 w-4" aria-hidden />
               </Button>
@@ -900,27 +907,81 @@ export default function OnboardingPage() {
                     Helps Dove personalize tone, routines, and fitness guidance.
                   </p>
                 </div>
-                <div className="grid gap-2.5 sm:grid-cols-2">
-                  {[...GENDER_OPTIONS, 'Other'].map((option) => {
-                    const active = gender === option;
+                <div className="grid grid-cols-2 gap-3">
+                  {GENDER_QUICK.map((option) => {
+                    const active = gender === option.value;
                     return (
                       <button
-                        key={option}
+                        key={option.value}
                         type="button"
-                        onClick={() => setGender(option)}
+                        onClick={() => {
+                          setGender(option.value);
+                          setShowGenderDetail(false);
+                        }}
+                        aria-pressed={active}
                         className={cx(
-                          'flex items-center justify-between rounded-xl border px-4 py-3 text-sm font-medium transition',
+                          'flex flex-col items-start gap-1.5 rounded-2xl border-[1.5px] px-4 py-4 text-left transition',
                           active
-                            ? 'border-[#2E5E4E] bg-[#E7EFEA] font-semibold text-[#1F2421] ring-1 ring-[#2E5E4E]/20 dark:border-white dark:bg-white/10 dark:text-white dark:ring-white/20'
-                            : 'border-zinc-200 bg-white text-zinc-800 hover:border-zinc-400 hover:bg-zinc-50 dark:border-white/12 dark:bg-[#121214]/80 dark:text-zinc-200 dark:hover:border-white/30 dark:hover:bg-white/[0.05]',
+                            ? 'border-[#2E5E4E] bg-[#E7EFEA] ring-2 ring-[#2E5E4E]/25 dark:border-white dark:bg-white/10 dark:ring-white/25'
+                            : 'border-[#DCE5DF] bg-white hover:-translate-y-0.5 hover:border-[#9DBBAC] hover:bg-[#FAFCFA] dark:border-white/12 dark:bg-[#121214]/80 dark:hover:border-white/30',
                         )}
                       >
-                        <span>{option}</span>
-                        {active && <Check className="h-4 w-4 text-[#2E5E4E] dark:text-white" aria-hidden />}
+                        <span className="text-2xl leading-none" aria-hidden>{option.emoji}</span>
+                        <span className="text-[15px] font-semibold text-[#1F2421] dark:text-white">
+                          {option.value}
+                        </span>
+                        <span className="text-[11px] text-[#4A554E] dark:text-zinc-400">{option.hint}</span>
                       </button>
                     );
                   })}
                 </div>
+
+                {!showGenderDetail ? (
+                  <button
+                    type="button"
+                    onClick={() => setShowGenderDetail(true)}
+                    className="w-full rounded-xl border border-dashed border-[#CFE0D6] px-4 py-2.5 text-xs font-semibold text-[#2E5E4E] transition hover:bg-[#F3F8F5] dark:border-white/20 dark:text-zinc-300 dark:hover:bg-white/[0.05]"
+                  >
+                    {gender && !GENDER_QUICK.some((g) => g.value === gender)
+                      ? `You chose: ${gender} · change`
+                      : 'None of these fit, or you’d rather not say'}
+                  </button>
+                ) : (
+                  <div className="grid gap-2">
+                    {GENDER_DETAIL.map((option) => {
+                      const active = gender === option.value;
+                      return (
+                        <button
+                          key={option.value}
+                          type="button"
+                          onClick={() => setGender(option.value)}
+                          aria-pressed={active}
+                          className={cx(
+                            'flex items-center justify-between rounded-xl border-[1.5px] px-4 py-2.5 text-sm transition',
+                            active
+                              ? 'border-[#2E5E4E] bg-[#E7EFEA] font-semibold text-[#1F2421] dark:border-white dark:bg-white/10 dark:text-white'
+                              : 'border-[#DCE5DF] bg-white text-[#4A554E] hover:border-[#9DBBAC] dark:border-white/12 dark:bg-[#121214]/80 dark:text-zinc-300',
+                          )}
+                        >
+                          <span>{option.value}</span>
+                          <span className="text-[10.5px] text-[#8A9189]">{option.hint}</span>
+                        </button>
+                      );
+                    })}
+                    <button
+                      type="button"
+                      onClick={() => setGender('Other')}
+                      className={cx(
+                        'rounded-xl border-[1.5px] px-4 py-2.5 text-left text-sm transition',
+                        gender === 'Other'
+                          ? 'border-[#2E5E4E] bg-[#E7EFEA] font-semibold text-[#1F2421] dark:border-white dark:bg-white/10 dark:text-white'
+                          : 'border-[#DCE5DF] bg-white text-[#4A554E] hover:border-[#9DBBAC] dark:border-white/12 dark:bg-[#121214]/80 dark:text-zinc-300',
+                      )}
+                    >
+                      Something else — I’ll type it
+                    </button>
+                  </div>
+                )}
                 {gender === 'Other' && (
                   <input
                     type="text"
@@ -940,7 +1001,7 @@ export default function OnboardingPage() {
                     2. How old are you?
                   </h1>
                   <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-                    Choose an age bracket or enter your exact age.
+                    Dove works for any age from 13 up — a 16-year-old gets a 16-year-old plan.
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -965,7 +1026,7 @@ export default function OnboardingPage() {
                 </div>
                 <div>
                   <label htmlFor="onboarding-age" className="mb-1.5 block text-xs font-medium text-zinc-600 dark:text-zinc-400">
-                    Or enter exact age (10–120)
+                    Or enter exact age (13–120)
                   </label>
                   <input
                     id="onboarding-age"
@@ -1096,63 +1157,15 @@ export default function OnboardingPage() {
 
         {/* STAGE 2: Cream White & Botanical Sage Building Animation */}
         {stage === 'building' && (
-          <section className="rounded-2xl border border-[#DCE5DF] bg-[#FFFDF9] p-7 shadow-sm dark:border-white/12 dark:bg-[#0b0b0f] dark:shadow-2xl">
-            <div className="flex flex-col items-center space-y-6 py-4 text-center">
-              <RingLoader label="Building your personalized Dove app" />
-
-              <div>
-                <h2 className="text-xl font-semibold text-[#1F2421] dark:text-white sm:text-2xl">
-                  Building your secretary
-                </h2>
-                <p className="mt-1 max-w-md text-sm text-[#4A554E] dark:text-zinc-400">
-                  Calibrating your {selectedCountry.name} schedule &amp; focus modules before signup.
-                </p>
-              </div>
-
-              <div className="w-full max-w-md space-y-2">
-                <div className="h-2 w-full overflow-hidden rounded-full bg-[#E4ECE7] dark:bg-zinc-800">
-                  <div
-                    className="h-full rounded-full bg-[#2E5E4E] transition-all duration-500 dark:from-zinc-400 dark:via-white dark:to-zinc-300"
-                    style={{ width: `${buildProgress}%` }}
-                  />
-                </div>
-                <p className="text-xs font-medium text-[#2E5E4E] dark:text-zinc-400">{buildProgress}% configured</p>
-              </div>
-
-              <ul className="w-full max-w-md space-y-2 text-left">
-                {buildSteps.map((stepText, idx) => {
-                  const threshold = (idx + 1) * 24;
-                  const done = buildProgress >= threshold;
-                  return (
-                    <li
-                      key={stepText}
-                      className={cx(
-                        'flex items-center gap-3 rounded-xl border px-3.5 py-2.5 text-xs transition',
-                        done
-                          ? 'border-[#C9DAD0] bg-[#E7EFEA] text-[#1F2421] dark:border-white/25 dark:bg-white/[0.08] dark:text-white'
-                          : 'border-[#E7ECE8] bg-[#FAF6EE] text-[#6B7870] dark:border-white/[0.07] dark:bg-[#121214]/70 dark:text-zinc-500',
-                      )}
-                    >
-                      <span
-                        className={cx(
-                          'flex h-4 w-4 shrink-0 items-center justify-center rounded-full border',
-                          done
-                            ? 'border-[#2E5E4E] bg-[#2E5E4E] text-[#FAF6EE] dark:border-white dark:bg-white dark:text-black'
-                            : 'border-[#C9DAD0] bg-transparent dark:border-zinc-700',
-                        )}
-                      >
-                        {done && <Check className="h-3 w-3 stroke-[3]" aria-hidden />}
-                      </span>
-                      <span>{stepText}</span>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
+          <section className="rounded-2xl border border-[#DCE5DF] bg-[#FFFDF9] p-5 shadow-sm sm:p-7 dark:border-white/12 dark:bg-[#0b0b0f] dark:shadow-2xl">
+            <BuildingSchedule
+              progress={buildProgress}
+              city={cityForTimezone(deviceTz)}
+              firstName={firstName === 'there' ? 'friend' : firstName}
+            />
           </section>
         )}
 
-        {/* STAGE 3: Reciprocity Free Preview + Contrast-Anchored Tiers */}
         {stage === 'tiers' && (
           <section className="space-y-8">
             <div className="mx-auto max-w-4xl rounded-3xl border-[1.5px] border-zinc-200 bg-white p-5 shadow-sm sm:p-6 dark:border-white/16 dark:bg-[#0c0c10]">

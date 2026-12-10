@@ -86,7 +86,16 @@ export const registerSchema = z
     acceptedTerms: z.boolean().optional(),
     termsVersion: z.string().trim().max(32).optional(),
     isAtLeast13: z.boolean().optional(),
-    birthYear: z.number().int().min(1900).max(2030).optional(),
+    birthYear: z
+      .number()
+      .int()
+      .min(1900)
+      .max(2030)
+      .optional()
+      .openapi({
+        description:
+          'Birth year. Required for 13–17 year olds: under-18 accounts must prove age rather than only ticking a box.',
+      }),
   })
   .openapi('RegisterRequest');
 
@@ -185,6 +194,11 @@ export const userSchema = z
     primaryMode: z.enum(PRIMARY_MODES),
     useCases: z.array(z.string()),
     tierAllocationReason: z.string().nullable(),
+    gender: z.string().nullable().optional(),
+    age: z.number().int().nullable().optional(),
+    birthYear: z.number().int().nullable().optional(),
+    educationLevel: z.string().nullable().optional(),
+    interestedSkills: z.array(z.string()).optional(),
     onboardingCompleted: z.boolean(),
     wakeTime: z.string(),
     sleepTime: z.string(),

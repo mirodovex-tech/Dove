@@ -1688,3 +1688,22 @@ html.dark .uiverse-ring-loader .uiverse-ring-d {
   }
 }
 
+
+/* A schedule block landing in place — used by the onboarding build screen. */
+@keyframes dove-slot-in {
+  from {
+    opacity: 0;
+    transform: translateY(7px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  @keyframes dove-slot-in {
+    from { opacity: 1; transform: none; }
+    to { opacity: 1; transform: none; }
+  }
+}

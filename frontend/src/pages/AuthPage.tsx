@@ -12,6 +12,7 @@ import { RingLoader } from '../components/RingLoader';
 import { Alert, ErrorAlert } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { ApiError, api } from '../lib/api';
+import { CountryFlag } from '../components/CountryFlag';
 import { loadPreSignupOnboarding } from '../lib/preSignupOnboarding';
 import { sanitizePlainText, validatePasswordStrength } from '../lib/sanitize';
 
@@ -161,8 +162,8 @@ export default function AuthPage() {
             403,
             'COPPA_AGE_RESTRICTED',
             isUnder13ByYear
-              ? 'Registration blocked: Users under 13 years of age are not permitted under COPPA.'
-              : 'Please complete the Age Gate verification confirming you are 13 years or older.',
+              ? 'Dove is for ages 13 and up. You can’t create an account yet.'
+              : 'Please enter your birth year and confirm you are 13 or older.',
           ),
         );
         return;
@@ -239,7 +240,12 @@ export default function AuthPage() {
             <div className="min-w-0">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E7EFEA] px-2.5 py-0.5 text-[11px] font-semibold text-[#2E5E4E] dark:bg-white/10 dark:text-white">
                 <Check className="h-3 w-3" aria-hidden />
-                {preSignup.flag} {preSignup.countryName} · Ready to Unlock
+                <CountryFlag
+                  code={preSignup.countryCode}
+                  name={preSignup.countryName}
+                  className="h-3.5 w-5"
+                />
+                {preSignup.countryName} · Ready to Unlock
               </span>
               <p className="mt-2 text-xs font-semibold text-[#1F2421] dark:text-white">
                 Your answers are saved — one step left
@@ -514,7 +520,7 @@ export default function AuthPage() {
             <div className="border-t border-zinc-200 pt-2.5 space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <label htmlFor="auth-birth-year" className="font-semibold text-zinc-900">
-                  Age Gate (COPPA): Birth Year
+                  Your year of birth
                 </label>
                 <input
                   id="auth-birth-year"
@@ -528,11 +534,15 @@ export default function AuthPage() {
                   required
                 />
               </div>
+              <p className="text-[11px] leading-snug text-zinc-600">
+                Dove is open to ages <strong>13 and up</strong>. Under 18? You get your own plan, and
+                we keep it simple.
+              </p>
               {isUnder13ByYear && (
-                <Alert tone="error" title="Age Restriction (COPPA)">
+                <Alert tone="error" title="You need to be 13">
                   <p className="text-[11px]">
-                    Dove cannot register users under 13 years old. Access is blocked for compliance
-                    with COPPA.
+                    Dove can’t register anyone under 13 — that’s a legal rule (COPPA), not a choice.
+                    Come back when you’re 13.
                   </p>
                 </Alert>
               )}
@@ -545,7 +555,11 @@ export default function AuthPage() {
                   className="mt-0.5 h-4 w-4 accent-[#2E5E4E]"
                   required
                 />
-                <span>I confirm that I am at least 13 years of age.</span>
+                <span>
+                  {parsedBirthYear !== undefined && currentYear - parsedBirthYear < 18
+                    ? 'I confirm I am at least 13, and my parent or guardian is okay with me using Dove.'
+                    : 'I confirm that I am at least 13 years of age.'}
+                </span>
               </label>
 
               <label className="flex items-start gap-2 text-[11px] leading-snug text-zinc-800">

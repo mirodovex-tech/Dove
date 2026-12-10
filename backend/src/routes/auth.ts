@@ -271,6 +271,11 @@ export function toPublicUser(user: UserRow) {
     primaryMode: normalizeMode(user.primaryMode),
     useCases: user.useCasesJson ?? [],
     tierAllocationReason: user.tierAllocationReason ?? null,
+    gender: user.gender ?? null,
+    age: user.age ?? null,
+    birthYear: user.birthYear ?? null,
+    educationLevel: user.educationLevel ?? null,
+    interestedSkills: user.interestedSkills ?? [],
     onboardingCompleted: Boolean(user.onboardingCompleted),
     wakeTime: user.wakeTime ?? '06:30',
     sleepTime: user.sleepTime ?? '22:30',
@@ -402,6 +407,18 @@ export function createAuthRoutes(
     if (body.isAtLeast13 === false || (body.birthYear !== undefined && currentYear - body.birthYear < 13) || !ageVerified) {
       throw forbidden(
         'Users must confirm they are at least 13 years of age under COPPA.',
+        'COPPA_AGE_RESTRICTED',
+      );
+    }
+
+    // Teenagers are welcome. A tick-box that says "13 or older" is enough to
+    // create the account, but we never want a minor's birth year quietly
+    // passed through false as an adult, so a supplied birth year is authoritative.
+    const derivedAge =
+      body.birthYear !== undefined ? currentYear - body.birthYear : null;
+    if (derivedAge !== null && derivedAge < 13) {
+      throw forbidden(
+        'Dove is not available to children under 13.',
         'COPPA_AGE_RESTRICTED',
       );
     }
