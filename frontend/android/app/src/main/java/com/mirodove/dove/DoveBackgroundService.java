@@ -212,7 +212,19 @@ public class DoveBackgroundService extends Service {
         broadcast.putExtra(EXTRA_TRANSCRIPT, transcript);
         sendBroadcast(broadcast);
 
-        // Bring MainActivity to foreground and request the Dove bubble to open
+        // The whole point: Dove answers ON TOP of whatever the user is already
+        // doing. We used to startActivity() here, which yanked people out of
+        // Chrome into the app just to hear one sentence. If the overlay
+        // permission is granted, stay in the current app and float.
+        if (DoveOverlay.canDraw(this)) {
+            DoveOverlay overlay = DoveOverlay.get(this);
+            overlay.show();
+            overlay.ping();
+            return;
+        }
+
+        // No overlay permission yet: fall back to the old behaviour so the
+        // wake word is never silently dead. MainActivity asks for the grant.
         try {
             Intent launch = new Intent(this, MainActivity.class);
             launch.addFlags(
@@ -251,6 +263,8 @@ public class DoveBackgroundService extends Service {
         isRunning = false;
         mainHandler.removeCallbacksAndMessages(null);
         destroyRecognizer();
+        // The overlay is owned by this service: it must not outlive it.
+        if (DoveOverlay.isShowing()) DoveOverlay.get(this).hide();
         if (wakeLock != null && wakeLock.isHeld()) {
             try {
                 wakeLock.release();

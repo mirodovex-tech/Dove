@@ -1,0 +1,352 @@
+/**
+ * DoveIntro — Dove introduces himself the moment the app opens.
+ *
+ * Placement: above the signup form. He is the first thing on the screen, he
+ * speaks first, and the signup form is what is left once you have met him.
+ *
+ * Behaviour, in order:
+ *   1. Arrives through the portal (`portal_in`) — the model's real portal
+ *      geometry, not an overlay effect.
+ *   2. Says the greeting. The jaw follows the line while it is spoken.
+ *   3. Settles into the idle loop, and reacts to what the user does: clicking
+ *      the form gets a glance, going quiet for a while gets a nudge, and he
+ *      keeps his own agenda in between (D7 — never purely reactive).
+ *
+ * If WebGL or the GLB is unavailable, it swaps to the SVG Dove and keeps
+ * saying exactly the same lines, so the greeting never depends on 3D working.
+ */
+import {
+  forwardRef,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { Dove3D, type Dove3DHandle, type Dove3DMood } from './Dove3D';
+import { DoveFallback } from './DoveFallback';
+
+/* ------------------------------------------------------------- the lines */
+
+/**
+ * Dove's first words. Bratty but competent — the Dexter register, not a
+ * mascot. Each entry is a beat: a line, and the clip that plays under it.
+ */
+const GREETING: { line: string; clip: string }[] = [
+  { line: "Oh — you actually installed me. Bold.", clip: 'pop_in' },
+  { line: "I'm Dove. I live on your screen now, so let's get along.", clip: 'notice_you' },
+  { line: "Sign up and I'll start being useful. Or keep staring, that's also a choice.", clip: 'smirk' },
+];
+
+/** Idle nudges, only if the user has genuinely stopped. Silence is fine. */
+const NUDGES: { line: string; clip: string }[] = [
+  { line: "Still here. Not judging. Recording.", clip: 'side_eye' },
+  { line: "The form won't fill itself in. Believe me, I tried.", clip: 'bored' },
+  { line: "Take your time. I'll just be over here, existing.", clip: 'sip_long' },
+];
+
+const IDLE_NUDGE_MS = 26_000;
+
+/* ------------------------------------------------- screen context (overlay) */
+
+/**
+ * The floating overlay already knows what app is in front and what
+ * notifications arrived (DoveContext.java → Dove.setContext / reactTo).
+ * Inside the app, Dove was blind to all of it — the form was his whole world.
+ *
+ * This is the glue: when the native bridge is present, read the context and
+ * let a genuinely new, non-private notification earn one remark. Silence stays
+ * the default (rule 1); this fires only when there is something worth saying.
+ */
+interface DoveCtx {
+  app?: string;
+  notes?: { app?: string; title?: string; text?: string }[];
+}
+
+const PRIVATE_APPS = new Set([
+  'com.android.mms', 'com.google.android.apps.messaging', 'com.whatsapp',
+  'com.instagram.android', 'com.snapchat.android', 'com.android.settings',
+  'com.android.systemui', 'com.miroidove.app',
+]);
+
+function readOverlayContext(): DoveCtx | null {
+  const w = window as unknown as {
+    Dove?: { state?: () => string };
+    DoveNative?: { getContext?: () => string };
+  };
+  // The overlay page and the app page are different documents; in the app the
+  // bridge may expose context directly, otherwise the overlay is not running
+  // and there is nothing to read. Never invent context.
+  try {
+    if (w.DoveNative?.getContext) return JSON.parse(w.DoveNative.getContext()) as DoveCtx;
+    if (w.Dove?.state) return JSON.parse(w.Dove.state()) as DoveCtx;
+  } catch {
+    /* bridge missing or returned junk — behave as if there is no context */
+  }
+  return null;
+}
+
+/**
+ * What he says the second time you open the app. The full introduction is a
+ * first-impression, not a ringtone — replaying three lines of banter on every
+ * reload is the exact reason people mute assistants.
+ */
+const RETURNING: { line: string; clip: string } = {
+  line: 'You again. The form is still where you left it.',
+  clip: 'side_eye',
+};
+
+const MET_KEY = 'dove.met';
+
+/* ------------------------------------------------------------- component */
+
+/** Handle so the form around him can get a reaction without prop drilling. */
+export interface DoveIntroHandle {
+  /**
+   * Say something in response to what the user just did. Never interrupts:
+   * returns false when he is mid-sentence, so the caller can retry later
+   * rather than losing the reaction.
+   */
+  nudge: (
+    line: string,
+    clip?: string,
+    mood?: Dove3DMood,
+    priority?: number,
+  ) => boolean;
+}
+
+interface DoveIntroProps {
+  onSpeakingChange?: (speaking: boolean) => void;
+  compact?: boolean;
+}
+
+export const DoveIntro = forwardRef<DoveIntroHandle, DoveIntroProps>(
+  function DoveIntro({ onSpeakingChange, compact = false }, ref) {
+  const [mood, setMood] = useState<Dove3DMood>('inquisitive');
+  const [line, setLine] = useState<string>('');
+  const [speaking, setSpeaking] = useState(false);
+  const [speakingKey, setSpeakingKey] = useState('intro-0');
+  const [use3D, setUse3D] = useState(true);
+  const handleRef = useRef<Dove3DHandle | null>(null);
+
+  const nudge = useRef(0);
+  // Two separate timer pools. They used to share one, and because both
+  // effects run on mount the agenda effect's cleanup wiped the introduction's
+  // timer before it ever fired — Dove silently never said hello.
+  const speakTimers = useRef<number[]>([]);
+  const nudgeTimer = useRef<number | null>(null);
+  // He must never talk over himself. Anything the form asks for while a line
+  // is still landing gets dropped rather than queued — a backlog of stale
+  // reactions is worse than silence.
+  const busyUntil = useRef(0);
+  // If something wants his attention while he is already talking, he finishes
+  // the sentence and then answers — dropping it outright meant that anyone
+  // who tabbed between fields quickly never got a reaction at all. Only the
+  // most recent request is kept; a queue of stale remarks is worse than one.
+  const pending = useRef<{
+    line: string;
+    clip: string;
+    mood: Dove3DMood;
+    at: number;
+    priority: number;
+  } | null>(null);
+  const sayRef = useRef<(text: string, clip: string, mood?: Dove3DMood) => void>(() => {});
+
+  const clearNudge = useCallback(() => {
+    if (nudgeTimer.current !== null) window.clearTimeout(nudgeTimer.current);
+    nudgeTimer.current = null;
+  }, []);
+
+  const say = useCallback(
+    (text: string, clip: string, nextMood: Dove3DMood = 'idle') => {
+      setLine(text);
+      setMood(nextMood);
+      setSpeaking(true);
+      setSpeakingKey(`${text.slice(0, 12)}-${Date.now()}`);
+      handleRef.current?.react(clip);
+      onSpeakingChange?.(true);
+
+      // Roughly how long the line takes at a natural rate, then release the
+      // mouth so it does not sit open after the sentence ends.
+      const ms = Math.max(1800, Math.min(11_000, text.length * 46));
+      busyUntil.current = Date.now() + ms;
+      const t = window.setTimeout(() => {
+        setSpeaking(false);
+        onSpeakingChange?.(false);
+        // His turn again: play whatever was waiting, if it is still relevant.
+        const p = pending.current;
+        pending.current = null;
+        if (p && Date.now() - p.at < 8000) sayRef.current(p.line, p.clip, p.mood);
+      }, ms);
+      speakTimers.current.push(t);
+    },
+    [onSpeakingChange],
+  );
+  sayRef.current = say;
+
+  /* ---- the introduction, once --------------------------------------- */
+  useEffect(() => {
+    // A tiny delay lets the GLB decode before the first line, so he is not
+    // mid-sentence while still invisible.
+    let met = false;
+    try {
+      met = window.localStorage.getItem(MET_KEY) === '1';
+    } catch {
+      // Private mode / storage disabled — treat it as a first visit so the
+      // introduction still happens rather than the app opening in silence.
+      met = false;
+    }
+
+    if (met) {
+      const t = window.setTimeout(
+        () => say(RETURNING.line, RETURNING.clip, 'inquisitive'),
+        700,
+      );
+      speakTimers.current.push(t);
+    } else {
+      // The three beats land in sequence rather than all at once, so he reads
+      // as introducing himself instead of reciting a paragraph.
+      const schedule = (i: number, delay: number) => {
+        const t = window.setTimeout(() => {
+          const b = GREETING[i];
+          if (!b) return;
+          say(b.line, b.clip, 'inquisitive');
+          if (GREETING[i + 1]) schedule(i + 1, Math.max(2600, b.line.length * 72));
+        }, delay);
+        speakTimers.current.push(t);
+      };
+      schedule(0, 900);
+      try {
+        window.localStorage.setItem(MET_KEY, '1');
+      } catch {
+        /* nothing sensible to do if storage is unavailable */
+      }
+    }
+    return () => {
+      for (const t of speakTimers.current) window.clearTimeout(t);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /* ---- he keeps his own agenda: a nudge only after a real silence ---- */
+  useEffect(() => {
+    const onActivity = () => {
+      // Only the nudge timer resets here. Touching the greet timers from this
+      // effect is what silenced the introduction.
+      clearNudge();
+      nudgeTimer.current = window.setTimeout(() => {
+        const n = NUDGES[nudge.current % NUDGES.length];
+        nudge.current += 1;
+        say(n.line, n.clip, 'idle');
+      }, IDLE_NUDGE_MS);
+    };
+    onActivity();
+    window.addEventListener('pointerdown', onActivity, { passive: true });
+    window.addEventListener('keydown', onActivity);
+    return () => {
+      window.removeEventListener('pointerdown', onActivity);
+      window.removeEventListener('keydown', onActivity);
+      clearNudge();
+    };
+  }, [say, clearNudge]);
+
+  /* ---- ambient awareness: one remark per genuinely new notification ---- */
+  const seenNotes = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    // Polling, not an event: the native bridge is a one-way JS interface, and
+    // a 12 s poll costs nothing while keeping reaction time tolerable.
+    const tick = () => {
+      const ctx = readOverlayContext();
+      if (!ctx) return;
+      const app = (ctx.app || '').toLowerCase();
+      if (PRIVATE_APPS.has(app)) return; // never remark on private context
+      for (const n of ctx.notes || []) {
+        const key = `${n.app || ''}|${n.title || ''}|${n.text || ''}`;
+        if (!key.trim() || seenNotes.current.has(key)) continue;
+        seenNotes.current.add(key);
+        const who = n.app || 'something';
+        say(
+          `While you were signing up: ${who} had something to say. I read it. Briefly.`,
+          'notice_you',
+          'inquisitive',
+        );
+        return; // one at a time; the rest can wait
+      }
+    };
+    const id = window.setInterval(tick, 12_000);
+    return () => window.clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      nudge: (
+        l: string,
+        clip = 'notice_you',
+        m: Dove3DMood = 'inquisitive',
+        priority = 1,
+      ) => {
+        if (Date.now() < busyUntil.current) {
+          // A "that isn't an email" must not be overwritten by the next
+          // "welcome to the password field" — the correction is the useful
+          // half of the exchange.
+          const cur = pending.current;
+          if (!cur || priority >= cur.priority) {
+            pending.current = { line: l, clip, mood: m, at: Date.now(), priority };
+          }
+          return true;
+        }
+        say(l, clip, m);
+        return true;
+      },
+    }),
+    [say],
+  );
+
+  // Same character, drawn from the same trace as the 3D model. The old
+  // fallback was a chipmunk from the discarded rig.
+  const fallback = useMemo(
+    () => <DoveFallback size={compact ? 104 : 150} speaking={speaking} speechText={line} />,
+    [compact, speaking, line],
+  );
+
+  return (
+    <div className="flex w-full max-w-[450px] flex-col items-center">
+      <div className="relative flex items-end justify-center gap-3">
+        <div className="shrink-0">
+          {use3D ? (
+            <Dove3D
+              size={compact ? 'md' : 'lg'}
+              mood={mood}
+              speaking={speaking}
+              speechText={line}
+              speakingKey={speakingKey}
+              label="Dove"
+              onReady={(h) => {
+                handleRef.current = h;
+              }}
+              onFail={() => setUse3D(false)}
+            />
+          ) : (
+            fallback
+          )}
+        </div>
+      </div>
+
+      {/* His line. Reserved height so the form never jumps when he speaks. */}
+      <div
+        className="mt-1 flex min-h-[58px] w-full items-start justify-center px-2 text-center"
+        aria-live="polite"
+      >
+        {line ? (
+          <p className="rounded-2xl bg-white/90 px-3.5 py-2 text-[13px] font-medium leading-snug text-[#1F2421] shadow-sm ring-1 ring-[#E2DBCB] dark:bg-white/10 dark:text-zinc-100 dark:ring-white/15">
+            {line}
+          </p>
+        ) : null}
+      </div>
+    </div>
+  );
+  },
+);

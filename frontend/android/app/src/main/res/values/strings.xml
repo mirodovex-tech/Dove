@@ -4,4 +4,5 @@
     <string name="title_activity_main">Dove</string>
     <string name="package_name">com.mirodove.dove</string>
     <string name="custom_url_scheme">com.mirodove.dove</string>
+    <string name="dove_accessibility_desc">Dove uses this to know which app is open so it can float in the right place and stay quiet when you are somewhere private. It never reads what is on your screen.</string>
 </resources>

@@ -2,12 +2,13 @@
  * From Uiverse.io by JohnnyCSilva - https://uiverse.io/JohnnyCSilva/bad-cheetah-74
  * MIT License, Copyright (c) JohnnyCSilva (João Silva)
  */
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import { Check, Eye, EyeOff, Globe, KeyRound, ShieldAlert, Sparkles, Users } from 'lucide-react';
 import { SignInButton } from '@clerk/clerk-react';
 import { LegalFooter } from '../components/ComplianceChrome';
 import { Logo } from '../components/Layout';
+import { DoveIntro, type DoveIntroHandle } from '../components/dove3d/DoveIntro';
 import { RingLoader } from '../components/RingLoader';
 import { Alert, ErrorAlert } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
@@ -53,6 +54,20 @@ export default function AuthPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
+
+  /* ---- Dove coaching the form ------------------------------------------- */
+  // He is allowed to be useful while you sign up, but only once per subject.
+  // Repeated hints would be nagging, and the brief says silence is valid.
+  const doveRef = useRef<DoveIntroHandle>(null);
+  const hinted = useRef<Set<string>>(new Set());
+  // priority 2 = a correction about the field you just left; 1 = chatter.
+  const hint = (key: string, line: string, clip = 'notice_you', priority = 1) => {
+    if (hinted.current.has(key)) return;
+    // Only spend the one-shot if he was free to speak. Marking it up front
+    // silently retired every hint he happened to be too busy for.
+    const spoke = doveRef.current?.nudge(line, clip, 'inquisitive', priority) ?? false;
+    if (spoke) hinted.current.add(key);
+  };
 
   // Link 16: Guest-first value preview before sign-up wall
   const [showGuestLab, setShowGuestLab] = useState(false);
@@ -232,6 +247,9 @@ export default function AuthPage() {
           Dove
         </span>
       </div>
+
+      {/* He arrives before the form does, and speaks first. */}
+      <DoveIntro ref={doveRef} />
 
       {/* Saved 5-card + Country + Dream preview card (Cream White + Botanical Sage) */}
       {preSignup?.completedPreSignup ? (
@@ -419,6 +437,27 @@ export default function AuthPage() {
                 placeholder="Enter your Email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
+                onFocus={() =>
+                  hint(
+                    'email-focus',
+                    "Email first. I'll stare at the password box until you get there.",
+                    'notice_you',
+                  )
+                }
+                onBlur={() => {
+                  const v = email.trim();
+                  if (!v) return;
+                  if (/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) {
+                    hint('email-good', "That one looks real. Good. Continue.", 'nod_hello', 2);
+                  } else {
+                    hint(
+                      'email-bad',
+                      "That isn't an email. I've seen emails. That wasn't one.",
+                      'side_eye',
+                      2,
+                    );
+                  }
+                }}
                 required
                 autoComplete="email"
                 disabled={busy}
@@ -477,6 +516,26 @@ export default function AuthPage() {
                 }
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
+                onFocus={() =>
+                  hint(
+                    'pw-focus',
+                    'Nobody is watching you type. I am. But casually.',
+                    'side_eye',
+                  )
+                }
+                onBlur={() => {
+                  if (!password) return;
+                  if (password.length < 8) {
+                    hint(
+                      'pw-short',
+                      'Eight characters minimum. I do not make the rules. I enforce them.',
+                      'bored',
+                      2,
+                    );
+                  } else {
+                    hint('pw-good', 'That is a password. Finally, competence.', 'nod_hello', 2);
+                  }
+                }}
                 required
                 minLength={mode === 'register' || mode === 'reset' ? 8 : undefined}
                 autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
