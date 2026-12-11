@@ -45,6 +45,8 @@ import {
   type UserLocale,
 } from '../lib/countries';
 import { cityForTimezone, describeSchedule, browserTimezone, localTimeIn } from '../lib/dates';
+// The raccoon himself, for the introduction that opens onboarding.
+import { Dove3D, type Dove3DMood } from '../components/dove3d/Dove3D';
 import {
   PURPOSE_OPTIONS,
   allocateTierClient,
@@ -64,9 +66,11 @@ import type {
 } from '../lib/types';
 
 // The first question is a plain choice. Everything else lives under "a bit more".
+// The user asked for text only here: no man/woman emoji. A word is enough,
+// and it keeps the card from looking like a bathroom sign.
 const GENDER_QUICK = [
-  { value: 'Woman', emoji: '👩🏾', hint: 'She / her' },
-  { value: 'Man', emoji: '👨🏾', hint: 'He / him' },
+  { value: 'Woman', hint: 'She / her' },
+  { value: 'Man', hint: 'He / him' },
 ];
 const GENDER_DETAIL = [
   { value: 'Non-binary', hint: 'They / them' },
@@ -119,6 +123,7 @@ const ALL_USE_CASES = [
 ];
 
 type OnboardingStage =
+  | 'intro'
   | 'locale'
   | 'questions'
   | 'building'
@@ -126,6 +131,22 @@ type OnboardingStage =
   | 'permissions'
   | 'dream'
   | 'dream-review';
+
+/**
+ * Dove introduces himself before anything is asked.
+ *
+ * The user asked for this explicitly: he should explain who he is, what the
+ * person gets by joining, and what help he actually gives — then ask whether
+ * they are cool with it, and only then start the questions. Four beats, each a
+ * line and the animation under it. Nothing here is decorative: every line is a
+ * promise the product keeps later (structure, streaks, the Coach, plans).
+ */
+const INTRO_BEATS: { line: string; clip: string; mood: Dove3DMood }[] = [
+  { line: "I'm Dove. I live on this screen now, so we should get along.", clip: 'notice_you', mood: 'inquisitive' },
+  { line: 'Here is the deal: I turn what you want into a week you can actually run — morning routine, focus blocks, and a streak that survives a bad day.', clip: 'think_hmm', mood: 'focused' },
+  { line: 'I remember your goals, check in when it matters, and speak up before you drift — not after.', clip: 'listen_tilt', mood: 'encouraging' },
+  { line: 'That is the whole pitch. Cool with it?', clip: 'look_up', mood: 'inquisitive' },
+];
 
 export default function OnboardingPage() {
   const { status, user, updateUser } = useAuth();
@@ -157,9 +178,20 @@ export default function OnboardingPage() {
   );
   // Dove never opens by asking where you're from. It opens by asking about
   // you, and country & language come at the end, just before the account.
+  //
+  // The user asked for one change here: he introduces himself first, says what
+  // the app gives you and what help he actually provides, then asks if you are
+  // cool with it. Questions only start after that. He is only new to people who
+  // have never answered anything — a returning draft skips straight to the work,
+  // because replaying four self-introductions is how assistants get muted.
+  const hasPriorAnswers = Boolean(preSignupDraft?.dreamsText || preSignupDraft?.gender);
   const [stage, setStage] = useState<OnboardingStage>(() =>
-    savedLocale && preSignupDraft?.countryCode ? 'questions' : 'questions',
+    hasPriorAnswers ? 'questions' : 'intro',
   );
+
+  // Which introduction beat is showing, and whether he has been told "go".
+  const [introBeat, setIntroBeat] = useState(0);
+  const [introAccepted, setIntroAccepted] = useState(false);
 
   // Step 0: Country & Preferred Language
   const [countrySearch, setCountrySearch] = useState('');
@@ -316,6 +348,32 @@ export default function OnboardingPage() {
       savedAt: new Date().toISOString(),
     });
   };
+
+  /**
+   * He introduces himself immediately and on his own.
+   *
+   * The user's words: "i want him to introduce himself immediately". Making
+   * someone tap through four self-introductions is the opposite of that. So
+   * each beat gets a dwell time proportional to its length, then he moves on.
+   * Tapping "Next" just shortens the wait. He stops at the last beat and asks
+   * the question, because "cool with it?" needs an actual answer.
+   */
+  useEffect(() => {
+    if (stage !== 'intro' || introAccepted) return;
+    const atLastBeat = introBeat >= INTRO_BEATS.length - 1;
+    if (atLastBeat) return;
+    const line = INTRO_BEATS[introBeat]?.line ?? '';
+    // Roughly reading speed, with a floor so a short line is not a flicker.
+    const dwell = Math.max(3200, Math.min(9000, line.length * 52));
+    const t = window.setTimeout(() => setIntroBeat((b) => b + 1), dwell);
+    return () => window.clearTimeout(t);
+  }, [stage, introBeat, introAccepted]);
+
+  // Announce the introduction once, so screen readers are not left behind.
+  useEffect(() => {
+    if (stage !== 'intro') return;
+    voice.speakText(`onboarding-intro-${introBeat}`, INTRO_BEATS[introBeat]?.line ?? '');
+  }, [stage, introBeat, voice]);
 
   // Drive the schedule-building screen, then advance.
   useEffect(() => {
@@ -704,6 +762,7 @@ export default function OnboardingPage() {
             </div>
           </div>
           <p className="mt-3 text-xs font-semibold tracking-widest text-[#2E5E4E] uppercase dark:text-zinc-400">
+            {stage === 'intro' && 'Meet Dove · What you are signing up for'}
             {stage === 'locale' && (isPreSignup ? 'Last step · Country & Language' : 'Almost done · Country & Language')}
             {stage === 'questions' &&
               (isPreSignup
@@ -715,18 +774,20 @@ export default function OnboardingPage() {
             {stage === 'dream' && (isPreSignup ? 'Your Dream · What Dove is building for' : 'Your Dream')}
             {stage === 'dream-review' && 'Dream Review'}
           </p>
-          {(stage === 'locale' || stage === 'questions' || stage === 'dream') && (
+          {(stage === 'intro' || stage === 'locale' || stage === 'questions' || stage === 'dream') && (
             <div className="mt-2.5 flex flex-col items-center gap-1.5">
               <div className="h-2 w-56 overflow-hidden rounded-full bg-[#E4ECE7] dark:bg-zinc-800">
                 <div
                   className="h-full rounded-full bg-[#2E5E4E] transition-all duration-300 dark:bg-white"
                   style={{
                     width: `${
-                      stage === 'locale'
-                        ? 88
-                        : stage === 'dream'
-                          ? 74
-                          : Math.min(70, questionStep * 17)
+                      stage === 'intro'
+                        ? 6
+                        : stage === 'locale'
+                          ? 88
+                          : stage === 'dream'
+                            ? 74
+                            : Math.min(70, questionStep * 17)
                     }%`,
                   }}
                 />
@@ -739,6 +800,87 @@ export default function OnboardingPage() {
             </div>
           )}
         </div>
+
+        {/* STAGE 0: Dove introduces himself, then asks permission to begin */}
+        {stage === 'intro' && (
+          <section className="space-y-5 rounded-2xl border border-[#DCE5DF] bg-[#FFFDF9] p-6 shadow-sm sm:p-7 dark:border-white/12 dark:bg-[#0b0b0f] dark:shadow-2xl">
+            <div className="flex flex-col items-center text-center">
+              <div className="relative">
+                <Dove3D
+                  size="lg"
+                  mood={INTRO_BEATS[introBeat]?.mood ?? 'inquisitive'}
+                  speaking
+                  speechText={INTRO_BEATS[introBeat]?.line ?? ''}
+                  speakingKey={`intro-${introBeat}`}
+                  label="Dove"
+                />
+              </div>
+              {/* His line sits where a person would put a speech bubble. */}
+              <p
+                className="mt-3 max-w-md text-balance rounded-2xl border border-[#CFE0D6] bg-white px-4 py-3 text-[15px] font-medium leading-snug text-[#1F2421] shadow-sm dark:border-white/15 dark:bg-[#121214] dark:text-zinc-100"
+                aria-live="polite"
+              >
+                {INTRO_BEATS[introBeat]?.line}
+              </p>
+              {/* Beat dots: he never hides how long this takes. */}
+              <div className="mt-3 flex items-center gap-1.5" aria-hidden>
+                {INTRO_BEATS.map((_, i) => (
+                  <span
+                    key={i}
+                    className={cx(
+                      'h-1.5 rounded-full transition-all',
+                      i === introBeat
+                        ? 'w-5 bg-[#2E5E4E] dark:bg-white'
+                        : 'w-1.5 bg-[#D4E0D9] dark:bg-white/25',
+                    )}
+                  />
+                ))}
+              </div>
+            </div>
+
+            {!introAccepted ? (
+              <div className="space-y-2.5">
+                {introBeat < INTRO_BEATS.length - 1 ? (
+                  <>
+                    {/* He is still talking, so this is an offer to hurry him up,
+                        not the only way forward. The beats advance on their own. */}
+                    <Button className="w-full" onClick={() => setIntroBeat((b) => b + 1)}>
+                      Next
+                      <ArrowRight className="h-4 w-4" aria-hidden />
+                    </Button>
+                    <p className="text-center text-[11px] font-medium text-[#4A554E] dark:text-zinc-400">
+                      He carries on by himself in a moment — tap to speed him up.
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <Button className="w-full" onClick={() => setIntroAccepted(true)}>
+                      Yeah, I'm cool with it
+                      <ArrowRight className="h-4 w-4" aria-hidden />
+                    </Button>
+                    <button
+                      type="button"
+                      onClick={() => setStage('questions')}
+                      className="w-full rounded-xl px-4 py-2 text-xs font-semibold text-[#4A554E] underline decoration-dotted underline-offset-2 transition hover:text-[#2E5E4E] dark:text-zinc-400 dark:hover:text-white"
+                    >
+                      Skip the introduction, I know what this is
+                    </button>
+                  </>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                <div className="rounded-xl border border-[#CFE0D6] bg-[#E7EFEA] px-4 py-2.5 text-center text-sm font-semibold text-[#2E5E4E] dark:border-white/20 dark:bg-white/10 dark:text-white">
+                  Good. Then let's do this properly.
+                </div>
+                <Button className="w-full" onClick={() => setStage('questions')}>
+                  Let's start
+                  <ArrowRight className="h-4 w-4" aria-hidden />
+                </Button>
+              </div>
+            )}
+          </section>
+        )}
 
         {/* STAGE 0: Country (searchable with flags) & Preferred Language */}
         {stage === 'locale' && (
@@ -930,7 +1072,6 @@ export default function OnboardingPage() {
                             : 'border-[#DCE5DF] bg-white hover:-translate-y-0.5 hover:border-[#9DBBAC] hover:bg-[#FAFCFA] dark:border-white/12 dark:bg-[#121214]/80 dark:hover:border-white/30',
                         )}
                       >
-                        <span className="text-2xl leading-none" aria-hidden>{option.emoji}</span>
                         <span className="text-[15px] font-semibold text-[#1F2421] dark:text-white">
                           {option.value}
                         </span>
