@@ -33,6 +33,15 @@ export interface MorphingLineFaceCopyProps {
   frame?: number
   /** Load the scene's Google Fonts automatically (default true) */
   loadFonts?: boolean
+  /**
+   * How shut the eyes are right now, 0 open to 1 closed.
+   *
+   * Added for Dove: the template's own blink fires twice in a 660-frame loop
+   * and nowhere else, so the face could not blink when something happened. This
+   * blends on top of the authored blink, so the original loop still blinks
+   * exactly where it always did.
+   */
+  blinkAmount?: number
   className?: string
   style?: React.CSSProperties
 }

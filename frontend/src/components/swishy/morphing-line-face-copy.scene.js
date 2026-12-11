@@ -96,8 +96,11 @@ function withValues(values) {
 // ── Scene (from Swishy) ─────────────────────────────────────────────────
 // Concept: one drawn face continuously morphs through a loop of distinct emotions, speaking in each one
 
+const BlinkContext = React.createContext(0);
+
 function Scene() {
   const SCENE_PARAMS = useSceneParams();
+  const blinkAmount = React.useContext(BlinkContext);
   const frame = useCurrentFrame();
   const {
     width,
@@ -313,7 +316,8 @@ function Scene() {
   });
   const t = cycleFrame / durationInFrames;
   const blinkAt = (a, b) => Math.max(0, Math.sin(Math.PI * clamp((t - a) / (b - a))));
-  const blink = Math.max(blinkAt(0.12, 0.16), blinkAt(0.7, 0.735));
+  const authoredBlink = Math.max(blinkAt(0.12, 0.16), blinkAt(0.7, 0.735));
+  const blink = Math.max(authoredBlink, Math.max(0, Math.min(1, blinkAmount)));
   const ink = P.inkColor.value;
   const ground = P.backgroundColor.value;
   const lw = 11 * P.lineWeight.value;
@@ -324,6 +328,12 @@ function Scene() {
     const ry = Math.max(2, V.eye * openness * (1 - blink * 0.96));
     const lidY = -ry + V.lid * ry * 1.65;
     const lidHalfWidth = V.eye * Math.sqrt(Math.max(0, 1 - lidY / ry * (lidY / ry)));
+    // Past ~62% shut, a squashed ellipse reads as a squint and the pupil still
+    // shows through. Crossfade into a single lash line instead: that is what a
+    // closed eye looks like on a face drawn entirely in strokes.
+    const shutT = Math.max(0, Math.min(1, (closed - 0.62) / 0.24));
+    const shut = shutT * shutT * (3 - 2 * shutT);
+    const lidLineY = Math.min(ry * 0.35, 14);
     const lift = V.brow + (side < 0 ? V.asym : -V.asym) * 0.5;
     const outerY = -V.eye - 27 - lift - V.pinch;
     const innerY = -V.eye - 27 - lift + V.pinch;
@@ -337,14 +347,22 @@ function Scene() {
       ry: ry,
       fill: "none",
       stroke: ink,
-      strokeWidth: lw
+      strokeWidth: lw,
+      opacity: 1 - shut
     }), /*#__PURE__*/React.createElement("circle", {
       cx: V.px + side * V.spread,
       cy: Math.max(-ry + V.pupil + 3, Math.min(ry - V.pupil - 3, V.py)),
       r: V.pupil,
       fill: ink,
-      opacity: clamp((1 - closed) * 3)
-    }), V.lid > 0.01 ? /*#__PURE__*/React.createElement("path", {
+      opacity: clamp((1 - closed) * 4) * (1 - shut)
+    }), shut > 0.01 ? /*#__PURE__*/React.createElement("path", {
+      d: "M " + -V.eye + " " + lidLineY + " Q 0 " + (lidLineY + ry * 0.9 + 6) + " " + V.eye + " " + lidLineY,
+      fill: "none",
+      stroke: ink,
+      strokeWidth: lw,
+      strokeLinecap: "round",
+      opacity: shut
+    }) : null, V.lid > 0.01 && shut < 0.99 ? /*#__PURE__*/React.createElement("path", {
       d: "M " + -lidHalfWidth + " " + lidY + " L " + lidHalfWidth + " " + lidY,
       fill: "none",
       stroke: ink,
@@ -455,6 +473,7 @@ export function MorphingLineFaceCopyImpl({
   loadFonts = true,
   className,
   style,
+  blinkAmount = 0,
   ...values
 }) {
   const key = JSON.stringify(values);
@@ -474,5 +493,7 @@ export function MorphingLineFaceCopyImpl({
     style: style
   }, /*#__PURE__*/React.createElement(ParamsContext.Provider, {
     value: params
-  }, /*#__PURE__*/React.createElement(SceneFont, null, /*#__PURE__*/React.createElement(Scene, null))));
+  }, /*#__PURE__*/React.createElement(BlinkContext.Provider, {
+    value: blinkAmount
+  }, /*#__PURE__*/React.createElement(SceneFont, null, /*#__PURE__*/React.createElement(Scene, null)))));
 }

@@ -24,6 +24,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 
 import { MorphingLineFaceCopy } from '@/components/swishy/morphing-line-face-copy';
+import { useDoveBlink } from '@/lib/doveBlink';
 import { makeLipSync } from '@/components/dove3d/lipsync';
 import { makeFaceTalk } from './face-talk';
 
@@ -141,6 +142,16 @@ export interface DoveFaceProps {
   speechStartedAt?: number | null;
   className?: string;
   style?: CSSProperties;
+  /**
+   * Blink on his own every few seconds. On by default: a face that never
+   * blinks reads as a sticker, and Dove is meant to feel present.
+   */
+  autoBlink?: boolean;
+  /**
+   * Set to a number that changes each time you want a blink (a counter, a
+   * timestamp, anything). Every new value fires exactly one blink.
+   */
+  blinkSignal?: number;
 }
 
 /**
@@ -159,6 +170,8 @@ export function DoveFace({
   speechStartedAt = null,
   className,
   style,
+  autoBlink = true,
+  blinkSignal,
 }: DoveFaceProps) {
   const [settle, setSettle] = useState(false);
   const prevMood = useRef(mood);
@@ -222,6 +235,10 @@ export function DoveFace({
     };
   }, [talking, speech, speechDurationMs, speechStartedAt, mood]);
 
+  // Blinking is independent of mood and of speech: the eyes close while the
+  // mouth keeps talking, which is what real faces do.
+  const blinkAmount = useDoveBlink({ enabled: autoBlink, signal: blinkSignal });
+
   // While talking, the frame is the mouth position; the pose it came from is
   // guaranteed to be this mood's, so the expression does not change.
   const frame = talkFrame ?? MOOD_FRAME[mood];
@@ -251,6 +268,7 @@ export function DoveFace({
         faceSize={1.25}
         size={1.1}
         loadFonts={loadFonts}
+        blinkAmount={blinkAmount}
         style={{ width: '100%', height: '100%' }}
       />
     </div>

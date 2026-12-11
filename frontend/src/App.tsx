@@ -8,6 +8,7 @@ import LandingPage from '@/pages/LandingPage';
 import TodayPage from '@/pages/TodayPage';
 import { NotFoundPage, SettingsPage } from '@/pages/PlaceholderPages';
 import HabitsPage from '@/pages/HabitsPage';
+import RigLab from '@/pages/RigLab';
 import { useAuth } from '@/context/AuthContext';
 
 /**
@@ -63,6 +64,8 @@ export default function App() {
         <Route path="/habits" element={<HabitsPage />} />
         <Route path="/settings" element={<SettingsPage />} />
       </Route>
+
+      <Route path="/rig" element={<RigLab />} />
 
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
