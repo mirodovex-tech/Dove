@@ -10,6 +10,7 @@ import { LegalFooter } from '../components/ComplianceChrome';
 import { Logo } from '../components/Layout';
 import { DoveIntro, type DoveIntroHandle } from '../components/dove3d/DoveIntro';
 import { WordRevealHeadlineCopy } from '../components/swishy/word-reveal-headline-copy';
+import { DoveIntroSequence, hasSeenIntro } from '../components/dove/DoveIntroSequence';
 import { RingLoader } from '../components/RingLoader';
 import { Alert, ErrorAlert } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
@@ -88,13 +89,21 @@ export default function AuthPage() {
   }; // name · email · password · age & terms
 
   const doveRef = useRef<DoveIntroHandle>(null);
+  // He takes over the screen on a first visit. Returning visitors never see it
+  // again — `hasSeenIntro()` reads a versioned localStorage flag.
+  const [introDone, setIntroDone] = useState(() => hasSeenIntro());
+  // The headline starts when the intro lifts, not under it, so nobody misses
+  // the one thing the page is actually for.
+  const [heroGo, setHeroGo] = useState(() => hasSeenIntro());
+
   // The headline plays once, then holds. Handing the scene `frame={145}` after
   // its one pass parks it on the composed layout instead of the blank outro.
   const [holdFrame, setHoldFrame] = useState<number | null>(null);
   useEffect(() => {
-    const t = window.setTimeout(() => setHoldFrame(145), 6000);
+    if (!heroGo) return undefined;
+    const t = window.setTimeout(() => setHoldFrame(145), 6200);
     return () => window.clearTimeout(t);
-  }, []);
+  }, [heroGo]);
   const hinted = useRef<Set<string>>(new Set());
   // priority 2 = a correction about the field you just left; 1 = chatter.
   const hint = (key: string, line: string, clip = 'notice_you', priority = 1) => {
@@ -305,11 +314,22 @@ export default function AuthPage() {
         Skip to sign-in form
       </a>
 
+      {/* First visit: he owns the screen until he has introduced himself. */}
+      {!introDone ? (
+        <DoveIntroSequence
+          onDone={() => {
+            setIntroDone(true);
+            setHeroGo(true);
+          }}
+        />
+      ) : null}
+
       {/* The first thing anyone sees: the headline builds itself word by word,
           the marker sweeps the keyword, then his face introduces himself below.
           The scene draws its buttons as plain shapes, so it is rendered without
           them and the real, working controls sit directly underneath. */}
       <div className="mb-2 w-full max-w-[980px]">
+        {heroGo ? (
         <WordRevealHeadlineCopy
           showNav={false}
           headline="get ur life straight with Dove"
@@ -336,6 +356,7 @@ export default function AuthPage() {
           loadFonts
           style={{ width: '100%', aspectRatio: '1920 / 1080' }}
         />
+        ) : null}
         <div className="-mt-2 flex flex-wrap items-center justify-center gap-3">
           <a
             href="#auth-form"
