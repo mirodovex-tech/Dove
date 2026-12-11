@@ -837,10 +837,20 @@ export const api = {
           ? { note: noteOrPayload }
           : noteOrPayload;
     try {
-      return await request<Checkin>(`/api/v1/habits/${habitId}/checkins/${date}`, {
+      const result = await request<Checkin>(`/api/v1/habits/${habitId}/checkins/${date}`, {
         method: 'PUT',
         body,
       });
+      // One place, so no completion path can forget to tell Dove. He has been
+      // listening for `dove:checkin` since he was built and nothing sent it.
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(
+          new CustomEvent('dove:checkin', {
+            detail: { habitId, date, status: result.status },
+          }),
+        );
+      }
+      return result;
     } catch (err) {
       if (isNetworkFailure(err)) {
         enqueueSyncAction({

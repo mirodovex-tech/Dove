@@ -27,6 +27,7 @@ import { useAsync } from '../lib/hooks';
 import { getThinkingPowerInfo } from '../lib/modes';
 import type { PrimaryModeId } from '../lib/types';
 import { DoveBubble } from './dove3d/DoveBubble';
+import { useDoveFactsFeed } from './dove3d/useDoveFacts';
 import { LegalFooter } from './ComplianceChrome';
 import { ProfileAvatar } from './ProfileAvatar';
 import { StreakXpPill, TierBadge, cx } from './ui';
@@ -126,6 +127,9 @@ export default function Layout() {
   const location = useLocation();
   const isChatRoute = location.pathname === '/chat' || location.pathname.startsWith('/chat/');
   const { version } = useData();
+  // Tells Dove what is actually happening (today's checklist, streak, the
+  // clock) so his reactions are about your day instead of your URL.
+  useDoveFactsFeed(!isChatRoute);
 
   // The user's own clock, ticking. Never the server's timezone.
   const timezone = user.timezone || browserTimezone();

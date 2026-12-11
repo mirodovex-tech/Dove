@@ -19,6 +19,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Dove3D, type Dove3DHandle, type Dove3DMood } from './Dove3D';
+import { readSituation, lineFor, READ_CLIP, type DoveFacts } from './doveContext';
 import { DoveFallback } from './DoveFallback';
 
 /* ------------------------------------------------------------------ lines */
@@ -74,10 +75,27 @@ export function DoveBubble() {
   const busyUntil = useRef(0);
   const lastSaid = useRef('');
   const said = useRef<Set<string>>(new Set());
+  /**
+   * Waiting room. He used to *drop* anything that arrived mid-sentence, which
+   * is why a fast signup got reactions out of order and lost some entirely.
+   * Now he finishes the line and says the waiting one, if it still matters.
+   * priority 2 = a correction or a reaction to something you just did;
+   * priority 1 = idle chatter, which is always the first to go.
+   */
+  const pending = useRef<{
+    line: string;
+    clip: string;
+    mood: Dove3DMood;
+    at: number;
+    priority: number;
+  } | null>(null);
+  const sayRef = useRef<(t: string, m?: Dove3DMood, c?: string, p?: number) => void>(() => {});
   const danceIdx = useRef(0);
   const lastMood = useRef<Dove3DMood>('idle');
   const lastClip = useRef('');
   const [lastClipShown, setLastClip] = useState('');
+  /** Real state handed in by the shell: today's checklist, streak, the clock. */
+  const [facts, setFacts] = useState<DoveFacts>(() => ({ hour: new Date().getHours() }));
 
   const dance = useCallback(() => {
     const pool = DANCE_FOR_MOOD[lastMood.current] ?? DANCE_FOR_MOOD.idle;
@@ -94,21 +112,42 @@ export function DoveBubble() {
   }, []);
 
   const say = useCallback(
-    (text: string, nextMood: Dove3DMood = 'inquisitive', clip = 'notice_you') => {
-      if (Date.now() < busyUntil.current) return;
+    (text: string, nextMood: Dove3DMood = 'inquisitive', clip = 'notice_you', priority = 1) => {
       if (text === lastSaid.current) return;
+
+      // Mid-sentence: hold it. Only the best waiting line survives, and a stale
+      // one (older than 8s) is no longer about what the user is doing.
+      if (Date.now() < busyUntil.current) {
+        const cur = pending.current;
+        const stale = cur && Date.now() - cur.at > 8000;
+        if (!cur || stale || priority >= cur.priority) {
+          pending.current = { line: text, clip, mood: nextMood, at: Date.now(), priority };
+        }
+        return;
+      }
+
       lastSaid.current = text;
       lastMood.current = nextMood;
       setLine(text);
       setMood(nextMood);
       setSpeaking(true);
       host.current?.react(clip);
-      const ms = Math.max(1700, Math.min(9000, text.length * 52));
+      const ms = Math.max(900, Math.min(6500, text.length * 38));
       busyUntil.current = Date.now() + ms;
-      window.setTimeout(() => setSpeaking(false), ms);
+      window.setTimeout(() => {
+        setSpeaking(false);
+        busyUntil.current = 0; // his turn again
+        const p = pending.current;
+        pending.current = null;
+        // Play it only if it is still about the moment we are actually in.
+        if (p && Date.now() - p.at < 8000) {
+          sayRef.current(p.line, p.mood, p.clip, p.priority);
+        }
+      }, ms);
     },
     [],
   );
+  sayRef.current = say;
 
   /* ---- floats: a slow vertical bob, done in CSS so it costs nothing ---- */
   useEffect(() => {
@@ -146,10 +185,44 @@ export function DoveBubble() {
     return () => window.clearInterval(id);
   }, [say, dance, hidden]);
 
+  /* ---- real state arrives from the shell; nothing is guessed from the route ---- */
+  useEffect(() => {
+    const onFacts = (e: Event) => {
+      const detail = (e as CustomEvent<Partial<DoveFacts>>).detail;
+      if (detail) setFacts((f) => ({ ...f, ...detail }));
+    };
+    window.addEventListener('dove:facts', onFacts as EventListener);
+    return () => window.removeEventListener('dove:facts', onFacts as EventListener);
+  }, []);
+
+  /* ---- he reads the situation, not the URL ---- */
+  const lastRead = useRef<string>('');
+  useEffect(() => {
+    if (hidden) return;
+    // Only speak when the read actually changes. Re-reading identical facts on
+    // every tick is what made him feel like a pop-up.
+    const read = readSituation({ ...facts, hour: new Date().getHours() });
+    const key = `${read.situation}`;
+    if (key === lastRead.current) return;
+    lastRead.current = key;
+    if (read.situation === 'quiet') return;
+    const line = lineFor(read, lastSaid.current);
+    if (!line) return;
+    // Give the page a beat to paint before he says anything about it.
+    const t = window.setTimeout(() => {
+      lastMood.current = read.mood;
+      setMood(read.mood);
+      sayRef.current(line, read.mood, READ_CLIP[read.situation], read.priority);
+    }, 1400);
+    return () => window.clearTimeout(t);
+  }, [facts, hidden]);
+
   /* ---- celebrate when the user actually achieves something ---- */
   useEffect(() => {
     const onDone = () => {
-      say('That counts. Logged. Do that again tomorrow.', 'celebratory', 'hop_small');
+      // Priority 2: this is a reaction to something the user just did, so it
+      // outranks whatever chatter is in the queue behind it.
+      say('That counts. Logged. Do that again tomorrow.', 'celebratory', 'hop_small', 2);
     };
     window.addEventListener('dove:checkin', onDone);
     return () => window.removeEventListener('dove:checkin', onDone);
