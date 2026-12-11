@@ -10,6 +10,7 @@ import { LegalFooter } from '../components/ComplianceChrome';
 import { Logo } from '../components/Layout';
 import { DoveIntro, type DoveIntroHandle } from '../components/dove3d/DoveIntro';
 import { WordRevealHeadlineCopy } from '../components/swishy/word-reveal-headline-copy';
+import { Project202612111445 } from '../components/swishy/project-2026-12-11-1445';
 import { DoveIntroSequence, hasSeenIntro } from '../components/dove/DoveIntroSequence';
 import { RingLoader } from '../components/RingLoader';
 import { Alert, ErrorAlert } from '../components/ui';
@@ -509,6 +510,41 @@ export default function AuthPage() {
         </div>
       )}
 
+      {/* The signup scene and the real form stand side by side: the scene shows
+          what the form does (fields fill, the button becomes the confirmation),
+          and the working controls sit right next to it. Stacks on phones. */}
+      <div className="w-full max-w-[900px] lg:flex lg:items-center lg:justify-center lg:gap-10">
+        <div className="mx-auto mb-4 w-full max-w-[300px] shrink-0 sm:max-w-[340px] lg:mb-0 lg:mx-0">
+          <Project202612111445
+            fit="contain"
+            style={{ width: '100%', borderRadius: 24, overflow: 'hidden' }}
+            /* Palette pulled from the page: cream ground, deep-green accent,
+               Dove's yellow on the slime. */
+            params={{
+              headline: 'Sign up',   /* one line at card width — a longer heading wraps into the slime */
+              ctaText: 'Create account',
+              confirmationText: 'Account created',
+              googleSignInText: 'Continue with Google',
+              nameLabel: 'Name',
+              emailLabel: 'Email',
+              ageLabel: 'Age',
+              nameValue: 'Alex Morgan',
+              emailValue: 'alex@example.com',
+              ageValue: '24',
+              groundColor: '#FAF6EE',
+              inkColor: '#1F2421',
+              accentColor: '#2E5E4E',
+              successColor: '#2E5E4E',
+              surfaceColor: '#FFFDF9',
+              onSurfaceColor: '#1F2421',
+              slimeColor: '#d9ff45',
+              slimeHighlightColor: '#f0ffb0',
+              scale: 0.94,
+            }}
+          />
+        </div>
+
+        <div className="w-full lg:w-[450px] lg:shrink-0">
       <form id="auth-form" className="uiverse-cheetah-form" onSubmit={submit} noValidate={false}>
         {mode === 'register' && regStep === 0 && (
           <>
@@ -952,6 +988,8 @@ export default function AuthPage() {
           )}
         </div>
       </form>
+        </div>
+      </div>
 
       <div className="mt-5 flex flex-col items-center gap-2 text-center">
         <div className="flex flex-wrap items-center justify-center gap-2">
