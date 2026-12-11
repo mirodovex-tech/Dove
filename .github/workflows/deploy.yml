@@ -1,0 +1,21 @@
+# Every push to main deploys the app on Sevalla.
+#
+# The Sevalla application is a publicGit app, where auto-deploy is not
+# available, so this calls the app's deploy hook instead. The hook URL is
+# scoped to this one application and can only start a deployment.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Start a Sevalla deployment
+        run: |
+          curl -fsS -X POST "$SEVALLA_DEPLOY_HOOK"
+        env:
+          SEVALLA_DEPLOY_HOOK: ${{ secrets.SEVALLA_DEPLOY_HOOK }}
