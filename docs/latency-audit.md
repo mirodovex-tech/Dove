@@ -46,12 +46,12 @@ Every other optimisation is a fraction of this.
 client can begin synthesis on sentence one while it parses the rest. The client
 (`api.ts`) accepts an `onSentence` callback and `ChatPage` collects them.
 
-**Still open:** the underlying model call is not streamed, so the sentence
-events all arrive together at the end. Making the first sentence genuinely early
-requires streaming the model completion (`stream: true` in `client.ts`), parsing
-the JSON reply incrementally, and emitting `sentence` as each completes. That is
-a real piece of work in the model client and the assistant's tool loop, and it
-should be done deliberately rather than bolted on.
+**Now fixed at the source.** The model call streams (`stream: true`), deltas are
+parsed by `sse-parse.ts`, and `createSpokenDeltaExtractor` reads `body` values
+*while they are still being written*, emitting each sentence the moment its full
+stop arrives. The first sentence is audio-eligible before the reply JSON has even
+closed. Fallbacks are explicit: a provider that rejects streaming, or a stream
+that dies mid-reply, retries buffered and never leaves half a sentence spoken.
 
 ### 2. First spoken reply paid a status round trip — **HIGH** — *fixed*
 
@@ -208,7 +208,6 @@ previous commit.
   (`createSpeechQueue`, 9 passing checks) and then removed it rather than ship a
   half-wired path that could cut a sentence off mid-word — the honest single-call
   path is still an improvement today.
-- **Model-level streaming.** The real fix for time-to-first-word (see #1), but it
-  touches the model client and the assistant tool loop and deserves its own
-  change with its own tests.
+- ~~**Model-level streaming.**~~ Done in the follow-up commit: `client.ts` streams,
+  `sse-parse.ts` parses, `speech.ts` extracts sentences mid-flight.
 - **Entitlement caching.** See #9.

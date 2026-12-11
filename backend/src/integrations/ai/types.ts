@@ -96,6 +96,12 @@ export type ChatOptions = {
   responseFormat?: Record<string, unknown>;
   /** Routing hints (complexity & subscription tier) used by the multi-API router. */
   meta?: AiCallMeta;
+  /**
+   * Called with each piece of text as the model produces it. Supplying this
+   * asks the client to stream; the returned ChatResult is identical either way,
+   * so a provider without streaming support simply answers later.
+   */
+  onDelta?: (text: string) => void;
 };
 
 export type GenerateObjectOptions<T> = {

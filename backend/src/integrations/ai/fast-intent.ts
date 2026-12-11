@@ -216,3 +216,17 @@ const NEEDS_LIVE_DATA =
 export function isLiveDataQuestion(raw: string): boolean {
   return NEEDS_LIVE_DATA.test(normalizeMessage(raw));
 }
+
+/**
+ * A check-in dated in the future is not a check-in.
+ *
+ * The $0 lane writes check-ins for today only, so "log my reading for tomorrow"
+ * must not be handled locally — it has to reach the model, which rejects the
+ * future date and explains why. Without this guard the local regex answers a
+ * question it cannot actually answer.
+ */
+const FUTURE_DATE_RE = /\b(?:tomorrow|next\s+(?:week|month|monday|tuesday|wednesday|thursday|friday|saturday|sunday))\b/i;
+
+export function mentionsFutureDate(raw: string): boolean {
+  return FUTURE_DATE_RE.test(normalizeMessage(raw));
+}

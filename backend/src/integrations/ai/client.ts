@@ -1,4 +1,5 @@
 import { AppError } from '../../lib/errors.js';
+import { parseStreamPayload, readSsePayloads, ToolCallAccumulator, type StreamUsage } from './sse-parse.js';
 import { toStrictJsonSchema } from './json-schema.js';
 import type {
   AiClient,
@@ -20,6 +21,8 @@ export type AiClientConfig = {
   /** Transient retry budget (defaults to 1 in production/dev, 0 in test). */
   maxRetries?: number;
   onUsage?: (report: AiUsageReport) => void;
+  /** Stream completions when the caller supplies an onDelta handler. */
+  streaming?: boolean;
 };
 
 const DEFAULT_MAX_TOKENS = 1200;
@@ -141,6 +144,7 @@ export function createAiClient(config: AiClientConfig): AiClient {
 
   const maxRetries =
     config.maxRetries ?? (process.env.NODE_ENV === 'test' ? 0 : 1);
+  const streamingEnabled = config.streaming ?? true;
 
   async function sendOnce(body: Record<string, unknown>): Promise<{ response: Response; text: string }> {
     try {
@@ -233,7 +237,7 @@ export function createAiClient(config: AiClientConfig): AiClient {
     }
   }
 
-  async function chat(options: ChatOptions): Promise<ChatResult> {
+  function buildBody(options: ChatOptions): Record<string, unknown> {
     const limit = options.maxTokens ?? DEFAULT_MAX_TOKENS;
     const body: Record<string, unknown> = {
       model: config.model,
@@ -256,6 +260,123 @@ export function createAiClient(config: AiClientConfig): AiClient {
       body.reasoning_effort =
         options.meta.reasoningEffort === 'minimal' ? 'low' : options.meta.reasoningEffort;
     }
+    return body;
+  }
+
+  function reportUsage(usage: StreamUsage | undefined, meta: ChatOptions['meta']): void {
+    if (!usage) return;
+    console.log(
+      `[ai] ${config.model}: ${usage.prompt_tokens ?? 0} prompt + ${usage.completion_tokens ?? 0} completion tokens`,
+    );
+    config.onUsage?.({
+      model: config.model,
+      promptTokens: usage.prompt_tokens ?? 0,
+      completionTokens: usage.completion_tokens ?? 0,
+      meta,
+    });
+  }
+
+  /**
+   * Streams the completion and forwards each text delta to `onDelta`.
+   *
+   * Falls back to the normal non-streaming path when streaming is turned off
+   * for this client, when the provider rejects `stream: true`, or when the
+   * response has no body. A fallback is not a failure: the caller receives the
+   * identical ChatResult either way, only later.
+   */
+  async function chatStreaming(
+    options: ChatOptions,
+    onDelta: (text: string) => void,
+  ): Promise<ChatResult | null> {
+    const body = { ...buildBody(options), stream: true, stream_options: { include_usage: true } };
+
+    let response: Response;
+    try {
+      response = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${config.apiKey}`,
+          'Content-Type': 'application/json',
+          Accept: 'text/event-stream',
+        },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(config.timeoutMs),
+      });
+    } catch (error) {
+      console.error('[ai] stream request failed:', error instanceof Error ? error.message : String(error));
+      return null;
+    }
+
+    // Providers that do not implement streaming answer with a normal JSON body
+    // or a 400. Neither is worth failing over — use the buffered path.
+    if (!response.ok || !response.body) {
+      const text = await response.text().catch(() => '');
+      if (!response.ok) {
+        console.warn(`[ai] stream rejected (${response.status}); falling back to buffered chat`);
+      }
+      void text;
+      return null;
+    }
+
+    let content = '';
+    const toolCalls = new ToolCallAccumulator();
+    let usage: StreamUsage | undefined;
+
+    try {
+      for await (const payload of readSsePayloads(response.body)) {
+        // Usage arrives in its own trailing chunk on OpenAI-compatible APIs.
+        if (payload.includes('"usage"') && !payload.includes('"choices"')) {
+          try {
+            const parsed = JSON.parse(payload) as { usage?: StreamUsage };
+            if (parsed.usage) usage = parsed.usage;
+          } catch {
+            // ignore malformed usage chunk
+          }
+          continue;
+        }
+        const delta = parseStreamPayload(payload);
+        if (!delta) continue;
+        if (delta.content) {
+          content += delta.content;
+          onDelta(delta.content);
+        }
+        if (delta.toolCall) toolCalls.add(delta.toolCall);
+      }
+    } catch (error) {
+      // A broken stream mid-reply is not recoverable — the caller would speak a
+      // truncated thought. Report failure so the caller retries buffered.
+      console.error('[ai] stream interrupted:', error instanceof Error ? error.message : String(error));
+      return null;
+    }
+
+    reportUsage(usage, options.meta);
+
+    return {
+      message: {
+        role: 'assistant',
+        content: content || null,
+        toolCalls: toolCalls.list(),
+      },
+      usage: usage
+        ? {
+            promptTokens: usage.prompt_tokens ?? 0,
+            completionTokens: usage.completion_tokens ?? 0,
+            totalTokens: usage.total_tokens ?? 0,
+          }
+        : null,
+    };
+  }
+
+  async function chat(options: ChatOptions): Promise<ChatResult> {
+    if (options.onDelta && streamingEnabled) {
+      // Strip onDelta for the fallback so it cannot re-enter streaming.
+      const streamed = await chatStreaming(options, options.onDelta);
+      if (streamed) return streamed;
+      const { onDelta: _ignored, ...buffered } = options;
+      return chat(buffered);
+    }
+
+    const body = buildBody(options);
 
     const data = await post(body);
     const message = data.choices?.[0]?.message;
@@ -264,18 +385,8 @@ export function createAiClient(config: AiClientConfig): AiClient {
     }
 
     const usage = data.usage;
-    if (usage) {
-      // Token counts only: what was sent and received is never logged.
-      console.log(
-        `[ai] ${config.model}: ${usage.prompt_tokens ?? 0} prompt + ${usage.completion_tokens ?? 0} completion tokens`,
-      );
-      config.onUsage?.({
-        model: config.model,
-        promptTokens: usage.prompt_tokens ?? 0,
-        completionTokens: usage.completion_tokens ?? 0,
-        meta: options.meta,
-      });
-    }
+    // Token counts only: what was sent and received is never logged.
+    reportUsage(usage, options.meta);
 
     return {
       message: {

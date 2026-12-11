@@ -345,6 +345,12 @@ export async function runAssistant(options: {
   costTracker?: CostTracker;
   onBeforeMarketTest?: () => Promise<void> | void;
   onStage?: (event: AssistantStageEvent) => void;
+  /**
+   * Raw model text as it is generated. The chat route turns this into spoken
+   * sentences, so the first thing the user hears does not wait for the whole
+   * reply to be composed.
+   */
+  onTextDelta?: (text: string) => void;
 }): Promise<AssistantReply> {
   const {
     ai,
@@ -359,6 +365,7 @@ export async function runAssistant(options: {
     costTracker,
     onBeforeMarketTest,
     onStage,
+    onTextDelta,
   } = options;
 
   onStage?.({
@@ -698,6 +705,9 @@ export async function runAssistant(options: {
       ...(includeTools ? { tools: allToolDefinitions } : {}),
       maxTokens: tokenCap,
       meta: roundMeta,
+      // Stream only the tools-free round: it is the one that composes the final
+      // reply, so it is the only one whose text is worth speaking as it forms.
+      ...(!includeTools && onTextDelta ? { onDelta: onTextDelta } : {}),
     });
     if (result.routing) {
       lastRouting = {

@@ -9,7 +9,7 @@ import type { AssistantAction, AssistantReply, ChatTurn } from './assistant.js';
 import type { ModelDoveReply } from './dove.js';
 import type { HabitProposal } from './proposals.js';
 import { createAssistantTools } from './tools.js';
-import { matchFastIntent, type FastIntent } from './fast-intent.js';
+import { matchFastIntent, mentionsFutureDate, type FastIntent } from './fast-intent.js';
 import { buildCannedReply, type LocalContext } from './canned-replies.js';
 
 export type BudgetState = {
@@ -364,8 +364,11 @@ export async function tryLocalAssistantReply(options: {
   // with scoring, typo tolerance and an explicit live-data refusal, so the $0
   // lane now covers greetings, thanks, goodbyes, habit lists, habit counts,
   // consistency questions and capability questions of any sane length.
+  // NOTE: a null match must NOT end the handler. The matcher covers read-only
+  // Q&A; the regexes below cover state-changing intents it deliberately never
+  // matches (check-offs, undo, batch complete). Returning early here made every
+  // check-off fall through to a paid model call — a silent cost regression.
   const match = matchFastIntent(trimmed);
-  if (!match) return null;
 
   const firstName = user.name.trim().split(/\s+/)[0] || 'there';
   const tools = createAssistantTools(db, user);
@@ -383,7 +386,7 @@ export async function tryLocalAssistantReply(options: {
   ]);
   // a message that names a habit to check off is never a pure Q&A match
   const looksLikeCheckoff = CHECKIN_VERB_RE.test(trimmed) || UNDO_CHECKIN_RE.test(trimmed);
-  if (match.confidence >= 0.8 && MATCHER_ONLY.has(match.intent) && !looksLikeCheckoff) {
+  if (match && match.confidence >= 0.8 && MATCHER_ONLY.has(match.intent) && !looksLikeCheckoff) {
     // habit counts need the list; everything else in this block does not
     let listed2: Awaited<ReturnType<typeof tools.execute>> | null = null;
     let habits2: Array<{ name: string; completedToday: boolean }> = [];
@@ -577,6 +580,10 @@ export async function tryLocalAssistantReply(options: {
       message,
     );
   }
+
+  // A check-in for a future date belongs to the model, which can refuse it
+  // properly. Handling it locally would mark the wrong day.
+  if (mentionsFutureDate(trimmed)) return null;
 
   if (BATCH_COMPLETE_RE.test(trimmed)) {
     const batch = await tools.execute('batch_checkin', { habitIdsOrNames: null, date: today });

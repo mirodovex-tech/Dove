@@ -180,3 +180,71 @@ describe('attitude', () => {
     expect(validateAttitude(bad).length).toBeGreaterThan(0);
   });
 });
+
+describe('$0 lane reachability', () => {
+  // Regression: the matcher was made a hard gate, so state-changing intents it
+  // deliberately never matches (check-offs, undo, batch complete) fell through
+  // to a paid model call. The matcher must stay advisory.
+  const stubAi = (calls: { count: number }) => ({
+    model: 'stub',
+    async chat() {
+      calls.count += 1;
+      return {
+        message: {
+          role: 'assistant' as const,
+          content:
+            '{"bubble_mood":"focused","cards":[{"type":"dove_message","title":"x","body":"y","items":null,"video_query":null,"action_label":null}],"quick_replies":["a","b"]}',
+          toolCalls: [],
+        },
+        usage: null,
+      };
+    },
+    async generateObject(): Promise<never> {
+      throw new Error('model should not be called for a $0 reply');
+    },
+  });
+
+  it('still resolves check-offs locally after the matcher returns null', async () => {
+    const { createTestApp, createTestHabit, registerTestUser, request } = await import('./helpers.js');
+    const calls = { count: 0 };
+    const { app } = await createTestApp({ ai: stubAi(calls) as never });
+    const { token } = await registerTestUser(app, { email: `checkoff-${Date.now()}@example.com` });
+    await createTestHabit(app, token, { name: 'Deep Work' });
+
+    const res = await request(app, '/api/v1/ai/chat', {
+      method: 'POST',
+      token,
+      body: { message: 'mark Deep Work done', history: [] },
+    });
+    expect(res.status).toBe(200);
+    const body = res.body as { actions: Array<{ tool: string }> };
+    expect(body.actions.some((a) => a.tool === 'log_checkin')).toBe(true);
+    expect(calls.count).toBe(0);
+  });
+
+  it('sends a future-dated check-in to the model instead of guessing', async () => {
+    const { mentionsFutureDate } = await import('../src/integrations/ai/fast-intent.js');
+    expect(mentionsFutureDate('Log my reading for tomorrow')).toBe(true);
+    expect(mentionsFutureDate('mark Deep Work done')).toBe(false);
+    expect(mentionsFutureDate('I ran this morning')).toBe(false);
+  });
+
+  it('resolves a batch complete locally', async () => {
+    const { createTestApp, createTestHabit, registerTestUser, request } = await import('./helpers.js');
+    const calls = { count: 0 };
+    const { app } = await createTestApp({ ai: stubAi(calls) as never });
+    const { token } = await registerTestUser(app, { email: `batch-${Date.now()}@example.com` });
+    await createTestHabit(app, token, { name: 'Deep Work' });
+
+    const res = await request(app, '/api/v1/ai/chat', {
+      method: 'POST',
+      token,
+      body: { message: 'complete all today', history: [] },
+    });
+    expect(res.status).toBe(200);
+    const body = res.body as { bubble_mood: string; actions: Array<{ tool: string }> };
+    expect(body.actions[0]?.tool).toBe('batch_checkin');
+    expect(body.bubble_mood).toBe('celebratory');
+    expect(calls.count).toBe(0);
+  });
+});
