@@ -23,6 +23,29 @@
         "lib/swishy-motion/shader-chunks/shape.ts",
         "lib/swishy-motion/shader-chunks/types.ts"
       ]
+    },
+    "word-reveal-headline-copy": {
+      "hash": "cbf0885c5795cedc31bf34d3d94e1572482281e67409eabfa68834f18effb46b",
+      "files": [
+        "components/swishy/word-reveal-headline-copy.scene.d.ts",
+        "components/swishy/word-reveal-headline-copy.scene.js",
+        "components/swishy/word-reveal-headline-copy.tsx",
+        "lib/swishy-motion/gpu.ts",
+        "lib/swishy-motion/index.tsx",
+        "lib/swishy-motion/kit.ts",
+        "lib/swishy-motion/LICENSE.md",
+        "lib/swishy-motion/maths.ts",
+        "lib/swishy-motion/shader-chunks/blur.ts",
+        "lib/swishy-motion/shader-chunks/color.ts",
+        "lib/swishy-motion/shader-chunks/dither.ts",
+        "lib/swishy-motion/shader-chunks/glyph.ts",
+        "lib/swishy-motion/shader-chunks/hash.ts",
+        "lib/swishy-motion/shader-chunks/index.ts",
+        "lib/swishy-motion/shader-chunks/noise-chunks.ts",
+        "lib/swishy-motion/shader-chunks/optics.ts",
+        "lib/swishy-motion/shader-chunks/shape.ts",
+        "lib/swishy-motion/shader-chunks/types.ts"
+      ]
     }
   },
   "files": {
@@ -43,6 +66,9 @@
     "lib/swishy-motion/shader-chunks/noise-chunks.ts": "70ba5b37bce3ebc7f8ea021d214b34b6147f34cc226326f5bcf813737a91572b",
     "lib/swishy-motion/shader-chunks/optics.ts": "a878e98ee8a84482f93b8ed5d2aabc574783a91ab3af2696fcde3dd95d2d368a",
     "lib/swishy-motion/shader-chunks/shape.ts": "4b2d213d6d4bb4477dd8506bf36e34572938b505c3e6e2daaabfe7a46bd076ff",
-    "lib/swishy-motion/shader-chunks/types.ts": "3e65a3ba1b521c13e37deac47596d6b01f21019a5f49ff6930a64e69ae830928"
+    "lib/swishy-motion/shader-chunks/types.ts": "3e65a3ba1b521c13e37deac47596d6b01f21019a5f49ff6930a64e69ae830928",
+    "components/swishy/word-reveal-headline-copy.scene.d.ts": "d1123a327bf0003d18aff9eb99d10c412113900b322ac75e54f995b9e5f37c39",
+    "components/swishy/word-reveal-headline-copy.scene.js": "739b16a3e065c987f0c28c93ec5f5098d8d27ec67e8b8212fb5dfacf61a8c1c9",
+    "components/swishy/word-reveal-headline-copy.tsx": "3b79777e3dac91a54cb1f2f05ed78472549d218e1a98766b0dff7951de3c1ce5"
   }
 }

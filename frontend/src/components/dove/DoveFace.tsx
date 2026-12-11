@@ -12,11 +12,20 @@
  * guessed — see docs/swishy-face-review.html).
  *
  * The scene and the player are untouched; this only sets their props.
+ *
+ * Speaking works the opposite way round. A frozen frame has a frozen mouth, so
+ * while Dove is being spoken the wrapper stops holding the frame still and
+ * walks it through the mood's own hold window instead — the expression is
+ * identical at every frame in that window, but the scene's mouth flap runs, so
+ * only the mouth moves. `face-talk.ts` picks which frame, from the visemes of
+ * the exact sentence being spoken. See that file for the maths.
  */
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 
 import { MorphingLineFaceCopy } from '@/components/swishy/morphing-line-face-copy';
+import { makeLipSync } from '@/components/dove3d/lipsync';
+import { makeFaceTalk } from './face-talk';
 
 /** The moods Dove actually uses across the app. */
 export type DoveMood =
@@ -50,6 +59,23 @@ export const MOOD_FRAME: Record<DoveMood, number> = {
   encouraging: 180,
   empathetic: 240,
   inquisitive: 360,
+};
+
+/**
+ * Which pose each mood frame sits in. The face may only move inside its own
+ * pose's hold — one frame earlier or later and it is mid-morph into a
+ * different expression, which would visibly flicker while talking.
+ *
+ * These line up with the loop's landings, which is why the mood frames were
+ * chosen one per pose in the first place.
+ */
+export const MOOD_POSE: Record<DoveMood, number> = {
+  idle: 0,
+  celebratory: 1,
+  focused: 2,
+  encouraging: 3,
+  empathetic: 4,
+  inquisitive: 6,
 };
 
 /** A short line describing what each mood is doing, for captions and tests. */
@@ -96,6 +122,23 @@ export interface DoveFaceProps {
   inkColor?: string;
   /** Set false to stop the Google Fonts request (the face draws no text). */
   loadFonts?: boolean;
+  /**
+   * The exact line being spoken right now, or null when Dove is silent.
+   * When set, the mouth follows the words; when null, the face holds still.
+   */
+  speech?: string | null;
+  /**
+   * How long `speech` takes to say, in ms. Pass the real duration when you
+   * have it — phoneme timings are stretched to fit, so the mouth lands on the
+   * last word instead of finishing early.
+   */
+  speechDurationMs?: number;
+  /**
+   * When set, the mouth follows `speech` from this timestamp (ms since the
+   * audio started) instead of from mount. Used when audio and face start at
+   * slightly different moments.
+   */
+  speechStartedAt?: number | null;
   className?: string;
   style?: CSSProperties;
 }
@@ -111,12 +154,15 @@ export function DoveFace({
   backgroundColor = '#f7ff6e',
   inkColor = '#0a0a0a',
   loadFonts = false,
+  speech = null,
+  speechDurationMs,
+  speechStartedAt = null,
   className,
   style,
 }: DoveFaceProps) {
-  const frame = MOOD_FRAME[mood];
   const [settle, setSettle] = useState(false);
   const prevMood = useRef(mood);
+  const [talkFrame, setTalkFrame] = useState<number | null>(null);
 
   // A mood change is the character reacting. A short settle makes it read as a
   // reaction instead of a jump cut between two drawings. Respects reduced
@@ -131,6 +177,54 @@ export function DoveFace({
     const t = window.setTimeout(() => setSettle(false), 420);
     return () => window.clearTimeout(t);
   }, [mood]);
+
+  /* ---- speaking: walk the frame through this pose, from the visemes ---- */
+  const talking = Boolean(speech && speech.trim());
+  useEffect(() => {
+    if (!talking || !speech) {
+      setTalkFrame(null);
+      return undefined;
+    }
+    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      setTalkFrame(null);
+      return undefined;
+    }
+
+    // The mouth runs for as long as the line takes. With no measured duration,
+    // estimate from length (~46 ms/char matches the 3D rig) so the mouth and
+    // the sentence finish together rather than the mouth running out early.
+    const duration = Math.max(600, speechDurationMs ?? Math.min(11_000, speech.length * 46));
+    const sync = makeLipSync(speech, duration);
+    const talk = makeFaceTalk(sync, { pose: MOOD_POSE[mood] });
+    const origin = speechStartedAt ?? performance.now();
+
+    let raf = 0;
+    let lastPainted = -1;
+    const tick = () => {
+      const t = performance.now() - origin;
+      if (t >= duration + 120) {
+        setTalkFrame(null); // mouth shut, back to the held mood frame
+        return;
+      }
+      const f = talk.frameFor(Math.max(0, t));
+      // Only re-render when the frame actually changes: 30 discrete poses a
+      // second, not 60 identical renders.
+      if (f !== lastPainted) {
+        lastPainted = f;
+        setTalkFrame(f);
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(raf);
+      setTalkFrame(null);
+    };
+  }, [talking, speech, speechDurationMs, speechStartedAt, mood]);
+
+  // While talking, the frame is the mouth position; the pose it came from is
+  // guaranteed to be this mood's, so the expression does not change.
+  const frame = talkFrame ?? MOOD_FRAME[mood];
 
   return (
     <div

@@ -29,6 +29,7 @@ import { api, errorMessage } from '../lib/api';
 import type { BubbleMood, DoveCard, DoveReply, MarketTestReport } from '../lib/types';
 import { Badge, Button, cx } from './ui';
 import { DoveFace, moodFromReply } from './dove/DoveFace';
+import { useVoice } from '../context/VoiceContext';
 import { getClassBadgeClass } from './MarketSimulationStage';
 import { SafetyActionMenu } from './SafetyActions';
 
@@ -871,6 +872,7 @@ function MarketTestInlineCard({ report }: { report: MarketTestReport }) {
 
 export function DoveCardList({
   reply,
+  replyId,
   showQuickReplies,
   disabledQuickReplies,
   onQuickReply,
@@ -890,11 +892,21 @@ export function DoveCardList({
     reply.cards.map((c) => c.body).join(' '),
   );
 
+  // Only the reply currently being read aloud gets a moving mouth; the others
+  // hold their mood. `speakingId` is per-reply, so two cards never both talk.
+  const voice = useVoice();
+  const isSpeaking = showQuickReplies && voice.isSpeaking && voice.speakingId === replyId;
+
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <DoveFace mood={faceMood} size={28} style={{ flexShrink: 0 }} />
+          <DoveFace
+            mood={faceMood}
+            size={28}
+            style={{ flexShrink: 0 }}
+            speech={isSpeaking ? voice.speakingText : null}
+          />
           <span className="text-xs font-semibold tracking-wide text-zinc-300 uppercase">Dove</span>
         </div>
         <SafetyActionMenu

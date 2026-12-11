@@ -25,7 +25,7 @@ import {
   useState,
 } from 'react';
 import { Dove3D, type Dove3DHandle, type Dove3DMood } from './Dove3D';
-import { DoveFallback } from './DoveFallback';
+import { DoveFace, type DoveMood } from '../dove/DoveFace';
 
 /* ------------------------------------------------------------- the lines */
 
@@ -47,6 +47,25 @@ const NUDGES: { line: string; clip: string }[] = [
 ];
 
 const IDLE_NUDGE_MS = 26_000;
+
+/**
+ * The clip that plays under a line maps to the face it should wear. The 3D
+ * model has its own per-clip expressions; this is the 2D equivalent, so the
+ * two paths never show different personalities.
+ */
+const CLIP_MOOD: Record<string, DoveMood> = {
+  pop_in: 'celebratory',
+  notice_you: 'inquisitive',
+  smirk: 'inquisitive',
+  side_eye: 'inquisitive',
+  bored: 'idle',
+  sip_long: 'idle',
+  talk_loop: 'encouraging',
+};
+
+function moodForClip(clip: string | undefined): DoveMood | undefined {
+  return clip ? CLIP_MOOD[clip] : undefined;
+}
 
 /* ------------------------------------------------- screen context (overlay) */
 
@@ -127,7 +146,11 @@ export const DoveIntro = forwardRef<DoveIntroHandle, DoveIntroProps>(
   const [line, setLine] = useState<string>('');
   const [speaking, setSpeaking] = useState(false);
   const [speakingKey, setSpeakingKey] = useState('intro-0');
-  const [use3D, setUse3D] = useState(true);
+  // The clip under the current line, so the 2D face can wear the matching look.
+  const [activeClip, setActiveClip] = useState<string | undefined>('pop_in');
+  // The Swishy face is the character now. The 3D model is no longer the
+  // default; it stays available behind this flag for comparison only.
+  const [use3D, setUse3D] = useState(false);
   const handleRef = useRef<Dove3DHandle | null>(null);
 
   const nudge = useRef(0);
@@ -200,6 +223,7 @@ export const DoveIntro = forwardRef<DoveIntroHandle, DoveIntroProps>(
     (text: string, clip: string, nextMood: Dove3DMood = 'idle') => {
       setLine(text);
       setMood(nextMood);
+      setActiveClip(clip);
       setSpeaking(true);
       setSpeakingKey(`${text.slice(0, 12)}-${Date.now()}`);
       handleRef.current?.react(clip);
@@ -365,9 +389,18 @@ export const DoveIntro = forwardRef<DoveIntroHandle, DoveIntroProps>(
 
   // Same character, drawn from the same trace as the 3D model. The old
   // fallback was a chipmunk from the discarded rig.
+  // The 2D path is the new Swishy face, not a separate drawing: same character,
+  // and it lip-syncs off the same line the 3D jaw uses. Mood comes from the
+  // clip name so the face matches what he is saying.
   const fallback = useMemo(
-    () => <DoveFallback size={compact ? 104 : 150} speaking={speaking} speechText={line} />,
-    [compact, speaking, line],
+    () => (
+      <DoveFace
+        size={compact ? 104 : 150}
+        mood={moodForClip(activeClip)}
+        speech={speaking ? line : null}
+      />
+    ),
+    [compact, speaking, line, activeClip],
   );
 
   return (

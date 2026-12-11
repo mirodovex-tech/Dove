@@ -9,6 +9,7 @@ import { SignInButton } from '@clerk/clerk-react';
 import { LegalFooter } from '../components/ComplianceChrome';
 import { Logo } from '../components/Layout';
 import { DoveIntro, type DoveIntroHandle } from '../components/dove3d/DoveIntro';
+import { WordRevealHeadlineCopy } from '../components/swishy/word-reveal-headline-copy';
 import { RingLoader } from '../components/RingLoader';
 import { Alert, ErrorAlert } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
@@ -87,6 +88,13 @@ export default function AuthPage() {
   }; // name · email · password · age & terms
 
   const doveRef = useRef<DoveIntroHandle>(null);
+  // The headline plays once, then holds. Handing the scene `frame={145}` after
+  // its one pass parks it on the composed layout instead of the blank outro.
+  const [holdFrame, setHoldFrame] = useState<number | null>(null);
+  useEffect(() => {
+    const t = window.setTimeout(() => setHoldFrame(145), 6000);
+    return () => window.clearTimeout(t);
+  }, []);
   const hinted = useRef<Set<string>>(new Set());
   // priority 2 = a correction about the field you just left; 1 = chatter.
   const hint = (key: string, line: string, clip = 'notice_you', priority = 1) => {
@@ -296,6 +304,53 @@ export default function AuthPage() {
       <a href="#auth-form" className="skip-link">
         Skip to sign-in form
       </a>
+
+      {/* The first thing anyone sees: the headline builds itself word by word,
+          the marker sweeps the keyword, then his face introduces himself below.
+          The scene draws its buttons as plain shapes, so it is rendered without
+          them and the real, working controls sit directly underneath. */}
+      <div className="mb-2 w-full max-w-[980px]">
+        <WordRevealHeadlineCopy
+          showNav={false}
+          headline="get ur life straight with Dove"
+          keyword="Dove"
+          highlightStyle="marker"
+          subhead="Plan your day, stay on top of what matters, and give every task a place to land."
+          ctaLabel=""
+          secondaryLabel=""
+          /* The scene draws the CTA pill unconditionally, even with no label.
+             Painting it the page colour hides the empty stub; the real, working
+             buttons sit just below the canvas. */
+          ctaColor="#FAF6EE"
+          ctaTextColor="#FAF6EE"
+          /* Play once, then hold. The scene exits everything at 85% of its
+             loop (frame 153), so a clamped last frame is blank — `frame` lets
+             us park on 145, after the copy has landed and before it flies out. */
+          loop={false}
+          frame={holdFrame ?? undefined}
+          headlineSize={1.15}
+          backgroundColor="#FAF6EE"
+          textColor="#1F2421"
+          accentColor="#d9ff45"
+          mutedColor="#6b6a66"
+          loadFonts
+          style={{ width: '100%', aspectRatio: '1920 / 1080' }}
+        />
+        <div className="-mt-2 flex flex-wrap items-center justify-center gap-3">
+          <a
+            href="#auth-form"
+            className="rounded-xl bg-[#1F2421] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#2E5E4E] dark:bg-white dark:text-[#121212]"
+          >
+            Get started
+          </a>
+          <Link
+            to="/onboarding"
+            className="rounded-xl border border-[#CFE0D6] bg-white/70 px-5 py-2.5 text-sm font-semibold text-[#2E5E4E] transition hover:bg-white dark:border-white/20 dark:bg-white/10 dark:text-white"
+          >
+            See how it works
+          </Link>
+        </div>
+      </div>
 
       {/* Subtle brand wordmark */}
       <div className="mb-5 flex items-center gap-2.5">
