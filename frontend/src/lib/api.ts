@@ -958,6 +958,8 @@ export const api = {
     intent: ChatIntent = 'chat',
     thinkingMode: ThinkingMode = 'auto',
     onStage?: (stage: { stage: string; label: string; detail?: string; model?: string }) => void,
+    /** Called with each spoken sentence as it arrives, in listening order. */
+    onSentence?: (sentence: { text: string; index: number; offsetMs: number }) => void,
   ): Promise<ChatResponse> => {
     if (isOfflineStandalone()) {
       return offlineStore.chat(message, history, intent);
@@ -1033,6 +1035,13 @@ export const api = {
               onStage?.(parsed);
             } catch {
               // ignore malformed stage payload
+            }
+          } else if (eventName === 'sentence') {
+            try {
+              const parsed = JSON.parse(rawData) as { text: string; index: number; offsetMs: number };
+              onSentence?.(parsed);
+            } catch {
+              // ignore malformed sentence payload
             }
           } else if (eventName === 'result') {
             finalResult = JSON.parse(rawData) as ChatResponse;

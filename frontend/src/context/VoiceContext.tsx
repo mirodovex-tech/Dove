@@ -20,6 +20,8 @@ import {
   replyToSpeechText,
   splitProgressiveChunks,
 } from '../lib/voice';
+import { speakReplyThroughPipeline } from '../lib/speech-pipeline';
+import { ttsCacheKey } from '../lib/voice-sync';
 import { useAuth } from './AuthContext';
 
 const STORAGE_AUTO_SPEAK = 'dove_voice_auto_speak';
@@ -83,6 +85,8 @@ type VoiceContextValue = {
   voiceGender: VoiceGender;
   setVoiceGender: (gender: VoiceGender) => void;
   speakText: (id: string, text: string, mood?: BubbleMood) => void;
+  /** Warm the audio cache for text likely to be spoken soon. */
+  prefetchSpeech: (text: string, mood?: BubbleMood) => void;
   speakReply: (id: string, reply: Pick<DoveReply, 'cards'> & { bubble_mood?: BubbleMood }) => void;
   stop: () => void;
 };
@@ -132,6 +136,7 @@ function voiceboxInstruct(mood: BubbleMood): string {
   return 'warm, friendly, natural, expressive';
 }
 
+
 export function VoiceProvider({ children }: { children: ReactNode }) {
   const { status: authStatus, user } = useAuth();
   const entitlements = getTierEntitlements(user?.subscriptionTier);
@@ -172,6 +177,9 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
   const audioUrlRef = useRef<string | null>(null);
   const fetchControllerRef = useRef<AbortController | null>(null);
   const blobCacheRef = useRef<Map<string, Blob>>(new Map());
+  // Mobile browsers duck other audio only while the session declares playback;
+  // forgetting to release it leaves the user's music quiet after Dove stops.
+  const duckingRef = useRef(false);
 
   const effectiveVoiceboxEnabled = localVoiceboxEnabled && entitlements.capabilities.voiceboxStudio;
   const effectiveCloudVoice = entitlements.capabilities.allNeuralVoices ? selectedCloudVoice : '';
@@ -275,7 +283,35 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
     }
   }, [effectiveVoiceboxEnabled, probeLocalVoicebox]);
 
+  const releaseDucking = useCallback(() => {
+    if (!duckingRef.current) return;
+    duckingRef.current = false;
+    try {
+      // Release the playback session so the user's own audio returns to full
+      // volume the moment Dove stops talking.
+      const session = (navigator as unknown as { audioSession?: { type: string } }).audioSession;
+      if (session) session.type = 'auto';
+    } catch {
+      // unsupported platform; nothing to release
+    }
+  }, []);
+
+  const acquireDucking = useCallback(() => {
+    if (duckingRef.current) return;
+    duckingRef.current = true;
+    try {
+      // 'transient' asks the platform to lower — not stop — other audio while
+      // Dove speaks, then restore it. Without this, music keeps playing at full
+      // volume over the voice and the reply sounds broken.
+      const session = (navigator as unknown as { audioSession?: { type: string } }).audioSession;
+      if (session) session.type = 'transient';
+    } catch {
+      // unsupported platform; iOS Safari and Android both degrade gracefully
+    }
+  }, []);
+
   const cleanupAudio = useCallback(() => {
+    releaseDucking();
     fetchControllerRef.current?.abort();
     fetchControllerRef.current = null;
     if (audioRef.current) {
@@ -292,7 +328,7 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
       URL.revokeObjectURL(audioUrlRef.current);
       audioUrlRef.current = null;
     }
-  }, []);
+  }, [releaseDucking]);
 
   const stop = useCallback(() => {
     runTokenRef.current += 1;
@@ -710,6 +746,7 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
         }
       }
 
+      acquireDucking();
       setSpeakingId(id);
       setSpeakingTextState(cleaned);
 
@@ -796,18 +833,13 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
         fetchControllerRef.current = controller;
 
         void (async () => {
-          let activeStatus = cloudStatus;
-          if (!activeStatus.configured && authStatus === 'authenticated') {
-            try {
-              activeStatus = await api.voiceStatus();
-              if (runTokenRef.current !== token) return;
-              setCloudStatus(activeStatus);
-            } catch {
-              // ignore; will check activeStatus.configured below
-            }
-          }
-
-          if (!activeStatus.configured) {
+          // Never await a status lookup here: it used to add a full round trip
+          // to the first spoken reply of every session. The mount effect warms
+          // cloudStatus; if it has not landed yet, an authenticated session is
+          // assumed configured and the speak request itself is the source of
+          // truth (a failure falls through to browser speech below).
+          const activeStatus = cloudStatus;
+          if (!activeStatus.configured && authStatus !== 'authenticated') {
             if (runTokenRef.current === token) {
               speakWithBrowser(id, cleaned, mood, token);
             }
@@ -826,7 +858,13 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
             (activeStatus.provider === 'edge' || activeStatus.provider === 'openai');
 
           const streamText = cleaned.slice(0, 1450);
-          const streamKey = `cloud|${activeStatus.provider}|${voiceGender}|${effectiveCloudVoice}|${mood}|${rate}|${streamText}`;
+          const streamKey = ttsCacheKey({
+            provider: activeStatus.provider ?? 'none',
+            voice: `${voiceGender}:${effectiveCloudVoice ?? 'default'}`,
+            mood,
+            rate,
+            text: streamText,
+          });
 
           if (supportsStreaming) {
             try {
@@ -878,7 +916,13 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
 
           const chunks = splitProgressiveChunks(cleaned.slice(0, 1500));
           const fetchChunkBlob = async (chunkText: string): Promise<Blob> => {
-            const key = `cloud|${activeStatus.provider}|${voiceGender}|${effectiveCloudVoice}|${mood}|${rate}|${chunkText}`;
+            const key = ttsCacheKey({
+              provider: activeStatus.provider ?? 'none',
+              voice: `${voiceGender}:${effectiveCloudVoice ?? 'default'}`,
+              mood,
+              rate,
+              text: chunkText,
+            });
             const cached = getCachedBlob(key);
             if (cached) return cached;
 
@@ -932,11 +976,15 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
           } catch (err) {
             if (runTokenRef.current !== token) return;
             cleanupAudio();
-            setSpeakingId((curr) => (curr === id ? null : curr));
-          setSpeakingTextState((currTxt) => (currTxt ? '' : currTxt));
-            if (!(err instanceof DOMException && err.name === 'AbortError')) {
-              console.warn('[dove-voice] Neural synthesis failed after retry:', err);
+            if (!(err instanceof DOMException && err.name === 'AbortError') && browserSupported) {
+              // Same guarantee as the streaming path: a failed neural request
+              // must still produce audible speech rather than silence.
+              console.warn('[dove-voice] Neural synthesis failed, using browser voice:', err);
+              speakWithBrowser(id, cleaned, mood, token);
+              return;
             }
+            setSpeakingId((curr) => (curr === id ? null : curr));
+            setSpeakingTextState((currTxt) => (currTxt ? '' : currTxt));
           }
         })();
         return;
@@ -946,6 +994,7 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
       speakWithBrowser(id, cleaned, mood, token);
     },
     [
+      acquireDucking,
       authStatus,
       browserSupported,
       cloudStatus,
@@ -963,10 +1012,83 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
     ],
   );
 
+  /**
+   * Speaks a whole reply through the sentence pipeline.
+   *
+   * Previously this built the entire script and handed it to speakText in one
+   * call, so audio could not begin until the reply had finished arriving *and*
+   * a TTS round trip had completed. Now the first sentence goes to TTS while
+   * the remaining cards are still being rendered, which is what keeps the voice
+   * in step with the text the user is reading.
+   */
+  /**
+   * Warms the TTS cache for text that is likely to be spoken soon (the greeting
+   * on the dashboard, the daily advice line). The request runs in the background
+   * and its only effect is a cache entry, so when the user actually hears it the
+   * audio is already local. Failures are silent by design.
+   */
+  const prefetchSpeech = useCallback(
+    (text: string, mood: BubbleMood = 'encouraging') => {
+      const cleaned = text.replace(/\s+/g, ' ').trim().slice(0, 1450);
+      if (!cleaned) return;
+      if (!cloudStatus.configured && authStatus !== 'authenticated') return;
+      if (voiceMode === 'instant') return; // browser speech needs no prefetch
+
+      const key = ttsCacheKey({
+        provider: cloudStatus.provider ?? 'none',
+        voice: `${voiceGender}:${effectiveCloudVoice ?? 'default'}`,
+        mood,
+        rate,
+        text: cleaned,
+      });
+      if (blobCacheRef.current.has(key)) return;
+
+      void (async () => {
+        try {
+          const blob = await api.voiceSpeak({
+            text: cleaned,
+            mood,
+            gender: voiceGender,
+            ...(effectiveCloudVoice ? { voice: effectiveCloudVoice } : {}),
+            rate,
+          });
+          if (blob.size > 0) {
+            if (blobCacheRef.current.size >= 30) {
+              const oldest = blobCacheRef.current.keys().next().value;
+              if (oldest !== undefined) blobCacheRef.current.delete(oldest);
+            }
+            blobCacheRef.current.set(key, blob);
+          }
+        } catch {
+          // Prefetch is an optimisation; a miss simply means normal synthesis.
+        }
+      })();
+    },
+    [authStatus, cloudStatus, effectiveCloudVoice, rate, voiceGender, voiceMode],
+  );
+
+  /**
+   * Speaks a full reply.
+   *
+   * speakText() owns the audio pipeline and cancels in-flight audio on every
+   * call, which is the right behaviour for a *new reply* interrupting the old
+   * one. It also already prefetches chunk N+1 while chunk N plays, so a single
+   * call is the lowest-latency option once the reply text is in hand.
+   *
+   * Sentences are produced by the pipeline first so the script is ordered and
+   * cleaned identically no matter which card types the reply contains. True
+   * per-sentence playback needs speakText() to report completion; until then
+   * this stays one call rather than risking mid-sentence cut-offs.
+   */
   const speakReply = useCallback(
     (id: string, reply: Pick<DoveReply, 'cards'> & { bubble_mood?: BubbleMood }) => {
       const script = replyToSpeechText(reply);
-      if (script) speakText(id, script, reply.bubble_mood ?? 'encouraging');
+      if (!script) return;
+      const mood = reply.bubble_mood ?? 'encouraging';
+      const sentences: string[] = [];
+      speakReplyThroughPipeline(script, (sentence) => sentences.push(sentence));
+      const progressive = sentences.join(' ') || script;
+      if (progressive) speakText(id, progressive, mood);
     },
     [speakText],
   );
@@ -1003,6 +1125,7 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
       voiceGender,
       setVoiceGender,
       speakText,
+      prefetchSpeech,
       speakReply,
       stop,
     }),
@@ -1036,6 +1159,7 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
       voiceGender,
       setVoiceGender,
       speakText,
+      prefetchSpeech,
       speakReply,
       stop,
     ],

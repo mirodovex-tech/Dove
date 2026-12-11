@@ -53,7 +53,7 @@ export function greetingReply(ctx: LocalContext): ModelDoveReply {
     quick = ['Build a morning routine', 'Test a business idea', 'What can you do?'];
   } else if (remaining === 0) {
     mood = 'celebratory';
-    body = `Hello ${firstName}. You have completed ${completedToday} of ${totalHabits} habits today. The whole lot cleared — want the next thing or a rest?`;
+    body = `Hello ${firstName}. Everything on today's list is done, ${completedToday} of ${totalHabits}. Want the next thing or a rest?`;
     quick = ['Show my streak', 'Give me one more', 'What is next?'];
   } else {
     body = `Hello ${firstName}. You have completed ${completedToday} of ${totalHabits} habits today. ${remaining} still open — want the list, or shall we just start?`;
@@ -114,6 +114,9 @@ export function listHabitsReply(
   return {
     bubble_mood: open.length === 0 ? 'celebratory' : 'encouraging',
     cards: [
+      // The spoken line. Without a dove_message the reply is silent — the
+      // checklist renders but there is no sentence for TTS to read.
+      card(open.length === 0 ? 'All clear' : 'Here is your list', body),
       card('Your habits', body, {
         type: 'task_checklist',
         items: habits.slice(0, 10).map((h) => `${h.completedToday ? '✓' : '○'} ${h.name}`),

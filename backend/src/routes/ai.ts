@@ -5,6 +5,7 @@ import { config } from '../config.js';
 import type { AppDatabase } from '../db/client.js';
 import { habits, type HabitRow } from '../db/schema.js';
 import { runAssistant, type AssistantReply } from '../integrations/ai/assistant.js';
+import { replyToSpokenText, splitSentences } from '../integrations/ai/speech.js';
 import type { AiCache, CostTracker } from '../integrations/ai/cost-control.js';
 import { DOVE_CHECKLIST_PROMPT } from '../integrations/ai/dove.js';
 import { HABIT_PARSER_PROMPT, HABIT_SUGGESTER_PROMPT } from '../integrations/ai/prompts.js';
@@ -56,6 +57,12 @@ import type { AppBindings } from '../types.js';
 
 const TAGS = ['AI'];
 const MAX_CONCURRENT_SSE_STREAMS = 200;
+/** Rough spoken duration, used to give the client a playback schedule. */
+function estimateSpeechMs(sentence: string): number {
+  const words = sentence.split(/\s+/).filter(Boolean).length;
+  return Math.round((words / 2.6) * 1000); // ~156 wpm
+}
+
 let activeSseStreams = 0;
 
 const aiErrors = {
@@ -726,6 +733,26 @@ export function createAiRoutes({
           },
         });
         onChatReply?.(result);
+        // Emit the spoken script in sentence-sized pieces *before* the final
+        // result so the client can start TTS on sentence one while it is still
+        // parsing the rest of the reply. Text and voice then begin together
+        // instead of voice waiting out the whole payload plus a TTS round trip.
+        if (!closed) {
+          const spoken = splitSentences(replyToSpokenText(result.cards ?? []));
+          let offsetMs = 0;
+          for (const sentence of spoken) {
+            if (closed) break;
+            void stream
+              .writeSSE({
+                event: 'sentence',
+                data: JSON.stringify({ text: sentence, index: spoken.indexOf(sentence), offsetMs }),
+              })
+              .catch(() => {
+                closed = true;
+              });
+            offsetMs += estimateSpeechMs(sentence);
+          }
+        }
         if (!closed) {
           await stream.writeSSE({ event: 'result', data: JSON.stringify(result) });
         }

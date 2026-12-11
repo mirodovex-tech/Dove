@@ -450,6 +450,17 @@ export function FloatingDoveWidget() {
     return () => window.removeEventListener('resize', onResize);
   }, []);
 
+  // Warm the greeting audio while the bubble is still closed. The greeting is a
+  // fixed string per persona, so by the time the user taps the bubble the audio
+  // is already cached and playback is instant instead of waiting on synthesis.
+  useEffect(() => {
+    if (open || greetedRef.current) return;
+    const t = window.setTimeout(() => {
+      voice.prefetchSpeech(activePersona.greeting);
+    }, 1200);
+    return () => window.clearTimeout(t);
+  }, [open, activePersona, voice]);
+
   useEffect(() => {
     if (open) {
       if (messages.length === 0 && !greetedRef.current) {

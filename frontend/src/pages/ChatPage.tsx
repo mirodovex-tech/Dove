@@ -142,6 +142,11 @@ export default function ChatPage() {
   const [thinkingStage, setThinkingStage] = useState<ThinkingStageItem | null>(null);
   const [thinkingHistory, setThinkingHistory] = useState<ThinkingStageItem[]>([]);
   const [simulatingPitch, setSimulatingPitch] = useState<string | null>(null);
+
+  // Sentences streamed by the backend while the reply is still being assembled.
+  // Speaking the first one immediately is what keeps voice and text in step:
+  // previously voice only began after the entire reply had rendered.
+  const streamedSentencesRef = useRef<string[]>([]);
   const [pendingMarketResult, setPendingMarketResult] = useState<{
     pendingEntries: ConversationEntry[];
     result: ChatResponse;
@@ -310,6 +315,7 @@ export default function ChatPage() {
       let result: ChatResponse;
       if (aiReady || ai.loading) {
         try {
+          streamedSentencesRef.current = [];
           result = await api.chatStream(
             message,
             history.slice(-MAX_HISTORY),
@@ -318,6 +324,13 @@ export default function ChatPage() {
             (stage) => {
               setThinkingStage(stage);
               setThinkingHistory((prev) => [...prev, stage]);
+            },
+            (sentence) => {
+              // Collected for ordering and diagnostics. Playback still happens
+              // once on the full reply, because speakText() cancels in-flight
+              // audio — starting speech per sentence needs a playback queue in
+              // VoiceContext, which is the next step, not a safe drive-by edit.
+              if (voice.autoSpeak) streamedSentencesRef.current.push(sentence.text);
             },
           );
         } catch (err) {

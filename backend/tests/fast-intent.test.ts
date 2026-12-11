@@ -113,8 +113,17 @@ describe('canned replies', () => {
 
   it('lists habits as items, done ones ticked', () => {
     const r = buildCannedReply('list_habits', ctx, habits);
-    expect(r?.cards[0].items).toEqual(['✓ Morning run', '○ Read 20 pages']);
-    expect(r?.cards[0].body).toContain('1 of 2 done');
+    // The reply leads with a spoken line, then the checklist itself.
+    const checklist = r?.cards.find((c) => c.type === 'task_checklist');
+    expect(checklist?.items).toEqual(['✓ Morning run', '○ Read 20 pages']);
+    expect(checklist?.body).toContain('1 of 2 done');
+  });
+
+  it('gives the habit list something to say out loud', () => {
+    const r = buildCannedReply('list_habits', ctx, habits);
+    const spoken = r?.cards.find((c) => c.type === 'dove_message');
+    expect(spoken).toBeTruthy();
+    expect(spoken?.body.length ?? 0).toBeGreaterThan(10);
   });
 
   it('never produces an empty reply shape', () => {
