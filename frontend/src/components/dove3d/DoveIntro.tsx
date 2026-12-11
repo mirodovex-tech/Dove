@@ -144,18 +144,56 @@ export const DoveIntro = forwardRef<DoveIntroHandle, DoveIntroProps>(
   // the sentence and then answers — dropping it outright meant that anyone
   // who tabbed between fields quickly never got a reaction at all. Only the
   // most recent request is kept; a queue of stale remarks is worse than one.
-  const pending = useRef<{
-    line: string;
-    clip: string;
-    mood: Dove3DMood;
-    at: number;
-    priority: number;
-  } | null>(null);
+  /** True while his opening line is still landing; nothing interrupts it. */
+  const introducing = useRef(false);
+  const pending = useRef<
+    { line: string; clip: string; mood: Dove3DMood; at: number; priority: number }[]
+  >([]);
+  /** How many unspoken lines can stack up before the oldest is discarded. */
+  const PENDING_MAX = 3;
+
+  /** Add to the queue: dedupe by text, drop the stalest when it is full. */
+  const enqueue = useCallback(
+    (item: { line: string; clip: string; mood: Dove3DMood; priority: number }) => {
+      const q = pending.current;
+      if (q.some((p) => p.line === item.line)) return;
+      q.push({ ...item, at: Date.now() });
+      while (q.length > PENDING_MAX) q.shift();
+    },
+    [],
+  );
   const sayRef = useRef<(text: string, clip: string, mood?: Dove3DMood) => void>(() => {});
 
   const clearNudge = useCallback(() => {
     if (nudgeTimer.current !== null) window.clearTimeout(nudgeTimer.current);
     nudgeTimer.current = null;
+  }, []);
+
+  /**
+   * Play whatever is waiting, but never on top of the introduction. This was
+   * the actual leak: the sentence-end timer called say() directly, so a queued
+   * hint landed in the middle of "I'm Dove..." no matter what the nudge guard
+   * said. Every path back to speaking goes through here now.
+   */
+  /** Same estimate say() uses, so the hand-off does not clip the last beat. */
+  const msFor = (text: string) => Math.max(1800, Math.min(11_000, text.length * 46));
+
+  const drain = useCallback(() => {
+    if (introducing.current) return; // still meeting you; it keeps waiting
+    const q = pending.current;
+    if (!q.length) return;
+    // Best line first (corrections beat chatter), oldest within a priority.
+    q.sort((a, b) => b.priority - a.priority || a.at - b.at);
+    const p = q.shift()!;
+    // A line that waited too long is no longer about the current moment.
+    // Corrections keep longer: "that isn't an email" is still true, and losing
+    // it was the exact complaint that started this. Chatter expires quickly.
+    const ttl = p.priority >= 2 ? 45_000 : 12_000;
+    if (Date.now() - p.at > ttl) {
+      drain();
+      return;
+    }
+    sayRef.current(p.line, p.clip, p.mood);
   }, []);
 
   const say = useCallback(
@@ -174,14 +212,13 @@ export const DoveIntro = forwardRef<DoveIntroHandle, DoveIntroProps>(
       const t = window.setTimeout(() => {
         setSpeaking(false);
         onSpeakingChange?.(false);
-        // His turn again: play whatever was waiting, if it is still relevant.
-        const p = pending.current;
-        pending.current = null;
-        if (p && Date.now() - p.at < 8000) sayRef.current(p.line, p.clip, p.mood);
+        busyUntil.current = 0;
+        // His turn again — unless he is still introducing himself.
+        drain();
       }, ms);
       speakTimers.current.push(t);
     },
-    [onSpeakingChange],
+    [onSpeakingChange, drain],
   );
   sayRef.current = say;
 
@@ -208,14 +245,30 @@ export const DoveIntro = forwardRef<DoveIntroHandle, DoveIntroProps>(
       // The three beats land in sequence rather than all at once, so he reads
       // as introducing himself instead of reciting a paragraph.
       const schedule = (i: number, delay: number) => {
+        // Intro beats are protected from start to finish: while he is meeting
+        // you, a field hint queues instead of cutting him in half.
+        //
+        // Set ONCE, outside the recursion. Setting it per-beat meant beat 1's
+        // synchronous reschedule (t===0 is false) cleared the flag the same tick
+        // beat 0 set it, so only the first line was ever protected.
         const t = window.setTimeout(() => {
           const b = GREETING[i];
-          if (!b) return;
+          if (!b) {
+            introducing.current = false;
+            return;
+          }
           say(b.line, b.clip, 'inquisitive');
-          if (GREETING[i + 1]) schedule(i + 1, Math.max(2600, b.line.length * 72));
+          if (GREETING[i + 1]) {
+            schedule(i + 1, Math.max(2600, b.line.length * 72));
+          } else {
+            introducing.current = false;
+            // Introduction is over. Anything that waited politely gets its turn.
+            window.setTimeout(() => drain(), msFor(b.line));
+          }
         }, delay);
         speakTimers.current.push(t);
       };
+      introducing.current = true;
       schedule(0, 900);
       try {
         window.localStorage.setItem(MET_KEY, '1');
@@ -288,21 +341,26 @@ export const DoveIntro = forwardRef<DoveIntroHandle, DoveIntroProps>(
         m: Dove3DMood = 'inquisitive',
         priority = 1,
       ) => {
+        // The introduction owns the floor from its first beat to its last,
+        // including the gaps between them. Checking this *only* while busy was
+        // the bug: between beats he is momentarily free, so a field hint jumped
+        // the queue and split the greeting in half.
+        if (introducing.current) {
+          enqueue({ line: l, clip, mood: m, priority });
+          return true;
+        }
         if (Date.now() < busyUntil.current) {
           // A "that isn't an email" must not be overwritten by the next
           // "welcome to the password field" — the correction is the useful
           // half of the exchange.
-          const cur = pending.current;
-          if (!cur || priority >= cur.priority) {
-            pending.current = { line: l, clip, mood: m, at: Date.now(), priority };
-          }
+          enqueue({ line: l, clip, mood: m, priority });
           return true;
         }
         say(l, clip, m);
         return true;
       },
     }),
-    [say],
+    [say, enqueue],
   );
 
   // Same character, drawn from the same trace as the 3D model. The old
