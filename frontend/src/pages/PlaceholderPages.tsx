@@ -1,11 +1,10 @@
 /**
- * Habits and Settings.
+ * Settings and the 404.
  *
  * These are stubs on purpose: the rebuild goes one real screen at a time and
  * Today is the one that had to work first. Each stub says what will live here
  * instead of pretending to be finished.
  */
-import { useOutletContext } from 'react-router-dom';
 import { DoveFace } from '@/components/dove/DoveFace';
 import { useAuth } from '@/context/AuthContext';
 
@@ -31,21 +30,6 @@ function Stub({
       </div>
       {children}
     </div>
-  );
-}
-
-export function HabitsPage() {
-  const { firstName } = useOutletContext<{ firstName: string }>();
-  return (
-    <Stub
-      title="Habits"
-      mood="focused"
-      line={`This is where you build and edit the list, ${firstName}. Today shows what is due; this shows the whole shape of it.`}
-    >
-      <div className="rounded-3xl border border-dashed border-sage-soft bg-paper p-10 text-center text-sm text-muted">
-        Habit editing lands here next.
-      </div>
-    </Stub>
   );
 }
 

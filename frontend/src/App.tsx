@@ -6,7 +6,8 @@ import { DoveQuestions, hasAnsweredQuestions } from '@/components/dove/DoveQuest
 import AuthPage from '@/pages/AuthPage';
 import LandingPage from '@/pages/LandingPage';
 import TodayPage from '@/pages/TodayPage';
-import { HabitsPage, NotFoundPage, SettingsPage } from '@/pages/PlaceholderPages';
+import { NotFoundPage, SettingsPage } from '@/pages/PlaceholderPages';
+import HabitsPage from '@/pages/HabitsPage';
 import { useAuth } from '@/context/AuthContext';
 
 /**
