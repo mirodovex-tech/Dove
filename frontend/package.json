@@ -1,42 +1,26 @@
 {
-  "name": "habit-tracker-frontend",
+  "name": "dove-frontend",
   "private": true,
-  "version": "0.1.0",
+  "version": "2.0.0",
   "type": "module",
-  "engines": {
-    "node": ">=20"
-  },
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit",
-    "license:audit": "node -e \"const fs=require('fs'),p=require('path');const bad=[];function w(d){for(const e of fs.readdirSync(d)){if(e.startsWith('.'))continue;const f=p.join(d,e);if(e.startsWith('@')){w(f)}else{const j=p.join(f,'package.json');if(fs.existsSync(j)){const m=JSON.parse(fs.readFileSync(j,'utf8'));if(/\\b(AGPL|GPL)-/i.test(String(m.license||'')))bad.push(m.name+':'+m.license)}}}}w('./node_modules');if(bad.length){console.error('GPL/AGPL found:',bad);process.exit(1)}console.log('License audit passed: 0 GPL/AGPL packages')\"",
-    "validate:mappings": "node scripts/validate-mappings.mjs",
-    "rive:generate": "python3 ../rive/generate-scene.py && python3 ../rive/verify-contract.py"
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@capacitor/android": "^9.0.0",
-    "@capacitor/cli": "^7.6.11",
-    "@capacitor/core": "^9.0.0",
-    "@clerk/clerk-react": "^5.61.12",
-    "@rive-app/react-canvas": "^4.43.0",
-    "country-flag-icons": "^1.6.20",
-    "lucide-react": "^1.87.0",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "react-router-dom": "^7.18.7",
-    "three": "^0.187.0"
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "react-router-dom": "^7.9.4"
   },
   "devDependencies": {
-    "@tailwindcss/vite": "^4.3.5",
-    "@types/node": "^26.6.11",
-    "@types/react": "^19.3.3",
-    "@types/react-dom": "^19.3.0",
-    "@types/three": "^0.187.0",
-    "@vitejs/plugin-react": "^6.3.1",
-    "tailwindcss": "^4.3.5",
-    "typescript": "^7.0.2",
-    "vite": "^8.4.1"
+    "@tailwindcss/vite": "^4.1.14",
+    "@types/react": "^19.2.2",
+    "@types/react-dom": "^19.2.1",
+    "@vitejs/plugin-react": "^5.0.4",
+    "tailwindcss": "^4.1.14",
+    "typescript": "~5.9.3",
+    "vite": "^7.1.9"
   }
 }

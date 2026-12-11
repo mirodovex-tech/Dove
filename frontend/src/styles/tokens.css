@@ -1,0 +1,62 @@
+@import 'tailwindcss';
+
+/* Dove's palette. Cream ground, deep-green ink, his yellow for accents.
+   Everything in the app reads from these, so a theme change is one block. */
+@theme {
+  --color-cream: #faf6ee;
+  --color-paper: #fffdf9;
+  --color-ink: #1f2421;
+  --color-sage: #2e5e4e;
+  --color-sage-soft: #cfe0d6;
+  --color-sage-pale: #e7efea;
+  --color-line: #dce5df;
+  --color-dove: #d9ff45;
+  --color-dove-soft: #f0ffb0;
+  --color-muted: #6b6a66;
+  --font-sans: 'Manrope', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    margin: 0;
+    background: var(--color-cream);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Keyboard users get a way past the chrome. */
+  .skip-link {
+    position: absolute;
+    left: -9999px;
+    top: 0;
+    z-index: 100;
+    padding: 0.75rem 1rem;
+    background: var(--color-ink);
+    color: white;
+    border-radius: 0 0 0.75rem 0;
+    font-weight: 600;
+  }
+  .skip-link:focus {
+    left: 0;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-sage);
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

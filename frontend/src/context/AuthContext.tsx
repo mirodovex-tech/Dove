@@ -1,285 +1,117 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react';
-import { useAuth as useClerkAuth } from '@clerk/clerk-react';
-import {
-  api,
-  hasSession,
-  setExternalTokenGetter,
-  setSession,
-  setSessionExpiredHandler,
-} from '../lib/api';
-import { browserTimezone } from '../lib/dates';
-import { saveUserLocale } from '../lib/countries';
-import { resetAiStatus } from '../lib/hooks';
-import {
-  clearPreSignupOnboarding,
-  loadPreSignupOnboarding,
-} from '../lib/preSignupOnboarding';
-import type { PrimaryModeId, User } from '../lib/types';
+/**
+ * Who is signed in.
+ *
+ * The backend hands back a bearer token on login/register, so this keeps the
+ * token in localStorage and the user in memory. On boot it asks /auth/me once;
+ * an expired token simply lands as "signed out" rather than an error screen.
+ */
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { ApiError, api, getToken, setToken } from '@/lib/api';
 
-export type AuthStatus = 'loading' | 'authenticated' | 'anonymous';
-
-export const CLERK_ENABLED = Boolean(
-  ((import.meta.env.VITE_CLERK_PUBLISHABLE_KEY as string | undefined) ?? '').trim(),
-);
-
-type OptionalProfileExtras = {
-  avatarId?: string | null;
-  bodyWeightKg?: number | null;
-  heightCm?: number | null;
-  primaryMode?: PrimaryModeId;
-  useCases?: string[];
-  acceptedTerms?: boolean;
-  termsVersion?: string;
-  isAtLeast13?: boolean;
-  birthYear?: number;
+export type User = {
+  id: string;
+  email: string;
+  name: string | null;
+  timezone: string | null;
+  weekStartsOn: number | null;
+  subscriptionTier: string | null;
+  primaryMode: string | null;
+  avatarId: string | null;
 };
 
-type AuthValue = {
-  status: AuthStatus;
+type AuthState = 'loading' | 'signedOut' | 'signedIn';
+
+type AuthContextValue = {
+  status: AuthState;
   user: User | null;
-  clerkEnabled: boolean;
-  login: (email: string, password: string, extras?: OptionalProfileExtras) => Promise<void>;
-  register: (input: {
-    email: string;
-    password: string;
-    name: string;
-  } & OptionalProfileExtras) => Promise<void>;
-  logout: () => Promise<void>;
-  updateUser: (user: User) => void;
+  login: (email: string, password: string) => Promise<void>;
+  register: (input: { email: string; password: string; name?: string }) => Promise<void>;
+  logout: () => void;
+  refresh: () => Promise<void>;
 };
 
-const AuthContext = createContext<AuthValue | null>(null);
+const AuthContext = createContext<AuthContextValue | null>(null);
 
-function ClerkSessionBridge({
-  onClerkSignedIn,
-  onClerkSignedOut,
-  signOutRef,
-}: {
-  onClerkSignedIn: () => void;
-  onClerkSignedOut: () => void;
-  signOutRef: { current: (() => Promise<void>) | null };
-}) {
-  const { isLoaded, isSignedIn, getToken, signOut } = useClerkAuth();
-
-  useEffect(() => {
-    signOutRef.current = async () => {
-      await signOut();
-    };
-    return () => {
-      signOutRef.current = null;
-    };
-  }, [signOut, signOutRef]);
-
-  useEffect(() => {
-    setExternalTokenGetter(isSignedIn ? () => getToken() : null);
-    return () => setExternalTokenGetter(null);
-  }, [isSignedIn, getToken]);
-
-  useEffect(() => {
-    if (!isLoaded) return;
-    if (isSignedIn) {
-      onClerkSignedIn();
-    } else if (!hasSession()) {
-      onClerkSignedOut();
-    }
-  }, [isLoaded, isSignedIn, onClerkSignedIn, onClerkSignedOut]);
-
-  return null;
-}
+type SessionResponse = { user: User; accessToken?: string; token?: string };
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [status, setStatus] = useState<AuthStatus>('loading');
+  const [status, setStatus] = useState<AuthState>(() => (getToken() ? 'loading' : 'signedOut'));
   const [user, setUser] = useState<User | null>(null);
-  const clerkSignOutRef = useRef<(() => Promise<void>) | null>(null);
 
-  const loadCurrentUser = useCallback(() => {
-    const controller = new AbortController();
-    api
-      .me(controller.signal)
-      .then((result) => {
-        setUser(result.user);
-        setStatus('authenticated');
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) {
-          setSession(null);
-          setStatus('anonymous');
-        }
-      });
-    return () => controller.abort();
+  const adopt = useCallback((session: SessionResponse) => {
+    const token = session.accessToken ?? session.token ?? null;
+    if (token) setToken(token);
+    setUser(session.user);
+    setStatus('signedIn');
   }, []);
 
-  // On first load, resume the session if local tokens are stored.
-  useEffect(() => {
-    setSessionExpiredHandler(() => {
-      resetAiStatus();
+  const refresh = useCallback(async () => {
+    if (!getToken()) {
       setUser(null);
-      setStatus('anonymous');
-    });
-
-    if (!hasSession()) {
-      if (!CLERK_ENABLED) {
-        setStatus('anonymous');
-      }
-      return () => setSessionExpiredHandler(null);
+      setStatus('signedOut');
+      return;
     }
-
-    const abort = loadCurrentUser();
-    return () => {
-      abort();
-      setSessionExpiredHandler(null);
-    };
-  }, [loadCurrentUser]);
-
-  const handleClerkSignedIn = useCallback(() => {
-    loadCurrentUser();
-  }, [loadCurrentUser]);
-
-  const handleClerkSignedOut = useCallback(() => {
-    setStatus('anonymous');
+    try {
+      const me = await api<{ user: User }>('/auth/me');
+      setUser(me.user);
+      setStatus('signedIn');
+    } catch (error) {
+      // A 401 means the token is gone or expired: that is a signed-out state,
+      // not a failure worth shouting about.
+      if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
+        setToken(null);
+        setUser(null);
+        setStatus('signedOut');
+        return;
+      }
+      setStatus('signedOut');
+    }
   }, []);
 
-  const login = useCallback(async (email: string, password: string, extras?: OptionalProfileExtras) => {
-    const result = await api.login({
-      email,
-      password,
-      ...(extras?.primaryMode ? { primaryMode: extras.primaryMode } : {}),
-      ...(extras?.useCases ? { useCases: extras.useCases } : {}),
-    });
-    resetAiStatus();
-    setSession(result);
-    let nextUser = result.user;
-    if (
-      extras &&
-      (extras.avatarId !== undefined ||
-        extras.bodyWeightKg !== undefined ||
-        extras.heightCm !== undefined)
-    ) {
-      const patch: OptionalProfileExtras = {};
-      if (extras.avatarId !== undefined) patch.avatarId = extras.avatarId;
-      if (extras.bodyWeightKg !== undefined) patch.bodyWeightKg = extras.bodyWeightKg;
-      if (extras.heightCm !== undefined) patch.heightCm = extras.heightCm;
-      if (Object.keys(patch).length > 0) {
-        const updated = await api.updateProfile(patch);
-        nextUser = updated.user;
-      }
-    }
-    setUser(nextUser);
-    setStatus('authenticated');
-  }, []);
+  useEffect(() => {
+    if (getToken()) void refresh();
+  }, [refresh]);
+
+  const login = useCallback(
+    async (email: string, password: string) => {
+      const session = await api<SessionResponse>('/auth/login', {
+        method: 'POST',
+        body: { email, password },
+        auth: false,
+      });
+      adopt(session);
+    },
+    [adopt],
+  );
 
   const register = useCallback(
-    async (input: { email: string; password: string; name: string } & OptionalProfileExtras) => {
-      const preSignup = loadPreSignupOnboarding();
-      const result = await api.register({
-        ...input,
-        timezone: preSignup?.timezone || browserTimezone(),
+    async (input: { email: string; password: string; name?: string }) => {
+      const session = await api<SessionResponse>('/auth/register', {
+        method: 'POST',
+        body: input,
+        auth: false,
       });
-      resetAiStatus();
-      setSession(result);
-      let nextUser = result.user;
-
-      if (preSignup?.completedPreSignup && preSignup.dreamsText.trim().length >= 5) {
-        try {
-          saveUserLocale(
-            {
-              countryCode: preSignup.countryCode,
-              countryName: preSignup.countryName,
-              flag: preSignup.flag,
-              timezone: preSignup.timezone,
-              languageCode: preSignup.languageCode,
-              languageName: preSignup.languageName,
-            },
-            nextUser.id,
-          );
-          const completed = await api.completeOnboarding({
-            gender: preSignup.gender,
-            age: preSignup.age,
-            educationLevel: preSignup.educationLevel,
-            primaryMode: input.primaryMode ?? preSignup.primaryMode,
-            useCases: preSignup.useCases,
-            interestedSkills: preSignup.interestedSkills,
-            dreamsText: preSignup.dreamsText,
-          });
-          nextUser = completed.user;
-          clearPreSignupOnboarding();
-        } catch {
-          // If network/AI step temporarily fails, authenticated OnboardingPage will finish it
-        }
-      }
-
-      setUser(nextUser);
-      setStatus('authenticated');
+      adopt(session);
     },
-    [],
+    [adopt],
   );
 
-  const logout = useCallback(async () => {
-    try {
-      await api.logout();
-    } catch {
-      // The local session is cleared either way.
-    }
-    if (clerkSignOutRef.current) {
-      try {
-        await clerkSignOutRef.current();
-      } catch {
-        // ignore Clerk signOut errors
-      }
-    }
-    setSession(null);
-    resetAiStatus();
+  const logout = useCallback(() => {
+    setToken(null);
     setUser(null);
-    setStatus('anonymous');
+    setStatus('signedOut');
   }, []);
 
-  const updateUser = useCallback((next: User) => setUser(next), []);
-
   const value = useMemo(
-    () => ({
-      status,
-      user,
-      clerkEnabled: CLERK_ENABLED,
-      login,
-      register,
-      logout,
-      updateUser,
-    }),
-    [status, user, login, register, logout, updateUser],
+    () => ({ status, user, login, register, logout, refresh }),
+    [status, user, login, register, logout, refresh],
   );
 
-  return (
-    <AuthContext.Provider value={value}>
-      {CLERK_ENABLED && (
-        <ClerkSessionBridge
-          onClerkSignedIn={handleClerkSignedIn}
-          onClerkSignedOut={handleClerkSignedOut}
-          signOutRef={clerkSignOutRef}
-        />
-      )}
-      {children}
-    </AuthContext.Provider>
-  );
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
-export function useAuth(): AuthValue {
+export function useAuth(): AuthContextValue {
   const value = useContext(AuthContext);
-  if (!value) throw new Error('useAuth must be used inside AuthProvider');
+  if (!value) throw new Error('useAuth must be used inside <AuthProvider>');
   return value;
-}
-
-/** The signed-in user. Only for components inside a protected route. */
-export function useUser(): User {
-  const { user } = useAuth();
-  if (!user) throw new Error('useUser must be used inside a protected route');
-  return user;
 }
