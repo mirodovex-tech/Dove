@@ -46,7 +46,8 @@ import {
 } from '../lib/countries';
 import { cityForTimezone, describeSchedule, browserTimezone, localTimeIn } from '../lib/dates';
 // The raccoon himself, for the introduction that opens onboarding.
-import { Dove3D, type Dove3DMood } from '../components/dove3d/Dove3D';
+import { DoveFace } from '../components/dove/DoveFace';
+import type { DoveMood } from '../components/dove/DoveFace';
 import {
   PURPOSE_OPTIONS,
   allocateTierClient,
@@ -141,7 +142,7 @@ type OnboardingStage =
  * line and the animation under it. Nothing here is decorative: every line is a
  * promise the product keeps later (structure, streaks, the Coach, plans).
  */
-const INTRO_BEATS: { line: string; clip: string; mood: Dove3DMood }[] = [
+const INTRO_BEATS: { line: string; clip: string; mood: DoveMood }[] = [
   { line: "I'm Dove. I live on this screen now, so we should get along.", clip: 'notice_you', mood: 'inquisitive' },
   { line: 'Here is the deal: I turn what you want into a week you can actually run — morning routine, focus blocks, and a streak that survives a bad day.', clip: 'think_hmm', mood: 'focused' },
   { line: 'I remember your goals, check in when it matters, and speak up before you drift — not after.', clip: 'listen_tilt', mood: 'encouraging' },
@@ -806,13 +807,11 @@ export default function OnboardingPage() {
           <section className="space-y-5 rounded-2xl border border-[#DCE5DF] bg-[#FFFDF9] p-6 shadow-sm sm:p-7 dark:border-white/12 dark:bg-[#0b0b0f] dark:shadow-2xl">
             <div className="flex flex-col items-center text-center">
               <div className="relative">
-                <Dove3D
-                  size="lg"
+                <DoveFace
+                  size={150}
                   mood={INTRO_BEATS[introBeat]?.mood ?? 'inquisitive'}
-                  speaking
-                  speechText={INTRO_BEATS[introBeat]?.line ?? ''}
-                  speakingKey={`intro-${introBeat}`}
-                  label="Dove"
+                  speech={INTRO_BEATS[introBeat]?.line ?? ''}
+                  loadFonts={false}
                 />
               </div>
               {/* His line sits where a person would put a speech bubble. */}
