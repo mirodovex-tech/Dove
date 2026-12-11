@@ -12,7 +12,8 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "license:audit": "node -e \"const fs=require('fs'),p=require('path');const bad=[];function w(d){for(const e of fs.readdirSync(d)){if(e.startsWith('.'))continue;const f=p.join(d,e);if(e.startsWith('@')){w(f)}else{const j=p.join(f,'package.json');if(fs.existsSync(j)){const m=JSON.parse(fs.readFileSync(j,'utf8'));if(/\\b(AGPL|GPL)-/i.test(String(m.license||'')))bad.push(m.name+':'+m.license)}}}}w('./node_modules');if(bad.length){console.error('GPL/AGPL found:',bad);process.exit(1)}console.log('License audit passed: 0 GPL/AGPL packages')\"",
-    "validate:mappings": "node scripts/validate-mappings.mjs"
+    "validate:mappings": "node scripts/validate-mappings.mjs",
+    "rive:generate": "python3 ../rive/generate-scene.py && python3 ../rive/verify-contract.py"
   },
   "dependencies": {
     "@capacitor/android": "^9.0.0",

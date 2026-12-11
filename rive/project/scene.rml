@@ -1,0 +1,267 @@
+<Rive version="1" kind="fragment">
+    <Artboard defaultStateMachineId="2:101" styleId="2:102" width="600" height="800" name="DoveRaccoon" id="2:103">
+        <LayoutComponentStyle name="Artboard Style" id="2:102"/>
+        <Fill name="Background"><SolidColor colorValue="FF0B0C10" name="Color"/></Fill>
+        <StateMachine name="DoveRaccoon_SM" id="2:101">
+            <StateMachineNumber name="moodState" id="2:104"/>
+            <StateMachineNumber name="intensity" id="2:105"/>
+            <StateMachineTrigger name="actionTrigger" id="2:106"/>
+            <StateMachineNumber name="actionID" id="2:107"/>
+            <StateMachineBool name="isTalking" id="2:108"/>
+            <StateMachineNumber name="lookX" id="2:109"/>
+            <StateMachineNumber name="lookY" id="2:110"/>
+
+            <StateMachineLayer name="Base Posture" id="2:183">
+                <ExitState x="3200" y="40"/>
+                <EntryState x="-180" y="0"><StateTransition stateToId="2:115"/></EntryState>
+                <AnyState x="40" y="-160">
+                    <StateTransition stateToId="2:115" duration="220"><TransitionNumberCondition inputId="2:104" opValue="equal" value="0"/><TransitionNumberCondition inputId="2:107" opValue="equal" value="0"/></StateTransition>
+                    <StateTransition stateToId="2:122" duration="220"><TransitionNumberCondition inputId="2:104" opValue="equal" value="0"/><TransitionNumberCondition inputId="2:107" opValue="equal" value="2"/></StateTransition>
+                    <StateTransition stateToId="2:127" duration="220"><TransitionNumberCondition inputId="2:104" opValue="equal" value="1"/><TransitionNumberCondition inputId="2:107" opValue="equal" value="0"/></StateTransition>
+                    <StateTransition stateToId="2:130" duration="220"><TransitionNumberCondition inputId="2:104" opValue="equal" value="1"/><TransitionNumberCondition inputId="2:107" opValue="equal" value="1"/></StateTransition>
+                    <StateTransition stateToId="2:126" duration="220"><TransitionNumberCondition inputId="2:104" opValue="equal" value="1"/><TransitionNumberCondition inputId="2:107" opValue="equal" value="2"/></StateTransition>
+                    <StateTransition stateToId="2:118" duration="220"><TransitionNumberCondition inputId="2:104" opValue="equal" value="1"/><TransitionNumberCondition inputId="2:107" opValue="equal" value="3"/></StateTransition>
+                    <StateTransition stateToId="2:113" duration="220"><TransitionNumberCondition inputId="2:104" opValue="equal" value="2"/><TransitionNumberCondition inputId="2:107" opValue="equal" value="0"/></StateTransition>
+                    <StateTransition stateToId="2:112" duration="220"><TransitionNumberCondition inputId="2:104" opValue="equal" value="2"/><TransitionNumberCondition inputId="2:107" opValue="equal" value="1"/></StateTransition>
+                    <StateTransition stateToId="2:128" duration="220"><TransitionNumberCondition inputId="2:104" opValue="equal" value="2"/><TransitionNumberCondition inputId="2:107" opValue="equal" value="2"/></StateTransition>
+                    <StateTransition stateToId="2:123" duration="220"><TransitionNumberCondition inputId="2:104" opValue="equal" value="2"/><TransitionNumberCondition inputId="2:107" opValue="equal" value="3"/></StateTransition>
+                    <StateTransition stateToId="2:129" duration="220"><TransitionNumberCondition inputId="2:104" opValue="equal" value="3"/><TransitionNumberCondition inputId="2:107" opValue="equal" value="0"/></StateTransition>
+                    <StateTransition stateToId="2:121" duration="220"><TransitionNumberCondition inputId="2:104" opValue="equal" value="3"/><TransitionNumberCondition inputId="2:107" opValue="equal" value="1"/></StateTransition>
+                    <StateTransition stateToId="2:114" duration="220"><TransitionNumberCondition inputId="2:104" opValue="equal" value="3"/><TransitionNumberCondition inputId="2:107" opValue="equal" value="2"/></StateTransition>
+                    <StateTransition stateToId="2:120" duration="220"><TransitionNumberCondition inputId="2:104" opValue="equal" value="3"/><TransitionNumberCondition inputId="2:107" opValue="equal" value="3"/></StateTransition>
+                    <StateTransition stateToId="2:119" duration="220"><TransitionNumberCondition inputId="2:104" opValue="equal" value="4"/><TransitionNumberCondition inputId="2:107" opValue="equal" value="0"/></StateTransition>
+                    <StateTransition stateToId="2:111" duration="220"><TransitionNumberCondition inputId="2:104" opValue="equal" value="4"/><TransitionNumberCondition inputId="2:107" opValue="equal" value="1"/></StateTransition>
+                    <StateTransition stateToId="2:117" duration="220"><TransitionNumberCondition inputId="2:104" opValue="equal" value="4"/><TransitionNumberCondition inputId="2:107" opValue="equal" value="2"/></StateTransition>
+                    <StateTransition stateToId="2:116" duration="220"><TransitionNumberCondition inputId="2:104" opValue="equal" value="4"/><TransitionNumberCondition inputId="2:107" opValue="equal" value="3"/></StateTransition>
+                    <StateTransition stateToId="2:125" duration="220"><TransitionNumberCondition inputId="2:104" opValue="equal" value="5"/><TransitionNumberCondition inputId="2:107" opValue="equal" value="1"/></StateTransition>
+                    <StateTransition stateToId="2:124" duration="220"><TransitionNumberCondition inputId="2:104" opValue="equal" value="5"/><TransitionNumberCondition inputId="2:107" opValue="equal" value="3"/></StateTransition>
+                </AnyState>
+                <AnimationState x="0" y="0" animationId="2:184" id="2:115"/>
+                <AnimationState x="260" y="0" animationId="2:185" id="2:122"/>
+                <AnimationState x="520" y="0" animationId="2:186" id="2:127"/>
+                <AnimationState x="780" y="0" animationId="2:187" id="2:130"/>
+                <AnimationState x="1040" y="0" animationId="2:188" id="2:126"/>
+                <AnimationState x="1300" y="0" animationId="2:189" id="2:118"/>
+                <AnimationState x="1560" y="0" animationId="2:190" id="2:113"/>
+                <AnimationState x="1820" y="0" animationId="2:191" id="2:112"/>
+                <AnimationState x="2080" y="0" animationId="2:192" id="2:128"/>
+                <AnimationState x="2340" y="0" animationId="2:193" id="2:123"/>
+                <AnimationState x="2600" y="0" animationId="2:194" id="2:129"/>
+                <AnimationState x="2860" y="0" animationId="2:195" id="2:121"/>
+                <AnimationState x="3120" y="0" animationId="2:196" id="2:114"/>
+                <AnimationState x="3380" y="0" animationId="2:197" id="2:120"/>
+                <AnimationState x="3640" y="0" animationId="2:198" id="2:119"/>
+                <AnimationState x="3900" y="0" animationId="2:199" id="2:111"/>
+                <AnimationState x="4160" y="0" animationId="2:200" id="2:117"/>
+                <AnimationState x="4420" y="0" animationId="2:201" id="2:116"/>
+                <AnimationState x="4680" y="0" animationId="2:202" id="2:125"/>
+                <AnimationState x="4940" y="0" animationId="2:203" id="2:124"/>
+            </StateMachineLayer>
+            <StateMachineLayer name="Face &amp; Eyes" id="2:204">
+                <ExitState x="3200" y="240"/>
+                <EntryState x="-180" y="200"><StateTransition stateToId="2:133"/></EntryState>
+                <AnyState x="40" y="60">
+                    <StateTransition stateToId="2:133" duration="160"><TransitionNumberCondition inputId="2:104" opValue="equal" value="0"/><TransitionNumberCondition inputId="2:105" opValue="lessThan" value="34"/></StateTransition>
+                    <StateTransition stateToId="2:134" duration="160"><TransitionNumberCondition inputId="2:104" opValue="equal" value="0"/><TransitionNumberCondition inputId="2:105" opValue="greaterThanOrEqual" value="34"/><TransitionNumberCondition inputId="2:105" opValue="lessThan" value="68"/></StateTransition>
+                    <StateTransition stateToId="2:131" duration="160"><TransitionNumberCondition inputId="2:104" opValue="equal" value="1"/><TransitionNumberCondition inputId="2:105" opValue="greaterThanOrEqual" value="34"/><TransitionNumberCondition inputId="2:105" opValue="lessThan" value="68"/></StateTransition>
+                    <StateTransition stateToId="2:136" duration="160"><TransitionNumberCondition inputId="2:104" opValue="equal" value="1"/><TransitionNumberCondition inputId="2:105" opValue="greaterThanOrEqual" value="68"/></StateTransition>
+                    <StateTransition stateToId="2:143" duration="160"><TransitionNumberCondition inputId="2:104" opValue="equal" value="2"/><TransitionNumberCondition inputId="2:105" opValue="lessThan" value="34"/></StateTransition>
+                    <StateTransition stateToId="2:138" duration="160"><TransitionNumberCondition inputId="2:104" opValue="equal" value="2"/><TransitionNumberCondition inputId="2:105" opValue="greaterThanOrEqual" value="34"/><TransitionNumberCondition inputId="2:105" opValue="lessThan" value="68"/></StateTransition>
+                    <StateTransition stateToId="2:135" duration="160"><TransitionNumberCondition inputId="2:104" opValue="equal" value="2"/><TransitionNumberCondition inputId="2:105" opValue="greaterThanOrEqual" value="68"/></StateTransition>
+                    <StateTransition stateToId="2:145" duration="160"><TransitionNumberCondition inputId="2:104" opValue="equal" value="3"/><TransitionNumberCondition inputId="2:105" opValue="greaterThanOrEqual" value="34"/><TransitionNumberCondition inputId="2:105" opValue="lessThan" value="68"/></StateTransition>
+                    <StateTransition stateToId="2:132" duration="160"><TransitionNumberCondition inputId="2:104" opValue="equal" value="3"/><TransitionNumberCondition inputId="2:105" opValue="greaterThanOrEqual" value="68"/></StateTransition>
+                    <StateTransition stateToId="2:142" duration="160"><TransitionNumberCondition inputId="2:104" opValue="equal" value="4"/><TransitionNumberCondition inputId="2:105" opValue="lessThan" value="34"/></StateTransition>
+                    <StateTransition stateToId="2:139" duration="160"><TransitionNumberCondition inputId="2:104" opValue="equal" value="4"/><TransitionNumberCondition inputId="2:105" opValue="greaterThanOrEqual" value="34"/><TransitionNumberCondition inputId="2:105" opValue="lessThan" value="68"/></StateTransition>
+                    <StateTransition stateToId="2:144" duration="160"><TransitionNumberCondition inputId="2:104" opValue="equal" value="4"/><TransitionNumberCondition inputId="2:105" opValue="greaterThanOrEqual" value="68"/></StateTransition>
+                    <StateTransition stateToId="2:137" duration="160"><TransitionNumberCondition inputId="2:104" opValue="equal" value="5"/><TransitionNumberCondition inputId="2:105" opValue="lessThan" value="34"/></StateTransition>
+                    <StateTransition stateToId="2:140" duration="160"><TransitionNumberCondition inputId="2:104" opValue="equal" value="5"/><TransitionNumberCondition inputId="2:105" opValue="greaterThanOrEqual" value="34"/><TransitionNumberCondition inputId="2:105" opValue="lessThan" value="68"/></StateTransition>
+                    <StateTransition stateToId="2:141" duration="160"><TransitionNumberCondition inputId="2:104" opValue="equal" value="5"/><TransitionNumberCondition inputId="2:105" opValue="greaterThanOrEqual" value="68"/></StateTransition>
+                </AnyState>
+                <AnimationState x="0" y="200" animationId="2:205" id="2:133"/>
+                <AnimationState x="260" y="200" animationId="2:206" id="2:134"/>
+                <AnimationState x="520" y="200" animationId="2:207" id="2:131"/>
+                <AnimationState x="780" y="200" animationId="2:208" id="2:136"/>
+                <AnimationState x="1040" y="200" animationId="2:209" id="2:143"/>
+                <AnimationState x="1300" y="200" animationId="2:210" id="2:138"/>
+                <AnimationState x="1560" y="200" animationId="2:211" id="2:135"/>
+                <AnimationState x="1820" y="200" animationId="2:212" id="2:145"/>
+                <AnimationState x="2080" y="200" animationId="2:213" id="2:132"/>
+                <AnimationState x="2340" y="200" animationId="2:214" id="2:142"/>
+                <AnimationState x="2600" y="200" animationId="2:215" id="2:139"/>
+                <AnimationState x="2860" y="200" animationId="2:216" id="2:144"/>
+                <AnimationState x="3120" y="200" animationId="2:217" id="2:137"/>
+                <AnimationState x="3380" y="200" animationId="2:218" id="2:140"/>
+                <AnimationState x="3640" y="200" animationId="2:219" id="2:141"/>
+            </StateMachineLayer>
+            <StateMachineLayer name="Ears &amp; Tail" id="2:220">
+                <ExitState x="3200" y="440"/>
+                <EntryState x="-180" y="400"><StateTransition stateToId="2:158"/></EntryState>
+                <AnyState x="40" y="260">
+                    <StateTransition stateToId="2:158" duration="200"><TransitionNumberCondition inputId="2:104" opValue="equal" value="0"/><TransitionNumberCondition inputId="2:107" opValue="equal" value="0"/></StateTransition>
+                    <StateTransition stateToId="2:163" duration="200"><TransitionNumberCondition inputId="2:104" opValue="equal" value="0"/><TransitionNumberCondition inputId="2:107" opValue="equal" value="1"/></StateTransition>
+                    <StateTransition stateToId="2:154" duration="200"><TransitionNumberCondition inputId="2:104" opValue="equal" value="0"/><TransitionNumberCondition inputId="2:107" opValue="equal" value="2"/></StateTransition>
+                    <StateTransition stateToId="2:160" duration="200"><TransitionNumberCondition inputId="2:104" opValue="equal" value="1"/><TransitionNumberCondition inputId="2:107" opValue="equal" value="0"/></StateTransition>
+                    <StateTransition stateToId="2:151" duration="200"><TransitionNumberCondition inputId="2:104" opValue="equal" value="1"/><TransitionNumberCondition inputId="2:107" opValue="equal" value="1"/></StateTransition>
+                    <StateTransition stateToId="2:147" duration="200"><TransitionNumberCondition inputId="2:104" opValue="equal" value="1"/><TransitionNumberCondition inputId="2:107" opValue="equal" value="2"/></StateTransition>
+                    <StateTransition stateToId="2:155" duration="200"><TransitionNumberCondition inputId="2:104" opValue="equal" value="2"/><TransitionNumberCondition inputId="2:107" opValue="equal" value="0"/></StateTransition>
+                    <StateTransition stateToId="2:161" duration="200"><TransitionNumberCondition inputId="2:104" opValue="equal" value="2"/><TransitionNumberCondition inputId="2:107" opValue="equal" value="1"/></StateTransition>
+                    <StateTransition stateToId="2:148" duration="200"><TransitionNumberCondition inputId="2:104" opValue="equal" value="2"/><TransitionNumberCondition inputId="2:107" opValue="equal" value="2"/></StateTransition>
+                    <StateTransition stateToId="2:152" duration="200"><TransitionNumberCondition inputId="2:104" opValue="equal" value="3"/><TransitionNumberCondition inputId="2:107" opValue="equal" value="0"/></StateTransition>
+                    <StateTransition stateToId="2:162" duration="200"><TransitionNumberCondition inputId="2:104" opValue="equal" value="3"/><TransitionNumberCondition inputId="2:107" opValue="equal" value="1"/></StateTransition>
+                    <StateTransition stateToId="2:149" duration="200"><TransitionNumberCondition inputId="2:104" opValue="equal" value="3"/><TransitionNumberCondition inputId="2:107" opValue="equal" value="2"/></StateTransition>
+                    <StateTransition stateToId="2:153" duration="200"><TransitionNumberCondition inputId="2:104" opValue="equal" value="4"/><TransitionNumberCondition inputId="2:107" opValue="equal" value="0"/></StateTransition>
+                    <StateTransition stateToId="2:156" duration="200"><TransitionNumberCondition inputId="2:104" opValue="equal" value="4"/><TransitionNumberCondition inputId="2:107" opValue="equal" value="1"/></StateTransition>
+                    <StateTransition stateToId="2:159" duration="200"><TransitionNumberCondition inputId="2:104" opValue="equal" value="4"/><TransitionNumberCondition inputId="2:107" opValue="equal" value="2"/></StateTransition>
+                    <StateTransition stateToId="2:150" duration="200"><TransitionNumberCondition inputId="2:104" opValue="equal" value="5"/><TransitionNumberCondition inputId="2:107" opValue="equal" value="0"/></StateTransition>
+                    <StateTransition stateToId="2:146" duration="200"><TransitionNumberCondition inputId="2:104" opValue="equal" value="5"/><TransitionNumberCondition inputId="2:107" opValue="equal" value="1"/></StateTransition>
+                    <StateTransition stateToId="2:157" duration="200"><TransitionNumberCondition inputId="2:104" opValue="equal" value="5"/><TransitionNumberCondition inputId="2:107" opValue="equal" value="2"/></StateTransition>
+                </AnyState>
+                <AnimationState x="0" y="400" animationId="2:221" id="2:158"/>
+                <AnimationState x="260" y="400" animationId="2:222" id="2:163"/>
+                <AnimationState x="520" y="400" animationId="2:223" id="2:154"/>
+                <AnimationState x="780" y="400" animationId="2:224" id="2:160"/>
+                <AnimationState x="1040" y="400" animationId="2:225" id="2:151"/>
+                <AnimationState x="1300" y="400" animationId="2:226" id="2:147"/>
+                <AnimationState x="1560" y="400" animationId="2:227" id="2:155"/>
+                <AnimationState x="1820" y="400" animationId="2:228" id="2:161"/>
+                <AnimationState x="2080" y="400" animationId="2:229" id="2:148"/>
+                <AnimationState x="2340" y="400" animationId="2:230" id="2:152"/>
+                <AnimationState x="2600" y="400" animationId="2:231" id="2:162"/>
+                <AnimationState x="2860" y="400" animationId="2:232" id="2:149"/>
+                <AnimationState x="3120" y="400" animationId="2:233" id="2:153"/>
+                <AnimationState x="3380" y="400" animationId="2:234" id="2:156"/>
+                <AnimationState x="3640" y="400" animationId="2:235" id="2:159"/>
+                <AnimationState x="3900" y="400" animationId="2:236" id="2:150"/>
+                <AnimationState x="4160" y="400" animationId="2:237" id="2:146"/>
+                <AnimationState x="4420" y="400" animationId="2:238" id="2:157"/>
+            </StateMachineLayer>
+            <StateMachineLayer name="Hands &amp; Props" id="2:239">
+                <ExitState x="4600" y="640"/>
+                <EntryState x="-180" y="600"><StateTransition stateToId="2:182"/></EntryState>
+                <AnyState x="40" y="460">
+                    <StateTransition stateToId="2:164" duration="80"><TransitionTriggerCondition inputId="2:106"/><TransitionNumberCondition inputId="2:107" opValue="equal" value="1"/></StateTransition>
+                    <StateTransition stateToId="2:165" duration="80"><TransitionTriggerCondition inputId="2:106"/><TransitionNumberCondition inputId="2:107" opValue="equal" value="2"/></StateTransition>
+                    <StateTransition stateToId="2:166" duration="80"><TransitionTriggerCondition inputId="2:106"/><TransitionNumberCondition inputId="2:107" opValue="equal" value="3"/></StateTransition>
+                    <StateTransition stateToId="2:167" duration="80"><TransitionTriggerCondition inputId="2:106"/><TransitionNumberCondition inputId="2:107" opValue="equal" value="4"/></StateTransition>
+                    <StateTransition stateToId="2:168" duration="80"><TransitionTriggerCondition inputId="2:106"/><TransitionNumberCondition inputId="2:107" opValue="equal" value="5"/></StateTransition>
+                    <StateTransition stateToId="2:169" duration="80"><TransitionTriggerCondition inputId="2:106"/><TransitionNumberCondition inputId="2:107" opValue="equal" value="6"/></StateTransition>
+                    <StateTransition stateToId="2:170" duration="80"><TransitionTriggerCondition inputId="2:106"/><TransitionNumberCondition inputId="2:107" opValue="equal" value="7"/></StateTransition>
+                    <StateTransition stateToId="2:171" duration="80"><TransitionTriggerCondition inputId="2:106"/><TransitionNumberCondition inputId="2:107" opValue="equal" value="8"/></StateTransition>
+                    <StateTransition stateToId="2:172" duration="80"><TransitionTriggerCondition inputId="2:106"/><TransitionNumberCondition inputId="2:107" opValue="equal" value="9"/></StateTransition>
+                    <StateTransition stateToId="2:173" duration="80"><TransitionTriggerCondition inputId="2:106"/><TransitionNumberCondition inputId="2:107" opValue="equal" value="10"/></StateTransition>
+                    <StateTransition stateToId="2:174" duration="80"><TransitionTriggerCondition inputId="2:106"/><TransitionNumberCondition inputId="2:107" opValue="equal" value="15"/></StateTransition>
+                    <StateTransition stateToId="2:175" duration="80"><TransitionTriggerCondition inputId="2:106"/><TransitionNumberCondition inputId="2:107" opValue="equal" value="21"/></StateTransition>
+                    <StateTransition stateToId="2:176" duration="80"><TransitionTriggerCondition inputId="2:106"/><TransitionNumberCondition inputId="2:107" opValue="equal" value="26"/></StateTransition>
+                    <StateTransition stateToId="2:177" duration="80"><TransitionTriggerCondition inputId="2:106"/><TransitionNumberCondition inputId="2:107" opValue="equal" value="32"/></StateTransition>
+                    <StateTransition stateToId="2:178" duration="80"><TransitionTriggerCondition inputId="2:106"/><TransitionNumberCondition inputId="2:107" opValue="equal" value="37"/></StateTransition>
+                    <StateTransition stateToId="2:179" duration="80"><TransitionTriggerCondition inputId="2:106"/><TransitionNumberCondition inputId="2:107" opValue="equal" value="43"/></StateTransition>
+                    <StateTransition stateToId="2:180" duration="80"><TransitionTriggerCondition inputId="2:106"/><TransitionNumberCondition inputId="2:107" opValue="equal" value="48"/></StateTransition>
+                </AnyState>
+                <AnimationState x="0" y="600" animationId="2:240" id="2:182"/>
+                <AnimationState x="280" y="600" animationId="2:241" id="2:164" reset="true"><StateTransition stateToId="2:182" duration="140"/></AnimationState>
+                <AnimationState x="520" y="600" animationId="2:242" id="2:165" reset="true"><StateTransition stateToId="2:182" duration="140"/></AnimationState>
+                <AnimationState x="760" y="600" animationId="2:243" id="2:166" reset="true"><StateTransition stateToId="2:182" duration="140"/></AnimationState>
+                <AnimationState x="1000" y="600" animationId="2:244" id="2:167" reset="true"><StateTransition stateToId="2:182" duration="140"/></AnimationState>
+                <AnimationState x="1240" y="600" animationId="2:245" id="2:168" reset="true"><StateTransition stateToId="2:182" duration="140"/></AnimationState>
+                <AnimationState x="1480" y="600" animationId="2:246" id="2:169" reset="true"><StateTransition stateToId="2:182" duration="140"/></AnimationState>
+                <AnimationState x="1720" y="600" animationId="2:247" id="2:170" reset="true"><StateTransition stateToId="2:182" duration="140"/></AnimationState>
+                <AnimationState x="1960" y="600" animationId="2:248" id="2:171" reset="true"><StateTransition stateToId="2:182" duration="140"/></AnimationState>
+                <AnimationState x="2200" y="600" animationId="2:249" id="2:172" reset="true"><StateTransition stateToId="2:182" duration="140"/></AnimationState>
+                <AnimationState x="2440" y="600" animationId="2:250" id="2:173" reset="true"><StateTransition stateToId="2:182" duration="140"/></AnimationState>
+                <AnimationState x="2680" y="600" animationId="2:251" id="2:174" reset="true"><StateTransition stateToId="2:182" duration="140"/></AnimationState>
+                <AnimationState x="2920" y="600" animationId="2:252" id="2:175" reset="true"><StateTransition stateToId="2:182" duration="140"/></AnimationState>
+                <AnimationState x="3160" y="600" animationId="2:253" id="2:176" reset="true"><StateTransition stateToId="2:182" duration="140"/></AnimationState>
+                <AnimationState x="3400" y="600" animationId="2:254" id="2:177" reset="true"><StateTransition stateToId="2:182" duration="140"/></AnimationState>
+                <AnimationState x="3640" y="600" animationId="2:255" id="2:178" reset="true"><StateTransition stateToId="2:182" duration="140"/></AnimationState>
+                <AnimationState x="3880" y="600" animationId="2:256" id="2:179" reset="true"><StateTransition stateToId="2:182" duration="140"/></AnimationState>
+                <AnimationState x="4120" y="600" animationId="2:257" id="2:180" reset="true"><StateTransition stateToId="2:182" duration="140"/></AnimationState>
+            </StateMachineLayer>
+            <StateMachineLayer name="Gaze Tracking" id="2:258">
+                <ExitState x="900" y="820"/>
+                <EntryState x="-180" y="800"><StateTransition stateToId="2:181"/></EntryState>
+                <AnimationState x="0" y="800" animationId="2:259" id="2:181"/>
+            </StateMachineLayer>
+        </StateMachine>
+        <Shape name="EyeL" x="252" y="322" id="2:260"><Fill name="F"><SolidColor colorValue="FF0B0C10" name="C"/></Fill><Ellipse width="36" height="36" name="E" id="2:261"/></Shape>
+        <Shape name="EyeR" x="348" y="322" id="2:262"><Fill name="F"><SolidColor colorValue="FF0B0C10" name="C"/></Fill><Ellipse width="36" height="36" name="E" id="2:263"/></Shape>
+        <Shape name="Nose" x="300" y="380" id="2:264"><Fill name="F"><SolidColor colorValue="FF1A1D22" name="C"/></Fill><Ellipse width="30" height="22" name="E" id="2:265"/></Shape>
+        <Shape name="Muzzle" x="300" y="396" id="2:266"><Fill name="F"><SolidColor colorValue="FF9AA7B3" name="C"/></Fill><Ellipse width="124" height="84" name="E" id="2:267"/></Shape>
+        <Shape name="Head" x="300" y="330" id="2:268"><Fill name="F"><SolidColor colorValue="FF6E7B87" name="C"/></Fill><Ellipse width="266" height="236" name="E" id="2:269"/></Shape>
+        <Shape name="EarL" x="194" y="226" id="2:270"><Fill name="F"><SolidColor colorValue="FF4A535C" name="C"/></Fill><Ellipse width="100" height="100" name="E" id="2:271"/></Shape>
+        <Shape name="EarR" x="406" y="226" id="2:272"><Fill name="F"><SolidColor colorValue="FF4A535C" name="C"/></Fill><Ellipse width="100" height="100" name="E" id="2:273"/></Shape>
+        <Shape name="Body" x="300" y="604" id="2:274"><Fill name="F"><SolidColor colorValue="FF3A4149" name="C"/></Fill><Ellipse width="300" height="300" name="E" id="2:275"/></Shape>
+
+        <LinearAnimation duration="120" name="Idle_Posture_1" id="2:184"/>
+        <LinearAnimation duration="120" name="Idle_Posture_3" id="2:185"/>
+        <LinearAnimation duration="120" name="Complaining_Posture_1" id="2:186"/>
+        <LinearAnimation duration="120" name="Complaining_Posture_2" id="2:187"/>
+        <LinearAnimation duration="120" name="Complaining_Posture_3" id="2:188"/>
+        <LinearAnimation duration="120" name="Complaining_Posture_4" id="2:189"/>
+        <LinearAnimation duration="120" name="Joking_Posture_1" id="2:190"/>
+        <LinearAnimation duration="120" name="Joking_Posture_2" id="2:191"/>
+        <LinearAnimation duration="120" name="Joking_Posture_3" id="2:192"/>
+        <LinearAnimation duration="120" name="Joking_Posture_4" id="2:193"/>
+        <LinearAnimation duration="120" name="Laughing_Posture_1" id="2:194"/>
+        <LinearAnimation duration="120" name="Laughing_Posture_2" id="2:195"/>
+        <LinearAnimation duration="120" name="Laughing_Posture_3" id="2:196"/>
+        <LinearAnimation duration="120" name="Laughing_Posture_4" id="2:197"/>
+        <LinearAnimation duration="120" name="Coaching_Posture_1" id="2:198"/>
+        <LinearAnimation duration="120" name="Coaching_Posture_2" id="2:199"/>
+        <LinearAnimation duration="120" name="Coaching_Posture_3" id="2:200"/>
+        <LinearAnimation duration="120" name="Coaching_Posture_4" id="2:201"/>
+        <LinearAnimation duration="120" name="Utility_Posture_2" id="2:202"/>
+        <LinearAnimation duration="120" name="Utility_Posture_4" id="2:203"/>
+        <LinearAnimation duration="90" name="Idle_Face_Band_1" id="2:205"/>
+        <LinearAnimation duration="90" name="Idle_Face_Band_2" id="2:206"/>
+        <LinearAnimation duration="90" name="Complaining_Face_Band_2" id="2:207"/>
+        <LinearAnimation duration="90" name="Complaining_Face_Band_3" id="2:208"/>
+        <LinearAnimation duration="90" name="Joking_Face_Band_1" id="2:209"/>
+        <LinearAnimation duration="90" name="Joking_Face_Band_2" id="2:210"/>
+        <LinearAnimation duration="90" name="Joking_Face_Band_3" id="2:211"/>
+        <LinearAnimation duration="90" name="Laughing_Face_Band_2" id="2:212"/>
+        <LinearAnimation duration="90" name="Laughing_Face_Band_3" id="2:213"/>
+        <LinearAnimation duration="90" name="Coaching_Face_Band_1" id="2:214"/>
+        <LinearAnimation duration="90" name="Coaching_Face_Band_2" id="2:215"/>
+        <LinearAnimation duration="90" name="Coaching_Face_Band_3" id="2:216"/>
+        <LinearAnimation duration="90" name="Utility_Face_Band_1" id="2:217"/>
+        <LinearAnimation duration="90" name="Utility_Face_Band_2" id="2:218"/>
+        <LinearAnimation duration="90" name="Utility_Face_Band_3" id="2:219"/>
+        <LinearAnimation duration="110" name="Idle_TailEar_1" id="2:221"/>
+        <LinearAnimation duration="110" name="Idle_TailEar_2" id="2:222"/>
+        <LinearAnimation duration="110" name="Idle_TailEar_3" id="2:223"/>
+        <LinearAnimation duration="110" name="Complaining_TailEar_1" id="2:224"/>
+        <LinearAnimation duration="110" name="Complaining_TailEar_2" id="2:225"/>
+        <LinearAnimation duration="110" name="Complaining_TailEar_3" id="2:226"/>
+        <LinearAnimation duration="110" name="Joking_TailEar_1" id="2:227"/>
+        <LinearAnimation duration="110" name="Joking_TailEar_2" id="2:228"/>
+        <LinearAnimation duration="110" name="Joking_TailEar_3" id="2:229"/>
+        <LinearAnimation duration="110" name="Laughing_TailEar_1" id="2:230"/>
+        <LinearAnimation duration="110" name="Laughing_TailEar_2" id="2:231"/>
+        <LinearAnimation duration="110" name="Laughing_TailEar_3" id="2:232"/>
+        <LinearAnimation duration="110" name="Coaching_TailEar_1" id="2:233"/>
+        <LinearAnimation duration="110" name="Coaching_TailEar_2" id="2:234"/>
+        <LinearAnimation duration="110" name="Coaching_TailEar_3" id="2:235"/>
+        <LinearAnimation duration="110" name="Utility_TailEar_1" id="2:236"/>
+        <LinearAnimation duration="110" name="Utility_TailEar_2" id="2:237"/>
+        <LinearAnimation duration="110" name="Utility_TailEar_3" id="2:238"/>
+        <LinearAnimation duration="150" name="Hands_Rest" id="2:240"/>
+        <LinearAnimation duration="150" name="Action_01" id="2:241"/>
+        <LinearAnimation duration="150" name="Action_02" id="2:242"/>
+        <LinearAnimation duration="150" name="Action_03" id="2:243"/>
+        <LinearAnimation duration="150" name="Action_04" id="2:244"/>
+        <LinearAnimation duration="150" name="Action_05" id="2:245"/>
+        <LinearAnimation duration="150" name="Action_06" id="2:246"/>
+        <LinearAnimation duration="150" name="Action_07" id="2:247"/>
+        <LinearAnimation duration="150" name="Action_08" id="2:248"/>
+        <LinearAnimation duration="150" name="Action_09" id="2:249"/>
+        <LinearAnimation duration="150" name="Action_10" id="2:250"/>
+        <LinearAnimation duration="150" name="Action_15" id="2:251"/>
+        <LinearAnimation duration="150" name="Action_21" id="2:252"/>
+        <LinearAnimation duration="150" name="Action_26" id="2:253"/>
+        <LinearAnimation duration="150" name="Action_32" id="2:254"/>
+        <LinearAnimation duration="150" name="Action_37" id="2:255"/>
+        <LinearAnimation duration="150" name="Action_43" id="2:256"/>
+        <LinearAnimation duration="150" name="Action_48" id="2:257"/>
+        <LinearAnimation duration="200" name="Gaze_2D_Blend" id="2:259"/>
+    </Artboard>
+</Rive>
