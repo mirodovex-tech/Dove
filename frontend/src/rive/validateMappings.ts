@@ -35,6 +35,21 @@ export interface ValidationReport {
   requiredStates: Record<string, string[]>;
   intensity: { min: number; max: number; mean: number };
   durationMs: { min: number; max: number; mean: number };
+  /** Variant numbers the data asks for, per layer. These are the values the
+   *  postureVariant / tailVariant inputs must carry. */
+  postureVariants: number[];
+  tailVariants: number[];
+  /**
+   * How many of the 500 movements a given input set can tell apart.
+   * With the 2 variant channels each movement resolves to exactly one visual.
+   */
+  addressability: {
+    uniqueVisuals: number;
+    duplicateMovements: number;
+    keysWithSevenInputs: number;
+    ambiguousWithSevenInputs: number;
+    ambiguousWithNineInputs: number;
+  };
 }
 
 const LAYER_KEYS = ['basePosture', 'faceAndEyes', 'earsAndTail', 'handsAndProps', 'gazeTracking'] as const;
@@ -145,6 +160,47 @@ export function validateMappings(): ValidationReport {
 
   const mean = (a: number[]) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
 
+  // ---- addressability: can the inputs name a specific movement? ----------
+  const variantOf = (name: string): number => {
+    const m = /_(\d+)$/.exec(name);
+    return m ? Number(m[1]) : 1;
+  };
+  const visualOf = (m: Movement): string =>
+    [m.layers.basePosture, m.layers.faceAndEyes, m.layers.earsAndTail, m.layers.handsAndProps].join('|');
+
+  const visualCount = new Map<string, number>();
+  const sevenKeys = new Map<string, Set<string>>();
+  const nineKeys = new Map<string, Set<string>>();
+  const postureSet = new Set<number>();
+  const tailSet = new Set<number>();
+
+  for (const m of Object.values(DATA.movements)) {
+    const v = visualOf(m);
+    visualCount.set(v, (visualCount.get(v) ?? 0) + 1);
+
+    const r = m.riveInputs;
+    const band = Math.min(Math.floor(r.intensity / 34), 2);
+    const k7 = [r.moodState, band, r.actionID, r.lookTarget].join('|');
+    const k9 = [k7, variantOf(m.layers.basePosture), variantOf(m.layers.earsAndTail)].join('|');
+    if (!sevenKeys.has(k7)) sevenKeys.set(k7, new Set());
+    sevenKeys.get(k7)!.add(v);
+    if (!nineKeys.has(k9)) nineKeys.set(k9, new Set());
+    nineKeys.get(k9)!.add(v);
+    postureSet.add(variantOf(m.layers.basePosture));
+    tailSet.add(variantOf(m.layers.earsAndTail));
+  }
+
+  const dupMovements = [...visualCount.values()]
+    .reduce((n, c) => n + Math.max(0, c - 1), 0);
+
+  const addressability = {
+    uniqueVisuals: visualCount.size,
+    duplicateMovements: dupMovements,
+    keysWithSevenInputs: sevenKeys.size,
+    ambiguousWithSevenInputs: [...sevenKeys.values()].filter((s) => s.size > 1).length,
+    ambiguousWithNineInputs: [...nineKeys.values()].filter((s) => s.size > 1).length,
+  };
+
   return {
     ok: errors.length === 0,
     checked: entries.length,
@@ -154,6 +210,9 @@ export function validateMappings(): ValidationReport {
     actionIdsUsed,
     actionIdsUnused,
     requiredStates: Object.fromEntries(Object.entries(states).map(([k, v]) => [k, [...v].sort()])),
+    postureVariants: [...postureSet].sort(),
+    tailVariants: [...tailSet].sort(),
+    addressability,
     intensity: {
       min: intensities.length ? Math.min(...intensities) : 0,
       max: intensities.length ? Math.max(...intensities) : 0,

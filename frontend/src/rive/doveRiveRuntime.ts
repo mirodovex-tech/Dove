@@ -100,6 +100,12 @@ export const STATE_MACHINE_NAME = DATA.riveStateMachine;
 
 /* ------------------------------------------------ the contract for the .riv */
 
+/** The trailing `_N` of a layer state name, e.g. Joking_Posture_3 -> 3. */
+export function variantOf(stateName: string): number {
+  const m = /_(\d+)$/.exec(stateName);
+  return m ? Number(m[1]) : 1;
+}
+
 /**
  * Exactly which inputs the state machine must expose. A .riv that does not
  * have every one of these cannot run this mapping file.
@@ -112,6 +118,12 @@ export const requiredRiveInputs = [
   { name: 'isTalking', type: 'boolean', range: '—' },
   { name: 'lookX', type: 'number', range: '−1 … 1' },
   { name: 'lookY', type: 'number', range: '−1 … 1' },
+  // Added 2026-12-11. Without these two the 500 movements collapse onto 33
+  // distinct key combinations and 31 of those are still ambiguous — the
+  // posture and tail variant numbers exist in the data but no input could
+  // carry them. These two channels make all 154 visuals exactly addressable.
+  { name: 'postureVariant', type: 'number', range: '1–4' },
+  { name: 'tailVariant', type: 'number', range: '1–3' },
 ] as const;
 
 /** Exactly which layers the .riv must contain, with the state names we send. */
@@ -298,6 +310,10 @@ export class DoveRiveRuntime {
       this.setBool('isTalking', riveInputs.isTalking);
       this.setNumber('lookX', look.lookX);
       this.setNumber('lookY', look.lookY);
+      // Variant channels: read straight off the layer state names, so the
+      // picture the app asks for is the picture the file shows.
+      this.setNumber('postureVariant', variantOf(movement.layers.basePosture));
+      this.setNumber('tailVariant', variantOf(movement.layers.earsAndTail));
       // actionID before the trigger — see the note above.
       this.setNumber('actionID', riveInputs.actionID);
       this.fire('actionTrigger');

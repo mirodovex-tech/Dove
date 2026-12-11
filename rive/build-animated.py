@@ -31,13 +31,19 @@ BAND1, BAND2 = 34, 68
 FPS = 60
 
 # how each mood carries itself: bob amplitude, tilt, tail energy, brow
+# Every mood needs a DISTINCT signature. The first version had Idle and
+# Utility sharing brow=0 and Idle_TailEar_1 colliding with
+# Complaining_TailEar_2 -- two states drawing the same picture, which makes a
+# movement pointed at them a lie. `tail` multipliers are pairwise
+# non-proportional so tail[m] * variant never equals tail[m2] * variant2, and
+# `seed` shifts the ear-flick frames so even near-ties differ in time.
 MOOD_POSE = {
-    "Idle":       dict(bob=4.0, tilt=0.000, tail=0.10, brow=0.000),
-    "Complaining": dict(bob=2.0, tilt=-0.030, tail=0.05, brow=-0.022),
-    "Joking":     dict(bob=7.0, tilt=0.038, tail=0.20, brow=0.012),
-    "Laughing":   dict(bob=12.0, tilt=0.020, tail=0.26, brow=0.020),
-    "Coaching":   dict(bob=3.0, tilt=0.014, tail=0.08, brow=0.006),
-    "Utility":    dict(bob=1.5, tilt=0.000, tail=0.04, brow=0.000),
+    "Idle":        dict(bob=4.0,  tilt=0.000,  tail=0.037, brow=0.004, seed=0),
+    "Complaining":  dict(bob=2.0,  tilt=-0.030, tail=0.061, brow=-0.022, seed=1),
+    "Joking":      dict(bob=7.0,  tilt=0.038,  tail=0.089, brow=0.012, seed=2),
+    "Laughing":    dict(bob=12.0, tilt=0.020,  tail=0.113, brow=0.020, seed=3),
+    "Coaching":    dict(bob=3.0,  tilt=0.014,  tail=0.149, brow=0.006, seed=4),
+    "Utility":     dict(bob=1.5,  tilt=0.000,  tail=0.181, brow=-0.006, seed=5),
 }
 
 # the 17 actions, as a hand/prop offset + a head reaction
@@ -162,7 +168,7 @@ def main():
     sm_id, style_id, board_id = nid(), nid(), nid()
     in_id = {k: nid() for k in
              ["moodState", "intensity", "actionTrigger", "actionID",
-              "isTalking", "lookX", "lookY"]}
+              "isTalking", "lookX", "lookY", "postureVariant", "tailVariant"]}
 
     # ---------------- rig ids: everything the animations key ------------
     RIG = {}
@@ -227,7 +233,9 @@ def main():
                     ("actionID", "StateMachineNumber"),
                     ("isTalking", "StateMachineBool"),
                     ("lookX", "StateMachineNumber"),
-                    ("lookY", "StateMachineNumber")]:
+                    ("lookY", "StateMachineNumber"),
+                    ("postureVariant", "StateMachineNumber"),
+                    ("tailVariant", "StateMachineNumber")]:
         W_(f'            <{tag} name="{nm}" id="{in_id[nm]}"/>')
     W_('')
 
@@ -264,8 +272,8 @@ def main():
             conds.append((pid[n], [
                 f'<TransitionNumberCondition inputId="{in_id["moodState"]}" '
                 f'opValue="equal" value="{MOOD_ID[m]}"/>',
-                f'<TransitionNumberCondition inputId="{in_id["actionID"]}" '
-                f'opValue="equal" value="{v-1}"/>']))
+                f'<TransitionNumberCondition inputId="{in_id["postureVariant"]}" '
+                f'opValue="equal" value="{v}"/>']))
             states.append((pid[n], n)); anim[n] = nid()
     layer("Base Posture", entry, states, conds, 3200)
 
@@ -300,8 +308,8 @@ def main():
             conds.append((tid[n], [
                 f'<TransitionNumberCondition inputId="{in_id["moodState"]}" '
                 f'opValue="equal" value="{MOOD_ID[m]}"/>',
-                f'<TransitionNumberCondition inputId="{in_id["actionID"]}" '
-                f'opValue="equal" value="{v-1}"/>']))
+                f'<TransitionNumberCondition inputId="{in_id["tailVariant"]}" '
+                f'opValue="equal" value="{v}"/>']))
             states.append((tid[n], n)); anim[n] = nid()
     layer("Ears &amp; Tail", entry, states, conds, 3200)
 
@@ -363,8 +371,8 @@ def main():
                             (3 * dur // 4, round(-amp * 0.7, 2)), (dur, 0)])
             # head tilt, mood dependent
             lines += keyed(RIG["Head"], 15,
-                           [(0, 0), (dur // 3, round(mp["tilt"] * v, 4)),
-                            (2 * dur // 3, round(-mp["tilt"] * 0.5, 4)), (dur, 0)])
+                           [(0, 0), (dur // 3, round(mp["tilt"] * v + 0.0011 * mp["seed"], 5)),
+                            (2 * dur // 3, round(-mp["tilt"] * 0.5, 5)), (dur, 0)])
             # blink: fast close, slower open (charios rule: close faster than open)
             lines += keyed(RIG["EyeL"], 17,
                            [(0, 1), (52, 1), (56, 0.08), (60, 0.08), (68, 1), (dur, 1)],
@@ -377,7 +385,7 @@ def main():
             mp = MOOD_POSE[m]
             dur = 90
             # brows: intensity sets how high they sit, band 3 = wide eyes
-            brow = mp["brow"] * band
+            brow = (mp["brow"] + 0.0021 * mp["seed"]) * band
             lines += keyed(RIG["Head"], 14, [(0, 0), (dur // 2, round(-abs(brow) * 40, 2)),
                                              (dur, 0)])
             # blink, timed so face bands don't sync with postures
@@ -401,10 +409,13 @@ def main():
             lines += keyed(RIG["Tail"], 13,
                            [(0, 0), (dur // 2, round(amp * 1.5, 2)), (dur, 0)])
             # ear flick, offset from the tail so it reads as two parts
+            f1 = 34 + mp["seed"] * 2
             lines += keyed(RIG["EarL"], 15,
-                           [(0, 0), (40, round(amp * 0.9, 4)), (46, 0), (dur, 0)], ease="linear")
+                           [(0, 0), (f1, round(amp * 0.9, 4)), (f1 + 6, 0), (dur, 0)],
+                           ease="linear")
             lines += keyed(RIG["EarR"], 15,
-                           [(0, 0), (52, round(-amp * 0.7, 4)), (58, 0), (dur, 0)], ease="linear")
+                           [(0, 0), (f1 + 14, round(-amp * 0.7, 4)), (f1 + 20, 0), (dur, 0)],
+                           ease="linear")
         elif name.startswith("Action_"):
             a = ACTIONS.get(name, dict(arm=(0, 0), head=0, mug="raise"))
             dur = 150

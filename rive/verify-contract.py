@@ -22,7 +22,7 @@ MAPS = os.path.join(HERE, "..", "frontend", "src", "rive",
 RML = os.path.join(HERE, "project", "scene.rml")
 
 INPUTS = ["moodState", "intensity", "actionTrigger", "actionID",
-          "isTalking", "lookX", "lookY"]
+          "isTalking", "lookX", "lookY", "postureVariant", "tailVariant"]
 INPUT_TAGS = {
     "moodState": "StateMachineNumber",
     "intensity": "StateMachineNumber",
@@ -31,6 +31,8 @@ INPUT_TAGS = {
     "isTalking": "StateMachineBool",
     "lookX": "StateMachineNumber",
     "lookY": "StateMachineNumber",
+    "postureVariant": "StateMachineNumber",
+    "tailVariant": "StateMachineNumber",
 }
 LAYERS = ["Base Posture", "Face & Eyes", "Ears & Tail",
           "Hands & Props", "Gaze Tracking"]
@@ -110,7 +112,7 @@ def main():
           f"tail {len(req['earsAndTail'])}, "
           f"actions {len(req['handsAndProps'])}, "
           f"gaze {len(req['gazeTracking'])})")
-    print(f"  7 inputs            : all present, correct types")
+    print(f"  {len(INPUTS)} inputs           : all present, correct types")
     print(f"  5 layers            : all present, exact names")
     print(f"  actionIDs wired     : {len(req['handsAndProps'])}/17 "
           f"trigger+id pairs")

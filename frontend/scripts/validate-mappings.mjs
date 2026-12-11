@@ -29,6 +29,11 @@ const actions = new Set();
 const states = Object.fromEntries(LAYER_KEYS.map((k) => [k, new Set()]));
 const intensities = [];
 const durations = [];
+const postureVariants = new Set();
+const tailVariants = new Set();
+const visualCount = new Map();
+const sevenKeys = new Map();
+const nineKeys = new Map();
 
 const entries = Object.entries(DATA.movements);
 for (const [id, mv] of entries) {
@@ -36,6 +41,28 @@ for (const [id, mv] of entries) {
   if (mv.movementId !== id) err('movementId', `mismatch ${mv.movementId}`);
 
   const ri = mv.riveInputs ?? {};
+
+  // variant channels + addressability bookkeeping
+  const variantOf = (name) => {
+    const m = /_(\d+)$/.exec(name ?? '');
+    return m ? Number(m[1]) : 1;
+  };
+  const pv = variantOf(mv.layers?.basePosture);
+  const tv = variantOf(mv.layers?.earsAndTail);
+  postureVariants.add(pv);
+  tailVariants.add(tv);
+  const visual = [mv.layers?.basePosture, mv.layers?.faceAndEyes,
+                  mv.layers?.earsAndTail, mv.layers?.handsAndProps].join('|');
+  visualCount.set(visual, (visualCount.get(visual) ?? 0) + 1);
+  {
+    const band = Math.min(Math.floor((ri.intensity ?? 0) / 34), 2);
+    const k7 = [ri.moodState, band, ri.actionID, ri.lookTarget].join('|');
+    const k9 = [k7, pv, tv].join('|');
+    if (!sevenKeys.has(k7)) sevenKeys.set(k7, new Set());
+    sevenKeys.get(k7).add(visual);
+    if (!nineKeys.has(k9)) nineKeys.set(k9, new Set());
+    nineKeys.get(k9).add(visual);
+  }
   if (!Number.isInteger(ri.moodState) || ri.moodState < 0 || ri.moodState > 5) err('moodState', String(ri.moodState));
   else moods[ri.moodState] = (moods[ri.moodState] ?? 0) + 1;
 
@@ -82,6 +109,15 @@ const report = {
   requiredStates: Object.fromEntries(Object.entries(states).map(([k, v]) => [k, [...v].sort()])),
   intensity: { min: Math.min(...intensities), max: Math.max(...intensities), mean: +mean(intensities).toFixed(1) },
   durationMs: { min: Math.min(...durations), max: Math.max(...durations), mean: Math.round(mean(durations)) },
+  postureVariants: [...postureVariants].sort(),
+  tailVariants: [...tailVariants].sort(),
+  addressability: {
+    uniqueVisuals: visualCount.size,
+    duplicateMovements: [...visualCount.values()].reduce((n, c) => n + Math.max(0, c - 1), 0),
+    keysWithSevenInputs: sevenKeys.size,
+    ambiguousWithSevenInputs: [...sevenKeys.values()].filter((s) => s.size > 1).length,
+    ambiguousWithNineInputs: [...nineKeys.values()].filter((s) => s.size > 1).length,
+  },
 };
 
 if (process.argv.includes('--json')) {
