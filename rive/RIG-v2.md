@@ -126,7 +126,8 @@ Dove ships to a paying surface where a Rive-branded intro card is a problem.
 
 ## The catalog
 
-`out/index.html` — every state with its motion, the four layer sheets, the three
+`out/dove_animations.mp4` — 93 s, every state animating, labelled
+(720×652, 3.7 MB). Also `out/index.html` — every state with its motion, the four layer sheets, the three
 kept GIF loops, and a live-vs-CLI comparison. Regenerate with
 `make-catalog.py` (tiles) + `make-poster.py` (overview).
 
