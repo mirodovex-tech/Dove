@@ -111,3 +111,26 @@ drawing job, not a scripted one.
 
 To replace the art: write a new `art/dove_art_v2.json` with the same part names
 and pivots, run `python3 build-animated-v2.py`. No code change.
+
+---
+
+## Decision: stay on the free plan (2026-12-11)
+
+The user chose to keep the Rive **Free** plan. The exported `.riv` therefore keeps
+the Rive splash screen. Nothing else is affected: the runtime is MIT, the file
+plays identically in the browser, and every feature used here (state machines,
+nine inputs, 72 timelines) is available on free.
+
+Cadet ($9/mo, annual) remains the only way to drop the splash — revisit only if
+Dove ships to a paying surface where a Rive-branded intro card is a problem.
+
+## The catalog
+
+`out/index.html` — every state with its motion, the four layer sheets, the three
+kept GIF loops, and a live-vs-CLI comparison. Regenerate with
+`make-catalog.py` (tiles) + `make-poster.py` (overview).
+
+Actions were amplified on 2026-12-11: arm offsets went from ~18 px to 70–190 px
+and gained mug rotation, because 17 clips that all looked like the rest pose is
+not "built". The catalog is what caught it — worth re-running after any change
+to `ACTIONS`.

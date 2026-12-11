@@ -44,16 +44,27 @@ MOOD_POSE = {
     "Utility":     dict(bob=1.5,  tilt=0.000,  tail=0.181, brow=-0.006, seed=5),
 }
 
+# Arm offsets used to be ~18px on a 1109px artboard — 1.6%, invisible. They are
+# now 70-165px, and each action carries a distinct gesture plus a mug ROTATION,
+# so the 17 clips read as 17 different movements rather than 17 tiny drifts.
 ACTIONS = {
-    "Action_01": dict(arm=(0, -18), head=-0.03), "Action_02": dict(arm=(6, -10), head=0.02),
-    "Action_03": dict(arm=(-8, 6), head=-0.02),  "Action_04": dict(arm=(14, -24), head=0.03),
-    "Action_05": dict(arm=(0, 10), head=0.05),   "Action_06": dict(arm=(-14, -6), head=-0.05),
-    "Action_07": dict(arm=(18, 4), head=0.06),   "Action_08": dict(arm=(-6, -20), head=-0.04),
-    "Action_09": dict(arm=(10, 12), head=0.04),  "Action_10": dict(arm=(-18, 0), head=-0.06),
-    "Action_15": dict(arm=(22, -14), head=0.07), "Action_21": dict(arm=(-22, 10), head=-0.07),
-    "Action_26": dict(arm=(12, -28), head=0.05), "Action_32": dict(arm=(-12, 18), head=-0.05),
-    "Action_37": dict(arm=(26, 0), head=0.08),   "Action_43": dict(arm=(-26, -8), head=-0.08),
-    "Action_48": dict(arm=(8, -34), head=0.06),
+    "Action_01": dict(arm=(0, -105), head=-0.055, rot=-9),    # lift straight up
+    "Action_02": dict(arm=(34, -70), head=0.040, rot=-6),     # raise and out
+    "Action_03": dict(arm=(-46, -34), head=-0.035, rot=7),    # pull in to chest
+    "Action_04": dict(arm=(78, -150), head=0.055, rot=-14),   # big lift, high
+    "Action_05": dict(arm=(0, 62), head=0.075, rot=5),        # set down
+    "Action_06": dict(arm=(-80, -95), head=-0.070, rot=12),   # sweep left
+    "Action_07": dict(arm=(104, -28), head=0.085, rot=-11),   # shove right
+    "Action_08": dict(arm=(-38, -128), head=-0.050, rot=16),  # tilt to pour
+    "Action_09": dict(arm=(58, 70), head=0.060, rot=9),       # dip down
+    "Action_10": dict(arm=(-105, 0), head=-0.080, rot=-8),    # full left
+    "Action_15": dict(arm=(128, -92), head=0.095, rot=-18),   # throw out
+    "Action_21": dict(arm=(-130, 60), head=-0.095, rot=14),   # full dip left
+    "Action_26": dict(arm=(70, -165), head=0.070, rot=-20),   # sip, high tilt
+    "Action_32": dict(arm=(-70, 108), head=-0.065, rot=18),   # low left
+    "Action_37": dict(arm=(150, 0), head=0.105, rot=-7),      # reach far right
+    "Action_43": dict(arm=(-150, -46), head=-0.105, rot=10),   # reach far left
+    "Action_48": dict(arm=(46, -190), head=0.080, rot=-22),   # toast, highest
 }
 
 W_, H_ = ART["w"], ART["h"]
@@ -372,10 +383,12 @@ def main():
             lines += keyed(RIG["EarL"], 15, [(0, 0), (f1, round(amp * 0.9, 4)), (f1 + 6, 0), (dur, 0)], ease="linear")
             lines += keyed(RIG["EarR"], 15, [(0, 0), (f1 + 14, round(-amp * 0.7, 4)), (f1 + 20, 0), (dur, 0)], ease="linear")
         elif name.startswith("Action_"):
-            a = ACTIONS.get(name, dict(arm=(0, 0), head=0)); dur = 150
+            a = ACTIONS.get(name, dict(arm=(0, 0), head=0, rot=0)); dur = 150
             ax, ay = a["arm"]
             lines += keyed(RIG["Mug"], 13, [(0, 0), (dur // 3, ax), (2 * dur // 3, ax), (dur, 0)])
             lines += keyed(RIG["Mug"], 14, [(0, 0), (dur // 3, ay), (2 * dur // 3, ay), (dur, 0)])
+            lines += keyed(RIG["Mug"], 15, [(0, 0), (dur // 3, round(a.get("rot", 0), 2)),
+                                            (2 * dur // 3, round(a.get("rot", 0) * 0.8, 2)), (dur, 0)])
             lines += head_group([(0, 0), (dur // 3, round(a["head"], 4)),
                                  (2 * dur // 3, round(a["head"] * 0.6, 4)), (dur, 0)], dur)
             lines += keyed(RIG["Body"], 14, [(0, 0), (dur // 2, round(-ay * 0.25, 2)), (dur, 0)])
