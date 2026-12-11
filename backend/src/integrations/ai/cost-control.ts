@@ -9,6 +9,8 @@ import type { AssistantAction, AssistantReply, ChatTurn } from './assistant.js';
 import type { ModelDoveReply } from './dove.js';
 import type { HabitProposal } from './proposals.js';
 import { createAssistantTools } from './tools.js';
+import { matchFastIntent, type FastIntent } from './fast-intent.js';
+import { buildCannedReply, type LocalContext } from './canned-replies.js';
 
 export type BudgetState = {
   monthlyMicroUsd: number;
@@ -355,18 +357,57 @@ export async function tryLocalAssistantReply(options: {
   if (intent !== 'chat') return null;
 
   const trimmed = message.trim();
-  if (!trimmed || trimmed.length > 90) return null;
-  // Let the AI handle requests mentioning specific dates/days (tomorrow, yesterday, weekdays, ISO dates).
-  if (
-    /\b(tomorrow|yesterday|monday|tuesday|wednesday|thursday|friday|saturday|sunday|last\s+week)\b|\d{4}-\d{2}-\d{2}/i.test(
-      trimmed,
-    )
-  ) {
-    return null;
-  }
+  if (!trimmed) return null;
+
+  // The old gate here was `trimmed.length > 90` plus a date regex, which meant
+  // almost everything reached a paid model. matchFastIntent does the same job
+  // with scoring, typo tolerance and an explicit live-data refusal, so the $0
+  // lane now covers greetings, thanks, goodbyes, habit lists, habit counts,
+  // consistency questions and capability questions of any sane length.
+  const match = matchFastIntent(trimmed);
+  if (!match) return null;
 
   const firstName = user.name.trim().split(/\s+/)[0] || 'there';
   const tools = createAssistantTools(db, user);
+
+  // --- matcher-driven replies -------------------------------------------
+  // These cover intents the old full-string regexes below never reached
+  // (thanks, goodbye, capabilities, "who made you", habit counts). Each one
+  // returns without touching a model.
+  // NOTE: only intents with NO state-changing equivalent belong here. Habit
+  // check-offs must fall through to CHECKIN_VERB_RE below, which returns the
+  // [list_habits, log_checkin] action pair the app relies on — intercepting
+  // "mark X done" here silently dropped the check-in.
+  const MATCHER_ONLY: ReadonlySet<string> = new Set([
+    'thanks', 'goodbye', 'capabilities', 'who_made_you', 'count_habits',
+  ]);
+  // a message that names a habit to check off is never a pure Q&A match
+  const looksLikeCheckoff = CHECKIN_VERB_RE.test(trimmed) || UNDO_CHECKIN_RE.test(trimmed);
+  if (match.confidence >= 0.8 && MATCHER_ONLY.has(match.intent) && !looksLikeCheckoff) {
+    // habit counts need the list; everything else in this block does not
+    let listed2: Awaited<ReturnType<typeof tools.execute>> | null = null;
+    let habits2: Array<{ name: string; completedToday: boolean }> = [];
+    if (match.intent === 'count_habits') {
+      listed2 = await tools.execute('list_habits', { includeArchived: false });
+      habits2 = (listed2.data as { habits: Array<{ name: string; completedToday: boolean }> })
+        .habits;
+    }
+    const ctxLocal: LocalContext = {
+      firstName,
+      totalHabits: habits2.length,
+      completedToday: habits2.filter((h) => h.completedToday).length,
+    };
+    const canned = buildCannedReply(match.intent as FastIntent, ctxLocal, habits2);
+    if (canned) {
+      return buildLocalReply(
+        canned,
+        listed2 ? [{ tool: 'list_habits', summary: listed2.summary }] : [],
+        history,
+        message,
+      );
+    }
+  }
+
 
   if (SIMPLE_GREETING_RE.test(trimmed)) {
     const listed = await tools.execute('list_habits', { includeArchived: false });

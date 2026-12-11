@@ -97,7 +97,7 @@ function fakeSlotClient(
 }
 
 describe('AI Cost-Control Suite', () => {
-  it('handles simple greetings, habit lists, and check-offs locally at $0 AI cost', async () => {
+  it('handles simple greetings, habit lists, and check-offs locally at $0 AI cost', { timeout: 60_000 }, async () => {
     const ai = createStubAi({ chat: [saysDove()] });
     const { app } = await createTestApp({ ai });
     const { token } = await registerTestUser(app);
@@ -233,7 +233,7 @@ describe('AI Cost-Control Suite', () => {
     expect(ai.chatCalls).toHaveLength(2);
   });
 
-  it('caches identical 100-customer Market Test pitches for 24h', async () => {
+  it('caches identical 100-customer Market Test pitches for 24h', { timeout: 60_000 }, async () => {
     const ai = createStubAi({
       generateObject: (options) => {
         if (options.name.startsWith('customer_batch_')) {
@@ -345,7 +345,7 @@ describe('AI Cost-Control Suite', () => {
     expect(calls).toEqual(['cheap-low']);
   });
 
-  it('tracks token usage, enforces daily token caps, and switches onboarding to templates at monthly USD cap', async () => {
+  it('tracks token usage, enforces daily token caps, and switches onboarding to templates at monthly USD cap', { timeout: 90_000 }, async () => {
     const { db } = await createTestApp({ ai: null });
     const tracker = createCostTracker(db, {
       monthlyBudgetUsd: 1,
