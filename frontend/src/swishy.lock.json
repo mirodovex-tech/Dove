@@ -2,7 +2,7 @@
   "version": 1,
   "items": {
     "morphing-line-face-copy": {
-      "hash": "19a09268962103adcd7a49a26667b28ed316265565c682a2579b9e9697187b3a",
+      "hash": "b5b3517cd472bbf829d966eed431e8d6a9185cb318ae58fa8de5c63f2ad0e87c",
       "files": [
         "components/swishy/morphing-line-face-copy.scene.d.ts",
         "components/swishy/morphing-line-face-copy.scene.js",
@@ -27,8 +27,8 @@
   },
   "files": {
     "components/swishy/morphing-line-face-copy.scene.d.ts": "9124cd962657301e4ffca56593a17627924a9c4b6436fad0a2be6ed814a0ff01",
-    "components/swishy/morphing-line-face-copy.scene.js": "26638ab0e137e4a8d5672a9843f6ba0902631934ea1cdf439673f29c7dc0e44b",
-    "components/swishy/morphing-line-face-copy.tsx": "94851167ffef34ef3cb9ebbef7fbd1fefc236a72517b7789d67994845ed7f000",
+    "components/swishy/morphing-line-face-copy.scene.js": "05d69b607a58800559d04dc34a83aa98e0cf0495b2f62e2be421fb6ba09d7d3e",
+    "components/swishy/morphing-line-face-copy.tsx": "d900bbfcaa8cf316aab5cd57828cbf719f243498810ccae2397f46a5742deed0",
     "lib/swishy-motion/gpu.ts": "53c32dc2ac1ab55feb2554844ab70961d6267e78565538e2790cae528a3b15b2",
     "lib/swishy-motion/index.tsx": "5e9fdf05cedaec2b0bd6161ab0aaad92780d302a89d16b9736c3e67443bc49eb",
     "lib/swishy-motion/kit.ts": "8bbe5baee81c82ca8aa16e8e2b40e5730018fb9383a40f7727868d0267a54683",

@@ -28,7 +28,7 @@ import { useToast } from '../context/ToastContext';
 import { api, errorMessage } from '../lib/api';
 import type { BubbleMood, DoveCard, DoveReply, MarketTestReport } from '../lib/types';
 import { Badge, Button, cx } from './ui';
-import { DoveMark } from './Layout';
+import { DoveFace, moodFromReply } from './dove/DoveFace';
 import { getClassBadgeClass } from './MarketSimulationStage';
 import { SafetyActionMenu } from './SafetyActions';
 
@@ -882,14 +882,19 @@ export function DoveCardList({
   onQuickReply?: (text: string) => void;
 }) {
   const mood = MOOD_STYLES[reply.bubble_mood];
+  // The face follows the reply's mood, not a timer. When the text reads badly
+  // (missed days, a broken streak) it shows concern even though the backend
+  // still calls that "encouraging".
+  const faceMood = moodFromReply(
+    reply.bubble_mood,
+    reply.cards.map((c) => c.body).join(' '),
+  );
 
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <span className="flex h-7 w-7 items-center justify-center rounded-full border border-white/15 bg-black text-white">
-            <DoveMark className="h-4 w-4" />
-          </span>
+          <DoveFace mood={faceMood} size={28} style={{ flexShrink: 0 }} />
           <span className="text-xs font-semibold tracking-wide text-zinc-300 uppercase">Dove</span>
         </div>
         <SafetyActionMenu

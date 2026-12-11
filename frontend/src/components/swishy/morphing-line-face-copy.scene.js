@@ -1,7 +1,7 @@
 // Morphing Line Face (Copy): made with Swishy (https://swishy.ai/templates/morphing-line-face-copy)
 // Generated scene implementation (plain JS). Edit params through the props of morphing-line-face-copy.tsx.
 import * as React from "react";
-import { AbsoluteFill, Easing, SwishyPlayer, kit, useCurrentFrame, useGoogleFonts, useVideoConfig } from "@/lib/swishy-motion";
+import { AbsoluteFill, Easing, SwishyPlayer, useCurrentFrame, useGoogleFonts, useVideoConfig } from "@/lib/swishy-motion";
 
 /** Param definitions from the Swishy scene; values are the defaults */
 const PARAM_DEFS = {
@@ -94,7 +94,7 @@ function withValues(values) {
 }
 
 // ── Scene (from Swishy) ─────────────────────────────────────────────────
-// Concept: one drawn face continuously morphs through a loop of distinct emotions
+// Concept: one drawn face continuously morphs through a loop of distinct emotions, speaking in each one
 
 function Scene() {
   const SCENE_PARAMS = useSceneParams();
@@ -106,16 +106,13 @@ function Scene() {
   } = useVideoConfig();
   const P = SCENE_PARAMS;
   const minDim = Math.min(width, height);
-  const safe = minDim * 0.06;
-  const safeW = width - 2 * safe;
   const u = minDim / 1080 * P.size.value;
   const font = P.fontFamily.value + ", system-ui, sans-serif";
   const cycles = Math.max(1, Math.round(P.cycles.value));
   const cycleFrame = (frame * cycles % durationInFrames + durationInFrames) % durationInFrames;
   const clamp = v => Math.max(0, Math.min(1, v));
   const swish = Easing.bezier(0.22, 1, 0.36, 1);
-
-  // Eye openness, pupils, brows and mouth all interpolate as parts of the same drawing.
+  const swishIn = Easing.bezier(0.55, 0, 1, 0.45);
   const neutral = {
     eye: 48,
     left: 1,
@@ -138,7 +135,7 @@ function Scene() {
     face: 1,
     teeth: 0,
     tongue: 0,
-    talk: 0
+    talk: 1
   };
   const expressions = [neutral, {
     ...neutral,
@@ -149,14 +146,13 @@ function Scene() {
     pinch: -19,
     mw: 51,
     curve: 24,
+    open: 1,
     my: 5,
-    tilt: -2
-  },
-  // sad
-  {
+    tilt: -2,
+    talk: 0.8
+  }, {
     ...neutral,
     eye: 45,
-    px: 0,
     py: 1,
     pupil: 6,
     lid: 0.2,
@@ -164,45 +160,41 @@ function Scene() {
     pinch: 23,
     mw: 65,
     curve: 7,
-    open: 9,
+    open: 4,
     my: 3,
     tilt: -3
-  },
-  // angry
-  {
+  }, {
     ...neutral,
-    left: 0.78,
-    right: 0.94,
+    left: 0.67,
+    right: 0.78,
     px: -8,
-    py: 8,
-    brow: 2,
-    pinch: -8,
-    asym: 14,
+    py: 11,
+    brow: -4,
+    pinch: -11,
+    asym: 5,
     mw: 46,
-    curve: 17,
-    open: 7,
-    mx: -9,
-    slant: 10,
-    tilt: 4
-  },
-  // upset
-  {
+    curve: 19,
+    open: 1,
+    mx: -5,
+    slant: 4,
+    tilt: 3,
+    talk: 0.7
+  }, {
     ...neutral,
-    left: 0.82,
-    right: 1,
-    px: 12,
-    py: -2,
-    brow: 9,
-    asym: 14,
-    mw: 68,
-    curve: -21,
-    open: 13,
-    mx: 9,
-    tongue: 1,
-    tilt: 5
-  },
-  // cheeky
-  {
+    left: 0.88,
+    right: 0.96,
+    px: 6,
+    py: -1,
+    brow: 8,
+    asym: 5,
+    mw: 70,
+    curve: -23,
+    open: 5,
+    mx: 4,
+    tongue: 0.5,
+    tilt: 4,
+    talk: 1.12
+  }, {
     ...neutral,
     left: 0.025,
     right: 0.95,
@@ -212,12 +204,12 @@ function Scene() {
     asym: 18,
     mw: 68,
     curve: -22,
+    open: 1,
     mx: 8,
     slant: -6,
-    tilt: -5
-  },
-  // winking
-  {
+    tilt: -5,
+    talk: 0.85
+  }, {
     ...neutral,
     left: 0.34,
     right: 0.31,
@@ -228,13 +220,12 @@ function Scene() {
     pinch: -5,
     mw: 40,
     curve: 8,
-    open: 10,
+    open: 2,
     my: 12,
     tilt: 4,
-    face: 0.94
-  },
-  // tired
-  {
+    face: 0.94,
+    talk: 0.6
+  }, {
     ...neutral,
     eye: 54,
     left: 1.1,
@@ -245,15 +236,14 @@ function Scene() {
     brow: 14,
     asym: 9,
     mw: 73,
-    curve: -4,
-    open: 43,
+    curve: -17,
+    open: 12,
     my: 1,
     teeth: 1,
     tilt: -5,
-    face: 1.04
-  },
-  // freaky
-  {
+    face: 1.04,
+    talk: 1.25
+  }, {
     ...neutral,
     left: 0.7,
     right: 0.9,
@@ -263,12 +253,12 @@ function Scene() {
     asym: 12,
     mw: 68,
     curve: -12,
+    open: 1,
     mx: 9,
     slant: -12,
-    tilt: 3
-  },
-  // smirk
-  {
+    tilt: 3,
+    talk: 0.8
+  }, {
     ...neutral,
     left: 0.53,
     right: 0.58,
@@ -280,10 +270,9 @@ function Scene() {
     curve: 1,
     mx: 6,
     slant: 5,
-    tilt: -2
-  },
-  // nonchalant
-  {
+    tilt: -2,
+    talk: 0.7
+  }, {
     ...neutral,
     left: 0.92,
     right: 0.92,
@@ -292,29 +281,31 @@ function Scene() {
     brow: 3,
     mw: 57,
     curve: -4,
-    open: 26,
+    open: 3,
     my: 2,
-    talk: 1
-  },
-  // talking
-  neutral];
+    talk: 1.1
+  }, neutral];
+
+  // Longer, separate holds give every emotion its own speaking performance.
   const landings = [0, 0.08, 0.17, 0.26, 0.35, 0.44, 0.53, 0.62, 0.71, 0.8, 0.89, 0.985];
+  const at = i => Math.round(durationInFrames * landings[i]);
+  const attackFor = i => Math.max(1, Math.min((at(i) - at(i - 1)) * 0.75, (at(i) - at(i - 1)) * 0.24 / P.animationSpeed.value));
   let from = expressions[0];
   let to = expressions[0];
   let amount = 0;
+  let poseIndex = 0;
   for (let i = 1; i < landings.length; i++) {
-    const previous = Math.round(durationInFrames * landings[i - 1]);
-    const landing = Math.round(durationInFrames * landings[i]);
+    const landing = at(i);
     if (cycleFrame < landing) {
-      const attack = Math.min(landing - previous, Math.max(1, (landing - previous) * 0.55 / P.animationSpeed.value));
-      const start = landing - attack;
       from = expressions[i - 1];
       to = expressions[i];
-      amount = swish(clamp((cycleFrame - start) / attack));
+      poseIndex = i - 1;
+      amount = swish(clamp((cycleFrame - (landing - attackFor(i))) / attackFor(i)));
       break;
     }
     from = expressions[i];
     to = expressions[i];
+    poseIndex = i;
   }
   const V = {};
   Object.keys(neutral).forEach(key => {
@@ -336,8 +327,6 @@ function Scene() {
     const lift = V.brow + (side < 0 ? V.asym : -V.asym) * 0.5;
     const outerY = -V.eye - 27 - lift - V.pinch;
     const innerY = -V.eye - 27 - lift + V.pinch;
-    const browStartY = side < 0 ? outerY : innerY;
-    const browEndY = side < 0 ? innerY : outerY;
     return /*#__PURE__*/React.createElement("g", {
       key: side,
       transform: "translate(" + x + " 0)"
@@ -363,24 +352,32 @@ function Scene() {
       strokeLinecap: "round",
       opacity: clamp(V.lid * 3)
     }) : null, /*#__PURE__*/React.createElement("path", {
-      d: "M -26 " + browStartY + " L 26 " + browEndY,
+      d: "M -26 " + (side < 0 ? outerY : innerY) + " L 26 " + (side < 0 ? innerY : outerY),
       fill: "none",
       stroke: ink,
       strokeWidth: lw * 1.1,
       strokeLinecap: "butt"
     }));
   };
-  const speech = V.talk * (8 + 10 * Math.sin(cycleFrame * 0.48));
-  const opening = Math.max(0, V.open + speech);
+
+  // Speech starts and finishes within each held expression, rather than running across its morph.
+  const poseStart = at(poseIndex);
+  const nextLanding = poseIndex + 1 < landings.length ? at(poseIndex + 1) : durationInFrames;
+  const poseSpan = Math.max(1, nextLanding - poseStart);
+  const nextMorphStart = poseIndex + 1 < landings.length ? nextLanding - attackFor(poseIndex + 1) : durationInFrames;
+  const localT = clamp((cycleFrame - poseStart) / poseSpan);
+  const speechIn = swish(clamp((cycleFrame - poseStart) / (poseSpan * 0.13)));
+  const speechOut = swishIn(clamp((nextMorphStart - cycleFrame) / (poseSpan * 0.12)));
+  const speechGate = poseIndex === expressions.length - 1 ? 0 : speechIn * speechOut;
+  const phase = 2 * Math.PI * 4 * localT;
+  const syllable = Math.pow(Math.max(0, Math.sin(phase) + 0.18 * Math.sin(2 * phase)), 1.1) * speechGate;
+  const opening = Math.max(0, V.open + 24 * V.talk * syllable);
+  const mouthWidth = V.mw * (1 - 0.12 * V.talk * syllable);
   const leftY = -V.curve * 0.4;
   const rightY = -V.curve * 0.2;
-  const mouthTop = "M " + -V.mw / 2 + " " + leftY + " Q 0 " + V.curve + " " + V.mw / 2 + " " + rightY;
-  const mouthShape = mouthTop + " Q 0 " + (V.curve * 0.25 + opening * 1.5) + " " + -V.mw / 2 + " " + leftY + " Z";
+  const mouthTop = "M " + -mouthWidth / 2 + " " + leftY + " Q 0 " + V.curve + " " + mouthWidth / 2 + " " + rightY;
+  const mouthShape = mouthTop + " Q 0 " + (V.curve + opening * 1.45) + " " + -mouthWidth / 2 + " " + leftY + " Z";
   const nose = "M -6 22 Q 12 30 2 48";
-  const mouthInk = kit.surface("field", minDim, {
-    ground: ink,
-    ink: ground
-  }).backgroundColor || ink;
   return /*#__PURE__*/React.createElement(AbsoluteFill, {
     style: {
       backgroundColor: ground,
@@ -407,9 +404,10 @@ function Scene() {
     transform: "translate(" + V.mx + " " + (96 + V.my) + ") rotate(" + V.slant + ")"
   }, /*#__PURE__*/React.createElement("path", {
     d: mouthShape,
-    fill: mouthInk,
+    fill: ink,
     fillOpacity: clamp(opening / 9),
     stroke: ink,
+    strokeOpacity: clamp(opening / 7),
     strokeWidth: lw,
     strokeLinejoin: "round",
     strokeLinecap: "round"
@@ -420,13 +418,13 @@ function Scene() {
     strokeWidth: lw,
     strokeLinecap: "round"
   }), V.teeth > 0.01 && opening > 10 ? /*#__PURE__*/React.createElement("path", {
-    d: "M " + -V.mw * 0.25 + " 8 Q 0 12 " + V.mw * 0.25 + " 8",
+    d: "M " + -mouthWidth * 0.25 + " " + (V.curve + opening * 0.35) + " Q 0 " + (V.curve + opening * 0.48) + " " + mouthWidth * 0.25 + " " + (V.curve + opening * 0.35),
     fill: "none",
     stroke: ground,
     strokeWidth: 5,
     opacity: V.teeth
-  }) : null, V.tongue > 0.01 ? /*#__PURE__*/React.createElement("path", {
-    d: "M 5 " + opening * 0.75 + " Q 15 " + (opening + 14) + " 25 " + opening * 0.64,
+  }) : null, V.tongue > 0.01 && opening > 8 ? /*#__PURE__*/React.createElement("path", {
+    d: "M 5 " + (V.curve + opening * 0.75) + " Q 15 " + (V.curve + opening * 1.1) + " 25 " + (V.curve + opening * 0.8),
     fill: "none",
     stroke: ground,
     strokeWidth: 7,
@@ -464,10 +462,10 @@ export function MorphingLineFaceCopyImpl({
   const font = params.fontFamily && typeof params.fontFamily.value === "string" ? params.fontFamily.value : null;
   useGoogleFonts(font ? [font, ...FONTS.filter(f => f !== font)] : FONTS, loadFonts);
   return /*#__PURE__*/React.createElement(SwishyPlayer, {
-    width: 1920,
-    height: 1080,
+    width: 1080,
+    height: 1920,
     fps: 30,
-    durationInFrames: 300,
+    durationInFrames: 660,
     fit: fit,
     loop: loop,
     autoplay: autoplay,
