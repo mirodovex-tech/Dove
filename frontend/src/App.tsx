@@ -1,4 +1,5 @@
 import { Component, useEffect, useState, type ReactNode } from 'react';
+import SwishyLab from './pages/SwishyLab';
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { AppLoadingSplash } from './components/AppLoadingSplash';
 import { CookieConsentBanner } from './components/ComplianceChrome';
@@ -176,6 +177,8 @@ function AppRoutes() {
         <Route path="/onboarding" element={<OnboardingPage />} />
         {/* Not a product screen: the character workbench. No auth, on purpose. */}
         <Route path="/lab" element={<CharacterLab />} />
+        {/* Not a product screen: Swishy face candidate review. */}
+        <Route path="/swishy" element={<SwishyLab />} />
         <Route path="/rive" element={<RiveLab />} />
         <Route path="/dove-rive" element={<DoveRiveStage />} />
         <Route path="/terms" element={<TermsOfServicePage />} />

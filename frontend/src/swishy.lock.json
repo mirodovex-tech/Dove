@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "items": {
+    "morphing-line-face-copy": {
+      "hash": "19a09268962103adcd7a49a26667b28ed316265565c682a2579b9e9697187b3a",
+      "files": [
+        "components/swishy/morphing-line-face-copy.scene.d.ts",
+        "components/swishy/morphing-line-face-copy.scene.js",
+        "components/swishy/morphing-line-face-copy.tsx",
+        "lib/swishy-motion/gpu.ts",
+        "lib/swishy-motion/index.tsx",
+        "lib/swishy-motion/kit.ts",
+        "lib/swishy-motion/LICENSE.md",
+        "lib/swishy-motion/maths.ts",
+        "lib/swishy-motion/shader-chunks/blur.ts",
+        "lib/swishy-motion/shader-chunks/color.ts",
+        "lib/swishy-motion/shader-chunks/dither.ts",
+        "lib/swishy-motion/shader-chunks/glyph.ts",
+        "lib/swishy-motion/shader-chunks/hash.ts",
+        "lib/swishy-motion/shader-chunks/index.ts",
+        "lib/swishy-motion/shader-chunks/noise-chunks.ts",
+        "lib/swishy-motion/shader-chunks/optics.ts",
+        "lib/swishy-motion/shader-chunks/shape.ts",
+        "lib/swishy-motion/shader-chunks/types.ts"
+      ]
+    }
+  },
+  "files": {
+    "components/swishy/morphing-line-face-copy.scene.d.ts": "9124cd962657301e4ffca56593a17627924a9c4b6436fad0a2be6ed814a0ff01",
+    "components/swishy/morphing-line-face-copy.scene.js": "26638ab0e137e4a8d5672a9843f6ba0902631934ea1cdf439673f29c7dc0e44b",
+    "components/swishy/morphing-line-face-copy.tsx": "94851167ffef34ef3cb9ebbef7fbd1fefc236a72517b7789d67994845ed7f000",
+    "lib/swishy-motion/gpu.ts": "53c32dc2ac1ab55feb2554844ab70961d6267e78565538e2790cae528a3b15b2",
+    "lib/swishy-motion/index.tsx": "5e9fdf05cedaec2b0bd6161ab0aaad92780d302a89d16b9736c3e67443bc49eb",
+    "lib/swishy-motion/kit.ts": "8bbe5baee81c82ca8aa16e8e2b40e5730018fb9383a40f7727868d0267a54683",
+    "lib/swishy-motion/LICENSE.md": "ff0caeace5f457b76bed94ac75bb6e2bf74c40c2dee85216663081b683057518",
+    "lib/swishy-motion/maths.ts": "637ea48ac775de0fcc54237bcac723be8b55b17524453b819603a180ea1b1563",
+    "lib/swishy-motion/shader-chunks/blur.ts": "4cd957f8136da5e1c77730405b481ed713b2550bfe73a34b0205d06341f4e4cf",
+    "lib/swishy-motion/shader-chunks/color.ts": "4bd92755b89a40d1992edf42e60641302c84da65fa64beb43ebedd7faff156c0",
+    "lib/swishy-motion/shader-chunks/dither.ts": "7e175e44a815f9e9f0de88c0cf1550a5531008cb9b16d0b3b8be3a48506e2224",
+    "lib/swishy-motion/shader-chunks/glyph.ts": "91b0cf2157e16e38422bae52ae674dfb07ef845867c06bc364aed583558e94c0",
+    "lib/swishy-motion/shader-chunks/hash.ts": "f70bbeb9ae73971afff69c62e7794cfe4e4c0f824742b0baf0f9d132203735b1",
+    "lib/swishy-motion/shader-chunks/index.ts": "0f50ee2d77dc84c4f17589fc87f810e75d3988fba816c0b24f2b8a94d3c20770",
+    "lib/swishy-motion/shader-chunks/noise-chunks.ts": "70ba5b37bce3ebc7f8ea021d214b34b6147f34cc226326f5bcf813737a91572b",
+    "lib/swishy-motion/shader-chunks/optics.ts": "a878e98ee8a84482f93b8ed5d2aabc574783a91ab3af2696fcde3dd95d2d368a",
+    "lib/swishy-motion/shader-chunks/shape.ts": "4b2d213d6d4bb4477dd8506bf36e34572938b505c3e6e2daaabfe7a46bd076ff",
+    "lib/swishy-motion/shader-chunks/types.ts": "3e65a3ba1b521c13e37deac47596d6b01f21019a5f49ff6930a64e69ae830928"
+  }
+}

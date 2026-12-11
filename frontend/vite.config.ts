@@ -1,3 +1,4 @@
+import { fileURLToPath, URL } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
@@ -15,6 +16,14 @@ const proxy = {
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  // `@/` points at the source root, matching the convention the Swishy
+  // components are generated against. Without this their internal imports
+  // (`@/lib/swishy-motion`, `@/components/...`) cannot resolve.
+  resolve: {
+    alias: {
+      '@': fileURLToPath(new URL('./src', import.meta.url)),
+    },
+  },
   build: {
     target: ['es2020', 'chrome80', 'safari14'],
   },
