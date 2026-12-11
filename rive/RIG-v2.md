@@ -89,7 +89,9 @@ charcoal that squashes to reveal cream), and the eye region was initially taking
 
 ## The six mood loops
 
-`out/dove_idle.gif` … `out/dove_utility.gif`, 119 frames each, ping-ponged.
+`out/dove_laughing.gif`, `out/dove_coaching.gif`, `out/dove_utility.gif` —
+119 frames each, ping-ponged. (Idle/Complaining/Joking were rendered too; deleted
+afterwards to keep the workspace small — regenerate with `make-mood-gifs.py`.)
 
 They are the **real machine**: the CLI cannot push legacy inputs headlessly, so
 each render re-points that mood's `EntryState`s and plays from there.
