@@ -4,6 +4,7 @@ import { AppLoadingSplash } from './components/AppLoadingSplash';
 import { CookieConsentBanner } from './components/ComplianceChrome';
 import Layout from './components/Layout';
 import { CharacterLab } from './components/dove3d/CharacterLab';
+import { RiveLab } from './components/dove3d/RiveLab';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { DataProvider } from './context/DataContext';
 import { ThemeProvider } from './context/ThemeContext';
@@ -174,6 +175,7 @@ function AppRoutes() {
         <Route path="/onboarding" element={<OnboardingPage />} />
         {/* Not a product screen: the character workbench. No auth, on purpose. */}
         <Route path="/lab" element={<CharacterLab />} />
+        <Route path="/rive" element={<RiveLab />} />
         <Route path="/terms" element={<TermsOfServicePage />} />
         <Route path="/privacy" element={<PrivacyPolicyPage />} />
         <Route path="/dmca" element={<DmcaPolicyPage />} />
