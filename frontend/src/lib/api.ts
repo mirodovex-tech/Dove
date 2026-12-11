@@ -73,10 +73,17 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
   }
 
   if (!response.ok) {
+    // The backend answers with { error: { code, message, details } } for
+    // validation failures and { message } for everything else.
     const record = (payload ?? {}) as Record<string, unknown>;
+    const nested = (record.error ?? {}) as Record<string, unknown>;
+    const detail = Array.isArray(nested.details)
+      ? (nested.details as { message?: string }[]).map((item) => item.message).filter(Boolean).join('. ')
+      : '';
     const message =
+      (typeof nested.message === 'string' && detail ? `${nested.message}: ${detail}.` : '') ||
+      (typeof nested.message === 'string' && nested.message) ||
       (typeof record.message === 'string' && record.message) ||
-      (typeof record.error === 'string' && record.error) ||
       `Request failed (${response.status})`;
     throw new ApiError(message, response.status, typeof record.code === 'string' ? record.code : undefined);
   }

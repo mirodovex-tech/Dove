@@ -25,7 +25,12 @@ type AuthContextValue = {
   status: AuthState;
   user: User | null;
   login: (email: string, password: string) => Promise<void>;
-  register: (input: { email: string; password: string; name?: string }) => Promise<void>;
+  register: (input: {
+    email: string;
+    password: string;
+    name?: string;
+    birthYear?: number;
+  }) => Promise<void>;
   logout: () => void;
   refresh: () => Promise<void>;
 };
@@ -85,7 +90,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const register = useCallback(
-    async (input: { email: string; password: string; name?: string }) => {
+    async (input: { email: string; password: string; name?: string; birthYear?: number }) => {
       const session = await api<SessionResponse>('/auth/register', {
         method: 'POST',
         body: input,

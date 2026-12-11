@@ -16,11 +16,15 @@ export default defineConfig({
     host: '0.0.0.0',
     port: 5173,
     allowedHosts: true,
+    // changeOrigin is deliberately left off: the backend checks the Origin
+    // header against the Host when a request carries the auth cookie, and
+    // rewriting Host to the upstream would make the honest browser look like
+    // a cross-site attacker.
     proxy: {
-      '/api': { target: API_TARGET, changeOrigin: true },
-      '/health': { target: API_TARGET, changeOrigin: true },
-      '/docs': { target: API_TARGET, changeOrigin: true },
-      '/openapi.json': { target: API_TARGET, changeOrigin: true },
+      '/api': { target: API_TARGET },
+      '/health': { target: API_TARGET },
+      '/docs': { target: API_TARGET },
+      '/openapi.json': { target: API_TARGET },
     },
   },
 });
