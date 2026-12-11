@@ -1,27 +1,45 @@
+import { useEffect, useState } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import AppLayout from '@/components/AppLayout';
+import { DoveLoader } from '@/components/DoveLoader';
+import { DoveQuestions, hasAnsweredQuestions } from '@/components/dove/DoveQuestions';
 import AuthPage from '@/pages/AuthPage';
 import LandingPage from '@/pages/LandingPage';
 import TodayPage from '@/pages/TodayPage';
-import { CoachPage, HabitsPage, NotFoundPage, SettingsPage } from '@/pages/PlaceholderPages';
+import { HabitsPage, NotFoundPage, SettingsPage } from '@/pages/PlaceholderPages';
 import { useAuth } from '@/context/AuthContext';
 
-/** Anything behind this waits for the session check before deciding. */
+/**
+ * The gate into the app.
+ *
+ * Three things happen before a signed-in screen is shown: the session is
+ * checked, the loader covers the wait, and - only the first time, right after
+ * signing in - Dove asks his five questions.
+ */
 function RequireAuth({ children }: { children: React.ReactNode }) {
   const { status } = useAuth();
   const location = useLocation();
 
-  if (status === 'loading') {
-    return (
-      <div className="grid min-h-screen place-items-center bg-cream">
-        <p className="text-sm font-semibold text-muted">Opening your day…</p>
-      </div>
-    );
-  }
+  const [asked, setAsked] = useState(() => hasAnsweredQuestions());
+  const [settled, setSettled] = useState(false);
+
+  // Give the loader a moment to read as a moment rather than a flicker.
+  useEffect(() => {
+    if (status === 'loading') {
+      setSettled(false);
+      return undefined;
+    }
+    const t = window.setTimeout(() => setSettled(true), 850);
+    return () => window.clearTimeout(t);
+  }, [status]);
+
+  if (status === 'loading' || !settled) return <DoveLoader />;
 
   if (status === 'signedOut') {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   }
+
+  if (!asked) return <DoveQuestions onDone={() => setAsked(true)} />;
 
   return <>{children}</>;
 }
@@ -42,7 +60,6 @@ export default function App() {
       >
         <Route path="/today" element={<TodayPage />} />
         <Route path="/habits" element={<HabitsPage />} />
-        <Route path="/coach" element={<CoachPage />} />
         <Route path="/settings" element={<SettingsPage />} />
       </Route>
 

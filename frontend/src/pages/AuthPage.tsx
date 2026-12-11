@@ -1,13 +1,17 @@
 /**
  * Sign in / sign up.
  *
- * One card, centred: the yellow slime ground, the sleeping blob on the corner,
- * and the real form inside it. No scene beside it - this IS the design.
+ * On the first visit to this browser, the welcome sequence runs full screen
+ * first - Dove introduces himself, the explainer card runs, then the three
+ * ability cards - and only then does the card appear. After that he goes
+ * straight to the card, because nobody wants the pitch twice.
  */
+import { useCallback, useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { AuthCard } from '@/components/AuthCard';
 import { AuthForm } from '@/components/AuthForm';
 import { DoveFace } from '@/components/dove/DoveFace';
+import { DoveWelcome, hasSeenWelcome } from '@/components/dove/DoveWelcome';
 import { useAuth } from '@/context/AuthContext';
 
 export default function AuthPage() {
@@ -15,10 +19,15 @@ export default function AuthPage() {
   const location = useLocation();
   const mode = location.pathname === '/register' ? 'register' : 'login';
 
+  const [showWelcome, setShowWelcome] = useState(() => !hasSeenWelcome());
+  const finishWelcome = useCallback(() => setShowWelcome(false), []);
+
   if (status === 'signedIn') return <Navigate to="/today" replace />;
 
   return (
     <div className="flex min-h-screen flex-col bg-cream text-ink">
+      {showWelcome && <DoveWelcome onDone={finishWelcome} />}
+
       <header className="mx-auto flex w-full max-w-5xl items-center justify-between px-5 py-4">
         <Link to="/" className="flex items-center gap-2.5">
           <DoveFace size={32} mood="idle" loadFonts={false} />

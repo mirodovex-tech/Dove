@@ -12,7 +12,6 @@ import { useAuth } from '@/context/AuthContext';
 const NAV = [
   { to: '/today', label: 'Today' },
   { to: '/habits', label: 'Habits' },
-  { to: '/coach', label: 'Coach' },
   { to: '/settings', label: 'Settings' },
 ];
 

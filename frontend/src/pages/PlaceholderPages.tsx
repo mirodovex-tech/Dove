@@ -1,5 +1,5 @@
 /**
- * Habits, Coach and Settings.
+ * Habits and Settings.
  *
  * These are stubs on purpose: the rebuild goes one real screen at a time and
  * Today is the one that had to work first. Each stub says what will live here
@@ -44,20 +44,6 @@ export function HabitsPage() {
     >
       <div className="rounded-3xl border border-dashed border-sage-soft bg-paper p-10 text-center text-sm text-muted">
         Habit editing lands here next.
-      </div>
-    </Stub>
-  );
-}
-
-export function CoachPage() {
-  return (
-    <Stub
-      title="Coach"
-      mood="inquisitive"
-      line="You talk, I answer and actually remember it. The conversation is the next screen to be wired up."
-    >
-      <div className="rounded-3xl border border-dashed border-sage-soft bg-paper p-10 text-center text-sm text-muted">
-        The coaching chat lands here next.
       </div>
     </Stub>
   );
