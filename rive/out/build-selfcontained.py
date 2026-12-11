@@ -48,15 +48,15 @@ def gif(path, width, every=2, duration=1000 / 30):
 def main():
     html = open(SRC).read()
     repl = {
-        "dove_all_states.png.jpg": jpeg(os.path.join(OUT, "dove_all_states.png.jpg"), 1180),
-        "states_posture.png.jpg": jpeg(os.path.join(OUT, "states_posture.png.jpg"), 900),
-        "states_face.png.jpg": jpeg(os.path.join(OUT, "states_face.png.jpg"), 900),
-        "states_tail.png.jpg": jpeg(os.path.join(OUT, "states_tail.png.jpg"), 900),
-        "states_actions.png.jpg": jpeg(os.path.join(OUT, "states_actions.png.jpg"), 900),
-        "compare_live_vs_render.png.jpg": jpeg(os.path.join(OUT, "compare_live_vs_render.png.jpg"), 1080),
-        "dove_laughing.gif": gif(os.path.join(OUT, "dove_laughing.gif"), 300),
-        "dove_coaching.gif": gif(os.path.join(OUT, "dove_coaching.gif"), 300),
-        "dove_utility.gif": gif(os.path.join(OUT, "dove_utility.gif"), 300),
+        "dove_all_states.png.jpg": jpeg(os.path.join(OUT, "dove_all_states.png.jpg"), 1000, 80),
+        "states_posture.png.jpg": jpeg(os.path.join(OUT, "states_posture.png.jpg"), 680, 78),
+        "states_face.png.jpg": jpeg(os.path.join(OUT, "states_face.png.jpg"), 680, 78),
+        "states_tail.png.jpg": jpeg(os.path.join(OUT, "states_tail.png.jpg"), 680, 78),
+        "states_actions.png.jpg": jpeg(os.path.join(OUT, "states_actions.png.jpg"), 680, 78),
+        "compare_live_vs_render.png.jpg": jpeg(os.path.join(OUT, "compare_live_vs_render.png.jpg"), 900, 80),
+        "dove_laughing.gif": gif(os.path.join(OUT, "dove_laughing.gif"), 210, every=3),
+        "dove_coaching.gif": gif(os.path.join(OUT, "dove_coaching.gif"), 210, every=3),
+        "dove_utility.gif": gif(os.path.join(OUT, "dove_utility.gif"), 210, every=3),
     }
     for name, uri in repl.items():
         html = html.replace(f'src="{name}"', f'src="{uri}"')
