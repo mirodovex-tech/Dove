@@ -6,7 +6,7 @@
  * demonstrated. If it does not look right here, it does not ship.
  */
 import { useState } from 'react';
-import { DoveFace } from '@/components/dove/DoveFace';
+import { DoveFace, type DoveMood } from '@/components/dove/DoveFace';
 import {
   EXPRESSIONS,
   FaceSvg,
@@ -17,7 +17,8 @@ import {
 const NAMES = Object.keys(EXPRESSIONS) as ExpressionName[];
 
 /** Which shipped mood to stand the rig's pose next to, where one exists. */
-const COMPARE: Partial<Record<ExpressionName, 'idle' | 'celebratory' | 'focused' | 'encouraging' | 'empathetic' | 'inquisitive'>> = {
+const COMPARE: Partial<Record<ExpressionName, DoveMood>> = {
+  disappointed: 'disappointed',
   idle: 'idle',
   celebratory: 'celebratory',
   focused: 'focused',
@@ -27,10 +28,15 @@ const COMPARE: Partial<Record<ExpressionName, 'idle' | 'celebratory' | 'focused'
 };
 
 export default function RigLab() {
-  const { face, setMood, blink, look, rig } = useDoveRig('idle');
-  const [mood, setCurrentMood] = useState<ExpressionName>('idle');
+  const requested = new URLSearchParams(window.location.search).get('mood');
+  const initial: ExpressionName = NAMES.includes(requested as ExpressionName) ? requested as ExpressionName : 'idle';
+  const { face, setMood, blink, look, rig } = useDoveRig(initial);
+  const [mood, setCurrentMood] = useState<ExpressionName>(initial);
+  const [speech, setSpeech] = useState<string | null>(null);
+  const [speechStartedAt, setSpeechStartedAt] = useState<number | null>(null);
 
   const choose = (name: ExpressionName) => {
+    setSpeech(null);
     setCurrentMood(name);
     setMood(name);
   };
@@ -40,8 +46,8 @@ export default function RigLab() {
       <div className="mx-auto max-w-5xl">
         <h1 className="text-2xl font-extrabold tracking-tight">Dove rig</h1>
         <p className="mt-1 text-sm text-muted">
-          The live face, next to the approved one. Left is the rig; right is the Swishy frame we
-          shipped.
+          Left is the animation rig; right is the actual app face renderer.
+          Custom expressions share the same drawing values.
         </p>
 
         <div className="mt-6 grid gap-4 sm:grid-cols-2">
@@ -53,13 +59,25 @@ export default function RigLab() {
           </div>
           <div>
             <div className="aspect-square overflow-hidden rounded-3xl">
-              <DoveFace size={360} mood={COMPARE[mood] ?? 'idle'} loadFonts={false} />
+              <DoveFace size={360} mood={COMPARE[mood] ?? 'idle'} loadFonts={false} speech={speech} speechStartedAt={speechStartedAt} speechDurationMs={5000} />
             </div>
             <p className="mt-2 text-center text-sm font-semibold">
-              Shipped — {COMPARE[mood] ?? 'n/a'}
+              App face — {COMPARE[mood] ?? 'n/a'}
             </p>
           </div>
         </div>
+
+        {mood === 'disappointed' && (
+          <div className="mt-5 rounded-2xl border border-line bg-paper p-4">
+            <p className="font-semibold">Disappointed, but still with you</p>
+            <p className="mt-2 text-sm">“That didn’t go how we hoped. It’s okay — we can take one small step together.”</p>
+            <button type="button" className="mt-3 rounded-xl bg-ink px-4 py-2 text-sm font-bold text-dove" onClick={() => {
+              setSpeechStartedAt(performance.now());
+              setSpeech('That didn’t go how we hoped. It’s okay — we can take one small step together.');
+            }}>Preview speaking motion</button>
+            <p className="mt-2 text-xs text-muted">Silent lip-sync preview; no audio.</p>
+          </div>
+        )}
 
         <div className="mt-6 flex flex-wrap gap-2">
           <button

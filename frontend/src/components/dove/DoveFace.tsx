@@ -24,6 +24,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 
 import { MorphingLineFaceCopy } from '@/components/swishy/morphing-line-face-copy';
+import { SUPPORTIVE_DISAPPOINTMENT } from '@/lib/doveExpressions';
 import { useDoveBlink } from '@/lib/doveBlink';
 import { makeLipSync } from '@/components/dove3d/lipsync';
 import { makeFaceTalk } from './face-talk';
@@ -35,7 +36,8 @@ export type DoveMood =
   | 'focused'
   | 'celebratory'
   | 'inquisitive'
-  | 'empathetic';
+  | 'empathetic'
+  | 'disappointed';
 
 /**
  * Frames chosen by eye off a full 660-frame sweep, then confirmed side by side.
@@ -60,6 +62,7 @@ export const MOOD_FRAME: Record<DoveMood, number> = {
   encouraging: 180,
   empathetic: 240,
   inquisitive: 360,
+  disappointed: 0, // Custom drawing on the neutral pose's speaking window.
 };
 
 /**
@@ -77,6 +80,7 @@ export const MOOD_POSE: Record<DoveMood, number> = {
   encouraging: 3,
   empathetic: 4,
   inquisitive: 6,
+  disappointed: 0,
 };
 
 /** A short line describing what each mood is doing, for captions and tests. */
@@ -87,6 +91,7 @@ export const MOOD_LABEL: Record<DoveMood, string> = {
   encouraging: 'Warm, open',
   empathetic: 'Concerned',
   inquisitive: 'Asking',
+  disappointed: 'Disappointed, but still with you',
 };
 
 /**
@@ -269,6 +274,7 @@ export function DoveFace({
         size={1.1}
         loadFonts={loadFonts}
         blinkAmount={blinkAmount}
+        expression={mood === 'disappointed' ? SUPPORTIVE_DISAPPOINTMENT : undefined}
         style={{ width: '100%', height: '100%' }}
       />
     </div>

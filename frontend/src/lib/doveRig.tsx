@@ -24,6 +24,7 @@
  * Everything here is deliberate: if a value is not in this file, Dove cannot
  * express it.
  */
+import { SUPPORTIVE_DISAPPOINTMENT } from './doveExpressions';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 
 export type FaceState = {
@@ -113,6 +114,7 @@ export function blendFace(from: FaceState, to: FaceState, t: number): FaceState 
  * is lost), plus the ones the loop could not do.
  */
 export const EXPRESSIONS = {
+  disappointed: { ...NEUTRAL, ...SUPPORTIVE_DISAPPOINTMENT },
   /** P0 — neutral stare, wide eyes, flat mouth. The idle face. */
   idle: { ...NEUTRAL },
 

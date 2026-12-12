@@ -97,10 +97,12 @@ function withValues(values) {
 // Concept: one drawn face continuously morphs through a loop of distinct emotions, speaking in each one
 
 const BlinkContext = React.createContext(0);
+const PoseContext = React.createContext(null);
 
 function Scene() {
   const SCENE_PARAMS = useSceneParams();
   const blinkAmount = React.useContext(BlinkContext);
+  const expression = React.useContext(PoseContext);
   const frame = useCurrentFrame();
   const {
     width,
@@ -314,6 +316,10 @@ function Scene() {
   Object.keys(neutral).forEach(key => {
     V[key] = from[key] + (to[key] - from[key]) * amount;
   });
+  // Override the drawing, not the clock: lip-sync and blinking remain independent.
+  if (expression) Object.keys(neutral).forEach(key => {
+    if (Number.isFinite(expression[key])) V[key] = expression[key];
+  });
   const t = cycleFrame / durationInFrames;
   const blinkAt = (a, b) => Math.max(0, Math.sin(Math.PI * clamp((t - a) / (b - a))));
   const authoredBlink = Math.max(blinkAt(0.12, 0.16), blinkAt(0.7, 0.735));
@@ -474,6 +480,7 @@ export function MorphingLineFaceCopyImpl({
   className,
   style,
   blinkAmount = 0,
+  expression,
   ...values
 }) {
   const key = JSON.stringify(values);
@@ -495,5 +502,5 @@ export function MorphingLineFaceCopyImpl({
     value: params
   }, /*#__PURE__*/React.createElement(BlinkContext.Provider, {
     value: blinkAmount
-  }, /*#__PURE__*/React.createElement(SceneFont, null, /*#__PURE__*/React.createElement(Scene, null)))));
+  }, /*#__PURE__*/React.createElement(SceneFont, null, /*#__PURE__*/React.createElement(PoseContext.Provider, { value: expression }, React.createElement(Scene, null))))));
 }

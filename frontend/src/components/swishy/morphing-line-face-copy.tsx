@@ -42,6 +42,8 @@ export interface MorphingLineFaceCopyProps {
    * exactly where it always did.
    */
   blinkAmount?: number
+  /** Custom drawing dials; blinking and speech still run independently. */
+  expression?: Readonly<Partial<Record<string, number>>>
   className?: string
   style?: React.CSSProperties
 }
