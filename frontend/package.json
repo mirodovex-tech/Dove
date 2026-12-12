@@ -16,7 +16,7 @@
     "test:story": "tsx --test tests/doveStoryDraft.test.ts",
     "test:story:browser": "node tests/doveStoryDraft.browser.mjs",
     "build:story:offline": "node scripts/build-story-offline.mjs",
-    "test:live": "tsx --test tests/doveLiveAudio.test.ts",
+    "test:live": "tsx --test tests/doveLiveAudio.test.ts tests/doveMicrophone.test.ts",
     "test:live:browser": "tsx tests/doveLive.browser.ts"
   },
   "dependencies": {

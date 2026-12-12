@@ -15,7 +15,7 @@ function useCompanionState() {
   const [gender, setGenderState] = useState<Gender>(() => { try { return localStorage.getItem('dove.live.gender') === 'female' ? 'female' : 'male'; } catch { return 'male'; } });
   const [mood, setMood] = useState<DoveExpression>('neutral');
   const [loading, setLoading] = useState(false);
-  const [notice, setNotice] = useState('Tap Enable sound once on your phone.');
+  const [notice, setNotice] = useState('I am here when you need me.');
   const [deviceReady, setDeviceReady] = useState(false);
   const [deviceSpeaking, setDeviceSpeaking] = useState(false);
   const [caption, setCaption] = useState('');
@@ -47,7 +47,7 @@ function useCompanionState() {
       audio.src = 'data:audio/wav;base64,UklGRmQBAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YUABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==';
       void audio.play().catch(() => {});
     }
-    setNotice('Sound enabled. Send a message or try the voice.');
+    setNotice('Spoken replies are on.');
   }
   async function loadClip(text: string, expression: DoveExpression, request: number) {
     if (!audio) return;
@@ -72,7 +72,7 @@ function useCompanionState() {
       if (source.current) URL.revokeObjectURL(source.current);
       source.current = URL.createObjectURL(blob); audio.src = source.current; audio.load();
       pending.current = true; setTimeline(track); setMood(expression);
-      setNotice('Live voice · audio-reactive mouth');
+      setNotice('Speaking.');
     } catch (error) {
       if (serial.current !== request) return;
       queue.current = [];
@@ -85,7 +85,7 @@ function useCompanionState() {
   }
   function speak(plan: DoveResponsePlan) {
     stop(); last.current = plan; setMood(plan.expression);
-    if (!enabledRef.current) { setNotice('Reply ready. Tap Enable sound, then Replay reply.'); return; }
+    if (!enabledRef.current) { setNotice('Your reply is ready. Turn on spoken replies to listen.'); return; }
     queue.current = splitLiveSpeech(plan.utterances.map(u => u.text).join(' '));
     const first = queue.current.shift();
     if (first) void loadClip(first, plan.expression, serial.current);
@@ -137,11 +137,11 @@ function useCompanionState() {
   function enable() { unlock(); }
   function setGender(value: Gender) { stop(); setGenderState(value); setTimeline(null); try { localStorage.setItem('dove.live.gender', value); } catch { /* optional */ } }
   const playing = player.status === 'playing' || deviceSpeaking;
-  return { setAudio, enabled, enable, gender, setGender, mood, setMood, loading, playing, notice: player.error ? 'Playback blocked. Tap Replay reply and check your media volume.' : notice, deviceReady, phoneVoice, caption, speak, stop, replay,
+  return { setAudio, enabled, enable, gender, setGender, mood, setMood, loading, playing, needsPlaybackTap: !!player.error, notice: player.error ? 'Tap Listen to hear my reply.' : notice, deviceReady, phoneVoice, caption, speak, stop, replay,
     clear: () => { stop(); last.current = null; setCaption(''); setTimeline(null); setDeviceReady(false); if (audio) { audio.removeAttribute('src'); audio.load(); } if (source.current) { URL.revokeObjectURL(source.current); source.current = null; } setNotice('Conversation audio cleared.'); },
     hasReply: !!last.current, frame: timeline && !deviceSpeaking && player.status === 'playing' ? player.frame : undefined,
-    mute: () => { stop(); enabledRef.current = false; setEnabled(false); setNotice('Sound is off. Tap Enable sound to turn it on.'); },
-    test: () => { unlock(); speak({ version: 1, characterVersion: 'dove-1', mode: 'conversational', expression: 'playful', restingExpression: 'neutral', voice: { style: 'warm', laugh: 'none' }, timing: 'awaiting_audio_alignment', utterances: [{ id: 'test', text: 'Hey, I am right here. Sound on, eyes on you. What are we doing today?', expression: 'playful', voiceStyle: 'warm', laugh: 'none' }] }); },
+    mute: () => { stop(); enabledRef.current = false; setEnabled(false); setNotice('Spoken replies are muted.'); },
+
   };
 }
 const Context = createContext<ReturnType<typeof useCompanionState> | null>(null);
