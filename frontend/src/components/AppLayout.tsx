@@ -8,6 +8,8 @@
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { DoveFace } from '@/components/dove/DoveFace';
 import { useAuth } from '@/context/AuthContext';
+import { DoveCompanionProvider } from '@/context/DoveCompanionContext';
+import FloatingDove from '@/components/dove/FloatingDove';
 
 const NAV = [
   { to: '/today', label: 'Today' },
@@ -23,19 +25,19 @@ export default function AppLayout() {
   const firstName = user?.name?.split(' ')[0] ?? 'there';
 
   return (
-    <div className="min-h-screen bg-cream text-ink">
+    <DoveCompanionProvider><div className="min-h-screen bg-cream text-ink">
       <a href="#main" className="skip-link">
         Skip to content
       </a>
 
       <header className="sticky top-0 z-30 border-b border-line bg-cream/90 backdrop-blur">
-        <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-4 px-5 py-3">
+        <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-2 px-3 py-3 sm:px-5 flex-wrap">
           <div className="flex items-center gap-2.5">
             <DoveFace size={32} mood="idle" loadFonts={false} />
             <span className="text-base font-extrabold tracking-tight text-sage">Dove</span>
           </div>
 
-          <nav className="flex items-center gap-1">
+          <nav aria-label="Main navigation" className="order-3 flex w-full items-center justify-center gap-1 sm:order-none sm:w-auto">
             {NAV.map((item) => (
               <NavLink
                 key={item.to}
@@ -64,9 +66,10 @@ export default function AppLayout() {
         </div>
       </header>
 
-      <main id="main" className="mx-auto w-full max-w-5xl px-5 py-8">
+      <main id="main" className="mx-auto w-full max-w-5xl px-4 py-6 pb-12 sm:px-5 sm:py-8">
         <Outlet context={{ firstName }} />
       </main>
-    </div>
+      <FloatingDove />
+    </div></DoveCompanionProvider>
   );
 }
