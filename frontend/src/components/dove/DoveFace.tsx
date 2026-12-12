@@ -15,7 +15,11 @@
  * shared drawing overrides into the same renderer; blink and speech remain
  * independent of that drawing.
  *
- * Speaking works the opposite way round. A frozen frame has a frozen mouth, so
+ * Audio performances now pass drawing and mouth controls directly, using the
+ * audio element as their clock. The text-only compatibility preview below
+ * still uses scene frames; it is NOT audio alignment.
+ *
+ * Legacy speaking works the opposite way round. A frozen frame has a frozen mouth, so
  * while Dove is being spoken the wrapper stops holding the frame still and
  * walks it through the mood's own hold window instead — the expression is
  * identical at every frame in that window, but the scene's mouth flap runs, so
@@ -27,6 +31,7 @@ import type { CSSProperties } from 'react';
 
 import { MorphingLineFaceCopy } from '@/components/swishy/morphing-line-face-copy';
 import { EXPRESSION_DRAWINGS, EXPRESSION_DETAILS, EXPRESSION_IDS, type DoveExpression } from '@/lib/doveExpressions';
+import type { SpeechFrame } from '@/lib/doveSpeech';
 import { useDoveBlink } from '@/lib/doveBlink';
 import { makeLipSync } from '@/components/dove3d/lipsync';
 import { makeFaceTalk } from './face-talk';
@@ -125,6 +130,8 @@ export function moodFromReply(
 }
 
 export interface DoveFaceProps {
+  /** Audio-clock-driven performance. Takes priority over text-estimated speech. */
+  performance?: SpeechFrame;
   mood?: DoveMood;
   /** Container size in px. The face is square inside it. */
   size?: number;
@@ -171,6 +178,7 @@ export interface DoveFaceProps {
  * stretches; `scale` pushes the head to fill the square without letterboxing.
  */
 export function DoveFace({
+  performance: audioPerformance,
   mood = 'idle',
   size = 96,
   backgroundColor = '#f7ff6e',
@@ -184,6 +192,7 @@ export function DoveFace({
   autoBlink = true,
   blinkSignal,
 }: DoveFaceProps) {
+  const externallyDriven = audioPerformance !== undefined;
   const [settle, setSettle] = useState(false);
   const prevMood = useRef(mood);
   const [talkFrame, setTalkFrame] = useState<number | null>(null);
@@ -192,6 +201,7 @@ export function DoveFace({
   // reaction instead of a jump cut between two drawings. Respects reduced
   // motion by simply not running.
   useEffect(() => {
+    if (externallyDriven) { prevMood.current = mood; setSettle(false); return; }
     if (prevMood.current === mood) return;
     prevMood.current = mood;
     if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
@@ -200,10 +210,10 @@ export function DoveFace({
     setSettle(true);
     const t = window.setTimeout(() => setSettle(false), 420);
     return () => window.clearTimeout(t);
-  }, [mood]);
+  }, [mood, externallyDriven]);
 
-  /* ---- speaking: walk the frame through this pose, from the visemes ---- */
-  const talking = Boolean(speech && speech.trim());
+  /* ---- legacy text preview: new audio performances bypass this path ---- */
+  const talking = !externallyDriven && Boolean(speech && speech.trim());
   useEffect(() => {
     if (!talking || !speech) {
       setTalkFrame(null);
@@ -252,7 +262,7 @@ export function DoveFace({
 
   // While talking, the frame is the mouth position; the pose it came from is
   // guaranteed to be this mood's, so the expression does not change.
-  const frame = talkFrame ?? MOOD_FRAME[mood];
+  const frame = externallyDriven ? 0 : talkFrame ?? MOOD_FRAME[mood];
   const drawing = Object.hasOwn(EXPRESSION_DRAWINGS, mood)
     ? EXPRESSION_DRAWINGS[mood as DoveExpression] : undefined;
   // Custom drawings use the neutral mouth window. A surprised resting mouth
@@ -275,6 +285,9 @@ export function DoveFace({
         transition: 'transform 420ms cubic-bezier(0.2, 0.9, 0.3, 1)',
         ...style,
       }}
+      data-expression={audioPerformance?.expression ?? mood}
+      data-viseme={audioPerformance?.viseme}
+      data-mouth-open={audioPerformance?.mouth.openness}
       aria-hidden="true"
     >
       <MorphingLineFaceCopy
@@ -286,7 +299,8 @@ export function DoveFace({
         size={1.1}
         loadFonts={loadFonts}
         blinkAmount={blinkAmount}
-        expression={expression}
+        expression={audioPerformance?.face ?? expression}
+        mouth={audioPerformance?.mouth}
         style={{ width: '100%', height: '100%' }}
       />
     </div>

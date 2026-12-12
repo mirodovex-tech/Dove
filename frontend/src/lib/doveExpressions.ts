@@ -3,7 +3,7 @@
  * IDs are stable candidates for the future API contract; no API selects them yet.
  * Negative pinch raises the inner brows (concern); positive reads as concentration.
  */
-import type { FaceState } from './doveRig';
+import type { FaceState } from './doveFaceState';
 
 type Drawing = Readonly<Partial<FaceState>>;
 

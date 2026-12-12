@@ -10,6 +10,7 @@ import { NotFoundPage, SettingsPage } from '@/pages/PlaceholderPages';
 import HabitsPage from '@/pages/HabitsPage';
 import RigLab from '@/pages/RigLab';
 import ExpressionLab from '@/pages/ExpressionLab';
+import SpeechLab from '@/pages/SpeechLab';
 import { useAuth } from '@/context/AuthContext';
 
 /**
@@ -68,6 +69,7 @@ export default function App() {
 
       <Route path="/rig" element={<RigLab />} />
       <Route path="/expressions" element={<ExpressionLab />} />
+      <Route path="/speech" element={<SpeechLab />} />
 
       <Route path="*" element={<NotFoundPage />} />
     </Routes>

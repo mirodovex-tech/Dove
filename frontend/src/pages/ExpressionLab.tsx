@@ -41,7 +41,7 @@ export default function ExpressionLab() {
             <h1 className="mt-2 text-3xl font-extrabold tracking-tight">One Dove. Sixteen expressions.</h1>
             <p className="mt-2 max-w-2xl text-sm text-muted">Actual animated app faces, not separate illustrations. Select a drawing to review its expression, blink, and speaking motion.</p>
           </div>
-          <Link to="/rig" className="rounded-xl border border-line px-4 py-2 text-sm font-semibold">Technical rig ↗</Link>
+          <div className="flex flex-wrap gap-2"><Link to="/speech" className="rounded-xl border border-line px-4 py-2 text-sm font-semibold">Speech workshop ↗</Link><Link to="/rig" className="rounded-xl border border-line px-4 py-2 text-sm font-semibold">Technical rig ↗</Link></div>
         </header>
 
         <section className="mt-7 grid gap-6 rounded-3xl border border-line bg-paper p-5 sm:p-6 md:grid-cols-2" aria-label="Selected expression">

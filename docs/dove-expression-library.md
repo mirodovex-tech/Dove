@@ -2,7 +2,9 @@
 
 ## Status
 
-Sixteen draft expressions implemented in the actual app renderer and shared with the rig. User selected the extended 16-expression scope. Supportive disappointment revised to heavier eyes and a shallow frown at their request.
+Sixteen draft expressions implemented in the actual app renderer and shared with the rig. User selected the extended 16-expression scope. Supportive disappointment revised to heavier eyes and a shallow frown at their request. Focus revised to nearly level brows and relaxed eyes after the user found the original too intense.
+
+Speech work has since added `/speech`: a provider-independent audio-clock performance workshop; see `dove-speech-contract.md`. It is still not connected to a voice service or automatic backend expression selection.
 
 Local review: `/expressions` (public workshop route, no sign-in required); optional `?expression=disappointed`. Technical workbench remains `/rig`.
 

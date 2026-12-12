@@ -98,11 +98,13 @@ function withValues(values) {
 
 const BlinkContext = React.createContext(0);
 const PoseContext = React.createContext(null);
+const MouthContext = React.createContext(null);
 
 function Scene() {
   const SCENE_PARAMS = useSceneParams();
   const blinkAmount = React.useContext(BlinkContext);
   const expression = React.useContext(PoseContext);
+  const mouth = React.useContext(MouthContext);
   const frame = useCurrentFrame();
   const {
     width,
@@ -395,12 +397,16 @@ function Scene() {
   const speechGate = poseIndex === expressions.length - 1 ? 0 : speechIn * speechOut;
   const phase = 2 * Math.PI * 4 * localT;
   const syllable = Math.pow(Math.max(0, Math.sin(phase) + 0.18 * Math.sin(2 * phase)), 1.1) * speechGate;
-  const opening = Math.max(0, V.open + 24 * V.talk * syllable);
-  const mouthWidth = V.mw * (1 - 0.12 * V.talk * syllable);
-  const leftY = -V.curve * 0.4;
-  const rightY = -V.curve * 0.2;
-  const mouthTop = "M " + -mouthWidth / 2 + " " + leftY + " Q 0 " + V.curve + " " + mouthWidth / 2 + " " + rightY;
-  const mouthShape = mouthTop + " Q 0 " + (V.curve + opening * 1.45) + " " + -mouthWidth / 2 + " " + leftY + " Z";
+  // External aligned speech bypasses the template oscillator completely.
+  // Keep the emotional corners at rest; rounded vowels narrow and round the lips.
+  const opening = mouth ? clamp(mouth.openness) * 30 : Math.max(0, V.open + 24 * V.talk * syllable);
+  const mouthWidth = V.mw * (mouth ? Math.max(0.35, Math.min(1.4, mouth.width)) : (1 - 0.12 * V.talk * syllable));
+  const round = mouth ? clamp(mouth.roundness) : 0;
+  const curve = V.curve * (1 - round * 0.85);
+  const leftY = -curve * 0.4;
+  const rightY = -curve * 0.2;
+  const mouthTop = "M " + -mouthWidth / 2 + " " + leftY + " Q 0 " + (curve - opening * round * 0.6) + " " + mouthWidth / 2 + " " + rightY;
+  const mouthShape = mouthTop + " Q 0 " + (curve + opening * 1.45) + " " + -mouthWidth / 2 + " " + leftY + " Z";
   const nose = "M -6 22 Q 12 30 2 48";
   return /*#__PURE__*/React.createElement(AbsoluteFill, {
     style: {
@@ -481,6 +487,7 @@ export function MorphingLineFaceCopyImpl({
   style,
   blinkAmount = 0,
   expression,
+  mouth,
   ...values
 }) {
   const key = JSON.stringify(values);
@@ -502,5 +509,5 @@ export function MorphingLineFaceCopyImpl({
     value: params
   }, /*#__PURE__*/React.createElement(BlinkContext.Provider, {
     value: blinkAmount
-  }, /*#__PURE__*/React.createElement(SceneFont, null, /*#__PURE__*/React.createElement(PoseContext.Provider, { value: expression }, React.createElement(Scene, null))))));
+  }, /*#__PURE__*/React.createElement(SceneFont, null, /*#__PURE__*/React.createElement(PoseContext.Provider, { value: expression }, React.createElement(MouthContext.Provider, { value: mouth }, React.createElement(Scene, null)))))));
 }

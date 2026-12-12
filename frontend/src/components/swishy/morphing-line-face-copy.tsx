@@ -44,6 +44,8 @@ export interface MorphingLineFaceCopyProps {
   blinkAmount?: number
   /** Custom drawing dials; blinking and speech still run independently. */
   expression?: Readonly<Partial<Record<string, number>>>
+  /** Direct aligned speech; bypasses the template mouth oscillator. */
+  mouth?: { openness: number; width: number; roundness: number }
   className?: string
   style?: React.CSSProperties
 }
