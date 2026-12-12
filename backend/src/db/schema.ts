@@ -513,3 +513,17 @@ export type PaymentTransactionRow = typeof paymentTransactions.$inferSelect;
 export type PaymentWebhookEventRow = typeof paymentWebhookEvents.$inferSelect;
 export type TokenLedgerRow = typeof tokenLedger.$inferSelect;
 export type TokenRewardRow = typeof tokenRewards.$inferSelect;
+
+/** Explicit, per-account opt-in; no automatic extraction from conversations. */
+export const doveMemorySettings = pgTable('dove_memory_settings', {
+  userId: text('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
+  enabled: boolean('enabled').notNull().default(false),
+  updatedAt: text('updated_at').notNull(),
+});
+export const doveMemories = pgTable('dove_memories', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  content: encryptedText('content').notNull(),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+}, table => [index('dove_memories_user_idx').on(table.userId)]);

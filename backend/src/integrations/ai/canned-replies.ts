@@ -9,6 +9,7 @@
  * Every builder takes live data (habit counts, streaks) so the answers are
  * actually about this user — cheap AND specific beats cheap AND generic.
  */
+import { DOVE_ORIGIN_INTRO } from './story-seed.js';
 import type { ModelDoveReply } from './dove.js';
 import type { FastIntent } from './fast-intent.js';
 import type { AttitudeProfile } from './attitude.js';
@@ -39,54 +40,29 @@ function card(
   };
 }
 
-/** A greeting that knows where the user actually is with their habits. */
+/** Social turns stay social; a hello is not an unsolicited progress audit. */
 export function greetingReply(ctx: LocalContext): ModelDoveReply {
-  const { firstName, totalHabits, completedToday } = ctx;
-  const remaining = totalHabits - completedToday;
-
-  let body: string;
-  let mood: ModelDoveReply['bubble_mood'] = 'encouraging';
-  let quick: string[];
-
-  if (totalHabits === 0) {
-    body = `Hello ${firstName}. Your tracker is empty, so there is nothing to trip over. Tell me one small habit you want to start and I will set it up.`;
-    quick = ['Build a morning routine', 'Test a business idea', 'What can you do?'];
-  } else if (remaining === 0) {
-    mood = 'celebratory';
-    body = `Hello ${firstName}. Everything on today's list is done, ${completedToday} of ${totalHabits}. Want the next thing or a rest?`;
-    quick = ['Show my streak', 'Give me one more', 'What is next?'];
-  } else {
-    body = `Hello ${firstName}. You have completed ${completedToday} of ${totalHabits} habits today. ${remaining} still open — want the list, or shall we just start?`;
-    quick = ['Show my habits', 'Check my progress', 'What is next?'];
-  }
-
-  return {
-    bubble_mood: mood,
-    cards: [card(`Good to see you, ${firstName}`, body)],
-    quick_replies: quick.slice(0, 3),
-  };
-}
-
-export function thanksReply(ctx: LocalContext): ModelDoveReply {
-  const { firstName } = ctx;
   return {
     bubble_mood: 'encouraging',
-    cards: [card('Anytime', `No trouble at all, ${firstName}.`)],
-    quick_replies: ['What is next?', 'Show my habits'],
+    delivery: { mode: 'conversational', expression: 'happy', laugh: 'none', phrase_expressions: [] },
+    cards: [card(`Good to see you, ${ctx.firstName}`, `Hey ${ctx.firstName}. What is on your mind? We can talk it through or get straight to work.`)],
+    quick_replies: ['Just chatting', 'Help me focus', 'Explore an idea'],
   };
 }
-
-export function goodbyeReply(ctx: LocalContext): ModelDoveReply {
-  const { firstName, totalHabits, completedToday } = ctx;
-  const pending = totalHabits - completedToday;
-  const body =
-    pending > 0
-      ? `See you, ${firstName}. ${pending} still open today — they will keep.`
-      : `See you, ${firstName}. Everything is closed out for today.`;
+export function thanksReply(ctx: LocalContext): ModelDoveReply {
   return {
-    bubble_mood: pending > 0 ? 'encouraging' : 'celebratory',
-    cards: [card('Until next time', body)],
-    quick_replies: ['Show my habits', 'Check my progress'],
+    bubble_mood: 'encouraging',
+    delivery: { mode: 'conversational', expression: 'happy', laugh: 'none', phrase_expressions: [] },
+    cards: [card('Anytime', `Anytime, ${ctx.firstName}.`)],
+    quick_replies: ['Keep talking', 'Something else'],
+  };
+}
+export function goodbyeReply(ctx: LocalContext): ModelDoveReply {
+  return {
+    bubble_mood: 'encouraging',
+    delivery: { mode: 'conversational', expression: 'neutral', laugh: 'none', phrase_expressions: [] },
+    cards: [card('Until next time', `See you, ${ctx.firstName}. Take care. We can pick this up whenever you are ready.`)],
+    quick_replies: ['One more thing', 'Talk later'],
   };
 }
 
@@ -214,8 +190,8 @@ export function whoMadeYouReply(): ModelDoveReply {
     bubble_mood: 'encouraging',
     cards: [
       card(
-        'A group of friends',
-        'I was built by a group of friends who call themselves Mirodove. They are keeping their identities quiet for now, which I think is a bit dramatic, but here we are.',
+        'My creator',
+        DOVE_ORIGIN_INTRO,
       ),
     ],
     quick_replies: ['What can you do?', 'Show my habits'],

@@ -721,7 +721,7 @@ export function createAiRoutes({
             void stream
               .writeSSE({
                 event: 'sentence',
-                data: JSON.stringify({ text: sentence, index: sentenceIndex, offsetMs: hearingOffsetMs }),
+                data: JSON.stringify({ text: sentence, index: sentenceIndex, offsetMs: hearingOffsetMs, timing: 'estimate_only', provisional: true }),
               })
               .catch(() => {
                 closed = true;
@@ -755,6 +755,7 @@ export function createAiRoutes({
           onTextDelta: (delta) => emitSentences(extractor.push(delta)),
         });
         onChatReply?.(result);
+        if (!closed) await stream.writeSSE({ event: 'performance_plan', data: JSON.stringify(result.response_plan) });
         // Flush anything the extractor held back, then — if streaming produced
         // no usable sentences at all (provider fell back to buffered, or the
         // reply was assembled from cards rather than streamed text) — emit the

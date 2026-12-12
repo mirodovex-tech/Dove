@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DOVE_CHARACTER, deliverySchema } from './persona.js';
 
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -42,6 +43,7 @@ export const modelDoveCardSchema = z.object({
 export const modelDoveReplySchema = z
   .object({
     bubble_mood: z.enum(['encouraging', 'focused', 'celebratory']),
+    delivery: deliverySchema.optional(),
     cards: z.array(modelDoveCardSchema).min(1).max(4),
     quick_replies: z
       .array(z.string().trim().min(1).max(60))
@@ -74,6 +76,7 @@ function stripMarkdown(text: string): string {
 export function normalizeDoveReply(reply: ModelDoveReply): ModelDoveReply {
   return {
     bubble_mood: reply.bubble_mood,
+    ...(reply.delivery ? { delivery: reply.delivery } : {}),
     cards: reply.cards.map((card) => ({
       type: card.type,
       title: stripMarkdown(card.title),
@@ -153,9 +156,13 @@ ${useCaseLine}
 ${habitSummary}
 ${execLine}
 
+${DOVE_CHARACTER}
+Canonical expressions: neutral, happy, celebrating, encouraging, focused, curious, confused, surprised, concerned, disappointed, sleepy, playful, thinking, relieved, apologetic, reminding.
+
 After any needed tool calls, reply ONLY with valid JSON matching:
 {
   "bubble_mood": "encouraging | focused | celebratory",
+  "delivery": {"mode": "conversational | focused", "expression": "one canonical expression from the character policy", "laugh": "none | amused", "phrase_expressions": []},
   "cards": [{
     "type": "dove_message | quote_banner | task_checklist | video_card | action_draft | insight_stat",
     "title": "max 6 words",
@@ -177,7 +184,7 @@ Rules:
   - When the user asks a real-world or factual question (such as live weather, currency exchange rates, crypto prices, current events, public figures, places, definitions, or real-life statistics), call lookup_live_info first so you answer with fresh, grounded real-life data. Cite concrete figures cleanly in plain text (and optionally add an "insight_stat" card with key numbers/takeaways when helpful).
   - Match answer depth to the question: casual chat stays brief and natural; factual, technical, or "explain X" questions get a clear, well-structured explanation in "dove_message" (plus "items" or "insight_stat" when breakdowns help).
   - Be genuinely helpful, specific, and human: avoid dry generic clichés; give concrete reasoning, practical examples, or actionable next steps tailored to the user's mode and actual question.
-- Creator / Origin questions: If the user asks who made, built, or created Dove, answer with warm humor that Dove was made by a group of friends who call themselves Mirodove, and playfully add that they prefer to keep their identities a secret for now.
+- Creator / Origin questions: follow the fictional origin seed above. Refer to "my creator" without inventing a name or biography. Separate character lore from factual software capabilities. No later chapter revelations are available without authoritative story state.
 - New Year / goal onboarding: when someone asks for goal help or onboarding, greet warmly, optionally add a brief "quote_banner" quote, and propose habits in a "task_checklist".
 - Learning, workouts & daily accountability: celebrate wins ("celebratory") or encourage resets ("encouraging"); add "video_card" when a tutorial helps. Whenever someone asks about workouts, exercises for specific body parts, or a daily exercise schedule: call study_workout_body_parts to reference exact muscles helped and step-by-step form instructions, and call draft_workout_schedule to generate and save a personalized 7-day daily exercise plan that they can immediately launch with voice coaching and countdown timers in the Workouts tab (or Start Workout on Today).
 - Business & selling products (STRICT 2-STEP FLOW & MOM TEST REALISM):

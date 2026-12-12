@@ -1,3 +1,4 @@
+import { DOVE_EXPRESSIONS } from '../integrations/ai/persona.js';
 import { z } from '@hono/zod-openapi';
 import { sanitizeText } from '../lib/sanitize.js';
 import { habitWithStatsSchema, scheduleSchema } from './habits.js';
@@ -173,8 +174,18 @@ export const aiRoutingSchema = z
   })
   .openapi('AiRoutingInfo');
 
+
+export const responsePlanSchema = z.object({
+  version: z.literal(1), characterVersion: z.string(),
+  mode: z.enum(['conversational', 'focused']), expression: z.enum(DOVE_EXPRESSIONS), restingExpression: z.enum(DOVE_EXPRESSIONS),
+  voice: z.object({ style: z.enum(['gentle', 'bright', 'amused', 'firm', 'warm']), laugh: z.enum(['none', 'amused']) }),
+  utterances: z.array(z.object({ id: z.string(), text: z.string(), expression: z.enum(DOVE_EXPRESSIONS), voiceStyle: z.enum(['gentle', 'bright', 'amused', 'firm', 'warm']), laugh: z.enum(['none', 'amused']) })),
+  timing: z.literal('awaiting_audio_alignment'),
+});
+
 export const chatResponseSchema = doveReplySchema
   .extend({
+    response_plan: responsePlanSchema,
     actions: z
       .array(z.object({ tool: z.string(), summary: z.string() }))
       .openapi({ description: "What Dove changed in the user's habits, in the order it happened." }),

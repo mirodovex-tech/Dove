@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import AppLayout from '@/components/AppLayout';
 import { DoveLoader } from '@/components/DoveLoader';
@@ -11,6 +11,9 @@ import HabitsPage from '@/pages/HabitsPage';
 import RigLab from '@/pages/RigLab';
 import ExpressionLab from '@/pages/ExpressionLab';
 import SpeechLab from '@/pages/SpeechLab';
+import TalkPage from '@/pages/TalkPage';
+const BrainLab = lazy(() => import('@/pages/BrainLab'));
+const MomentsLab = lazy(() => import('@/pages/MomentsLab'));
 import { useAuth } from '@/context/AuthContext';
 
 /**
@@ -62,6 +65,7 @@ export default function App() {
           </RequireAuth>
         }
       >
+        <Route path="/talk" element={<TalkPage />} />
         <Route path="/today" element={<TodayPage />} />
         <Route path="/habits" element={<HabitsPage />} />
         <Route path="/settings" element={<SettingsPage />} />
@@ -69,6 +73,8 @@ export default function App() {
 
       <Route path="/rig" element={<RigLab />} />
       <Route path="/expressions" element={<ExpressionLab />} />
+      <Route path="/moments" element={<Suspense fallback={<DoveLoader />}><MomentsLab /></Suspense>} />
+      <Route path="/brain" element={<Suspense fallback={<DoveLoader />}><BrainLab /></Suspense>} />
       <Route path="/speech" element={<SpeechLab />} />
 
       <Route path="*" element={<NotFoundPage />} />

@@ -109,7 +109,9 @@ describe('AI Cost-Control Suite', () => {
       body: { message: 'Hi Dove!' },
     });
     expect(greet.status).toBe(200);
-    expect(greet.body.cards[0].body).toContain('0 of 1');
+    expect(greet.body.cards[0].body).toContain('What is on your mind?');
+    expect(greet.body.actions).toEqual([]);
+    expect(greet.body.response_plan.mode).toBe('conversational');
 
     const list = await request(app, '/api/v1/ai/chat', {
       method: 'POST',

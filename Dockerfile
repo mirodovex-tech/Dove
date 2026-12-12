@@ -16,12 +16,14 @@ FROM node:20-bookworm-slim AS backend-builder
 
 WORKDIR /app/backend
 COPY backend/package.json backend/package-lock.json ./
-RUN npm ci
+# msedge-tts publishes compiled JS but has a pnpm-only preinstall gate.
+# No backend dependency needs lifecycle scripts for this TypeScript runtime.
+RUN npm ci --ignore-scripts
 COPY backend/tsconfig.json backend/tsconfig.build.json ./
 COPY backend/src ./src
 COPY backend/drizzle-pg ./drizzle-pg
 RUN npm run build
-RUN npm prune --omit=dev
+RUN npm prune --omit=dev --ignore-scripts
 
 # ---- 3. Unified Runtime ----
 FROM node:20-bookworm-slim AS runtime

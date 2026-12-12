@@ -31,6 +31,7 @@ import type { CSSProperties } from 'react';
 
 import { MorphingLineFaceCopy } from '@/components/swishy/morphing-line-face-copy';
 import { EXPRESSION_DRAWINGS, EXPRESSION_DETAILS, EXPRESSION_IDS, type DoveExpression } from '@/lib/doveExpressions';
+import { withUserGaze } from '@/lib/doveFaceState';
 import type { SpeechFrame } from '@/lib/doveSpeech';
 import { useDoveBlink } from '@/lib/doveBlink';
 import { makeLipSync } from '@/components/dove3d/lipsync';
@@ -285,6 +286,7 @@ export function DoveFace({
         transition: 'transform 420ms cubic-bezier(0.2, 0.9, 0.3, 1)',
         ...style,
       }}
+      data-gaze="user"
       data-expression={audioPerformance?.expression ?? mood}
       data-viseme={audioPerformance?.viseme}
       data-mouth-open={audioPerformance?.mouth.openness}
@@ -299,7 +301,7 @@ export function DoveFace({
         size={1.1}
         loadFonts={loadFonts}
         blinkAmount={blinkAmount}
-        expression={audioPerformance?.face ?? expression}
+        expression={withUserGaze(audioPerformance?.face ?? expression)}
         mouth={audioPerformance?.mouth}
         style={{ width: '100%', height: '100%' }}
       />

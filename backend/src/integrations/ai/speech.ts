@@ -96,7 +96,8 @@ export function replyToSpokenText(cards: SpeechCard[]): string {
   for (const card of cards) {
     switch (card.type) {
       case 'dove_message':
-        parts.push(card.title ? `${card.title}. ${card.body ?? ''}` : card.body ?? '');
+        // UI headings are not dialogue. This also matches streamed body extraction.
+        parts.push(card.body ?? '');
         break;
       case 'quote_banner':
         parts.push(`Here is a thought to carry with you. ${card.body ?? ''}`);

@@ -11,7 +11,9 @@ interface Playback {
 const INITIAL: Playback = { status: 'idle', positionMs: 0, frame: LISTENING_FRAME, error: null };
 
 /** The audio element is the sole clock. No independently advancing speech timer. */
-export function useDoveAudio(audio: HTMLAudioElement | null, timeline: SpeechTimeline | null) {
+export function useDoveAudio(audio: HTMLAudioElement | null, timeline: SpeechTimeline | null, options: { offsetMs?: number } = {}) {
+  const offset = useRef(0);
+  offset.current = Number.isFinite(options.offsetMs) ? Math.max(-200, Math.min(200, options.offsetMs!)) : 0;
   const compiled = useMemo(() => timeline ? compileSpeechTimeline(timeline) : null, [timeline]);
   const [playback, setPlayback] = useState<Playback>(INITIAL);
   const generation = useRef(0);
@@ -36,13 +38,13 @@ export function useDoveAudio(audio: HTMLAudioElement | null, timeline: SpeechTim
       const status: AudioStatus = interrupted.current ? 'interrupted' : audio.error ? 'error' : audio.ended ? 'ended' :
         buffering || audio.seeking ? 'buffering' : active ? 'playing' : audio.currentTime > 0 ? 'paused' : 'ready';
       setPlayback({ status, positionMs,
-        frame: interrupted.current ? LISTENING_FRAME : compiled.sample(positionMs, active, reduced),
+        frame: interrupted.current ? LISTENING_FRAME : compiled.sample(positionMs + offset.current, active, reduced),
         error: audio.error ? 'Audio could not be played. Try a supported audio file.' : null,
       });
     };
     refresh.current = update;
     const tick = (now: number) => {
-      if (now - lastPaint >= 1000 / 30) { update(); lastPaint = now; }
+      if (now - lastPaint >= 1000 / 60 - 1) { update(); lastPaint = now; }
       if (!audio.paused && !audio.ended && !buffering && !audio.seeking && !audio.error && !interrupted.current) raf = requestAnimationFrame(tick);
     };
     const sync = () => {
@@ -61,16 +63,20 @@ export function useDoveAudio(audio: HTMLAudioElement | null, timeline: SpeechTim
     ];
     listeners.forEach(([name, fn]) => audio.addEventListener(name, fn));
     media.addEventListener('change', changedPreference);
+    document.addEventListener('visibilitychange', sync);
     update();
     return () => {
       generation.current++;
       cancelAnimationFrame(raf);
       listeners.forEach(([name, fn]) => audio.removeEventListener(name, fn));
       media.removeEventListener('change', changedPreference);
+      document.removeEventListener('visibilitychange', sync);
       audio.pause();
       refresh.current = () => {};
     };
   }, [audio, compiled]);
+
+  useEffect(() => { refresh.current(); }, [options.offsetMs]);
 
   const play = useCallback(async () => {
     if (!audio || !compiled) return;

@@ -12,6 +12,7 @@ import type { AiClient } from './integrations/ai/types.js';
 import type { VideoLookup } from './integrations/ai/videos.js';
 import { errorHandler, notFoundHandler, validationHook } from './middleware/error.js';
 import { jsonContent } from './openapi.js';
+import { createMemoryRoutes } from './routes/memory.js';
 import { createAiRoutes } from './routes/ai.js';
 import { createAuthRoutes } from './routes/auth.js';
 import { createCalendarRoutes } from './routes/calendar.js';
@@ -439,6 +440,7 @@ export function createApp({
   });
 
   app.route('/api/v1/auth', createAuthRoutes(db));
+  app.route('/api/v1/memory', createMemoryRoutes(db));
   app.route('/api/v1/safety', createSafetyRoutes(db));
   app.route('/api/v1/storage', createStorageRoutes(db));
   app.route(

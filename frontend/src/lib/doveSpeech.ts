@@ -9,7 +9,7 @@ import { EXPRESSION_DRAWINGS, type DoveExpression } from './doveExpressions';
 export const SPEECH_VISEMES = ['rest', 'MBP', 'FV', 'L', 'WQ', 'I', 'U', 'E', 'O', 'AA'] as const;
 export type SpeechViseme = typeof SPEECH_VISEMES[number];
 export type SpeechMouth = { openness: number; width: number; roundness: number };
-export type VisemeCue = { startMs: number; endMs: number; shape: SpeechViseme };
+export type VisemeCue = { startMs: number; endMs: number; shape: SpeechViseme; strength?: number };
 export type ExpressionCue = { atMs: number; expression: DoveExpression; transitionMs: number };
 export interface SpeechTimeline {
   version: 1;
@@ -68,7 +68,8 @@ export function parseSpeechTimeline(input: unknown): { timeline: SpeechTimeline;
     if (endMs <= startMs || startMs < previousEnd) throw new Error(`visemes[${i}] must have positive duration and not overlap earlier cues.`);
     if (!SPEECH_VISEMES.includes(cue.shape as SpeechViseme)) throw new Error(`Unknown viseme at index ${i}. Map provider phonemes to Dove visemes first.`);
     previousEnd = endMs;
-    return { startMs, endMs, shape: cue.shape as SpeechViseme };
+    const strength = cue.strength === undefined ? undefined : number(cue.strength, `visemes[${i}].strength`, 0, 1);
+    return { startMs, endMs, shape: cue.shape as SpeechViseme, ...(strength === undefined ? {} : { strength }) };
   });
   let previousAt = -1;
   const expressions = data.expressions.map((raw, i): ExpressionCue => {
@@ -133,14 +134,16 @@ export function compileSpeechTimeline(timeline: SpeechTimeline) {
     const v = timeline.visemes[vi];
     const active = playing && !reducedMotion && timeMs >= 0 && timeMs < timeline.durationMs && v && time < v.endMs;
     const viseme: SpeechViseme = active ? v.shape : 'rest';
-    const target = MOUTHS[viseme];
+    const rawTarget = MOUTHS[viseme];
+    const target = active && v?.strength !== undefined ? { ...rawTarget, openness: rawTarget.openness * v.strength } : rawTarget;
     let mouth = target;
     // A short opening blend softens popping; rests and MBP close immediately.
     // Never blend across an alignment gap or continue moving during a pause.
     if (active && target.openness > 0) {
       const previous = timeline.visemes[vi - 1];
-      const from = previous && previous.endMs === v.startMs ? MOUTHS[previous.shape] : REST_MOUTH;
-      const amount = clamp((time - v.startMs) / Math.min(35, (v.endMs - v.startMs) * 0.3));
+      const prior = previous && Math.abs(previous.endMs - v.startMs) < 0.02 ? previous : null;
+      const from = prior ? { ...MOUTHS[prior.shape], openness: MOUTHS[prior.shape].openness * (prior.strength ?? 1) } : REST_MOUTH;
+      const amount = clamp((time - v.startMs) / Math.min(20, (v.endMs - v.startMs) * 0.25));
       mouth = {
         openness: from.openness + (target.openness - from.openness) * amount,
         width: from.width + (target.width - from.width) * amount,

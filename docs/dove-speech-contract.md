@@ -80,3 +80,16 @@ Prioritize a provider with phoneme/viseme timestamps, expressive delivery, punct
 - `npm run test:speech:browser` (server required, default `http://localhost:5173`; override with `DOVE_TEST_URL`). Install browser dependencies once with `npx playwright install --with-deps chromium`.
 - Browser test uses actual media playback of a silent WAV, not a fake advancing JS clock. Checks the 300 ms comma gap, 700 ms full-stop gap, three expression states, actual mouth path changes, pause/resume, seek, playback speed, ended, manual interruption, invalid replacements, duration mismatch, local audio replacement, reduced motion, neutral fallback, and mobile layout. Buffer underrun handling is exercised with a synthetic `waiting` event, not a real network outage.
 - Test artifacts default to `/tmp/dove-speech-tests`; override `DOVE_TEST_ARTIFACT_DIR` to preserve them elsewhere. `npm run build` is the production compile check.
+
+## Optional measured strength (backward-compatible v1 addition)
+
+A viseme cue may include `strength: number` in [0, 1]. It scales opening from
+measured audio amplitude; omission preserves the previous shape's full opening.
+Nonfinite/out-of-range strengths are rejected. It does not move phoneme times,
+open a closed MBP cue, or continue mouth motion into an alignment gap. See
+`dove-timing-v2-results.md` for the 60-moment implementation and limitations.
+
+`useDoveAudio` accepts an optional `{ offsetMs }`, clamped to ±200 ms at the hook
+boundary. The new UI exposes only ±150 ms. This changes the audio-relative
+sampling position, never media playback time. Default offset is zero. The face
+refresh target is up to 60 fps, with explicit resync on visibility changes.

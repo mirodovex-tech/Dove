@@ -1,3 +1,4 @@
+import { createResponsePlan } from './persona.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { and, eq, gt, sql } from 'drizzle-orm';
 import type { AppDatabase } from '../../db/client.js';
@@ -10,7 +11,7 @@ import type { ModelDoveReply } from './dove.js';
 import type { HabitProposal } from './proposals.js';
 import { createAssistantTools } from './tools.js';
 import { matchFastIntent, mentionsFutureDate, type FastIntent } from './fast-intent.js';
-import { buildCannedReply, type LocalContext } from './canned-replies.js';
+import { buildCannedReply, greetingReply, type LocalContext } from './canned-replies.js';
 
 export type BudgetState = {
   monthlyMicroUsd: number;
@@ -329,6 +330,7 @@ function buildLocalReply(
   message: string,
 ): AssistantReply {
   return {
+    response_plan: createResponsePlan(rawReply),
     bubble_mood: rawReply.bubble_mood,
     cards: rawReply.cards.map((card) => ({ ...card, video: null })),
     quick_replies: rawReply.quick_replies,
@@ -413,38 +415,7 @@ export async function tryLocalAssistantReply(options: {
 
 
   if (SIMPLE_GREETING_RE.test(trimmed)) {
-    const listed = await tools.execute('list_habits', { includeArchived: false });
-    const listData = listed.data as { habits: Array<{ name: string; completedToday: boolean }> };
-    const active = listData.habits;
-    const doneCount = active.filter((h) => h.completedToday).length;
-
-    const body =
-      active.length === 0
-        ? `Hello ${firstName}. Ask me any real-world question, chat about whatever is on your mind, or share a goal or business idea.`
-        : `Hello ${firstName}. You have completed ${doneCount} of ${active.length} active habits today. Want to chat, look up live real-world info, or check in on your goals?`;
-
-    return buildLocalReply(
-      {
-        bubble_mood: active.length > 0 && doneCount === active.length ? 'celebratory' : 'encouraging',
-        cards: [
-          {
-            type: 'dove_message',
-            title: `Good to see you, ${firstName}`,
-            body,
-            items: null,
-            video_query: null,
-            action_label: null,
-          },
-        ],
-        quick_replies:
-          active.length === 0
-            ? ['Live weather & news', 'Build a morning routine', 'Test a business idea']
-            : ['Ask a real-world question', 'List my habits', 'Check my progress'],
-      },
-      [{ tool: 'list_habits', summary: listed.summary }],
-      history,
-      message,
-    );
+    return buildLocalReply(greetingReply({ firstName, totalHabits: 0, completedToday: 0 }), [], history, message);
   }
 
   if (LIST_HABITS_RE.test(trimmed)) {

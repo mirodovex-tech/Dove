@@ -312,7 +312,7 @@ describe('Backend Security & Breach Penetration Tests', () => {
     const rawUserRes = await db.execute(
       sql`SELECT dreams_text, calendar_ics_url FROM users WHERE id = ${user.id}`,
     );
-    const rawUser = rawUserRes.rows[0] as { dreams_text: string; calendar_ics_url: string };
+    const rawUser = (rawUserRes as { rows: { dreams_text: string; calendar_ics_url: string }[] }).rows[0] as { dreams_text: string; calendar_ics_url: string };
     expect(rawUser.dreams_text).toMatch(/^enc:v1:/);
     expect(rawUser.dreams_text).not.toContain('Lusaka');
     expect(rawUser.calendar_ics_url).toMatch(/^enc:v1:/);
@@ -321,14 +321,14 @@ describe('Backend Security & Breach Penetration Tests', () => {
     const rawCheckinRes = await db.execute(
       sql`SELECT note FROM checkins WHERE user_id = ${user.id} LIMIT 1`,
     );
-    const rawCheckin = rawCheckinRes.rows[0] as { note: string };
+    const rawCheckin = (rawCheckinRes as { rows: { note: string }[] }).rows[0] as { note: string };
     expect(rawCheckin.note).toMatch(/^enc:v1:/);
     expect(rawCheckin.note).not.toContain('Private journal');
 
     const rawBusyRes = await db.execute(
       sql`SELECT title FROM calendar_busy_blocks WHERE user_id = ${user.id} LIMIT 1`,
     );
-    const rawBusy = rawBusyRes.rows[0] as { title: string };
+    const rawBusy = (rawBusyRes as { rows: { title: string }[] }).rows[0] as { title: string };
     expect(rawBusy.title).toMatch(/^enc:v1:/);
     expect(rawBusy.title).not.toContain('Doctor');
 

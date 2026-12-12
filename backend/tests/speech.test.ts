@@ -75,7 +75,8 @@ describe('replyToSpokenText', () => {
         items: ['Read 20 pages', 'Walk 10 minutes'],
       },
     ]);
-    expect(spoken).toContain('Morning');
+    expect(spoken).not.toContain('Morning');
+    expect(spoken).toContain('You are at 2 of 3 habits.');
     expect(spoken).toContain('Read 20 pages');
   });
 

@@ -1,0 +1,17 @@
+import { build } from 'esbuild';
+import { readFile, writeFile, readdir } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+const root = fileURLToPath(new URL('../', import.meta.url));
+const built = await build({ absWorkingDir: root, entryPoints: ['scripts/moments-standalone.tsx'], bundle: true, minify: true, jsx: 'automatic', alias: { '@': path.join(root, 'src') }, define: { 'process.env.NODE_ENV': '"production"' }, format: 'iife', write: false });
+const cssName = (await readdir(path.join(root, 'dist/assets'))).find(name => /^index-.*\.css$/.test(name));
+if (!cssName) throw new Error('Build the frontend first to generate CSS.');
+const css = await readFile(path.join(root, 'dist/assets', cssName), 'utf8');
+const moments = JSON.parse(await readFile(path.join(root, 'src/data/doveMoments.json'), 'utf8'));
+const comparisons = JSON.parse(await readFile(path.join(root, 'src/data/doveVoiceComparisons.json'), 'utf8'));
+const assetPaths = [...moments.flatMap(scene => Object.values(scene.variants).map(take => take.audio)), ...Object.values(comparisons).flatMap(takes => Object.values(takes))];
+const audio = JSON.stringify(Object.fromEntries(await Promise.all([...new Set(assetPaths)].map(async asset => [asset, `data:audio/${asset.endsWith('.wav') ? 'wav' : 'ogg'};base64,${(await readFile(path.join(root, 'public', asset))).toString('base64')}`]))));
+const js = built.outputFiles[0].text.replaceAll('</script', '<\\/script');
+const html = `<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Dove — 60 moments</title><style>${css}</style></head><body><div id="root"></div><script id="moment-audio-data" type="application/json">${audio}</script><script>window.__DOVE_MOMENT_AUDIO__=JSON.parse(document.getElementById('moment-audio-data').textContent);document.getElementById('moment-audio-data').remove();</script><script>${js}</script></body></html>`;
+await writeFile('/home/user/dove-60-moments.html', html);
+console.log(`Created offline 60-moment library: ${Buffer.byteLength(html)} bytes.`);

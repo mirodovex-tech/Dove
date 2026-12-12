@@ -1,0 +1,12 @@
+{
+  "M5": {
+    "native": "/dove-moments/comparison-native-M5.ogg",
+    "stretched": "/dove-moments/comparison-stretched-M5.ogg",
+    "lossless": "/dove-moments/comparison-lossless-M5.wav"
+  },
+  "F5": {
+    "native": "/dove-moments/comparison-native-F5.ogg",
+    "stretched": "/dove-moments/comparison-stretched-F5.ogg",
+    "lossless": "/dove-moments/comparison-lossless-F5.wav"
+  }
+}

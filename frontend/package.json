@@ -9,7 +9,13 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test:speech": "tsx --test tests/doveSpeech.test.ts",
-    "test:speech:browser": "tsx tests/doveSpeech.browser.mjs"
+    "test:speech:browser": "tsx tests/doveSpeech.browser.mjs",
+    "test:moments": "tsx --test tests/doveSpeech.test.ts tests/dovePerformance.test.ts tests/doveMoments.test.ts",
+    "test:moments:browser": "tsx tests/doveMoments.browser.ts",
+    "build:moments:offline": "node scripts/build-moments-offline.mjs",
+    "test:story": "tsx --test tests/doveStoryDraft.test.ts",
+    "test:story:browser": "node tests/doveStoryDraft.browser.mjs",
+    "build:story:offline": "node scripts/build-story-offline.mjs"
   },
   "dependencies": {
     "react": "^19.2.0",

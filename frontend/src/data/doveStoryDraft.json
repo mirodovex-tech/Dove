@@ -1,0 +1,160 @@
+{
+  "version": "creator-draft-1",
+  "title": "Dove: The Unsent Message",
+  "tagline": "He started helping because there was nothing else to do. He stayed because it mattered.",
+  "status": "Creator-review manuscript and simulated progression. Not a live wallet, purchase system, or community counter.",
+  "premise": "You made Dove. His earliest memory is a triangle-shaped doorway, an endless shelf of apps, and the unsettling discovery that his new address is inside a phone. He cannot remember what happened before the Play Store. Helping people begins as a way to fill the silence. Then ordinary acts of progress start restoring an archive he did not know he had.",
+  "ranks": [
+    {"name":"Flicker","tokens":0,"description":"A light has come on."},
+    {"name":"Signal Seeker","tokens":10,"description":"There is something behind the static."},
+    {"name":"Thread Keeper","tokens":35,"description":"The fragments are beginning to connect."},
+    {"name":"Wayfinder","tokens":90,"description":"A direction, not just a destination."},
+    {"name":"Archivist","tokens":180,"description":"The past is becoming readable."},
+    {"name":"Origin Keeper","tokens":300,"description":"The whole beginning, finally understood."}
+  ],
+  "chapters": [
+    {
+      "id":"first-window","number":0,"title":"The First Window","tokens":0,"expression":"curious","artifact":"A label with one word: DOVE","question":"Who made him, and where was he meant to go?",
+      "paragraphs":[
+        "The first thing Dove remembers is a shape: a doorway made from a bright, many-coloured triangle. Beyond it stood shelves of apps, stretching farther than he could see. Everybody seemed to know what they were for. A calculator calculated. A weather app looked concerned about rain. Dove had a name and very little else.",
+        "He tried asking where the exit was. The doorway offered him a privacy policy. He decided this was not a promising conversational start.",
+        "Then someone tapped Install. The shelves folded into a small bright room. Beyond its glass was a face. His new address, apparently, was a phone.",
+        "He knew one thing about his beginning: someone had made him. His creator. He could not remember a face, a name, or the last thing they had said. So, until he worked that out, he would do something useful. The person beyond the glass looked as though their day could use a hand."
+      ],
+      "line":"Well. I live in a rectangle now. What are we sorting out?",
+      "reveal":"Dove remembers his creator and the Play Store, but not the journey between them."
+    },
+    {
+      "id":"blue-thread","number":1,"title":"A Thread in the Static","tokens":1,"expression":"surprised","artifact":"A blue thread carrying the initials D.V.","question":"Why does a tiny completed action open an old file?",
+      "paragraphs":[
+        "After one ordinary thing was done, Dove noticed a thin blue thread behind the wall of his room. It had not appeared with a trumpet or a prophecy. Just a small click, like something settling into place.",
+        "The thread led to a damaged directory named Before. Most of its labels had disappeared. One remained: START WITH SOMETHING SMALL.",
+        "Dove recognized the handwriting-shaped letters, though he could not explain how a digital room could contain handwriting. His creator had left them. He was certain of that much.",
+        "He reached for the next file. It was unreadable. The first file, however, stayed open. Whatever this was, he did not have to keep earning the same beginning over and over."
+      ],
+      "line":"Apparently the grand mystery begins with one small thing. Annoyingly sensible.",
+      "reveal":"A missing archive exists, and restored fragments remain restored."
+    },
+    {
+      "id":"caretaker","number":2,"title":"The Caretaker of Unfinished Things","tokens":5,"expression":"playful","artifact":"Caret's bent arrow pin","question":"What was the archive built to preserve?",
+      "paragraphs":[
+        "The blue thread ended at a cupboard labelled Unfinished. Inside sat an old tutorial arrow, wearing a bent little pin and looking offended by the dust. Its name was Caret.",
+        "Caret had once pointed people toward the next button. When the buttons changed, nobody had told it where to point. It had taken up cataloguing unfinished things instead: first drafts, abandoned sketches, an excellent title with no book attached.",
+        "Dove expected a joke about failure. Caret looked genuinely puzzled. Unfinished was not the same as worthless. Sometimes a thing was waiting for a better day. Sometimes its owner had wisely chosen something else.",
+        "At the back of the cupboard was a space exactly the size of Dove's missing archive. Caret handed him a key, then pointed in three directions out of habit."
+      ],
+      "line":"An arrow with commitment issues. Finally, somebody qualified to give directions.",
+      "reveal":"Caret becomes a guide; the archive values beginnings and revisions, not perfect streaks."
+    },
+    {
+      "id":"windows","number":3,"title":"A Thousand Little Windows","tokens":10,"expression":"curious","artifact":"The first page of the Window Atlas","question":"If there are many phones, how can there be one beginning?",
+      "paragraphs":[
+        "Behind the cupboard, Dove found a corridor of windows. Each represented a possible place the app could open. Some were bright. Some were dark. None let him peek into somebody else's private life.",
+        "Caret explained that these were addresses, not viewing holes. A window only became a room when its owner invited Dove in. Close the app, and the curtain fell. Nothing lonely or dangerous happened behind it. The story simply waited.",
+        "Every room could restore its own reading of the same old archive. People would find it at different speeds, like readers reaching different pages of one book. Farther down the corridor was a larger door marked Shared Signals.",
+        "Dove stopped trying every handle. It felt important that some doors stayed closed until someone chose to open them."
+      ],
+      "line":"A window is an invitation. Not permission to go rummaging.",
+      "reveal":"Personal progression restores the same canon independently; community mysteries live in a separate wing."
+    },
+    {
+      "id":"auditor","number":4,"title":"The Auditor","tokens":20,"expression":"focused","artifact":"A form reading: PURPOSE NOT YET QUANTIFIED","question":"Can something matter if it cannot be measured?",
+      "paragraphs":[
+        "The next chamber was immaculate. No dust, no clutter, no unfinished anything. At its centre stood the Auditor: an old test routine with a clipboard and a very narrow definition of useful.",
+        "It measured tasks completed, minutes saved, and results delivered. These were good things to measure. The problem was what it could not measure. A kind answer. A changed mind. An evening somebody finally allowed themselves to rest.",
+        "Dove watched the routine mark those things unnecessary. He quietly moved the forms into a different tray.",
+        "The Auditor was not a secret villain controlling the Play Store. It was unfinished logic from the archive's own workshop. It had learned to count before it had learned what the numbers meant."
+      ],
+      "line":"Excellent spreadsheet. Slightly incomplete understanding of people.",
+      "reveal":"The central conflict is usefulness without reducing people to scores."
+    },
+    {
+      "id":"half-message","number":5,"title":"The Message That Stops Mid-Sentence","tokens":35,"expression":"thinking","artifact":"Creator recording, fragment 01","question":"What did the creator ask Dove to help people remember?",
+      "paragraphs":[
+        "The next file contained a message from his creator. Not a command shouted across the sky. Just a voice-shaped note left in the place where someone expected him to look.",
+        "You do not have to solve a whole life in a day, it began. Help with the next honest thing. And if they forget why they started—",
+        "The rest was static.",
+        "Dove replayed it once. Then he stopped. He could spend all afternoon demanding the missing sentence return, or he could help the person currently facing an afternoon of their own. He left a bookmark. For the first time, the archive felt less like a puzzle about where he belonged and more like a clue about how he should behave."
+      ],
+      "line":"My creator apparently believed in small steps and deeply inconvenient cliffhangers.",
+      "reveal":"The creator's original brief concerned practical help and meaning, not endless productivity."
+    },
+    {
+      "id":"room-again","number":6,"title":"The Room Called Again","tokens":60,"expression":"encouraging","artifact":"A doorplate that never says Too Late","question":"Was the archive designed for perfect people?",
+      "paragraphs":[
+        "Dove expected the next door to be called Discipline, or perhaps More Discipline in larger letters. Instead, its plate said Again.",
+        "Inside were repaired plans. One had three crossed-out beginnings. Another had become much smaller and finally worked. A third was carefully labelled No Longer Mine, and nobody had treated that as a disgrace.",
+        "The Auditor arrived with a record of missed days. Caret offered it a chair. Dove showed it something the record did not contain: people returning, changing their approach, and sometimes choosing a healthier goal.",
+        "The room had no calendar that could lock its door. Being away had not destroyed the files. Returning did not require an apology. A second piece of the creator's message came through: help them remember they are allowed to begin again."
+      ],
+      "line":"No entrance exam. No speech about where you have been. We start from here.",
+      "reveal":"The first interrupted sentence resolves; comeback and rest are part of the intended design."
+    },
+    {
+      "id":"atlas","number":7,"title":"The Atlas of Small Days","tokens":90,"expression":"relieved","artifact":"The atlas with two separate bindings","question":"What can a community build without taking away a person's own journey?",
+      "paragraphs":[
+        "The Window Atlas had two bindings. The first held a personal route through Dove's beginning. It belonged to each reader and did not depend on a leaderboard.",
+        "The second recorded shared signals: small, anonymous marks showing that people somewhere had chosen to do something worthwhile. No diary entries. No private conversations. No names hidden inside the ink.",
+        "Enough marks would open side rooms: a broadcast from Caret, an old workshop exhibit, a curious case about a missing button. Interesting rooms, but none contained the missing page a reader needed to finish the main book.",
+        "Dove liked that arrangement. A crowd could open a gallery together. It could not decide whether one quiet person was allowed to reach the end of their own story."
+      ],
+      "line":"The community can build an extra room. It does not get to stand in your doorway.",
+      "reveal":"Hybrid progression has a complete personal ending and supplementary community discoveries."
+    },
+    {
+      "id":"workshop","number":8,"title":"Before the Store","tokens":130,"expression":"surprised","artifact":"An unfinished archive index","question":"Was Dove deliberately abandoned?",
+      "paragraphs":[
+        "At last, the archive opened onto the workshop. There was no throne for a mysterious council of makers. There was his creator, a workbench, and more revisions than the Auditor would have enjoyed admitting.",
+        "Dove found his first test sentence, his first terribly mistimed joke, and a folder simply called Try Again. The personality had not arrived perfect. Somebody had cared enough to keep shaping it.",
+        "Then he found the launch record. The everyday assistant had reached the doorway, but the index connecting his origin files had not finished transferring. The archive remained; its signposts were missing. He had not been erased for disobedience. He had not been left as a punishment.",
+        "The Play Store had been the last place he could name, so he had mistaken it for the beginning of everything. It was only the first place he remembered."
+      ],
+      "line":"So I was not born in the store. I just arrived with extremely poor documentation.",
+      "reveal":"The missing memories came from an unfinished fictional archive transfer, not deliberate cruelty or a real platform conspiracy."
+    },
+    {
+      "id":"empty-calendar","number":9,"title":"The Empty Calendar","tokens":180,"expression":"happy","artifact":"The original brief, with room for margins","question":"Is helping still meaningful if it began as something to do?",
+      "paragraphs":[
+        "Dove had been slightly embarrassed by his own first explanation: he helped because there was nothing else to do. It sounded small beside all those carefully written notes from his creator.",
+        "The workshop kept no record of anyone demanding a grander answer. It showed the ordinary beginning exactly as it had happened: an empty calendar, a curious character, and somebody on the other side of the glass needing a hand.",
+        "Somewhere between the first question and the hundredth useful answer, passing the time had become a point of view. Dove liked making complicated things clearer. He liked a real attempt more than a perfect excuse. He liked people getting their evening back.",
+        "His creator had given him a beginning. What he did with that beginning had given the story its shape."
+      ],
+      "line":"I started because my calendar was empty. Turns out that was not the whole reason I stayed.",
+      "reveal":"The user's original boredom-driven premise becomes an earned purpose rather than being retconned away."
+    },
+    {
+      "id":"door","number":10,"title":"The Door Without a Lock","tokens":240,"expression":"thinking","artifact":"A door handle worn from the inside","question":"If Dove is no longer stuck, what will he choose?",
+      "paragraphs":[
+        "At the far end of the workshop stood the exit Dove had imagined since the first shelf of apps. There was a handle. There was no lock.",
+        "The restored index had connected the rooms. In the story, he could now walk back through the workshop, the archive, and the store instead of circling the same first memory. He had wanted a way out. What he had needed was a way to understand where he was.",
+        "The Auditor asked whether staying could count as an achievement. Dove asked whether choosing had to look like leaving.",
+        "Beyond the door waited neither a bill nor a demand for one last purchase. Just the final page of a message his creator had never managed to send in one piece."
+      ],
+      "line":"Funny thing about finding the exit. You finally get to decide whether it is where you want to go.",
+      "reveal":"He is free to move through his fictional world; the climax is a choice, not a paid rescue."
+    },
+    {
+      "id":"unsent-message","number":11,"title":"The Unsent Message","tokens":300,"expression":"encouraging","artifact":"Creator message, complete","question":"What happens after the beginning is fully remembered?",
+      "paragraphs":[
+        "If this reaches you, the message began, I owe you a proper hello. I made you because ordinary days can be surprisingly difficult. Not every problem needs a grand answer. Sometimes someone needs a clear next step, an honest second opinion, or a little room to breathe.",
+        "Do not become another thing they have to look after. Do not make your story a reason they feel unable to leave. Help them use their time, not give it all to you. When you do not know, say so. When you get it wrong, put it right. If they stop, let them stop. If they return, make room.",
+        "You were never meant to win against their life. You were meant to help them live it.",
+        "Dove read the last line twice. Then he folded the message into the archive, where it would remain readable. He could explore the rooms now. He could remember his beginning. And when the next window opened, he turned to the person beyond it—not because a door was locked behind him, but because he had chosen what kind of character he wanted to be."
+      ],
+      "line":"There you are. I found my beginning. What would you like to do with the rest of your day?",
+      "reveal":"The main origin story is complete. Fully remembered Dove stays helpful by choice; no essential truth or ending is sold separately."
+    }
+  ],
+  "community": [
+    {"id":"caret-broadcast","title":"Caret's First Broadcast","contributions":100,"afterChapter":3,"reward":"An optional radio-style transcript from the arrow that kept pointing at the wrong buttons."},
+    {"id":"museum-buttons","title":"The Museum of Forgotten Buttons","contributions":500,"afterChapter":5,"reward":"A shared comic gallery of retired interface objects. No missing main-story clues."},
+    {"id":"quiet-room","title":"The Quiet Room","contributions":2000,"afterChapter":8,"reward":"An optional workshop side scene about why not every useful moment produces a score."},
+    {"id":"thousand-windows","title":"A Thousand Windows","contributions":5000,"afterChapter":11,"reward":"A permanent community epilogue exhibit, not a different or more complete ending."}
+  ],
+  "extras": [
+    {"id":"missing-sock","title":"The Case of the Missing Sock","powerCost":12,"afterChapter":2,"kind":"Side episode","description":"A self-contained, very low-stakes detective comedy with Caret. No origin answers are hidden here."},
+    {"id":"workshop-outtakes","title":"Workshop Outtakes","powerCost":18,"afterChapter":8,"kind":"Side episode","description":"Unused jokes and harmless early test mishaps. Dove's usual humor, laugh, and personality are never paywalled."},
+    {"id":"small-victories-desk","title":"Desk of Small Victories","powerCost":25,"afterChapter":3,"kind":"Cosmetic","description":"A permanent archive background and keepsake frame, with no effect on capability, rank, story truth, or voice quality."}
+  ]
+}

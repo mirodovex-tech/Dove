@@ -1,0 +1,12 @@
+import { build } from 'esbuild';
+import { readFile, writeFile, readdir } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+const root = fileURLToPath(new URL('../', import.meta.url));
+const result = await build({ absWorkingDir: root, entryPoints: ['scripts/story-standalone.tsx'], bundle: true, minify: true, jsx: 'automatic', alias: { '@': path.join(root, 'src') }, define: { 'process.env.NODE_ENV': '"production"' }, format: 'iife', write: false });
+const cssName = (await readdir(path.join(root, 'dist/assets'))).find(n => /^index-.*\.css$/.test(n));
+if (!cssName) throw new Error('Run the frontend build first.');
+const css = await readFile(path.join(root, 'dist/assets', cssName), 'utf8');
+const js = result.outputFiles[0].text.replaceAll('</script', '<\\/script');
+await writeFile('/home/user/dove-story.html', `<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Dove: The Unsent Message — creator draft</title><style>${css}</style></head><body><div id="root"></div><script>${js}</script></body></html>`);
+console.log('Created /home/user/dove-story.html');

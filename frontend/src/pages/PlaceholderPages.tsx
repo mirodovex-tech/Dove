@@ -6,6 +6,7 @@
  * instead of pretending to be finished.
  */
 import { DoveFace } from '@/components/dove/DoveFace';
+import { DoveMemoryPanel } from '@/components/dove/DoveMemoryPanel';
 import { useAuth } from '@/context/AuthContext';
 
 function Stub({
@@ -52,6 +53,7 @@ export function SettingsPage() {
           ))}
         </dl>
       </div>
+      <DoveMemoryPanel />
     </Stub>
   );
 }

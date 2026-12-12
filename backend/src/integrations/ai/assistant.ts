@@ -1,3 +1,5 @@
+import { createResponsePlan, CHARACTER_VERSION, type DoveResponsePlan } from './persona.js';
+import { memoryContext, readDoveMemory } from '../../services/dove-memory.js';
 import { randomUUID } from 'node:crypto';
 import { and, eq, isNull } from 'drizzle-orm';
 import { z } from 'zod';
@@ -190,6 +192,7 @@ const DRAFT_WORKOUT_SCHEDULE_TOOL: ToolDefinition = {
 };
 
 export type AssistantReply = {
+  response_plan: DoveResponsePlan;
   bubble_mood: ModelDoveReply['bubble_mood'];
   cards: EnrichedDoveCard[];
   quick_replies: string[];
@@ -420,13 +423,14 @@ export async function runAssistant(options: {
     }
   }
 
+  const memory = await readDoveMemory(db, user.id);
   const firstName = user.name.trim().split(/\s+/)[0] || null;
   const checkInInput = intent === 'check_in' ? await buildCoachInput(db, user, 14) : null;
 
   // 2. Check-in digest cache: reuse cached review if user's 14-day stats haven't changed.
   const checkInCacheKey =
-    intent === 'check_in' && cache
-      ? JSON.stringify({ userId: user.id, today, checkInInput })
+    intent === 'check_in' && cache && !memory.enabled
+      ? JSON.stringify({ characterVersion: CHARACTER_VERSION, userId: user.id, today, checkInInput })
       : null;
 
   if (checkInCacheKey && cache) {
@@ -443,6 +447,7 @@ export async function runAssistant(options: {
       });
       const cards = await enrichDoveCards(cachedReply.cards, videoLookup);
       return {
+        response_plan: createResponsePlan(cachedReply),
         bubble_mood: cachedReply.bubble_mood,
         cards,
         quick_replies: cachedReply.quick_replies,
@@ -579,7 +584,7 @@ export async function runAssistant(options: {
         primaryMode: user.primaryMode,
         useCases: user.useCases,
         executiveContext,
-      }),
+      }) + `\n\n${memoryContext(memory)}`,
     },
     ...(intent === 'check_in'
       ? [
@@ -609,6 +614,7 @@ export async function runAssistant(options: {
     }
     const cards = await enrichDoveCards(normalized.cards, videoLookup);
     return {
+      response_plan: createResponsePlan(normalized),
       bubble_mood: normalized.bubble_mood,
       cards,
       quick_replies: normalized.quick_replies,

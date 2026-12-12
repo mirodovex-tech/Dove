@@ -17,7 +17,7 @@ function makeSlotClient(model: string, calls: string[]): AiClient {
       calls.push(model);
       return {
         message: { role: 'assistant', content: 'ok', toolCalls: [] },
-        usage: { promptTokens: 10, completionTokens: 5 },
+        usage: { promptTokens: 10, completionTokens: 5, totalTokens: 15 },
       };
     },
     generateObject: async <T>(): Promise<T> => {
@@ -219,7 +219,7 @@ describe('xKiro 38-model free fleet allocation', () => {
           }),
           toolCalls: [],
         },
-        usage: { promptTokens: 20, completionTokens: 10 },
+        usage: { promptTokens: 20, completionTokens: 10, totalTokens: 30 },
       }),
       generateObject: async <T>(): Promise<T> => ({} as T),
     };
@@ -246,6 +246,8 @@ describe('xKiro 38-model free fleet allocation', () => {
     const body = await res.text();
     expect(body).toContain('event: stage');
     expect(body).toContain('event: result');
+    expect(body).toContain('event: performance_plan');
+    expect(body).toContain('awaiting_audio_alignment');
     expect(body).toContain('Schedule Ready');
   });
 });

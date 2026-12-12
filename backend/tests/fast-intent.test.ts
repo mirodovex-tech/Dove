@@ -93,22 +93,27 @@ describe('matchFastIntent', () => {
 });
 
 describe('canned replies', () => {
-  it('greets with real habit numbers', () => {
+  it('greets personally without an unsolicited habit audit', () => {
     const r = buildCannedReply('greeting', ctx);
-    expect(r?.cards[0].body).toContain('2 of 5');
     expect(r?.cards[0].body).toContain('Miro');
+    expect(r?.cards[0].body).toContain('talk it through');
+    expect(r?.cards[0].body).not.toContain('2 of 5');
+    expect(r?.delivery).toMatchObject({ mode: 'conversational', expression: 'happy' });
   });
 
-  it('celebrates a cleared list instead of nagging', () => {
+  it('does not turn a social hello into an unsolicited completion report', () => {
     const r = buildCannedReply('greeting', { ...ctx, completedToday: 5 });
-    expect(r?.bubble_mood).toBe('celebratory');
-    expect(r?.cards[0].body).toContain('Everything on today');
+    expect(r?.bubble_mood).toBe('encouraging');
+    expect(r?.cards[0].body).toBe(buildCannedReply('greeting', ctx)?.cards[0].body);
+    // A requested habit list still celebrates completed work.
+    expect(buildCannedReply('list_habits', ctx, habits.map(h => ({ ...h, completedToday: true })))?.bubble_mood).toBe('celebratory');
   });
 
-  it('handles a brand new user without an empty-sounding greeting', () => {
+  it('welcomes a brand new user without inventing habits or pressuring setup', () => {
     const r = buildCannedReply('greeting', { ...ctx, totalHabits: 0, completedToday: 0 });
     expect(r?.cards[0].body).not.toContain('0 of 0');
-    expect(r?.cards[0].body).toContain('empty');
+    expect(r?.cards[0].body).toContain('What is on your mind?');
+    expect(r?.quick_replies).toContain('Just chatting');
   });
 
   it('lists habits as items, done ones ticked', () => {

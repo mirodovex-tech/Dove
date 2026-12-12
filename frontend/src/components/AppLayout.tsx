@@ -11,6 +11,7 @@ import { useAuth } from '@/context/AuthContext';
 
 const NAV = [
   { to: '/today', label: 'Today' },
+  { to: '/talk', label: 'Talk' },
   { to: '/habits', label: 'Habits' },
   { to: '/settings', label: 'Settings' },
 ];
@@ -40,7 +41,7 @@ export default function AppLayout() {
                 key={item.to}
                 to={item.to}
                 className={({ isActive }) =>
-                  `rounded-lg px-3 py-1.5 text-sm font-semibold transition ${
+                  `rounded-lg px-2 py-1.5 text-sm font-semibold transition ${
                     isActive ? 'bg-sage-pale text-sage' : 'text-muted hover:bg-sage-pale/60 hover:text-sage'
                   }`
                 }
