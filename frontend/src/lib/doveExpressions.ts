@@ -30,8 +30,10 @@ export const EXPRESSION_DRAWINGS = {
     asym: 5, mw: 46, curve: 19, open: 1, mx: -5, slant: 4, tilt: 3,
   },
   focused: {
-    eye: 45, py: 1, pupil: 6, lid: 0.2, brow: 3, pinch: 23,
-    mw: 65, curve: 7, open: 4, my: 3, tilt: -3,
+    // Attentive, not angry: nearly level brows and only a light upper lid.
+    eye: 47, left: 0.91, right: 0.93, px: 0, py: 1, pupil: 7,
+    lid: 0.10, brow: 1, pinch: 5, asym: 0,
+    mw: 47, curve: 3, open: 0, mx: 0, my: 1, tilt: -1,
   },
   curious: {
     left: 0.94, right: 1.03, px: 8, py: -5, brow: 7, pinch: -3,

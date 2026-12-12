@@ -62,7 +62,7 @@ export const MOOD_FRAME: Record<DoveMood, number> = {
   ...Object.fromEntries(EXPRESSION_IDS.map(id => [id, 0])) as Record<DoveExpression, number>,
   idle: 0,
   celebratory: 60,
-  focused: 150,
+  focused: 0, // Softer custom drawing, independent neutral speaking window.
   encouraging: 180,
   empathetic: 240,
   inquisitive: 360,
@@ -81,7 +81,7 @@ export const MOOD_POSE: Record<DoveMood, number> = {
   ...Object.fromEntries(EXPRESSION_IDS.map(id => [id, 0])) as Record<DoveExpression, number>,
   idle: 0,
   celebratory: 1,
-  focused: 2,
+  focused: 0,
   encouraging: 3,
   empathetic: 4,
   inquisitive: 6,
