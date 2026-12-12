@@ -6,6 +6,7 @@
  * demonstrated. If it does not look right here, it does not ship.
  */
 import { useState } from 'react';
+import { EXPRESSION_IDS } from '@/lib/doveExpressions';
 import { DoveFace, type DoveMood } from '@/components/dove/DoveFace';
 import {
   EXPRESSIONS,
@@ -18,6 +19,7 @@ const NAMES = Object.keys(EXPRESSIONS) as ExpressionName[];
 
 /** Which shipped mood to stand the rig's pose next to, where one exists. */
 const COMPARE: Partial<Record<ExpressionName, DoveMood>> = {
+  ...Object.fromEntries(EXPRESSION_IDS.map(id => [id, id])) as Partial<Record<ExpressionName, DoveMood>>,
   disappointed: 'disappointed',
   idle: 'idle',
   celebratory: 'celebratory',

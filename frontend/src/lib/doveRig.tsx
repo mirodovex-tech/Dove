@@ -24,7 +24,7 @@
  * Everything here is deliberate: if a value is not in this file, Dove cannot
  * express it.
  */
-import { SUPPORTIVE_DISAPPOINTMENT } from './doveExpressions';
+import { EXPRESSION_DRAWINGS, EXPRESSION_IDS, type DoveExpression } from './doveExpressions';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 
 export type FaceState = {
@@ -114,7 +114,6 @@ export function blendFace(from: FaceState, to: FaceState, t: number): FaceState 
  * is lost), plus the ones the loop could not do.
  */
 export const EXPRESSIONS = {
-  disappointed: { ...NEUTRAL, ...SUPPORTIVE_DISAPPOINTMENT },
   /** P0 — neutral stare, wide eyes, flat mouth. The idle face. */
   idle: { ...NEUTRAL },
 
@@ -124,17 +123,6 @@ export const EXPRESSIONS = {
     mw: 51, curve: 24, open: 1, my: 5, tilt: -2,
   },
 
-  /** P2 — brows angled down and in, flat mouth: concentrating. */
-  focused: {
-    ...NEUTRAL, eye: 45, py: 1, pupil: 6, lid: 0.2, brow: 3, pinch: 23,
-    mw: 65, curve: 7, open: 4, my: 3, tilt: -3,
-  },
-
-  /** P3 — brows raised, half-lidded, small smile: warm and open. */
-  encouraging: {
-    ...NEUTRAL, left: 0.67, right: 0.78, px: -8, py: 11, brow: -4, pinch: -11,
-    asym: 5, mw: 46, curve: 19, open: 1, mx: -5, slant: 4, tilt: 3,
-  },
 
   /** P4 — round worried eyes, frown: concerned. */
   empathetic: {
@@ -162,12 +150,6 @@ export const EXPRESSIONS = {
   /** Looking down — the apologetic, considering-the-floor look. */
   down: { ...NEUTRAL, px: -6, py: 20, lid: 0.34, brow: -6, pinch: 5, curve: -9 },
 
-  /** Surprised: everything open, brows high, mouth agape. */
-  surprised: {
-    ...NEUTRAL, eye: 54, left: 1.1, right: 1.1, spread: 12, py: -9, pupil: 4,
-    brow: 14, asym: 9, mw: 73, curve: -17, open: 12, my: 1, tilt: -5,
-  },
-
   /** Sly: one eye down, mouth pushed to one side. Straight from the loop. */
   sly: {
     ...NEUTRAL, left: 0.7, right: 0.9, px: 13, py: 3, brow: 4, asym: 12,
@@ -182,6 +164,10 @@ export const EXPRESSIONS = {
   talk: {
     ...NEUTRAL, left: 0.92, right: 0.92, px: 2, py: 2, brow: 3, mw: 57, curve: -4, open: 3, my: 2,
   },
+  // Canonical library takes priority over legacy technical workbench poses.
+  ...Object.fromEntries(EXPRESSION_IDS.map(id => [id, {
+    ...NEUTRAL, ...EXPRESSION_DRAWINGS[id],
+  }])) as Record<DoveExpression, FaceState>,
 } satisfies Record<string, FaceState>;
 
 export type ExpressionName = keyof typeof EXPRESSIONS;

@@ -18,6 +18,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 type Options = {
+  /** Enable automatic blinking. Explicit signals still work when false. */
   enabled?: boolean;
   signal?: number;
 };
@@ -44,6 +45,15 @@ function blinkAmountAt(elapsed: number): number {
 
 export function useDoveBlink({ enabled = true, signal }: Options = {}) {
   const [amount, setAmount] = useState(0);
+  const [reduced, setReduced] = useState(() =>
+    typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+  );
+  useEffect(() => {
+    const media = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const update = () => setReduced(media.matches);
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, []);
   const startRef = useRef<number | null>(null);
   const queueRef = useRef<number[]>([]);
   const nextAtRef = useRef(0);
@@ -64,18 +74,18 @@ export function useDoveBlink({ enabled = true, signal }: Options = {}) {
   }, [signal]);
 
   useEffect(() => {
-    if (!enabled) {
+    if (reduced) {
       setAmount(0);
       startRef.current = null;
+      queueRef.current = [];
+      nextAtRef.current = 0;
       return undefined;
     }
-
-    const reduced =
-      typeof window !== 'undefined' &&
-      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    if (reduced) return undefined;
-
-    nextAtRef.current = performance.now() + 1800 + Math.random() * 2200;
+    if (!enabled) nextAtRef.current = 0;
+    if (!enabled && queueRef.current.length === 0 && startRef.current === null) return undefined;
+    if (enabled && nextAtRef.current === 0) {
+      nextAtRef.current = performance.now() + 1800 + Math.random() * 2200;
+    }
 
     let raf = 0;
     const tick = (now: number) => {
@@ -85,7 +95,7 @@ export function useDoveBlink({ enabled = true, signal }: Options = {}) {
       }
 
       // Start the next blink when it is due. Sometimes twice.
-      if (startRef.current === null && now >= nextAtRef.current) {
+      if (enabled && startRef.current === null && now >= nextAtRef.current) {
         const double = Math.random() < 0.18;
         fire(double);
         nextAtRef.current = now + (double ? 340 : 0) + 2600 + Math.random() * 3200;
@@ -106,12 +116,15 @@ export function useDoveBlink({ enabled = true, signal }: Options = {}) {
         }
       }
 
-      raf = requestAnimationFrame(tick);
+      // Thumbnails with auto-blink off do no continuous animation work.
+      if (enabled || startRef.current !== null || queueRef.current.length > 0) {
+        raf = requestAnimationFrame(tick);
+      }
     };
 
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [enabled]);
+  }, [enabled, signal, reduced]);
 
   return amount;
 }

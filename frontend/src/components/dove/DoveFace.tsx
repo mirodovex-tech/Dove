@@ -11,7 +11,9 @@
  * whose drawing reads that way (mapping measured off a pose reference sheet, not
  * guessed — see docs/swishy-face-review.html).
  *
- * The scene and the player are untouched; this only sets their props.
+ * The original moods still use their authored frames. New expressions pass
+ * shared drawing overrides into the same renderer; blink and speech remain
+ * independent of that drawing.
  *
  * Speaking works the opposite way round. A frozen frame has a frozen mouth, so
  * while Dove is being spoken the wrapper stops holding the frame still and
@@ -24,13 +26,14 @@ import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 
 import { MorphingLineFaceCopy } from '@/components/swishy/morphing-line-face-copy';
-import { SUPPORTIVE_DISAPPOINTMENT } from '@/lib/doveExpressions';
+import { EXPRESSION_DRAWINGS, EXPRESSION_DETAILS, EXPRESSION_IDS, type DoveExpression } from '@/lib/doveExpressions';
 import { useDoveBlink } from '@/lib/doveBlink';
 import { makeLipSync } from '@/components/dove3d/lipsync';
 import { makeFaceTalk } from './face-talk';
 
-/** The moods Dove actually uses across the app. */
+/** Approved legacy mood names plus the draft canonical expression vocabulary. */
 export type DoveMood =
+  | DoveExpression
   | 'idle'
   | 'encouraging'
   | 'focused'
@@ -56,6 +59,7 @@ export type DoveMood =
  *   360  flat lids, sideways glance, flat mouth     → inquisitive
  */
 export const MOOD_FRAME: Record<DoveMood, number> = {
+  ...Object.fromEntries(EXPRESSION_IDS.map(id => [id, 0])) as Record<DoveExpression, number>,
   idle: 0,
   celebratory: 60,
   focused: 150,
@@ -74,6 +78,7 @@ export const MOOD_FRAME: Record<DoveMood, number> = {
  * chosen one per pose in the first place.
  */
 export const MOOD_POSE: Record<DoveMood, number> = {
+  ...Object.fromEntries(EXPRESSION_IDS.map(id => [id, 0])) as Record<DoveExpression, number>,
   idle: 0,
   celebratory: 1,
   focused: 2,
@@ -85,6 +90,7 @@ export const MOOD_POSE: Record<DoveMood, number> = {
 
 /** A short line describing what each mood is doing, for captions and tests. */
 export const MOOD_LABEL: Record<DoveMood, string> = {
+  ...Object.fromEntries(EXPRESSION_IDS.map(id => [id, EXPRESSION_DETAILS[id].label])) as Record<DoveExpression, string>,
   idle: 'At rest',
   celebratory: 'Delighted',
   focused: 'Concentrating',
@@ -247,6 +253,12 @@ export function DoveFace({
   // While talking, the frame is the mouth position; the pose it came from is
   // guaranteed to be this mood's, so the expression does not change.
   const frame = talkFrame ?? MOOD_FRAME[mood];
+  const drawing = Object.hasOwn(EXPRESSION_DRAWINGS, mood)
+    ? EXPRESSION_DRAWINGS[mood as DoveExpression] : undefined;
+  // Custom drawings use the neutral mouth window. A surprised resting mouth
+  // must still close on M/B/P when speaking, rather than stay permanently open.
+  const expression = drawing && talking && MOOD_POSE[mood] === 0
+    ? { ...drawing, open: 0 } : drawing;
 
   return (
     <div
@@ -274,7 +286,7 @@ export function DoveFace({
         size={1.1}
         loadFonts={loadFonts}
         blinkAmount={blinkAmount}
-        expression={mood === 'disappointed' ? SUPPORTIVE_DISAPPOINTMENT : undefined}
+        expression={expression}
         style={{ width: '100%', height: '100%' }}
       />
     </div>
