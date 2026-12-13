@@ -11,6 +11,8 @@ function useCompanionState() {
   const [audio, setAudio] = useState<HTMLAudioElement | null>(null);
   const [timeline, setTimeline] = useState<SpeechTimeline | null>(null);
   const player = useDoveAudio(audio, timeline);
+  const [idleThoughts, setIdleThoughtsState] = useState(() => { try { return localStorage.getItem('dove.idle-thoughts') !== 'off'; } catch { return true; } });
+  function setIdleThoughts(value: boolean) { setIdleThoughtsState(value); try { localStorage.setItem('dove.idle-thoughts', value ? 'on' : 'off'); } catch { /* optional preference */ } }
   const [enabled, setEnabled] = useState(false); // A fresh mobile session always needs a real tap.
   const [gender, setGenderState] = useState<Gender>(() => { try { return localStorage.getItem('dove.live.gender') === 'female' ? 'female' : 'male'; } catch { return 'male'; } });
   const [mood, setMood] = useState<DoveExpression>('neutral');
@@ -137,7 +139,7 @@ function useCompanionState() {
   function enable() { unlock(); }
   function setGender(value: Gender) { stop(); setGenderState(value); setTimeline(null); try { localStorage.setItem('dove.live.gender', value); } catch { /* optional */ } }
   const playing = player.status === 'playing' || deviceSpeaking;
-  return { setAudio, enabled, enable, gender, setGender, mood, setMood, loading, playing, needsPlaybackTap: !!player.error, notice: player.error ? 'Tap Listen to hear my reply.' : notice, deviceReady, phoneVoice, caption, speak, stop, replay,
+  return { setAudio, idleThoughts, setIdleThoughts, enabled, enable, gender, setGender, mood, setMood, loading, playing, needsPlaybackTap: !!player.error, notice: player.error ? 'Tap Listen to hear my reply.' : notice, deviceReady, phoneVoice, caption, speak, stop, replay,
     clear: () => { stop(); last.current = null; setCaption(''); setTimeline(null); setDeviceReady(false); if (audio) { audio.removeAttribute('src'); audio.load(); } if (source.current) { URL.revokeObjectURL(source.current); source.current = null; } setNotice('Conversation audio cleared.'); },
     hasReply: !!last.current, frame: timeline && !deviceSpeaking && player.status === 'playing' ? player.frame : undefined,
     mute: () => { stop(); enabledRef.current = false; setEnabled(false); setNotice('Spoken replies are muted.'); },

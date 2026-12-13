@@ -150,7 +150,7 @@ export default function TodayPage() {
   return (
     <div className="space-y-8">
       <section className="flex flex-col items-start gap-5 rounded-3xl border border-line bg-paper p-6 sm:flex-row sm:items-center sm:p-7">
-        <DoveFace size={104} mood={mood} speech={line} loadFonts={false} />
+        <DoveFace backgroundColor="transparent" size={104} mood={mood} speech={line} loadFonts={false} />
         <div className="min-w-0 flex-1">
           <p className="text-xs font-bold uppercase tracking-widest text-sage">
             {data?.date ?? 'Today'}

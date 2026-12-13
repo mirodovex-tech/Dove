@@ -38,6 +38,10 @@ for(const width of [374,390,768,1280]){
  await page.getByRole('button',{name:'Open Dove',exact:true}).click();
  await page.getByRole('heading',{name:"I'm listening.",exact:true}).waitFor();
  assert.equal(await page.evaluate(()=>(window as any).__mic.starts),1,'Opening tap starts exactly one listening session');
+ const speak=page.getByRole('button',{name:'Speak to Dove',exact:true});
+ await speak.click();await speak.click();
+ assert.equal(await page.evaluate(()=>(window as any).__mic.active),true,'Tapping Speak while auto-listening must not dismiss it');
+ assert.equal(await page.evaluate(()=>(window as any).__mic.starts),1,'No duplicate listening sessions from repeated taps');
  const full=await page.getByTestId('dove-fullscreen').boundingBox();assert.ok(full&&full.width===width&&full.height===850);
  assert.equal(await page.getByTestId('floating-dove').count(),0);
  assert.equal(await page.getByRole('navigation',{name:'Main navigation'}).count(),0,'App navigation hidden in full screen');
@@ -71,7 +75,7 @@ for(const width of [374,390,768,1280]){
  await page.getByRole('button',{name:'Talk instead',exact:true}).click();await page.getByText(/Microphone access is off/).waitFor();
  assert.equal(await page.evaluate(()=>(window as any).__mic.active),false);
  await page.evaluate(()=>(window as any).__mic.deny=false);
- await page.getByRole('button',{name:'Start speaking',exact:true}).click();
+ await page.getByRole('button',{name:'Speak to Dove',exact:true}).click();
  await page.getByRole('heading',{name:"I'm listening.",exact:true}).waitFor();
  // Close cancels capture; cached late callbacks must never submit a message.
  const before=chatCalls;await page.evaluate(()=>{const w=window as any;w.__lateResult=w.__mic.engine.onresult;w.__lateEnd=w.__mic.engine.onend;});

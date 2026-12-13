@@ -100,7 +100,7 @@ export default function HabitsPage() {
   return (
     <div className="space-y-7">
       <section className="flex flex-col items-start gap-5 rounded-3xl border border-line bg-paper p-6 sm:flex-row sm:items-center sm:p-7">
-        <DoveFace size={104} mood={mood} speech={line} loadFonts={false} />
+        <DoveFace backgroundColor="transparent" size={104} mood={mood} speech={line} loadFonts={false} />
         <div className="min-w-0 flex-1">
           <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">Habits</h1>
           <p className="mt-1.5 text-sm text-muted">{line}</p>

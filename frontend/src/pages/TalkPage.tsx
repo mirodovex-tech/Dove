@@ -40,9 +40,8 @@ export default function TalkPage() {
     document.addEventListener('keydown',trap);return()=>{document.removeEventListener('keydown',trap);previous?.focus();};
   },[settings]);
   function microphone(){
-    if(listening)c.finish();
-    else if(requesting||transcribing)c.stopMic();
-    else {c.stop();c.switchVoice();}
+    if(listening||requesting||transcribing)return;
+    c.stop();c.switchVoice();
   }
   return <section className="dove-conversation" style={viewport?{height:viewport.height,top:viewport.top}:undefined} aria-label="Full-screen Dove conversation" data-testid="dove-fullscreen">
     <header className="dove-conversation-header">
@@ -55,7 +54,7 @@ export default function TalkPage() {
         <div className={`dove-voice-stage ${transcript?'with-transcript':''}`}>
           <span className={`dove-presence-label ${listening?'is-listening':''}`} role="status"><i/>{label}</span>
           <div className="dove-conversation-face" data-testid="fullscreen-dove-face" data-speaking={!!dove.frame?.speaking} data-mouth={dove.frame?.mouth.openness??0}>
-            <DoveFace mood={listening?'curious':dove.mood} performance={dove.frame} size={260} loadFonts={false} style={{width:'100%',height:'100%',borderRadius:'30%'}}/>
+            <DoveFace backgroundColor="transparent" mood={listening?'curious':dove.mood} performance={dove.frame} size={260} loadFonts={false} style={{width:'100%',height:'100%',borderRadius:'30%'}}/>
           </div>
           <h1>{title}</h1>
           <p className="dove-voice-subtitle">{listening?'Say what is on your mind.':requesting?'Allow microphone access to speak, or type below.':c.partial||'No perfect words needed.'}</p>
@@ -64,7 +63,7 @@ export default function TalkPage() {
         {!transcript&&latest&&<div className="dove-latest" aria-live="polite"><span>{latest.role==='user'?'You':'Dove'}</span><p>{latest.content}</p></div>}
       </>}
       {(c.mode==='text'||transcript)&&<section className="dove-message-list" aria-label="Conversation messages" aria-live="polite">
-        {c.mode==='text'&&<div className="dove-text-heading"><div className="dove-small-face"><DoveFace mood={dove.mood} performance={dove.frame} size={58} loadFonts={false}/></div><div><h1>Just us. No rush.</h1><p>Type it out. I am right here.</p></div></div>}
+        {c.mode==='text'&&<div className="dove-text-heading"><div className="dove-small-face"><DoveFace backgroundColor="transparent" mood={dove.mood} performance={dove.frame} size={58} loadFonts={false}/></div><div><h1>Just us. No rush.</h1><p>Type it out. I am right here.</p></div></div>}
         {!c.messages.length&&<p className="dove-empty">An idea, a problem, or a gloriously unproductive thought. Start anywhere.</p>}
         {c.messages.map((m,i)=><article key={i} className={`dove-message ${m.role}`}><span>{m.role==='user'?'You':'Dove'}</span><p>{m.content}</p></article>)}
         {c.busy&&<p className="dove-thinking" role="status">Dove is thinking…</p>}
@@ -72,17 +71,19 @@ export default function TalkPage() {
       </section>}
     </div>
     <footer className="dove-conversation-footer">
+      <div className="dove-notice-slot">
       {(c.micIssue||c.error)&&<p className="dove-conversation-notice" role="alert">{c.micIssue||c.error}</p>}
       {c.mode==='voice'&&(dove.deviceReady||dove.needsPlaybackTap)&&<div className="dove-conversation-notice"><p>{dove.deviceReady?'I could not play that reply. You can use your phone’s voice instead.':'Tap Listen to hear my reply.'}</p><button type="button" className="dove-quiet-button" onClick={()=>{c.stopMic();if(dove.deviceReady)dove.phoneVoice();else dove.replay();}}>Listen</button></div>}
       {c.reply?.actions.length?<p className="dove-actions">{c.reply.actions.map(a=>a.summary).join(' · ')}</p>:null}
+      </div>
       {c.mode==='text'?<>
         {!!c.reply?.quick_replies.length&&<div className="dove-suggestions">{c.reply.quick_replies.map(q=><button key={q} type="button" disabled={c.busy} onClick={()=>void c.send(q)}>{q}</button>)}</div>}
         <form className="dove-compose" onSubmit={e=>{e.preventDefault();void c.send();}}><label><span className="sr-only">Message Dove</span><textarea ref={textarea} rows={2} maxLength={2000} value={c.draft} onChange={e=>c.setDraft(e.target.value)} placeholder="What’s on your mind?" onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();void c.send();}}}/></label>{c.busy?<button type="button" aria-label="Stop reply" onClick={c.stop}>■</button>:<button type="submit" aria-label="Send message" disabled={!c.draft.trim()}>↑</button>}</form>
         <button type="button" onClick={c.switchVoice} disabled={c.busy} className="dove-mode-switch"><MicIcon/> Talk instead</button>
       </>:<>
-        <div className="dove-voice-actions"><button type="button" aria-label={listening?'Done speaking':requesting||transcribing?'Cancel microphone':dove.playing||c.busy||dove.loading?'Interrupt and speak':'Start speaking'} onClick={microphone} className={`dove-mic-button ${listening?'is-listening':''}`}>{listening?<span className="dove-listening-bars" aria-hidden="true"><i/><i/><i/><i/><i/></span>:<MicIcon/>}</button></div>
-        <p className="dove-mic-hint">{listening?'Listening · tap when you are done':requesting?'Waiting for microphone permission':transcribing?'Getting your message ready':dove.playing?'Tap to interrupt and speak':'Tap the microphone to speak'}</p>
-        <div className="dove-bottom-actions"><button type="button" onClick={c.switchText} className="dove-mode-switch"><span aria-hidden="true">⌨</span> Type instead</button>{!!c.messages.length&&<button type="button" onClick={()=>setTranscript(v=>!v)} className="dove-mode-switch">{transcript?'Hide conversation':'View conversation'}</button>}{(dove.playing||dove.loading||c.busy)&&<button type="button" onClick={c.stop} className="dove-mode-switch">Stop</button>}</div>
+        <div className="dove-voice-actions"><button type="button" data-testid="dove-speak" aria-label="Speak to Dove" aria-pressed={listening} aria-busy={requesting||transcribing} onClick={microphone} className={`dove-mic-button ${listening?'is-listening':''}`}><MicIcon/></button></div>
+        <p className="dove-mic-hint">{listening?'Listening · speak naturally':requesting?'Waiting for microphone permission':transcribing?'Getting your message ready':dove.playing?'Tap to interrupt and speak':'Tap the microphone to speak'}</p>
+        <div className="dove-bottom-actions">{listening&&<button type="button" onClick={c.finish} className="dove-mode-switch">Done speaking</button>}{(requesting||transcribing)&&<button type="button" onClick={c.stopMic} className="dove-mode-switch">Cancel microphone</button>}<button type="button" onClick={c.switchText} className="dove-mode-switch"><span aria-hidden="true">⌨</span> Type instead</button>{!!c.messages.length&&<button type="button" onClick={()=>setTranscript(v=>!v)} className="dove-mode-switch">{transcript?'Hide conversation':'View conversation'}</button>}{(dove.playing||dove.loading||c.busy)&&<button type="button" onClick={c.stop} className="dove-mode-switch">Stop</button>}</div>
         {!c.messages.length&&<p className="dove-privacy">Only listening while this screen says Listening. Your browser or transcription service may process your speech.</p>}
       </>}
     </footer>
@@ -90,6 +91,7 @@ export default function TalkPage() {
       <header><h2 id="dove-settings-title">Make yourself comfortable.</h2><button type="button" onClick={()=>setSettings(false)} aria-label="Close conversation settings" className="dove-icon-button">×</button></header>
       <p>How would you like Dove to sound?</p><div className="dove-voice-choice">{(['male','female']as const).map(g=><button type="button" key={g} aria-pressed={dove.gender===g} onClick={()=>dove.setGender(g)}>{g==='male'?'Male voice':'Female voice'}</button>)}</div>
       <button type="button" className="dove-settings-row" onClick={dove.enabled?dove.mute:dove.enable}>{dove.enabled?'Mute spoken replies':'Turn on spoken replies'}</button>
+      <button type="button" role="switch" aria-checked={dove.idleThoughts} className="dove-settings-row" onClick={()=>dove.setIdleThoughts(!dove.idleThoughts)}>Passing thoughts <span aria-hidden="true">{dove.idleThoughts?'On':'Off'}</span></button>
       <button type="button" className="dove-settings-row" onClick={()=>{c.switchText();setSettings(false);}}>Use text only</button>
       <button type="button" className="dove-settings-row" onClick={()=>{c.clear();setSettings(false);}}>Clear this conversation</button>
       <p className="dove-settings-note">You are in control. Closing Dove or switching to text stops the microphone. Your conversation stays here until you clear it or leave this session.</p>

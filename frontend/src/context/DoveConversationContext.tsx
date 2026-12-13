@@ -129,7 +129,7 @@ function useConversationState() {
   return { mode,input,draft,setDraft,partial,messages,reply,busy,error,micIssue,enter,openVoice,exit,switchText,switchVoice,listen,stopMic,
     send,stop: () => { stopMic(); stopChat(); },
     finish: () => capture.current?.finish(),
-    clear: () => { stopMic(); stopChat(); live.current.clear(); history.current=[]; setMessages([]); setReply(null); setError(''); setMicIssue(''); },
+    clear: () => { stopMic(); stopChat(); live.current.clear(); history.current=[]; setDraft(''); setMessages([]); setReply(null); setError(''); setMicIssue(''); },
   };
 }
 const Context = createContext<ReturnType<typeof useConversationState> | null>(null);

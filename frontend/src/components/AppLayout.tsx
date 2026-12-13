@@ -35,7 +35,7 @@ export default function AppLayout() {
       <header hidden={fullscreen} className="sticky top-0 z-30 border-b border-line bg-cream/90 backdrop-blur">
         <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-2 px-3 py-3 sm:px-5 flex-wrap">
           <div className="flex items-center gap-2.5">
-            <DoveFace size={32} mood="idle" loadFonts={false} />
+            <DoveFace backgroundColor="transparent" size={32} mood="idle" loadFonts={false} />
             <span className="text-base font-extrabold tracking-tight text-sage">Dove</span>
           </div>
 

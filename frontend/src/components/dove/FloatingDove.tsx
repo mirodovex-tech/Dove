@@ -3,12 +3,14 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { DoveFace } from './DoveFace';
 import { useDoveCompanion } from '@/context/DoveCompanionContext';
 import { useDoveConversation } from '@/context/DoveConversationContext';
+import { useDoveIdleThoughts } from '@/lib/useDoveIdleThoughts';
 import { clampCompanionPosition } from '@/lib/doveLiveAudio';
 
 /** The idle app presence is just Dove. A tap opens the actual conversation. */
 export default function FloatingDove() {
   const dove = useDoveCompanion(), conversation = useDoveConversation();
   const navigate = useNavigate(), location = useLocation();
+  const idle = useDoveIdleThoughts(dove.idleThoughts && ['/today','/habits'].includes(location.pathname) && !dove.playing && !dove.loading && !conversation.busy);
   const [position,setPosition] = useState<{x:number;y:number} | null>(null);
   const card = useRef<HTMLDivElement>(null);
   const drag = useRef<{pointer:number;x:number;y:number;left:number;top:number} | null>(null);
@@ -27,9 +29,12 @@ export default function FloatingDove() {
   if(location.pathname==='/talk')return null;
   return <>
     <style>{`@keyframes dove-hover{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}.dove-hover{animation:dove-hover 4s ease-in-out infinite}@media(prefers-reduced-motion:reduce){.dove-hover{animation:none}}`}</style>
-    <div ref={card} data-testid="floating-dove" className="fixed z-40 w-[92px] rounded-[29px] border border-white/80 bg-paper/95 p-1 shadow-xl backdrop-blur" style={{left:position?.x ?? 8,top:position?.y ?? 110}}>
-      <button type="button" aria-label="Open Dove" className="block aspect-square w-full overflow-hidden rounded-[25px] focus-visible:outline-2 focus-visible:outline-sage" onClick={()=>{conversation.openVoice();navigate('/talk',{state:{doveFrom:location.pathname}});}}>
-        <div className="dove-hover h-full w-full"><DoveFace mood={dove.mood} size={82} loadFonts={false} style={{width:'100%',height:'100%'}} /></div>
+    <div ref={card} data-testid="floating-dove" className="fixed z-40 w-[92px] bg-transparent" style={{left:position?.x ?? 8,top:position?.y ?? 110}}>
+      {idle.thought&&<aside role="note" aria-label="A passing thought from Dove" data-testid="dove-idle-thought" className="absolute bottom-full mb-3 rounded-2xl border border-line bg-paper px-4 py-3 pr-8 text-xs leading-relaxed text-ink shadow-sm" style={{width:Math.min(224,(window.visualViewport?.width??innerWidth)-24),left:Math.max(12-(position?.x??8),Math.min(-132,(window.visualViewport?.width??innerWidth)-236-(position?.x??8)))}}>
+        <p>{idle.thought.text}</p><button type="button" aria-label="Dismiss Dove’s thought" onClick={idle.dismiss} className="absolute right-0 top-0 h-8 w-8 text-muted">×</button>
+      </aside>}
+      <button type="button" aria-label="Open Dove" className="block aspect-square w-full border-0 bg-transparent focus-visible:rounded-full focus-visible:outline-2 focus-visible:outline-sage" onClick={()=>{conversation.openVoice();navigate('/talk',{state:{doveFrom:location.pathname}});}}>
+        <div className="dove-hover h-full w-full"><DoveFace backgroundColor="transparent" mood={idle.thought?.expression??dove.mood} size={82} loadFonts={false} style={{width:'100%',height:'100%'}} /></div>
       </button>
       <button type="button" aria-label="Move Dove. Drag or use arrow keys." title="Move Dove" className="block h-6 w-full cursor-grab touch-none text-center text-sm leading-none text-sage/50 active:cursor-grabbing"
         onPointerDown={e=>{const rect=card.current!.getBoundingClientRect();drag.current={pointer:e.pointerId,x:e.clientX,y:e.clientY,left:rect.left,top:rect.top};e.currentTarget.setPointerCapture(e.pointerId);}}

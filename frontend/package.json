@@ -17,7 +17,9 @@
     "test:story:browser": "node tests/doveStoryDraft.browser.mjs",
     "build:story:offline": "node scripts/build-story-offline.mjs",
     "test:live": "tsx --test tests/doveLiveAudio.test.ts tests/doveMicrophone.test.ts",
-    "test:live:browser": "tsx tests/doveLive.browser.ts"
+    "test:live:browser": "tsx tests/doveLive.browser.ts",
+    "test:presence": "tsx --test tests/doveIdleThoughts.test.ts",
+    "test:presence:browser": "tsx tests/dovePresence.browser.ts"
   },
   "dependencies": {
     "react": "^19.2.0",
