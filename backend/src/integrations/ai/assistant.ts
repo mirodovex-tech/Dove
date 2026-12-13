@@ -1,3 +1,4 @@
+import { BRAIN_VERSION, buildTurnGuide, turnGuidePrompt } from './turn-guide.js';
 import { createResponsePlan, CHARACTER_VERSION, type DoveResponsePlan } from './persona.js';
 import { memoryContext, readDoveMemory } from '../../services/dove-memory.js';
 import { randomUUID } from 'node:crypto';
@@ -423,6 +424,7 @@ export async function runAssistant(options: {
     }
   }
 
+  const turnGuide = buildTurnGuide(message, history);
   const memory = await readDoveMemory(db, user.id);
   const firstName = user.name.trim().split(/\s+/)[0] || null;
   const checkInInput = intent === 'check_in' ? await buildCoachInput(db, user, 14) : null;
@@ -430,7 +432,7 @@ export async function runAssistant(options: {
   // 2. Check-in digest cache: reuse cached review if user's 14-day stats haven't changed.
   const checkInCacheKey =
     intent === 'check_in' && cache && !memory.enabled
-      ? JSON.stringify({ characterVersion: CHARACTER_VERSION, userId: user.id, today, checkInInput })
+      ? JSON.stringify({ characterVersion: CHARACTER_VERSION, brainVersion: BRAIN_VERSION, userId: user.id, today, checkInInput, message, history: history.slice(-8), primaryMode: user.primaryMode })
       : null;
 
   if (checkInCacheKey && cache) {
@@ -584,7 +586,7 @@ export async function runAssistant(options: {
         primaryMode: user.primaryMode,
         useCases: user.useCases,
         executiveContext,
-      }) + `\n\n${memoryContext(memory)}`,
+      }) + `\n\n${turnGuidePrompt(turnGuide)}\n\n${memoryContext(memory)}`,
     },
     ...(intent === 'check_in'
       ? [

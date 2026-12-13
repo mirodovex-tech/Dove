@@ -1,3 +1,4 @@
+import { buildTurnGuide } from './turn-guide.js';
 import { createResponsePlan } from './persona.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { and, eq, gt, sql } from 'drizzle-orm';
@@ -10,7 +11,7 @@ import type { AssistantAction, AssistantReply, ChatTurn } from './assistant.js';
 import type { ModelDoveReply } from './dove.js';
 import type { HabitProposal } from './proposals.js';
 import { createAssistantTools } from './tools.js';
-import { matchFastIntent, mentionsFutureDate, type FastIntent } from './fast-intent.js';
+import { isStandaloneFastIntent, matchFastIntent, mentionsFutureDate, type FastIntent } from './fast-intent.js';
 import { buildCannedReply, greetingReply, type LocalContext } from './canned-replies.js';
 
 export type BudgetState = {
@@ -360,6 +361,9 @@ export async function tryLocalAssistantReply(options: {
 
   const trimmed = message.trim();
   if (!trimmed) return null;
+  // Never let a cheap keyword match erase a correction, mixed request, listening
+  // instruction or context-dependent answer. No write is authorized by this hint.
+  if (buildTurnGuide(message, history).preferModel) return null;
 
   // The old gate here was `trimmed.length > 90` plus a date regex, which meant
   // almost everything reached a paid model. matchFastIntent does the same job
@@ -388,7 +392,7 @@ export async function tryLocalAssistantReply(options: {
   ]);
   // a message that names a habit to check off is never a pure Q&A match
   const looksLikeCheckoff = CHECKIN_VERB_RE.test(trimmed) || UNDO_CHECKIN_RE.test(trimmed);
-  if (match && match.confidence >= 0.8 && MATCHER_ONLY.has(match.intent) && !looksLikeCheckoff) {
+  if (match && match.confidence >= 0.8 && MATCHER_ONLY.has(match.intent) && isStandaloneFastIntent(trimmed, match.intent) && !looksLikeCheckoff) {
     // habit counts need the list; everything else in this block does not
     let listed2: Awaited<ReturnType<typeof tools.execute>> | null = null;
     let habits2: Array<{ name: string; completedToday: boolean }> = [];

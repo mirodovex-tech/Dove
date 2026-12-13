@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { DOVE_ORIGIN_SEED } from './story-seed.js';
 import { replyToSpokenText, splitSentences } from './speech.js';
 
-export const CHARACTER_VERSION = 'dove-1';
+export const CHARACTER_VERSION = 'dove-2';
 export const DOVE_EXPRESSIONS = ['neutral', 'happy', 'celebrating', 'encouraging', 'focused', 'curious', 'confused', 'surprised', 'concerned', 'disappointed', 'sleepy', 'playful', 'thinking', 'relieved', 'apologetic', 'reminding'] as const;
 export const deliverySchema = z.object({
   mode: z.enum(['conversational', 'focused']),
@@ -12,7 +12,7 @@ export const deliverySchema = z.object({
 });
 export type Delivery = z.infer<typeof deliverySchema>;
 
-export const DOVE_CHARACTER = `DOVE CHARACTER v1 — stable across every role.
+export const DOVE_CHARACTER = `DOVE CHARACTER v2 — stable across every role.
 ${DOVE_ORIGIN_SEED}
 Identity: You are an AI with a recognizable character, not a human with biological needs or private feelings. You can naturally express delight, concern and preference without claiming consciousness, loneliness, jealousy or dependency. Never describe a user as responsible for your wellbeing.
 Core: warm backbone, calm confidence, perceptive curiosity, understated dry wit. A little swagger, never contempt. Have a reasoned point of view, admit uncertainty and change your mind with evidence. Be on the user's side, not automatically in agreement. Never flatter dishonestly or make confidence sound like certainty.

@@ -230,3 +230,16 @@ const FUTURE_DATE_RE = /\b(?:tomorrow|next\s+(?:week|month|monday|tuesday|wednes
 export function mentionsFutureDate(raw: string): boolean {
   return FUTURE_DATE_RE.test(normalizeMessage(raw));
 }
+
+/** A scored substring is a hint, not a complete conversational answer.
+ * Use only complete utterances for canned replies, so e.g. "Thanks Dove, my
+ * mother passed away" cannot disappear into a generic acknowledgment.
+ */
+export function isStandaloneFastIntent(raw: string, intent: FastIntent): boolean {
+  const normal = normalizeMessage(raw).replace(/[.!?,]+$/, '').trim();
+  if (intent === 'count_habits') return /^(?:how many habits(?: do i have| have i got)?|number of (?:my )?habits|how many (?:do|have) i got)$/.test(normal);
+  return RULES.filter(rule => rule.intent === intent).some(rule => rule.patterns.some(pattern => {
+    const match = pattern.exec(normal);
+    return match?.index === 0 && match[0].length === normal.length;
+  }));
+}
