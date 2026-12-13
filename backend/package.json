@@ -20,7 +20,8 @@
     "db:seed": "tsx src/db/seed.ts",
     "db:studio": "drizzle-kit studio",
     "test:conversation": "vitest run tests/dove-conversation.test.ts tests/dove-brain.test.ts",
-    "review:conversation": "node scripts/review-dove-conversations.mjs"
+    "review:conversation": "node scripts/review-dove-conversations.mjs",
+    "test:google": "vitest run tests/google-auth.test.ts tests/google-linking.test.ts"
   },
   "dependencies": {
     "@aws-sdk/client-sts": "^3.1184.0",

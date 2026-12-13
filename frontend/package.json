@@ -20,7 +20,8 @@
     "test:live:browser": "tsx tests/doveLive.browser.ts",
     "test:presence": "tsx --test tests/doveIdleThoughts.test.ts",
     "test:presence:browser": "tsx tests/dovePresence.browser.ts",
-    "test:google:browser": "tsx tests/googleAuth.browser.ts"
+    "test:google:browser": "tsx tests/googleAuth.browser.ts",
+    "test:google-linking:browser": "tsx tests/googleLinking.browser.ts"
   },
   "dependencies": {
     "react": "^19.2.0",

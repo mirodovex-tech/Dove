@@ -20,10 +20,10 @@ While the Google app is External / Testing, add intended testers under Google Au
 3. Callback checks the browser-bound state before exchanging the code server-side, then validates the ID token with Google's JWKS: RS256 signature, issuer, audience, required subject/iat/expiry/nonce/email claims; additionally matching nonce and a verified email are mandatory.
 4. A short-lived encrypted HttpOnly pending-identity cookie carries the verified subject to `/auth/google/complete`. No access token is placed in a redirect, query or fragment. All Google auth route responses are no-store, and app request logging skips those routes to avoid logging callback codes.
 5. Completion requires an exact matching Origin, including when no Dove access cookie exists. New users explicitly confirm age 13+ and terms/privacy acceptance. User plus `(google, sub)` mapping are inserted in one transaction. Returning Google users are identified by stable Google subject, not mutable email.
-6. Email collision with a password or other-provider account is blocked with instructions to use the original method. Automatic email-based linking is intentionally NOT implemented.
+6. Email collision with a password or other-provider account is blocked with instructions to use the original method. Automatic email-based linking is intentionally NOT implemented. Existing password-account owners can explicitly link from Settings after password reconfirmation; see [Google account linking](google-account-linking.md).
 7. The JSON completion response issues a native Dove session. AuthContext deliberately adopts its bearer token and user, so refresh and authenticated app requests work through the existing native mechanism.
 
-Google cookies are short-lived browser credentials: protect HTTPS and the app's encryption/JWT keys. Deleting a cookie is not server-side revocation of a copied cookie; the pending cookie remains valid until its ten-minute expiry. Google authorization codes themselves are one-use at Google's token endpoint. No new database migrations or dependencies are required.
+Google cookies are short-lived browser credentials: protect HTTPS and the app's encryption/JWT keys. Deleting a cookie is not server-side revocation of a copied cookie; the pending cookie remains valid until its ten-minute expiry. Google authorization codes themselves are one-use at Google's token endpoint. The initial sign-in implementation required no migration; explicit Settings-based linking adds migration `0009_google_account_linking` (no new dependencies).
 
 ## Checks
 
@@ -37,7 +37,7 @@ Google cookies are short-lived browser credentials: protect HTTPS and the app's 
 
 ## Existing limitations, not silently changed here
 
-- Email-account linking needs a separate explicitly authenticated/reconfirmed flow; the Google button cannot be used to access an existing password account.
+- Existing password accounts can now use the explicit Settings → Google sign-in flow described in [Google account linking](google-account-linking.md). The login button never silently links by email.
 - Age is self-attested, not identity/age-document verification.
 - The app has no published Terms/Privacy document routes in this repository. This change records explicit consent flags but does not write or certify legal policies; creator-approved accessible policy documents remain a launch follow-up.
-- Existing frontend token storage, token lifetime/refresh and local-only logout behavior remain unchanged. This change is not a broader session-management or legal-compliance audit.
+- Existing frontend token storage, token lifetime/refresh and local-only logout behavior remain unchanged. Linking specifically requires the initiating Bearer token again at completion, not only a leftover auth cookie. This change is not a broader session-management or legal-compliance audit.

@@ -155,6 +155,7 @@ export async function sendWelcomeEmail(
 }
 
 export type SecurityEmailEvent =
+  | 'google_linked'
   | 'password_changed'
   | 'email_changed'
   | 'billing_updated'
@@ -178,6 +179,7 @@ export async function sendAccountSecurityEmail(
 ): Promise<SendEmailResult> {
   const firstName = params.name.trim().split(/\s+/)[0] || 'there';
   const titles: Record<SecurityEmailEvent, string> = {
+    google_linked: 'Security alert: Google sign-in was linked to your Dove account',
     password_changed: 'Security alert: Your Dove password was changed',
     email_changed: 'Security alert: Your Dove email address was updated',
     billing_updated: 'Confirmation: Your Dove subscription & billing plan changed',

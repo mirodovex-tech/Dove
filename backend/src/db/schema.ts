@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import {
   boolean,
   customType,
@@ -137,7 +138,23 @@ export const oauthAccounts = pgTable(
       table.providerAccountId,
     ),
     index('oauth_accounts_user_idx').on(table.userId),
+    uniqueIndex('oauth_accounts_google_user_idx').on(table.userId).where(sql`${table.provider} = 'google'`),
   ],
+);
+
+/** One-use, short-lived proof that a native account owner reconfirmed their password. */
+export const oauthLinkRequests = pgTable(
+  'oauth_link_requests',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    sessionHash: text('session_hash').notNull(),
+    accountVersion: text('account_version').notNull(),
+    expiresAt: text('expires_at').notNull(),
+    usedAt: text('used_at'),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => [index('oauth_link_requests_user_idx').on(table.userId), index('oauth_link_requests_expiry_idx').on(table.expiresAt)],
 );
 
 export const refreshTokens = pgTable(
