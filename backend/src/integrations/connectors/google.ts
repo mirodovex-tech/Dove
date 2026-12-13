@@ -60,6 +60,18 @@ const eventAction = z.object({
 const fileAction = z.object({ kind: z.literal('create_text_file'), name: z.string().trim().min(1).max(200), content: z.string().max(30_000) }).strict();
 export const connectorActionSchema = z.discriminatedUnion('kind', [emailAction, eventAction, fileAction]);
 export type ConnectorPayload = z.infer<typeof connectorActionSchema>;
+/** RFC 2047 encoded words: <=75 chars each, folded without splitting UTF-8 code points. */
+export function encodeEmailSubject(subject: string) {
+  const chunks: string[] = [];
+  let chunk = '';
+  for (const char of subject) {
+    if (Buffer.byteLength(chunk + char, 'utf8') > 42) { chunks.push(chunk); chunk = ''; }
+    chunk += char;
+  }
+  if (chunk) chunks.push(chunk);
+  return chunks.map(value => `=?UTF-8?B?${Buffer.from(value).toString('base64')}?=`).join('\r\n ');
+}
+
 function actionProvider(payload: ConnectorPayload): Provider {
   return payload.kind === 'send_email' ? 'gmail' : payload.kind === 'create_event' ? 'google_calendar' : 'google_drive';
 }
@@ -206,9 +218,9 @@ export function createGoogleConnectorService(db: AppDatabase, userId: string, fe
     try {
       let data: Record<string, any>;
       if (payload.kind === 'send_email') {
-        const subject = `=?UTF-8?B?${Buffer.from(payload.subject).toString('base64')}?=`;
+        const subject = encodeEmailSubject(payload.subject);
         const body = Buffer.from(payload.body.replace(/\r?\n/g, '\r\n')).toString('base64').match(/.{1,76}/g)?.join('\r\n') ?? '';
-        const mime = `To: ${payload.to.join(', ')}\r\nSubject: ${subject}\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n${body}`;
+        const mime = `To: ${payload.to.join(',\r\n ')}\r\nSubject: ${subject}\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n${body}`;
         data = await jsonResponse(await api(provider, 'messages/send', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ raw: Buffer.from(mime).toString('base64url') }) }, row.version));
       } else if (payload.kind === 'create_event') {
         // Stable provider id prevents duplicate event creation even after uncertain outcomes.

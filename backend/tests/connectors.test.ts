@@ -4,7 +4,7 @@ import type { JWTPayload } from 'jose';
 import { cleanupConnectorData } from '../src/integrations/connectors/cleanup.js';
 import { config } from '../src/config.js';
 import { connectedApps, connectionRequests, connectorActions, oauthAccounts, users } from '../src/db/schema.js';
-import { connectorScopes, createGoogleConnectorService, readBounded } from '../src/integrations/connectors/google.js';
+import { connectorScopes, createGoogleConnectorService, readBounded, encodeEmailSubject } from '../src/integrations/connectors/google.js';
 import { createAssistantTools } from '../src/integrations/ai/tools.js';
 import { createTestApp, registerTestUser, request, type TestApp, type TestSession } from './helpers.js';
 const base = '/api/v1/connectors', origin = 'https://dove.example';
@@ -274,4 +274,12 @@ describe('connector retention cleanup', () => {
     await cleanupConnectorData(db);
     expect((await db.select().from(connectorActions))[0]).toMatchObject({ status: 'outcome_unknown', payload: '{}' }); expect(fetchMock).not.toHaveBeenCalled();
   });
+});
+
+
+it('folds long Unicode subjects into valid encoded words without changing content', () => {
+  const subject = 'Meeting café 🌍 — '.repeat(10);
+  const words = encodeEmailSubject(subject).split('\r\n ');
+  expect(words.every(word => word.length <= 75)).toBe(true);
+  expect(words.map(word => Buffer.from(word.slice(10, -2), 'base64').toString()).join('')).toBe(subject);
 });
