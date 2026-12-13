@@ -22,7 +22,9 @@
     "test:conversation": "vitest run tests/dove-conversation.test.ts tests/dove-brain.test.ts",
     "review:conversation": "node scripts/review-dove-conversations.mjs",
     "test:google": "vitest run tests/google-auth.test.ts tests/google-linking.test.ts",
-    "test:connectors": "vitest run tests/connectors.test.ts"
+    "test:connectors": "vitest run tests/connectors.test.ts",
+    "db:staging:supabase": "tsx scripts/supabase-staging.mts",
+    "test:staging": "vitest run tests/private-staging.test.ts"
   },
   "dependencies": {
     "@aws-sdk/client-sts": "^3.1184.0",

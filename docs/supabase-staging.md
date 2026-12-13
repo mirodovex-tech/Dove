@@ -1,0 +1,97 @@
+# Dove → Supabase: private staging baseline
+
+## Current state
+
+Supabase project **dove-staging**, reference `yyueancjykiyorfmwuch`, organization Mirodov, region `eu-west-1`, free plan requested at project creation.
+
+**Completed on the real staging database:**
+
+- Verified TLS/hostname through the supplied session pooler, with the official Supabase Root 2021 CA. Certificate verification was never disabled.
+- Installed all **26 Dove tables**, with RLS enabled, in `dove_private`.
+- Preserved the **11 original Drizzle migration hashes and timestamps** in the restricted `drizzle` journal.
+- Removed schema/table/sequence/function privileges from `PUBLIC`, `anon`, `authenticated`, and `service_role` for these schemas, including grants that followed relocated tables.
+- Created a server-only `dove_staging_runtime` **NOLOGIN** role with DML privileges, no schema creation, no superuser/role-management/database-creation privilege, and no RLS bypass. Explicit non-inheriting SET ROLE membership lets the migration owner perform restricted-role tests.
+- Exercised Dove's existing registration, login, profile read, habit creation, second-user isolation and encrypted connector-token storage against real Supabase PostgreSQL under that restricted role.
+- Rolled back every synthetic test record, then checked that **all 26 application tables are empty**.
+
+**Not completed:** no live accounts/data copied, no production database switch, no deployed staging website/API service, no login credential for a persistent restricted backend role, no Supabase Auth migration, no real Google/email calls. Current production Dove remains on its previous database/configuration and deployment.
+
+## Why a private schema?
+
+Dove currently authenticates through its own backend, not Supabase Auth. Existing RLS policies use an application-specific setting and in some cases allow server queries when that setting is absent. They are **not** a browser-facing `auth.uid()` security model. The backend also deliberately needs access to service secrets and account records.
+
+**Never expose `dove_private` or `drizzle` through the Supabase Data API, give browser roles schema access, or put an administrative/service-role/database key in frontend code.** The staging project's REST service was previously inspected as exposing only `public,graphql_public`; the live SQL privilege checks additionally deny the browser roles access. The restricted backend role is still trusted server code, not a per-user database identity; tested user isolation comes from the existing authenticated API's scoped queries as well as its existing RLS behaviour.
+
+## Atomic initializer
+
+`backend/src/db/private-staging.ts` is an explicit, empty-staging-only initializer, not part of production startup. It refuses to proceed if application or Drizzle relations already exist. It serializes cooperating initializers with a transaction advisory lock.
+
+Historical migrations contain explicit `REFERENCES "public"."users"` foreign keys. Merely changing `search_path` before replaying them does not work. Instead the initializer:
+
+1. Replays unchanged historical migrations inside **one transaction** in their original schema.
+2. Writes original hashes/timestamps to the standard Drizzle journal.
+3. Moves the baseline tables and their dependent indexes/constraints into `dove_private`, preserving PostgreSQL foreign-key object references.
+4. Revokes browser-access grants and default privileges; creates/grants the restricted staging role.
+5. Commits the private baseline only if all steps succeed.
+
+There is no committed intermediate public application baseline. A failure rolls back the schema/journal/role changes together. The pre-existing empty `dove_private` boundary schema and Supabase's own migration history are not deleted. No DROP/TRUNCATE/data-copy operation is performed by this initializer.
+
+The original schema boundary was created separately through Supabase migration `20261213105015` (`dove_private_staging_boundary`). Application baseline history is tracked in `drizzle.__drizzle_migrations`, not duplicated into `supabase_migrations`.
+
+**The staging project is already initialized. Do not run `--initialize` again.** An initial live run installed the baseline successfully but could not SET ROLE for the smoke test. Inspection showed that Supabase's owner did not automatically have SET membership in the new role. Granted explicit non-inheriting SET membership, incorporated that grant into the initializer, and reran verification/smoke **without reinitializing**. It passed and rolled back fixtures.
+
+## Controlled command
+
+Run from `backend/`, using paths to operator-only local files outside the repository:
+
+```sh
+NODE_ENV=test npm run db:staging:supabase -- \
+  --credentials /secure/path/supabase-staging.json \
+  --ca /secure/path/supabase-prod-ca-2021.crt \
+  --project-ref yyueancjykiyorfmwuch \
+  --report /secure/path/staging-report.json
+```
+
+Only for a separately authorized **empty** target: add `--initialize`. Otherwise the command only verifies and uses a rolled-back synthetic transaction. Its credential checks require the named `dove-staging` target, matching project reference and pooler username, a Supabase pooler hostname, port5432, and an owner-only credential file. A caller deliberately configuring another target is still responsible for verifying the target: the script is not a production approval system.
+
+The script uses individual connection parameters rather than a URI whose `sslmode` could override the TLS options. It requires the known CA fingerprint, a valid CA certificate and `rejectUnauthorized: true` (Node's normal hostname verification remains enabled). It neither reads nor rewrites the production database environment. Credentials are not printed in errors/reports. `NODE_ENV=test` suppresses live transactional email in this command; all fixtures use reserved example addresses, AI is disabled, and there are no Google API calls.
+
+Local credential configuration (not committed) contains `name`, `project_ref`, `db_password` and `pooler` with `host`, `port`, `database`, `user`. The already generated database password must not be pasted into source, reports or chat. No Supabase API/service keys are needed for this server-PostgreSQL stage.
+
+### TLS provenance
+
+The pooler initially rejected system-default trust with `SELF_SIGNED_CERT_IN_CHAIN`. The resolution was adding Supabase's public root, **not** setting `rejectUnauthorized:false`.
+
+- Official dashboard source names the certificate URL template: https://raw.githubusercontent.com/supabase/supabase/master/apps/studio/hooks/custom-content/custom-content.json
+- Public production CA: https://supabase-downloads.s3-ap-southeast-1.amazonaws.com/prod/ssl/prod-ca-2021.crt
+- SHA-256 certificate fingerprint: `80:70:25:AD:50:D4:ED:21:9D:2C:9C:7D:29:9C:00:4F:82:4E:B0:0C:F7:F6:5A:FE:F6:07:D0:7B:72:E6:CA:FA`.
+
+Review the official source and certificate validity when changing the pinned root. Neither the existing production connection driver's TLS behaviour nor the live database URL was changed by this staging work.
+
+## Validation and evidence
+
+- Backend typecheck (including staging CLI) and build PASS.
+- Full **39files/472tests PASS**, including six staging tests for baseline/hash preservation, browser denial, nonempty/repeated-target refusal, transaction rollback, and restricted-role API compatibility.
+- Real Supabase session-pooler TLS and SQL/API smoke PASS.
+- All26tables empty after rollback; all26RLS-enabled;11source migration hashes/timestamps match; no foreign keys point back to public application tables.
+- Existing production is independently health-checked; staging scripts are not called from application startup.
+
+Local reports, without credentials:
+- `/home/user/dove-check/supabase-staging-live-report.json`
+- `/home/user/dove-check/supabase-staging-empty-and-role-report.json`
+- `/home/user/dove-check/supabase-staging-unit-tests.log`
+- `/home/user/dove-check/supabase-staging-all-backend.log`
+
+The smoke test uses the migration owner's verified connection with `SET LOCAL ROLE`, not an independently provisioned runtime login. It is not yet a deployed end-to-end staging environment or a load/latency test. Frontend files were not changed by this stage; prior frontend tests are not represented as newly rerun.
+
+## Before production cutover
+
+1. Provision a separately credentialed restricted backend role, connection pool limits and a strict-TLS private-schema runtime connection. Separate privileged schema migration from normal application startup; the current NOLOGIN smoke-test role is not a production credential.
+2. Audit future Drizzle migrations for explicit public-schema references. The preserved journal prevents replay of historical migrations but does not automatically make future generated DDL schema-aware. Do not change historical migration files/checksums to hide the difference.
+3. Deploy an isolated staging backend with test-only credentials and URLs. Disable jobs/webhooks/outbound delivery and never let staging mutate production billing or social/email accounts.
+4. Plan an encrypted source backup and controlled copy rehearsal. Preserve stable user IDs, password hashes, identity mappings and encryption key compatibility. Decide what to do with short-lived sessions, OAuth requests and action proposals rather than blindly copying executable/expiring state. Do not move Google/billing tokens until the staging security/access plan is approved.
+5. Compare schema/row counts, foreign keys, uniqueness, timestamps and encrypted-field readback without exposing user data in logs. Test account recovery and both sign-in methods against authorized test fixtures.
+6. Rehearse cutover and rollback with a write-freeze/downtime or replication plan. Switching back to an old database after new writes can lose data; keeping the old URL is not, by itself, a lossless rollback strategy.
+7. Only after explicit production approval: back up, perform the controlled cutover, verify, and retain the old database safely for the agreed rollback/retention window.
+
+Supabase does not replace Google OAuth approval or production transactional-email sender verification. Supabase Auth/Storage/Realtime adoption remains optional future work, not silently enabled by this database baseline.
