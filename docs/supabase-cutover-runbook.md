@@ -1,5 +1,12 @@
 # Dove → Supabase: gated cutover and rollback runbook
 
+> **Current hosted-staging status:** after separate user approval, commit `272e1c3` was deployed to the existing isolated H1 staging app, deployment `519e1fa8-127f-427c-8941-6d373aacec20`. Mobile/desktop browser, session/logout-replay and actual restricted-role checks passed; four synthetic users were removed and all26private tables are empty. Production remains `5312040`; no new project or production cutover. Earlier “local only / not deployed / paused” sections below describe the prior handoff, not the current staging deployment. Production-readiness remains **NO-GO**.
+
+## Hosted hardening acceptance follow-up
+
+The shared private/staging runtime and new gate were exercised on the existing hosted staging website. Actual negative probes denied private DDL, journal writes, auth reads and owner-role switching. Signed one-hour lifetime and logout revocation were checked; expiry boundaries retain unit-test evidence, not a new one-hour hosted wait. The ordinary production startup/maintenance/job controls were **not** deployed or validated by this isolated-entrypoint test. No real AI/provider, billing, load/outage or offsite-retrieval acceptance is claimed. Staging stays synthetic-only with integrations disabled and auto-deploy off. Memory/background-work architecture and a small paying-user trial were planned separately, not implemented or launched; existing prices/entitlements are unchanged.
+
+
 ## Approval boundary
 
 The user approved staging, a protected source backup/copy rehearsal, and a separate Sevalla H1 staging app ($5/month before tax plus build/bandwidth). **This is not approval to switch production.** No production deployment, database URL change, account relinking, password reset, sender-domain change or encryption-key rotation is part of this work.
