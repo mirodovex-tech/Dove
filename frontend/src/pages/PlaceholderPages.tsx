@@ -5,6 +5,7 @@
  * Today is the one that had to work first. Each stub says what will live here
  * instead of pretending to be finished.
  */
+import { Link } from 'react-router-dom';
 import { ConnectedAppsPanel } from '@/components/ConnectedAppsPanel';
 import { GoogleAccountPanel } from '@/components/GoogleAccountPanel';
 import { DoveFace } from '@/components/dove/DoveFace';
@@ -46,7 +47,7 @@ export function SettingsPage() {
             ['Name', user?.name ?? '—'],
             ['Email', user?.email ?? '—'],
             ['Timezone', user?.timezone ?? '—'],
-            ['Plan', user?.subscriptionTier ?? '—'],
+            ['Plan', user?.subscriptionTier === 'mid' ? 'Essential' : user?.subscriptionTier ?? '—'],
           ].map(([term, value]) => (
             <div key={term} className="flex items-center justify-between py-3 first:pt-0 last:pb-0">
               <dt className="font-semibold text-muted">{term}</dt>
@@ -55,6 +56,7 @@ export function SettingsPage() {
           ))}
         </dl>
       </div>
+      <Link to="/plans" className="inline-block rounded-xl border border-line bg-paper px-4 py-3 text-sm font-bold">View pricing & launch terms</Link>
       <GoogleAccountPanel />
       <ConnectedAppsPanel />
       <DoveMemoryPanel />

@@ -7,6 +7,7 @@ import AuthPage from '@/pages/AuthPage';
 import PasswordRecoveryPage from '@/pages/PasswordRecoveryPage';
 import GoogleCompletePage from '@/pages/GoogleCompletePage';
 import LandingPage from '@/pages/LandingPage';
+import PlansPage from '@/pages/PlansPage';
 import TodayPage from '@/pages/TodayPage';
 import { NotFoundPage, SettingsPage } from '@/pages/PlaceholderPages';
 import HabitsPage from '@/pages/HabitsPage';
@@ -62,6 +63,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/" element={<LandingPage />} />
+      <Route path="/plans" element={<PlansPage />} />
       <Route path="/auth/google/complete" element={<GoogleCompletePage />} />
       <Route path="/login" element={<AuthPage />} />
       <Route path="/register" element={<AuthPage />} />

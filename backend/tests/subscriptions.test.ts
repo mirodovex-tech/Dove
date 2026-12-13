@@ -84,9 +84,9 @@ describe('subscriptions and tier enforcement', () => {
     expect(res.status).toBe(200);
     expect(res.body.plans.map((p: { id: string; priceMonthly: number }) => [p.id, p.priceMonthly])).toEqual([
       ['free', 0],
-      ['mid', 10],
-      ['plus', 15],
-      ['ultra', 39],
+      ['mid', 19.99],
+      ['plus', 29.99],
+      ['ultra', 59.99],
     ]);
   });
 

@@ -1,3 +1,4 @@
+import { APPROVED_PRICES, PRICING_POLICY } from '../lib/pricing-policy.js';
 import { randomUUID } from 'node:crypto';
 import { and, desc, eq } from 'drizzle-orm';
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
@@ -430,7 +431,7 @@ export function createSubscriptionRoutes(db: AppDatabase, options: SubscriptionR
 
   app.openapi(plansRoute, (c) => {
     c.header('Cache-Control', 'public, max-age=300, stale-while-revalidate=600');
-    return c.json({ plans: ALL_SUBSCRIPTION_PLANS }, 200);
+    return c.json({ plans: ALL_SUBSCRIPTION_PLANS.map(plan => ({ ...plan, launchPriceMonthly: APPROVED_PRICES[plan.id].launchMonthlyCents / 100, launchPriceAnnual: APPROVED_PRICES[plan.id].launchAnnualCents / 100 })), pricingPolicy: PRICING_POLICY }, 200);
   });
 
   app.openapi(gatewaysRoute, (c) => {
@@ -810,6 +811,9 @@ export function createSubscriptionRoutes(db: AppDatabase, options: SubscriptionR
   });
 
   app.openapi(checkoutRoute, async (c) => {
+    // New catalogue is preview-only until recurring offer/renewal and provider prices are accepted.
+    // Existing renewals, invoices, cancellation and portal routes are not repriced here.
+    if (isStrictProduction() && !PRICING_POLICY.checkoutEnabled) throw new AppError(503, 'PRICING_ROLLOUT_PENDING', 'New purchases are not open. Launch terms and recurring billing must be verified before checkout is enabled.');
     const user = c.get('user');
     consumeBillingRateLimit(user.id, 'checkout', 15);
     const { tier, billingCycle, provider } = c.req.valid('json');

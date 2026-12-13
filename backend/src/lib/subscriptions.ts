@@ -1,3 +1,4 @@
+import { APPROVED_PRICES } from './pricing-policy.js';
 import { and, count, eq, gte, gt, isNull, like, or } from 'drizzle-orm';
 import type { AppDatabase } from '../db/client.js';
 import { calendarBusyBlocks, checkins, habitOverrides, habits, tokenRewards } from '../db/schema.js';
@@ -102,12 +103,12 @@ export const SUBSCRIPTION_PLANS: Record<SubscriptionTierId, SubscriptionPlan> = 
   },
   mid: {
     id: 'mid',
-    name: 'Mid',
+    name: 'Essential',
     tagline: 'Essential',
-    priceMonthly: 10,
-    priceAnnual: 96,
-    priceLabel: '$10/month',
-    annualPriceLabel: '$96/year ($8/mo)',
+    priceMonthly: APPROVED_PRICES.mid.monthlyCents / 100,
+    priceAnnual: APPROVED_PRICES.mid.annualCents / 100,
+    priceLabel: '$19.99/month',
+    annualPriceLabel: '$199.90/year (paid upfront)',
     description:
       'Unlimited habits, smart Dove reasoning, all neural accents, Vacation Mode, and full .ics calendar sync.',
     limits: {
@@ -143,10 +144,10 @@ export const SUBSCRIPTION_PLANS: Record<SubscriptionTierId, SubscriptionPlan> = 
     id: 'plus',
     name: 'Plus',
     tagline: 'Value Pro',
-    priceMonthly: 15,
-    priceAnnual: 144,
-    priceLabel: '$15/month',
-    annualPriceLabel: '$144/year ($12/mo)',
+    priceMonthly: APPROVED_PRICES.plus.monthlyCents / 100,
+    priceAnnual: APPROVED_PRICES.plus.annualCents / 100,
+    priceLabel: '$29.99/month',
+    annualPriceLabel: '$299.90/year (paid upfront)',
     description:
       'Hands-free Dove Voice & Voicebox Studio, deeper flagship reasoning, skill guides, and daily Market Tests.',
     limits: {
@@ -170,7 +171,7 @@ export const SUBSCRIPTION_PLANS: Record<SubscriptionTierId, SubscriptionPlan> = 
       customerTest: true,
     },
     features: [
-      'Everything in Mid (unlimited habits, freezes, Vacation Mode & .ics sync)',
+      'Everything in Essential (unlimited habits, freezes, Vacation Mode & .ics sync)',
       '100 Dove chats/day across 31 specialized workout, code & simulation AI models (100K tokens/day)',
       '150 neural voice clips/day + Voicebox Studio & all accents',
       'Hands-free Auto-send voice & Talk to Dove mode',
@@ -182,10 +183,10 @@ export const SUBSCRIPTION_PLANS: Record<SubscriptionTierId, SubscriptionPlan> = 
     id: 'ultra',
     name: 'Ultra',
     tagline: 'Maximum Cap',
-    priceMonthly: 39,
-    priceAnnual: 372,
-    priceLabel: '$39/month',
-    annualPriceLabel: '$372/year ($31/mo)',
+    priceMonthly: APPROVED_PRICES.ultra.monthlyCents / 100,
+    priceAnnual: APPROVED_PRICES.ultra.annualCents / 100,
+    priceLabel: '$59.99/month',
+    annualPriceLabel: '$599.90/year (paid upfront)',
     description:
       'Priority flagship Dove intelligence, massive daily capacity, 15 Market Tests/day, and catalog analysis.',
     limits: {
@@ -224,7 +225,7 @@ export function getTierAmountCents(
 ): number {
   const plan = SUBSCRIPTION_PLANS[tier];
   const dollars = billingCycle === 'annual' ? plan.priceAnnual : plan.priceMonthly;
-  return dollars * 100;
+  return Math.round(dollars * 100);
 }
 
 export function computeNextPeriodEndIso(

@@ -13,8 +13,8 @@ export const subscriptionPlanSchema = z
     id: subscriptionTierSchema,
     name: z.string(),
     tagline: z.string(),
-    priceMonthly: z.number().int(),
-    priceAnnual: z.number().int(),
+    priceMonthly: z.number().nonnegative(),
+    priceAnnual: z.number().nonnegative(),
     priceLabel: z.string(),
     annualPriceLabel: z.string(),
     description: z.string(),
@@ -70,7 +70,14 @@ export const subscriptionAllowancesSchema = z
 
 export const plansListResponseSchema = z
   .object({
-    plans: z.array(subscriptionPlanSchema),
+    plans: z.array(subscriptionPlanSchema.extend({
+      launchPriceMonthly: z.number().nonnegative(), launchPriceAnnual: z.number().nonnegative(),
+    })),
+    pricingPolicy: z.object({
+      version: z.string(), currency: z.literal('USD'), checkoutEnabled: z.literal(false),
+      launch: z.object({ status: z.literal('not_started'), startsAt: z.null(), enrollmentDays: z.literal(30), monthlyDiscountMonths: z.literal(12), annualDiscountYears: z.literal(1), renewalNoticeDays: z.literal(30), couponStacking: z.literal(false) }),
+      terms: z.string(),
+    }),
   })
   .openapi('PlansListResponse');
 

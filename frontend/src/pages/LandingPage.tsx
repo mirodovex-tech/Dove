@@ -22,6 +22,7 @@ export default function LandingPage() {
           <span className="text-lg font-extrabold tracking-tight text-sage">Dove</span>
         </div>
         <nav className="flex items-center gap-2">
+          <Link to="/plans" className="rounded-xl px-3 py-2 text-sm font-semibold text-sage">Pricing</Link>
           {signedIn ? (
             <Link
               to="/today"

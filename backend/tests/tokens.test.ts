@@ -169,7 +169,7 @@ describe('Dove Tokens, Tier Metals, Store Unlocks & XP Leaderboard', () => {
       .from(paymentTransactions)
       .where(eq(paymentTransactions.txRef, checkout.body.txRef))
       .limit(1);
-    expect(tx.amountCents).toBe(1350);
+    expect(tx.amountCents).toBe(2699); // 10% off the standard $29.99 in the non-production sandbox; no launch offer is active.
 
     // Coupon is now consumed
     const walletAfter = await request(app, '/api/v1/tokens/wallet', { token: user.token });

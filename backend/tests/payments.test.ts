@@ -1,9 +1,16 @@
 import { createHmac } from 'node:crypto';
 import { eq } from 'drizzle-orm';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { config } from '../src/config.js';
 import { users } from '../src/db/schema.js';
 import { createTestApp, registerTestUser, request } from './helpers.js';
+
+// Exercise legacy provider lifecycle in isolation with a mocked future rollout decision.
+// This is NOT acceptance of the founding recurring offer. Production stays closed.
+vi.mock('../src/lib/pricing-policy.js', async importOriginal => {
+  const actual = await importOriginal<typeof import('../src/lib/pricing-policy.js')>();
+  return { ...actual, PRICING_POLICY: { ...actual.PRICING_POLICY, checkoutEnabled: true } };
+});
 
 const origStripe = { ...config.stripe };
 const origFlw = { ...config.flutterwave };
@@ -85,7 +92,7 @@ describe('Dual-Gateway Real Payment System (Stripe + Flutterwave)', () => {
             status: 'complete',
             customer: 'cus_test_001',
             subscription: 'sub_test_001',
-            amount_total: 14400,
+            amount_total: 29990,
             currency: 'usd',
             metadata: {
               userId: capturedUserId,
@@ -161,7 +168,7 @@ describe('Dual-Gateway Real Payment System (Stripe + Flutterwave)', () => {
     });
     expect(invoices.status).toBe(200);
     expect(invoices.body.invoices).toHaveLength(1);
-    expect(invoices.body.invoices[0].amountCents).toBe(14400);
+    expect(invoices.body.invoices[0].amountCents).toBe(29990);
     expect(invoices.body.invoices[0].status).toBe('paid');
 
     // Cancel at period end keeps Plus access active
@@ -257,7 +264,7 @@ describe('Dual-Gateway Real Payment System (Stripe + Flutterwave)', () => {
               id: 987654,
               tx_ref: capturedTxRef,
               flw_ref: 'FLW-MOCK-REF',
-              amount: 39,
+              amount: 59.99,
               currency: 'USD',
               status: 'successful',
               customer: { id: 4411 },

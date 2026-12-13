@@ -78,6 +78,8 @@ export function createStagingBoundary(secret: string, options: { now?: () => num
       sessions.delete(digest(session).toString('hex'));
       deleteCookie(c, cookieName, { path: '/', secure: true }); return c.redirect('/__staging', 303);
     }
+    // Public catalogue is read-only; all purchase/account billing endpoints stay blocked.
+    if (c.req.method === 'GET' && c.req.path === '/api/v1/subscriptions/plans') return next();
     if (/^\/api\/v1\/(connectors(?:\/|$)|auth\/google(?:\/|$)|subscriptions(?:\/|$)|system\/(?:aws|test-email)(?:\/|$)|storage(?:\/|$))/.test(c.req.path)) return c.json({ error: { code: 'STAGING_SIDE_EFFECT_BLOCKED', message: 'This integration is disabled in isolated staging.' } }, 503);
     await next();
   });
