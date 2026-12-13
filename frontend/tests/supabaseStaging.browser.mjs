@@ -10,7 +10,9 @@ const credentialPath = process.env.DOVE_STAGING_CREDENTIALS;
 if (!credentialPath || (await stat(credentialPath)).mode & 0o077) throw new Error('Owner-only staging credential file required.');
 const c = JSON.parse(await readFile(credentialPath, 'utf8'));
 const base = process.env.DOVE_STAGING_URL ?? 'http://127.0.0.1:5174';
-if (new URL(base).hostname !== '127.0.0.1') throw new Error('This browser rehearsal is loopback-only.');
+const hosted = new URL(base).hostname === 'dove-supabase-staging-29x6y.sevalla.app' && new URL(base).protocol === 'https:';
+if (new URL(base).hostname !== '127.0.0.1' && !hosted) throw new Error('Only loopback or the explicitly approved staging host is allowed.');
+const reportPrefix = hosted ? 'supabase-hosted-staging' : 'supabase-staging';
 const browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
 const userIds = [], results = [], pageErrors = [], foreignRequests = [], foreignResponses = [], blockedForeignRequests = [], cspViolations = [];
 const client = new pg.Client(stagingPoolOptions(c.connection));
@@ -52,7 +54,7 @@ try {
     assert.equal(list.status(), 200); assert.ok(!(await list.text()).includes('Synthetic staging habit'));
     for (const path of ['/api/v1/connectors', '/api/v1/subscriptions', '/api/v1/auth/google/start', '/api/v1/system/aws']) assert.equal((await context.request.get(base + path, { headers: auth })).status(), 503);
     // Screenshot contains only synthetic account/records, never gate/DB secrets.
-    await page.screenshot({ path: `/home/user/dove-check/supabase-staging-${width}.png`, fullPage: true });
+    await page.screenshot({ path: `/home/user/dove-check/${reportPrefix}-${width}.png`, fullPage: true });
     results.push({ width, passed: true, privateGate: true, ready: true, realSignupAndLogin: true, habitCreated: true, secondUserIsolation: true, externalIntegrationsBlocked: true, apiTransport: 'real HTTP to restricted-login Supabase staging' });
     await context.close();
   }
@@ -64,5 +66,5 @@ try {
   if (userIds.length) await client.query('DELETE FROM dove_private.users WHERE id = ANY($1::text[])', [userIds]);
   await client.end(); await browser.close();
 }
-await writeFile('/home/user/dove-check/supabase-staging-browser-report.json', JSON.stringify({ passed: true, results, pageErrors, foreignRequests, foreignResponses, blockedForeignRequests, cspViolations, syntheticUsersRemoved: userIds.length, productionConfigurationChanged: false }, null, 2) + '\n');
+await writeFile(`/home/user/dove-check/${reportPrefix}-browser-report.json`, JSON.stringify({ passed: true, target: hosted ? base : 'workspace-loopback', results, pageErrors, foreignRequests, foreignResponses, blockedForeignRequests, cspViolations, syntheticUsersRemoved: userIds.length, productionConfigurationChanged: false }, null, 2) + '\n');
 console.log(JSON.stringify({ passed: true, widths: results.map(r => r.width), pageErrors, foreignResponses, blockedForeignRequests, cspViolations, fixturesRemoved: userIds.length }));

@@ -4,6 +4,10 @@
 
 The user approved staging, a protected source backup/copy rehearsal, and a separate Sevalla H1 staging app ($5/month before tax plus build/bandwidth). **This is not approval to switch production.** No production deployment, database URL change, account relinking, password reset, sender-domain change or encryption-key rotation is part of this work.
 
+## Hosted staging handoff
+
+The separate password-gated website is live at **https://dove-supabase-staging-29x6y.sevalla.app**, one H1 instance in London, auto-deploy disabled. HTTPS browser tests at390/1280px passed against the restricted Supabase LOGIN, without API mocks. Production remains unchanged. Use only synthetic test accounts; email/Google/billing/external AI/jobs remain disabled. The outer gate credential is in the user's protected access note, not this repo. Approved H1 cost is $5/month before tax plus build/bandwidth; no custom domain or production capacity upgrade was purchased.
+
 ## Evidence already obtained
 
 - Source application logical snapshot exported through an authenticated, one-off command in the existing Sevalla container. No temporary public database access or new HTTP endpoint was introduced.
