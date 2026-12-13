@@ -31,3 +31,10 @@ This change is a **catalogue/UI preview on isolated staging**, not the start of 
 ## Memory polish in the same staging update
 
 The existing explicit preference panel adds a load-retry control, confirmed success/error feedback, character/limit guidance, last-updated provenance, focus on editing and a cancellable confirmation before forgetting an individual entry. Existing opt-in, active-store deletion and encryption semantics are unchanged. No automatic extraction, project-memory schema, background worker, notification or autonomous external action was added.
+
+
+## Staging acceptance
+
+Runtime `d7fca35`, deployment `b6ff0dd4-c00b-4c04-a5b2-77f905b2b1db`, succeeded on the existing isolated staging app. All12paid price amounts, period switch, preview terms and blocked checkout passed actual hosted browser checks at390/1280px. Existing explicit memory enable/save/reload/edit/cancel/confirmed-forget/forget-all/disable flows passed, including encrypted raw storage. Original signup/login/habit/user-isolation/integration-denial checks also passed. Six synthetic users were cleaned up;26private tables verified empty. Role/history/gate negative checks passed. No real payments, provider-price edits, existing-subscription changes, schema migrations or new project.
+
+Backend typecheck/build and559tests/45files; frontend build and44unit tests passed. Payment lifecycle tests deliberately mock a future checkout-enabled policy to retain legacy regression coverage; they do not certify the unimplemented founding recurring offer. No new hour-long expiry wait, load/outage, live-provider or offsite-retrieval acceptance is claimed. Production remains5312040/606b2bd7,health200,configuration unchanged. Do not enable launch or deploy production without separate billing and full release acceptance.
