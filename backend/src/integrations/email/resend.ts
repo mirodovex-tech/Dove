@@ -236,7 +236,7 @@ export async function sendPasswordResetEmail(
 ): Promise<SendEmailResult> {
   const firstName = name.trim().split(/\s+/)[0] || 'there';
   const base = (config.appPublicUrl ?? 'https://dove-vqpqz.sevalla.app').replace(/\/+$/, '');
-  const resetUrl = `${base}/?resetToken=${encodeURIComponent(resetToken)}`;
+  const resetUrl = `${base}/reset-password#token=${encodeURIComponent(resetToken)}`;
 
   return sendEmail(
     {

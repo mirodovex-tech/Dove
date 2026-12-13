@@ -4,6 +4,7 @@ import AppLayout from '@/components/AppLayout';
 import { DoveLoader } from '@/components/DoveLoader';
 import { DoveQuestions, hasAnsweredQuestions } from '@/components/dove/DoveQuestions';
 import AuthPage from '@/pages/AuthPage';
+import PasswordRecoveryPage from '@/pages/PasswordRecoveryPage';
 import GoogleCompletePage from '@/pages/GoogleCompletePage';
 import LandingPage from '@/pages/LandingPage';
 import TodayPage from '@/pages/TodayPage';
@@ -52,6 +53,11 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
+function RecoveryRoute({ mode }: { mode: 'request' | 'reset' }) {
+  const location = useLocation();
+  return <PasswordRecoveryPage key={mode + location.key + location.hash} mode={mode} />;
+}
+
 export default function App() {
   return (
     <Routes>
@@ -59,6 +65,8 @@ export default function App() {
       <Route path="/auth/google/complete" element={<GoogleCompletePage />} />
       <Route path="/login" element={<AuthPage />} />
       <Route path="/register" element={<AuthPage />} />
+      <Route path="/forgot-password" element={<RecoveryRoute mode="request" />} />
+      <Route path="/reset-password" element={<RecoveryRoute mode="reset" />} />
 
       <Route
         element={

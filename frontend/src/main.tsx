@@ -7,6 +7,16 @@ import { AuthProvider } from './context/AuthContext';
 import './styles/swishyui.css';
 import './styles/tokens.css';
 
+// Support old recovery emails without retaining the credential in router history.
+const recoveryUrl = new URL(window.location.href);
+if (['/', '/reset-password'].includes(recoveryUrl.pathname) && recoveryUrl.searchParams.has('resetToken')) {
+  const token = recoveryUrl.searchParams.get('resetToken') ?? '';
+  recoveryUrl.pathname = '/reset-password';
+  recoveryUrl.searchParams.delete('resetToken');
+  recoveryUrl.hash = new URLSearchParams({ token }).toString();
+  window.history.replaceState(window.history.state, '', recoveryUrl.pathname + recoveryUrl.search + recoveryUrl.hash);
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>

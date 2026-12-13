@@ -22,7 +22,8 @@
     "test:presence:browser": "tsx tests/dovePresence.browser.ts",
     "test:google:browser": "tsx tests/googleAuth.browser.ts",
     "test:google-linking:browser": "tsx tests/googleLinking.browser.ts",
-    "test:connectors:browser": "tsx tests/connectors.browser.ts"
+    "test:connectors:browser": "tsx tests/connectors.browser.ts",
+    "test:recovery:browser": "tsx tests/passwordRecovery.browser.ts"
   },
   "dependencies": {
     "react": "^19.2.0",

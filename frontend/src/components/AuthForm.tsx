@@ -211,6 +211,8 @@ export function AuthForm({ mode }: { mode: Mode }) {
         </p>
       )}
 
+      {!isRegister && <p className="mt-4 text-right text-sm"><Link to="/forgot-password" className="font-bold text-sage underline">Forgot password?</Link></p>}
+
       <button
         type="submit"
         disabled={busy}
