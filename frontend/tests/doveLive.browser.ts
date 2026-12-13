@@ -10,7 +10,7 @@ await mkdir('/home/user/.cache/dove-live-smoke',{recursive:true});
 const browser=await chromium.launch({headless:true,args:['--no-sandbox']});const results:unknown[]=[];
 for(const width of [374,390,768,1280]){
  const context=await browser.newContext({viewport:{width,height:850},hasTouch:width<500,isMobile:width<500});const page=await context.newPage();
- const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));let voiceCalls=0,chatCalls=0,voiceDelay=0,failVoice=false;
+ const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));let voiceCalls=0,chatCalls=0,voiceDelay=0,failVoice=false,failChat=false,holdChat=false;let releaseChat: (()=>void)|undefined;let notifyHeld: (()=>void)|undefined;
  await page.addInitScript(()=>{
   localStorage.setItem('dove.token','isolated-test');localStorage.setItem('dove.questions.v1','1');localStorage.setItem('dove.welcome.v2','1');
   const w=window as any;
@@ -27,7 +27,7 @@ for(const width of [374,390,768,1280]){
   const path=new URL(route.request().url()).pathname;
   if(path.endsWith('/auth/me'))return route.fulfill({json:{user:{id:'test',name:'Test',email:'test@example.com'}}});
   if(path.endsWith('/today'))return route.fulfill({json:{date:'2026-12-03',timezone:'Africa/Lusaka',habits:[],summary:{total:0,completed:0,remaining:0}}});
-  if(path.endsWith('/ai/chat')){chatCalls++;return route.fulfill({json:{response_plan:plan,cards:[{body:'A complete browser test reply.',items:null}],history:[],quick_replies:['Another thought'],actions:[]}});}
+  if(path.endsWith('/ai/chat')){chatCalls++;if(failChat)return route.fulfill({status:503,json:{error:{message:'Chat temporarily unavailable'}}});const held=holdChat;if(held){notifyHeld?.();await new Promise<void>(resolve=>{releaseChat=resolve;});}return route.fulfill({json:{response_plan:plan,cards:[{body:held?'A late reply that must not appear.':'A complete browser test reply.',items:null}],history:[],quick_replies:['Another thought'],actions:[]}}).catch(()=>{});}
   if(path.endsWith('/voice/speak')){voiceCalls++;if(voiceDelay)await new Promise(r=>setTimeout(r,voiceDelay));return route.fulfill(failVoice?{status:503,json:{error:{message:'Unavailable'}}}:{contentType:'audio/wav',body:wav}).catch(()=>{});}
   return route.fulfill({json:{}});
  });
@@ -63,6 +63,26 @@ for(const width of [374,390,768,1280]){
  await page.getByRole('article').last().getByText('A complete browser test reply.',{exact:true}).waitFor();
  assert.equal(voiceCalls,clips,'Text replies do not start speech');
  assert.equal(await page.evaluate(()=>(window as any).__mic.active),false);
+ // Failed turns are editable, never automatically resent, and retain uncertainty about writes.
+ failChat=true;const failedCount=chatCalls;
+ await page.getByRole('textbox',{name:'Message Dove'}).fill('Keep this failed message editable.');
+ await page.getByRole('button',{name:'Send message',exact:true}).click();
+ await page.getByRole('alert').filter({hasText:'Chat temporarily unavailable'}).waitFor();
+ assert.equal(await page.getByRole('textbox',{name:'Message Dove'}).inputValue(),'Keep this failed message editable.');
+ assert.equal(chatCalls,failedCount+1,'No automatic retry');
+ await page.getByText(/a lost reply does not prove the action failed/).waitFor();
+ failChat=false;holdChat=true;const heldStarted=new Promise<void>(resolve=>{notifyHeld=resolve;});
+ await page.getByRole('textbox',{name:'Message Dove'}).fill('Hold this reply until I interrupt.');
+ await page.getByRole('button',{name:'Send message',exact:true}).click();
+ await heldStarted;await page.getByRole('button',{name:'Stop reply',exact:true}).click();
+ await page.getByRole('status').filter({hasText:'A server action already started may still finish'}).waitFor();
+ holdChat=false;releaseChat?.();
+ // A new send cannot be overwritten by a cancelled late response.
+ await page.getByRole('textbox',{name:'Message Dove'}).fill('A fresh turn after stopping.');
+ await page.getByRole('button',{name:'Send message',exact:true}).click();
+ await page.getByRole('button',{name:'Send message',exact:true}).waitFor();
+ assert.equal(await page.getByText('A late reply that must not appear.',{exact:true}).count(),0);
+ assert.equal(await page.getByText(/A server action already started/).count(),0,'New send clears the notice');
  if(width===374)await page.screenshot({path:'/home/user/.cache/dove-live-smoke/fullscreen-text.png'});
  await page.getByRole('button',{name:'Close Dove',exact:true}).click();await page.getByRole('button',{name:'Open Dove',exact:true}).waitFor();
  // A text choice is respected when reopening during this session.

@@ -17,6 +17,7 @@ function useConversationState() {
   const [reply, setReply] = useState<Reply | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [interruption, setInterruption] = useState('');
   const [micIssue, setMicIssue] = useState('');
   const active = useRef(false);
   const soundInitialized = useRef(false);
@@ -45,7 +46,7 @@ function useConversationState() {
     text = text.trim().slice(0,2000);
     if (!text || busyRef.current || !active.current) return;
     stopMic(); live.current.stop();
-    busyRef.current = true; setBusy(true); setError(''); setMicIssue(''); setDraft(''); setReply(null);
+    busyRef.current = true; setBusy(true); setError(''); setInterruption(''); setMicIssue(''); setDraft(''); setReply(null);
     live.current.setMood('thinking');
     const id = ++chatSerial.current, abort = new AbortController(); controller.current = abort;
     setMessages(m => [...m,{ role:'user',content:text }]);
@@ -59,7 +60,10 @@ function useConversationState() {
       if (modeRef.current === 'voice') live.current.speak(plan);
     } catch(error) {
       if (id !== chatSerial.current) return;
-      setError(error instanceof Error ? error.message : 'Dove could not respond. Please try again.'); live.current.setMood('apologetic');
+      setError(error instanceof Error ? error.message : 'Dove could not respond. Your message is saved for editing in text mode.');
+      setDraft(current => current || text);
+      setInterruption('Your message is saved for editing in text mode. If it requested an action, check its status before retrying; a lost reply does not prove the action failed.');
+      live.current.setMood('apologetic');
     } finally { if (id === chatSerial.current) { busyRef.current = false; setBusy(false); controller.current = null; } }
   }
   sendRef.current = text => { void send(text); };
@@ -115,7 +119,7 @@ function useConversationState() {
     active.current = true;
     if (modeRef.current === 'voice') { activateSoundOnce(); void listen(); }
   }
-  function exit() { active.current = false; stopMic(); stopChat(); }
+  function exit() { active.current = false; stopMic(); stopChat(); setInterruption(''); }
   function switchText() { stopMic(); live.current.stop(); modeRef.current = 'text'; setMode('text'); setMicIssue(''); }
   function switchVoice() {
     if (busyRef.current) return;
@@ -127,9 +131,9 @@ function useConversationState() {
     return () => { document.removeEventListener('visibilitychange',hidden); active.current = false; micSerial.current++; chatSerial.current++; micAbort.current?.abort(); capture.current?.cancel(); controller.current?.abort(); };
   },[]);
   return { mode,input,draft,setDraft,partial,messages,reply,busy,error,micIssue,enter,openVoice,exit,switchText,switchVoice,listen,stopMic,
-    send,stop: () => { stopMic(); stopChat(); },
+    send,interruption,stop: () => { const pending = busyRef.current; stopMic(); stopChat(); setInterruption(pending ? 'Reply stopped here. A server action already started may still finish; check its status before retrying.' : 'Listening and playback stopped.'); },
     finish: () => capture.current?.finish(),
-    clear: () => { stopMic(); stopChat(); live.current.clear(); history.current=[]; setDraft(''); setMessages([]); setReply(null); setError(''); setMicIssue(''); },
+    clear: () => { stopMic(); stopChat(); live.current.clear(); history.current=[]; setDraft(''); setMessages([]); setReply(null); setError(''); setInterruption(''); setMicIssue(''); },
   };
 }
 const Context = createContext<ReturnType<typeof useConversationState> | null>(null);

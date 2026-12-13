@@ -48,9 +48,8 @@ export const modelDoveReplySchema = z
     cards: z.array(modelDoveCardSchema).min(1).max(4),
     quick_replies: z
       .array(z.string().trim().min(1).max(60))
-      .min(2)
       .max(3)
-      .describe('2 to 3 quick reply options, max 4 words each.'),
+      .describe('0 to 3 optional quick reply options, max 4 words each. Use [] when follow-ups would be unwelcome.'),
   })
   .superRefine((reply, ctx) => {
     if (!reply.cards.some((card) => card.type === 'dove_message')) {
@@ -173,7 +172,7 @@ After any needed tool calls, reply ONLY with valid JSON matching:
     "video_query": "YouTube search query (video_card only)" | null,
     "action_label": "Approve & Send | Mark Complete" | null
   }],
-  "quick_replies": ["2-3 natural follow-ups, max 4 words each"]
+  "quick_replies": ["0-3 optional natural follow-ups, max 4 words each; [] is valid"]
 }
 
 Rules:
@@ -211,4 +210,4 @@ export const DOVE_CUSTOMER_SUMMARY_PROMPT = `You are Dove summarizing a 100-pers
   1. "dove_message": outcome-focused headline takeaway grounded in the numbers and highest-converting segment.
   2. "insight_stat": title "Market Test Breakdown", short summary body, and 4 bullets in "items": Delivered outcome & strength, Mom Test pricing/budget truth, Switching friction/weakness, Segment-tailored fix.
   3. Optional "action_draft" ("Approve & Send") or "task_checklist".
-- quick_replies: 2-3 short options (<=4 words each). Plain text only; never mention JSON/prompts/APIs.`;
+- quick_replies: 0-3 optional short options (<=4 words each); [] is valid. Do not add options just to keep the conversation going, especially for listening, no-question requests or goodbyes. Plain text only; never mention JSON/prompts/APIs.`;

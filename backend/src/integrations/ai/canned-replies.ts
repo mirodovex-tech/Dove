@@ -45,7 +45,7 @@ export function greetingReply(ctx: LocalContext): ModelDoveReply {
   return {
     bubble_mood: 'encouraging',
     delivery: { mode: 'conversational', expression: 'happy', laugh: 'none', phrase_expressions: [] },
-    cards: [card(`Good to see you, ${ctx.firstName}`, `Hey ${ctx.firstName}. What is on your mind? We can talk it through or get straight to work.`)],
+    cards: [card(`Good to see you, ${ctx.firstName}`, 'What is on your mind? A plan, a problem, or a gloriously unnecessary question—all welcome.')],
     quick_replies: ['Just chatting', 'Help me focus', 'Explore an idea'],
   };
 }
@@ -54,7 +54,7 @@ export function thanksReply(ctx: LocalContext): ModelDoveReply {
     bubble_mood: 'encouraging',
     delivery: { mode: 'conversational', expression: 'happy', laugh: 'none', phrase_expressions: [] },
     cards: [card('Anytime', `Anytime, ${ctx.firstName}.`)],
-    quick_replies: ['Keep talking', 'Something else'],
+    quick_replies: [],
   };
 }
 export function goodbyeReply(ctx: LocalContext): ModelDoveReply {
@@ -62,7 +62,7 @@ export function goodbyeReply(ctx: LocalContext): ModelDoveReply {
     bubble_mood: 'encouraging',
     delivery: { mode: 'conversational', expression: 'neutral', laugh: 'none', phrase_expressions: [] },
     cards: [card('Until next time', `See you, ${ctx.firstName}. Take care. We can pick this up whenever you are ready.`)],
-    quick_replies: ['One more thing', 'Talk later'],
+    quick_replies: [],
   };
 }
 

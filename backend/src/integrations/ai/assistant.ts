@@ -1,3 +1,4 @@
+import { applyTurnJudgment } from './response-judgment.js';
 import { CONNECTOR_SAFETY_PROMPT } from '../connectors/tools.js';
 import { BRAIN_VERSION, buildTurnGuide, turnGuidePrompt } from './turn-guide.js';
 import { createResponsePlan, CHARACTER_VERSION, type DoveResponsePlan } from './persona.js';
@@ -297,7 +298,7 @@ function serializeReplyForHistory(reply: ModelDoveReply): string {
  * digest caching when habit data hasn't changed, windowed history, and
  * single-pass JSON output whenever possible.
  */
-function compressHistory(
+export function compressHistory(
   history: ChatTurn[],
   complexity: AiComplexity,
   thinkingMode: ThinkingMode,
@@ -306,7 +307,7 @@ function compressHistory(
     thinkingMode === 'deep'
       ? 10
       : thinkingMode === 'fast' || complexity === 'low'
-        ? 4
+        ? 6
         : MAX_PROMPT_HISTORY_TURNS;
   const keepFullTail = thinkingMode === 'deep' ? 3 : 2;
   const olderCharCap = thinkingMode === 'deep' ? 800 : complexity === 'low' ? 220 : 340;
@@ -315,7 +316,12 @@ function compressHistory(
   const cutoff = Math.max(0, sliced.length - keepFullTail);
   return sliced.map((turn, idx) => {
     if (idx < cutoff && turn.content.length > olderCharCap) {
-      return { role: turn.role, content: `${turn.content.slice(0, olderCharCap)}…` };
+      // Keep the end too: deadlines, corrections and constraints often come last.
+      // Mark omission explicitly; this remains conversation data in its original role.
+      const marker = '\n[Earlier turn shortened; middle omitted]\n';
+      const budget = olderCharCap - marker.length;
+      const head = Math.floor(budget / 2);
+      return { role: turn.role, content: `${turn.content.slice(0, head)}${marker}${turn.content.slice(-(budget - head))}` };
     }
     return turn;
   });
@@ -437,7 +443,8 @@ export async function runAssistant(options: {
       : null;
 
   if (checkInCacheKey && cache) {
-    const cachedReply = await cache.get<ModelDoveReply>('checkin_digest', checkInCacheKey);
+    const storedReply = await cache.get<ModelDoveReply>('checkin_digest', checkInCacheKey);
+    const cachedReply = storedReply ? applyTurnJudgment(storedReply, turnGuide) : null;
     if (cachedReply) {
       await costTracker?.recordUsage({
         userId: user.id,
@@ -611,7 +618,7 @@ export async function runAssistant(options: {
   };
 
   const finish = async (rawReply: ModelDoveReply): Promise<AssistantReply> => {
-    const normalized = normalizeDoveReply(rawReply);
+    const normalized = applyTurnJudgment(normalizeDoveReply(rawReply), turnGuide);
     if (checkInCacheKey && cache) {
       await cache.set('checkin_digest', checkInCacheKey, normalized, CHECKIN_CACHE_TTL_MS);
     }
@@ -967,7 +974,7 @@ export async function runAssistant(options: {
       ...messages,
       {
         role: 'user',
-        content: 'Reply now with the Dove JSON object summarizing what you just did.',
+        content: 'Reply now with the Dove JSON object. Answer the actual request. Distinguish suggestions, pending review, attempted actions, errors and successful tool results. Claim completion only for what a successful tool result explicitly confirms. If the outcome is unknown, say so and do not advise blindly repeating an external action. Do not invent a success summary simply because the tool loop ended.',
       },
     ],
   });

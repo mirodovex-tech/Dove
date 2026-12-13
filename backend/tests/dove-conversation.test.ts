@@ -74,7 +74,7 @@ describe('40-scenario conversation policy bench (not a live-model quality score)
     expect(calls[0].messages[0].content).toContain('Possible explicit listening request');
     expect(calls[0].messages[0].content).toContain('Humor: OFF');
     expect(response.actions).toEqual([]);
-    expect(response.response_plan.characterVersion).toBe('dove-2');
+    expect(response.response_plan.characterVersion).toBe('dove-3');
   });
   it('preserves the free local lane for simple social and factual local-state turns', async () => {
     const { db, user } = await setup();

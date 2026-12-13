@@ -74,6 +74,7 @@ export default function TalkPage() {
     <footer className="dove-conversation-footer">
       <ConnectorActionReview refreshKey={c.messages.length + (c.busy ? 0 : 1)} />
       <div className="dove-notice-slot">
+      {c.interruption&&<p className="dove-conversation-notice" role="status">{c.interruption}</p>}
       {(c.micIssue||c.error)&&<p className="dove-conversation-notice" role="alert">{c.micIssue||c.error}</p>}
       {c.mode==='voice'&&(dove.deviceReady||dove.needsPlaybackTap)&&<div className="dove-conversation-notice"><p>{dove.deviceReady?'I could not play that reply. You can use your phone’s voice instead.':'Tap Listen to hear my reply.'}</p><button type="button" className="dove-quiet-button" onClick={()=>{c.stopMic();if(dove.deviceReady)dove.phoneVoice();else dove.replay();}}>Listen</button></div>}
       {c.reply?.actions.length?<p className="dove-actions">{c.reply.actions.map(a=>a.summary).join(' · ')}</p>:null}

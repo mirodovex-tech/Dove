@@ -42,7 +42,7 @@ export const doveReplySchema = z
   .object({
     bubble_mood: z.enum(BUBBLE_MOODS),
     cards: z.array(doveCardSchema).min(1).max(4),
-    quick_replies: z.array(z.string()).min(2).max(3),
+    quick_replies: z.array(z.string()).max(3),
   })
   .openapi('DoveReply');
 

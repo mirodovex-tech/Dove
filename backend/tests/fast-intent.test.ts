@@ -95,8 +95,9 @@ describe('matchFastIntent', () => {
 describe('canned replies', () => {
   it('greets personally without an unsolicited habit audit', () => {
     const r = buildCannedReply('greeting', ctx);
-    expect(r?.cards[0].body).toContain('Miro');
-    expect(r?.cards[0].body).toContain('talk it through');
+    expect(r?.cards[0].title).toContain('Miro');
+    expect(r?.cards[0].body).toContain('all welcome');
+    expect(r?.cards[0].body).not.toContain('Miro');
     expect(r?.cards[0].body).not.toContain('2 of 5');
     expect(r?.delivery).toMatchObject({ mode: 'conversational', expression: 'happy' });
   });
@@ -138,7 +139,8 @@ describe('canned replies', () => {
       expect(r, intent).not.toBeNull();
       expect(r!.cards.length, intent).toBeGreaterThan(0);
       expect(r!.cards.some((c) => c.type === 'dove_message'), intent).toBe(true);
-      expect(r!.quick_replies.length, intent).toBeGreaterThanOrEqual(2);
+      if (intent === 'thanks' || intent === 'goodbye') expect(r!.quick_replies, intent).toEqual([]);
+      else expect(r!.quick_replies.length, intent).toBeGreaterThanOrEqual(2);
     }
   });
 
