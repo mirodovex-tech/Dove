@@ -19,7 +19,8 @@
     "test:live": "tsx --test tests/doveLiveAudio.test.ts tests/doveMicrophone.test.ts",
     "test:live:browser": "tsx tests/doveLive.browser.ts",
     "test:presence": "tsx --test tests/doveIdleThoughts.test.ts",
-    "test:presence:browser": "tsx tests/dovePresence.browser.ts"
+    "test:presence:browser": "tsx tests/dovePresence.browser.ts",
+    "test:google:browser": "tsx tests/googleAuth.browser.ts"
   },
   "dependencies": {
     "react": "^19.2.0",

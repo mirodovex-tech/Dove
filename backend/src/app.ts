@@ -15,6 +15,7 @@ import { jsonContent } from './openapi.js';
 import { createMemoryRoutes } from './routes/memory.js';
 import { createAiRoutes } from './routes/ai.js';
 import { createAuthRoutes } from './routes/auth.js';
+import { createGoogleAuthRoutes, type GoogleAuthOptions } from './routes/google-auth.js';
 import { createCalendarRoutes } from './routes/calendar.js';
 import { createCheckinRoutes } from './routes/checkins.js';
 import { createDocsRoutes } from './routes/docs.js';
@@ -117,6 +118,7 @@ export function createApp({
   ttsFetch,
   edgeSynthesizer,
   subscriptionOptions,
+  googleAuthOptions,
 }: {
   db: AppDatabase;
   ai?: AiClient | null;
@@ -126,6 +128,7 @@ export function createApp({
   ttsFetch?: TtsFetch;
   edgeSynthesizer?: EdgeSynthesizeFn;
   subscriptionOptions?: SubscriptionRouteOptions;
+  googleAuthOptions?: GoogleAuthOptions;
 }) {
   const aiCache = createAiCache(db);
   const costTracker = createCostTracker(db, {
@@ -185,7 +188,8 @@ export function createApp({
   // Every payload this API accepts is a small JSON document.
   app.use('*', bodyLimit({ maxSize: 100 * 1024 }));
   if (config.nodeEnv !== 'test') {
-    app.use('*', logger());
+    const requestLogger = logger();
+    app.use('*', (c, next) => c.req.path.startsWith('/api/v1/auth/google/') ? next() : requestLogger(c, next));
   }
   app.use(
     '*',
@@ -439,6 +443,7 @@ export function createApp({
     return c.json(result, result.sent ? 200 : 503);
   });
 
+  app.route('/api/v1/auth/google', createGoogleAuthRoutes(db, googleAuthOptions));
   app.route('/api/v1/auth', createAuthRoutes(db));
   app.route('/api/v1/memory', createMemoryRoutes(db));
   app.route('/api/v1/safety', createSafetyRoutes(db));

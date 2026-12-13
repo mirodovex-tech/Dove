@@ -69,6 +69,7 @@ describe('Cloudflare + Neon + Clerk + Resend + R2 stack endpoints', () => {
       clerkEnabled: false,
       clerkPublishableKey: null,
       legacyAuthEnabled: true,
+      googleEnabled: false,
     });
   });
 

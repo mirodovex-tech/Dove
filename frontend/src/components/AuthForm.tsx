@@ -6,7 +6,7 @@
  * and converted to a birth year for the backend, which is what it stores.
  */
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ApiError } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 
@@ -65,7 +65,14 @@ export function AuthForm({ mode }: { mode: Mode }) {
   const [age, setAge] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [params] = useSearchParams();
+  const [error, setError] = useState<string | null>(() => {
+    const reason = params.get('google_error');
+    if (!reason) return null;
+    if (reason === 'cancelled') return 'Google sign-in was cancelled. You can try again.';
+    if (reason === 'expired') return 'Your Google sign-in expired. Please try again.';
+    return 'Google sign-in could not be completed. Please try again or use email.';
+  });
   const [busy, setBusy] = useState(false);
 
   const isRegister = mode === 'register';
@@ -214,9 +221,8 @@ export function AuthForm({ mode }: { mode: Mode }) {
 
       <button
         type="button"
-        onClick={() =>
-          setError('Google sign-in is not connected yet. Use your email and password for now.')
-        }
+        onClick={() => { window.location.assign('/api/v1/auth/google/start'); }}
+        disabled={busy}
         className="mt-3 flex w-full items-center justify-center gap-2.5 rounded-xl border border-[#DCE5DF] bg-[#F4FBE1] px-4 py-3.5 text-[15px] font-bold text-ink transition hover:bg-[#EEF9D4]"
       >
         <GoogleMark />

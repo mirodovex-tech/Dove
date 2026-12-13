@@ -31,6 +31,7 @@ type AuthContextValue = {
     name?: string;
     birthYear?: number;
   }) => Promise<void>;
+  completeGoogle: (input: { isAtLeast13?: boolean; acceptedTerms?: boolean }) => Promise<void>;
   logout: () => void;
   refresh: () => Promise<void>;
 };
@@ -101,6 +102,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [adopt],
   );
 
+  const completeGoogle = useCallback(async (input: { isAtLeast13?: boolean; acceptedTerms?: boolean }) => {
+    const session = await api<SessionResponse>('/auth/google/complete', { method: 'POST', body: input, auth: false });
+    adopt(session);
+  }, [adopt]);
+
   const logout = useCallback(() => {
     setToken(null);
     setUser(null);
@@ -108,8 +114,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ status, user, login, register, logout, refresh }),
-    [status, user, login, register, logout, refresh],
+    () => ({ status, user, login, register, completeGoogle, logout, refresh }),
+    [status, user, login, register, completeGoogle, logout, refresh],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

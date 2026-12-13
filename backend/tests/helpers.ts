@@ -31,6 +31,7 @@ async function getSharedTestDb(): Promise<AppDatabase> {
  */
 export async function createTestApp(
   options: {
+    googleAuthOptions?: import('../src/routes/google-auth.js').GoogleAuthOptions;
     ai?: AiClient | null;
     aiLimits?: { perMinute?: number; perDay?: number; simulationPerDay?: number };
     videoLookup?: VideoLookup;
@@ -47,6 +48,7 @@ export async function createTestApp(
   return {
     app: createApp({
       db,
+      googleAuthOptions: options.googleAuthOptions,
       ai: options.ai ?? null,
       aiLimits: options.aiLimits,
       videoLookup: options.videoLookup,

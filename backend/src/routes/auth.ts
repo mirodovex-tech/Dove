@@ -3,6 +3,7 @@ import { and, eq, gt, isNull } from 'drizzle-orm';
 import { deleteCookie, setCookie } from 'hono/cookie';
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
 import { config } from '../config.js';
+import { googleEnabled } from './google-auth.js';
 import type { AppDatabase } from '../db/client.js';
 import { withRlsContext } from '../db/rls.js';
 import {
@@ -354,6 +355,7 @@ export function createAuthRoutes(
       clerkEnabled: Boolean(clerkPublishableKey),
       clerkPublishableKey,
       legacyAuthEnabled: true,
+      googleEnabled: googleEnabled(),
     });
   });
 

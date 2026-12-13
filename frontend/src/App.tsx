@@ -4,6 +4,7 @@ import AppLayout from '@/components/AppLayout';
 import { DoveLoader } from '@/components/DoveLoader';
 import { DoveQuestions, hasAnsweredQuestions } from '@/components/dove/DoveQuestions';
 import AuthPage from '@/pages/AuthPage';
+import GoogleCompletePage from '@/pages/GoogleCompletePage';
 import LandingPage from '@/pages/LandingPage';
 import TodayPage from '@/pages/TodayPage';
 import { NotFoundPage, SettingsPage } from '@/pages/PlaceholderPages';
@@ -55,6 +56,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/" element={<LandingPage />} />
+      <Route path="/auth/google/complete" element={<GoogleCompletePage />} />
       <Route path="/login" element={<AuthPage />} />
       <Route path="/register" element={<AuthPage />} />
 

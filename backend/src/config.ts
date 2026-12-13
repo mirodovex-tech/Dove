@@ -133,6 +133,9 @@ const envSchema = z.object({
     .default('15m'),
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(365).default(30),
   CORS_ORIGINS: z.string().optional(),
+  GOOGLE_CLIENT_ID: z.string().trim().min(1).optional(),
+  GOOGLE_CLIENT_SECRET: z.string().trim().min(1).optional(),
+  GOOGLE_REDIRECT_URI: z.string().url().optional(),
   CLERK_SECRET_KEY: z.string().trim().min(1).optional(),
   CLERK_PUBLISHABLE_KEY: z.string().trim().min(1).optional(),
   RESEND_API_KEY: z.string().trim().min(1).optional(),
@@ -236,6 +239,7 @@ export type Config = {
   refreshTokenTtlDays: number;
   /** `'*'` or a list of allowed browser origins. */
   corsOrigins: string | string[];
+  google: { clientId?: string; clientSecret?: string; redirectUri?: string };
   clerk: {
     secretKey?: string;
     publishableKey?: string;
@@ -561,6 +565,7 @@ export function loadConfig(env: Record<string, string | undefined> = typeof proc
               'capacitor://localhost',
             ]),
           ),
+    google: { clientId: data.GOOGLE_CLIENT_ID, clientSecret: data.GOOGLE_CLIENT_SECRET, redirectUri: data.GOOGLE_REDIRECT_URI },
     clerk: {
       secretKey: data.CLERK_SECRET_KEY,
       publishableKey: data.CLERK_PUBLISHABLE_KEY,
