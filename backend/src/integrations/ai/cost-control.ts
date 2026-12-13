@@ -324,7 +324,7 @@ const CHECKIN_VERB_RE =
 const UNDO_CHECKIN_RE =
   /^(?:undo|uncheck|unmark|remove)\s+(?:check-?in\s+(?:for\s+)?)?(.+?)(?:\s+(?:for\s+)?today)?[!.\s]*$/i;
 
-function buildLocalReply(
+export function buildLocalReply(
   rawReply: ModelDoveReply,
   actions: AssistantAction[],
   history: ChatTurn[],

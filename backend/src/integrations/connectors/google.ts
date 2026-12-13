@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, eq, gt, lt } from 'drizzle-orm';
+import { and, desc, eq, gt, lt } from 'drizzle-orm';
 import { z } from 'zod';
 import { config } from '../../config.js';
 import type { AppDatabase } from '../../db/client.js';
@@ -199,6 +199,23 @@ export function createGoogleConnectorService(db: AppDatabase, userId: string, fe
     const connections = await db.select({ id: connectedApps.id, email: connectedApps.email, version: connectedApps.version }).from(connectedApps).where(eq(connectedApps.userId, userId));
     return rows.filter(r => connections.some(c => c.id === r.connectionId && c.version === r.connectionVersion)).map(r => ({ id: r.id, provider: r.provider, connectionEmail: connections.find(c => c.id === r.connectionId)!.email, payload: connectorActionSchema.parse(JSON.parse(r.payload)), expiresAt: r.expiresAt }));
   }
+  // Read local receipts only: never contacts Google, retries, or returns message content.
+  async function actionStatuses(id?: string) {
+    const rows = await db.select({ id: connectorActions.id, provider: connectorActions.provider,
+      status: connectorActions.status, result: connectorActions.result,
+      expiresAt: connectorActions.expiresAt, updatedAt: connectorActions.updatedAt,
+    }).from(connectorActions).where(and(eq(connectorActions.userId, userId),
+      ...(id ? [eq(connectorActions.id, id)] : [])))
+      .orderBy(desc(connectorActions.updatedAt), desc(connectorActions.id)).limit(20);
+    return rows.map(row => {
+      let receiptConfirmed = false;
+      try { const receipt: unknown = JSON.parse(row.result ?? '{}'); receiptConfirmed = receipt !== null && typeof receipt === 'object' && 'id' in receipt && typeof receipt.id === 'string' && receipt.id.trim().length > 0; } catch { /* No usable receipt. */ }
+      const known = ['pending', 'executing', 'completed', 'outcome_unknown', 'cancelled', 'expired'].includes(row.status);
+      const status = !known || (row.status === 'completed' && !receiptConfirmed) ? 'outcome_unknown'
+        : row.status === 'pending' && row.expiresAt <= new Date().toISOString() ? 'expired' : row.status;
+      return { id: row.id, provider: row.provider, status, receiptConfirmed: status === 'completed' && receiptConfirmed, updatedAt: row.updatedAt };
+    });
+  }
   async function cancel(id: string) {
     await db.update(connectorActions).set({ status: 'cancelled', payload: '{}', updatedAt: new Date().toISOString() }).where(and(eq(connectorActions.id, id), eq(connectorActions.userId, userId), eq(connectorActions.status, 'pending')));
   }
@@ -206,7 +223,8 @@ export function createGoogleConnectorService(db: AppDatabase, userId: string, fe
   async function approve(id: string) {
     const [draft] = await db.select().from(connectorActions).where(and(eq(connectorActions.id, id), eq(connectorActions.userId, userId))).limit(1);
     if (!draft) throw notFound();
-    if (draft.status !== 'pending' || draft.expiresAt <= new Date().toISOString()) throw conflict('Action expired or already processed. Prepare a fresh action.');
+    if (draft.status === 'outcome_unknown' || draft.status === 'executing') throw conflict('The outcome is unconfirmed or still processing. Check the provider before preparing anything again. Dove will not retry this action.');
+    if (draft.status !== 'pending' || draft.expiresAt <= new Date().toISOString()) throw conflict('Action expired or already processed. Check its status before preparing another action.');
     const payload = connectorActionSchema.parse(JSON.parse(draft.payload)), provider = actionProvider(payload);
     // Refresh before claiming so refresh/network failures do not start an outward action.
     const row = await access(provider);
@@ -251,5 +269,5 @@ export function createGoogleConnectorService(db: AppDatabase, userId: string, fe
     });
     // Google revocation can revoke every scope for this app; disconnect removes local access only.
   }
-  return { status, listEmail, readEmail, listEvents, listFiles, readFile, prepare, pendingActions, cancel, approve, disconnect };
+  return { status, listEmail, readEmail, listEvents, listFiles, readFile, prepare, pendingActions, actionStatuses, cancel, approve, disconnect };
 }

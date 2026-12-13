@@ -1,3 +1,6 @@
+import { guardScheduleConsistency, timeReasoningContext } from './time-verification.js';
+import { parseReplyEnvelope } from './reply-envelope.js';
+import { actionStatusReply, asksActionOutcome } from './action-status.js';
 import { applyTurnJudgment } from './response-judgment.js';
 import { CONNECTOR_SAFETY_PROMPT } from '../connectors/tools.js';
 import { BRAIN_VERSION, buildTurnGuide, turnGuidePrompt } from './turn-guide.js';
@@ -14,6 +17,7 @@ import type { AuthUser } from '../../types.js';
 import { buildCoachInput } from './coach.js';
 import {
   tryLocalAssistantReply,
+  buildLocalReply,
   type AiCache,
   type CostTracker,
 } from './cost-control.js';
@@ -223,10 +227,7 @@ function tryParseDoveReply(content: string | null): ModelDoveReply | null {
   const tryValidate = (candidate: string): ModelDoveReply | null => {
     try {
       const parsed = JSON.parse(candidate) as unknown;
-      const validated = modelDoveReplySchema.safeParse(parsed);
-      if (validated.success) {
-        return normalizeDoveReply(validated.data);
-      }
+      return parseReplyEnvelope(parsed);
     } catch {
       // ignore parse failure
     }
@@ -357,9 +358,8 @@ export async function runAssistant(options: {
   onBeforeMarketTest?: () => Promise<void> | void;
   onStage?: (event: AssistantStageEvent) => void;
   /**
-   * Raw model text as it is generated. The chat route turns this into spoken
-   * sentences, so the first thing the user hears does not wait for the whole
-   * reply to be composed.
+   * Checked reply JSON, buffered until envelope/delivery/consistency checks finish.
+   * Never expose raw generation to speech before checks can withhold a bad plan.
    */
   onTextDelta?: (text: string) => void;
 }): Promise<AssistantReply> {
@@ -386,6 +386,12 @@ export async function runAssistant(options: {
   });
 
   const today = todayInTimezone(user.timezone);
+  if (intent === 'chat' && asksActionOutcome(message, history)) {
+    const status = await actionStatusReply(db, user.id, message);
+    await costTracker?.recordUsage({ userId: user.id, task: 'action_status', model: 'local', slotName: 'local-zero-cost', promptTokens: 0, completionTokens: 0, cached: false });
+    return { ...buildLocalReply(status, [{ tool: 'list_action_statuses', summary: 'Read owned local action records; no provider request or retry.' }], history, message),
+      routing: { thinkingMode: requestedThinkingMode, complexity: 'low', model: 'local', slotName: 'local-zero-cost', lane: 'low', localZeroCost: true } };
+  }
   const normalizedTier = normalizeTier(user.subscriptionTier);
   const plan = getPlan(normalizedTier, user.primaryMode);
 
@@ -444,7 +450,7 @@ export async function runAssistant(options: {
 
   if (checkInCacheKey && cache) {
     const storedReply = await cache.get<ModelDoveReply>('checkin_digest', checkInCacheKey);
-    const cachedReply = storedReply ? applyTurnJudgment(storedReply, turnGuide) : null;
+    const cachedReply = storedReply ? applyTurnJudgment(guardScheduleConsistency(storedReply), turnGuide) : null;
     if (cachedReply) {
       await costTracker?.recordUsage({
         userId: user.id,
@@ -594,7 +600,7 @@ export async function runAssistant(options: {
         primaryMode: user.primaryMode,
         useCases: user.useCases,
         executiveContext,
-      }) + `\n\n${CONNECTOR_SAFETY_PROMPT}\n\n${turnGuidePrompt(turnGuide)}\n\n${memoryContext(memory)}`,
+      }) + `\n\n${CONNECTOR_SAFETY_PROMPT}\n\n${turnGuidePrompt(turnGuide)}\n\n${timeReasoningContext(message)}\n\n${memoryContext(memory)}`,
     },
     ...(intent === 'check_in'
       ? [
@@ -618,11 +624,12 @@ export async function runAssistant(options: {
   };
 
   const finish = async (rawReply: ModelDoveReply): Promise<AssistantReply> => {
-    const normalized = applyTurnJudgment(normalizeDoveReply(rawReply), turnGuide);
+    const normalized = applyTurnJudgment(guardScheduleConsistency(normalizeDoveReply(rawReply)), turnGuide);
     if (checkInCacheKey && cache) {
       await cache.set('checkin_digest', checkInCacheKey, normalized, CHECKIN_CACHE_TTL_MS);
     }
     const cards = await enrichDoveCards(normalized.cards, videoLookup);
+    onTextDelta?.(JSON.stringify(normalized));
     return {
       response_plan: createResponsePlan(normalized),
       bubble_mood: normalized.bubble_mood,
@@ -639,7 +646,7 @@ export async function runAssistant(options: {
     };
   };
 
-  const seenToolCalls = new Set<string>();
+  const toolCallResults = new Map<string, string>();
   let mutatingToolDone = false;
   let pinnedSlotName: string | undefined;
 
@@ -721,9 +728,7 @@ export async function runAssistant(options: {
       ...(includeTools ? { tools: allToolDefinitions } : {}),
       maxTokens: tokenCap,
       meta: roundMeta,
-      // Stream only the tools-free round: it is the one that composes the final
-      // reply, so it is the only one whose text is worth speaking as it forms.
-      ...(!includeTools && onTextDelta ? { onDelta: onTextDelta } : {}),
+      // Buffer until finish(): provisional speech cannot bypass final checks.
     });
     if (result.routing) {
       lastRouting = {
@@ -759,7 +764,7 @@ export async function runAssistant(options: {
             ...messages,
             {
               role: 'user',
-              content: 'Reply now using only the required Dove JSON object.',
+              content: 'Format the preceding answer as the required Dove JSON object. Preserve substantive answer text and items; do not add facts, new advice, claimed actions or permissions. Every card needs a nonempty string title/body; only items, video_query and action_label may be null. Use only the listed enum values; phrase_expressions contains expression labels, not sentences. Use [] for no suggested replies.',
             },
           ],
         });
@@ -773,18 +778,13 @@ export async function runAssistant(options: {
 
     for (const call of result.message.toolCalls) {
       const dedupeSignature = `${call.function.name}::${call.function.arguments.trim()}`;
-      if (seenToolCalls.has(dedupeSignature)) {
-        messages.push({
-          role: 'tool',
-          tool_call_id: call.id,
-          content: JSON.stringify({
-            already_completed: true,
-            instruction: 'Action already executed. Do not repeat; reply now with the Dove JSON summary.',
-          }),
-        });
+      const priorResult = toolCallResults.get(dedupeSignature);
+      if (priorResult !== undefined) {
+        // Suppression is not success: preserve the actual earlier error/result.
+        messages.push({ role: 'tool', tool_call_id: call.id,
+          content: JSON.stringify({ duplicate_suppressed: true, previous_result: JSON.parse(priorResult) }) });
         continue;
       }
-      seenToolCalls.add(dedupeSignature);
       onStage?.({ ...describeToolStage(call.function.name, call.function.arguments), model: lastRouting.model });
 
       let content: string;
@@ -956,6 +956,7 @@ export async function runAssistant(options: {
           error: error instanceof Error ? error.message : 'The tool failed.',
         });
       }
+      toolCallResults.set(dedupeSignature, content);
       messages.push({ role: 'tool', tool_call_id: call.id, content });
     }
   }

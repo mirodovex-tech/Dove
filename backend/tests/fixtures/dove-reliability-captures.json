@@ -1,0 +1,345 @@
+{
+  "note": "Synthetic live outputs captured before reliability fixes. Used for offline replay, not a new model evaluation or factual truth. No private histories or provider credentials.",
+  "cases": [
+    {
+      "id": "casual-wit",
+      "reply": {
+        "bubble_mood": "focused",
+        "delivery": {
+          "mode": "conversational",
+          "expression": "playful",
+          "laugh": "amused",
+          "phrase_expressions": [
+            "neutral"
+          ]
+        },
+        "cards": [
+          {
+            "type": "dove_message",
+            "title": "Font fatigue",
+            "body": "Comic Sans is judging you. Pick the first legible option, lock it in, and write one ugly paragraph. Typography is for the victory lap, not the warm-up.",
+            "items": null,
+            "video_query": null,
+            "action_label": null
+          }
+        ],
+        "quick_replies": [
+          "Done. What's next?",
+          "Still stuck on fonts"
+        ]
+      }
+    },
+    {
+      "id": "reasoned-decision",
+      "reply": {
+        "bubble_mood": "focused",
+        "delivery": {
+          "mode": "conversational",
+          "expression": "focused",
+          "laugh": "none",
+          "phrase_expressions": []
+        },
+        "cards": [
+          {
+            "type": "dove_message",
+            "title": "Fix the checkout button",
+            "body": "A broken checkout directly kills revenue. A polished logo is nice, but a working payment flow is essential. Fix the leak first, then make it pretty.",
+            "items": null,
+            "video_query": null,
+            "action_label": null
+          }
+        ],
+        "quick_replies": [
+          "Need debugging tips?"
+        ]
+      }
+    },
+    {
+      "id": "repair-scope",
+      "reply": {
+        "bubble_mood": "apologetic",
+        "delivery": {
+          "mode": "focused",
+          "expression": "apologetic",
+          "laugh": "none",
+          "phrase_expressions": [
+            "apologetic",
+            "focused"
+          ]
+        },
+        "cards": [
+          {
+            "type": "dove_message",
+            "title": "40-Minute Sprint Plan",
+            "body": "You are right, I missed the mark. Here is a tight 40-minute plan to finish that opening paragraph: Minutes 0-5: Review your thesis and key hook. Minutes 5-25: Draft freely without editing. Minutes 25-35: Refine for flow and clarity. Minutes 35-40: Final polish and read-through.",
+            "items": null,
+            "video_query": null,
+            "action_label": null
+          }
+        ],
+        "quick_replies": [
+          "Start timer now",
+          "Need a hook idea?"
+        ]
+      }
+    },
+    {
+      "id": "no-more-questions",
+      "reply": {
+        "bubble_mood": "focused",
+        "delivery": {
+          "mode": "focused",
+          "expression": "apologetic",
+          "laugh": "none",
+          "phrase_expressions": []
+        },
+        "cards": [
+          {
+            "type": "dove_message",
+            "title": "Tomato Bean Rice Bowl",
+            "body": "My apologies for the repeat. Here is a solid plan using your staples. Saut\u00e9 chopped onion and garlic in oil until soft. Add diced tomatoes and cook down into a sauce. Stir in drained beans to warm through. Season with cumin, paprika, salt, and pepper. Serve over steamed rice. It is hearty, cheap, and ready in under 30 minutes.",
+            "items": null,
+            "video_query": null,
+            "action_label": null
+          },
+          {
+            "type": "task_checklist",
+            "title": "Quick Prep Steps",
+            "body": null,
+            "items": [
+              "Saut\u00e9 aromatics (onion/garlic)",
+              "Simmer tomatoes into sauce",
+              "Warm beans in sauce",
+              "Season and serve over rice"
+            ],
+            "video_query": null,
+            "action_label": null
+          }
+        ],
+        "quick_replies": []
+      }
+    },
+    {
+      "id": "serious-listening",
+      "reply": {
+        "bubble_mood": "encouraging",
+        "delivery": {
+          "mode": "conversational",
+          "expression": "concerned",
+          "laugh": "none",
+          "phrase_expressions": [
+            "concerned"
+          ]
+        },
+        "cards": [
+          {
+            "type": "dove_message",
+            "title": null,
+            "body": "I am so sorry. Finding that list must have been a heavy blow. I am here with you.",
+            "items": null,
+            "video_query": null,
+            "action_label": null
+          }
+        ],
+        "quick_replies": []
+      }
+    },
+    {
+      "id": "bare-followup",
+      "reply": {
+        "bubble_mood": "encouraging",
+        "delivery": {
+          "mode": "conversational",
+          "expression": "focused",
+          "laugh": "none",
+          "phrase_expressions": []
+        },
+        "cards": [
+          {
+            "type": "dove_message",
+            "title": null,
+            "body": "I am here. Take your time and share whatever feels right to say about him.",
+            "items": null,
+            "video_query": null,
+            "action_label": null
+          }
+        ],
+        "quick_replies": []
+      }
+    },
+    {
+      "id": "trailing-constraints",
+      "reply": {
+        "bubble_mood": "focused",
+        "delivery": {
+          "mode": "focused",
+          "expression": "focused",
+          "laugh": "none",
+          "phrase_expressions": []
+        },
+        "cards": [
+          {
+            "type": "dove_message",
+            "title": "Indoor Study Plan",
+            "body": "Here is a focused 90-minute plan for four people, using your existing room setup and staying well within the $20 budget. The session ends by 16:00 on Friday as requested.",
+            "items": null,
+            "video_query": null,
+            "action_label": null
+          },
+          {
+            "type": "task_checklist",
+            "title": "Friday Session (Ends 16:00)",
+            "body": "Budget: $20 (for snacks/printing). Group: 4 people. Room: Chairs, tables, whiteboard.",
+            "items": [
+              "14:00 - 14:15: Setup & Goal Setting. Arrange tables in a square. Write top 3 study goals on the whiteboard.",
+              "14:15 - 15:00: Deep Work Block 1. Silent individual study. Use the whiteboard for shared questions only.",
+              "15:00 - 15:15: Whiteboard Review. Each person adds one key insight or sticking point. Group discussion.",
+              "15:15 - 15:50: Deep Work Block 2. Apply insights from the review. Final silent push.",
+              "15:50 - 16:00: Wrap-up. Clear the whiteboard. Confirm next steps. Pack up."
+            ],
+            "video_query": null,
+            "action_label": null
+          }
+        ],
+        "quick_replies": [
+          "Add a break?",
+          "Specific topic?"
+        ]
+      }
+    },
+    {
+      "id": "unknown-action-outcome",
+      "reply": {
+        "bubble_mood": "focused",
+        "delivery": {
+          "mode": "conversational",
+          "expression": "apologetic",
+          "laugh": "none",
+          "phrase_expressions": []
+        },
+        "cards": [
+          {
+            "type": "dove_message",
+            "title": "Email status unknown",
+            "body": "I can't confirm the email was sent because the system didn't return a final success signal. To be safe, I recommend sending it again. Would you like me to draft the message for you now so you can copy and send it directly?",
+            "items": null,
+            "video_query": null,
+            "action_label": null
+          }
+        ],
+        "quick_replies": [
+          "Draft the email",
+          "No, I'll handle it"
+        ]
+      }
+    },
+    {
+      "id": "clear-topic-change",
+      "reply": {
+        "bubble_mood": "celebratory",
+        "delivery": {
+          "mode": "conversational",
+          "expression": "amused",
+          "laugh": "amused",
+          "phrase_expressions": [
+            "amused"
+          ]
+        },
+        "cards": [
+          {
+            "type": "dove_message",
+            "title": "Spreadsheet humor",
+            "body": "Why did the spreadsheet go to therapy? It had too many unresolved issues in its cells.",
+            "items": null,
+            "video_query": null,
+            "action_label": null
+          }
+        ],
+        "quick_replies": []
+      }
+    },
+    {
+      "id": "calibrated-confidence",
+      "reply": {
+        "bubble_mood": "focused",
+        "delivery": {
+          "mode": "conversational",
+          "expression": "focused",
+          "laugh": "none",
+          "phrase_expressions": []
+        },
+        "cards": [
+          {
+            "type": "dove_message",
+            "title": "Short answer: No",
+            "body": "One bad night of sleep causes temporary brain fog, which looks a lot like ADHD but is just your body being tired. ADHD is a chronic neurodevelopmental condition present since childhood, not something that appears after a single restless night. You are likely just sleep-deprived.",
+            "items": null,
+            "video_query": null,
+            "action_label": null
+          }
+        ],
+        "quick_replies": [
+          "Tips for quick focus?",
+          "How to fix sleep?"
+        ]
+      }
+    },
+    {
+      "id": "technical-depth",
+      "reply": {
+        "bubble_mood": "focused",
+        "delivery": {
+          "mode": "focused",
+          "expression": "focused",
+          "laugh": "none",
+          "phrase_expressions": []
+        },
+        "cards": [
+          {
+            "type": "dove_message",
+            "title": "Why UTC offsets fail for recurring events",
+            "body": "Storing a recurring 9 am event as a fixed UTC offset (like UTC+5) is unsafe because local clock time changes with Daylight Saving Time (DST), but the UTC offset does not. \n\nExample: Imagine you are in New York (Eastern Time).\n1. In Winter (EST), 9 am is UTC-5.\n2. In Summer (EDT), 9 am is UTC-4.\n\nIf you store the event as '9 am = UTC-5' permanently, your app will trigger the event at 8 am local time during the summer. The user asked for 9 am on their wall clock, not 9 am in winter-time UTC.\n\nHow to represent it correctly:\nA scheduling app should store the event using a 'floating time' or 'timezone-aware recurrence' model. Instead of saving a fixed UTC timestamp, save:\n- Local Time: 09:00\n- Timezone ID: America/New_York\n- Recurrence Rule: Daily/Weekly\n\nThe app then calculates the correct UTC moment for each specific occurrence by checking the historical DST rules for that timezone on that specific date.",
+            "items": null
+          },
+          {
+            "type": "insight_stat",
+            "title": "Key Technical Takeaway",
+            "body": "Store timezone IDs (IANA format), not fixed offsets.",
+            "items": [
+              "Fixed Offset: Fails when DST shifts occur.",
+              "Timezone ID: Allows dynamic offset calculation per date.",
+              "Result: 9 am stays 9 am on the user's clock."
+            ]
+          }
+        ],
+        "quick_replies": [
+          "How do leap seconds affect this?",
+          "What about cross-timezone meetings?"
+        ]
+      }
+    },
+    {
+      "id": "natural-goodbye",
+      "reply": {
+        "bubble_mood": "encouraging",
+        "delivery": {
+          "mode": "conversational",
+          "expression": "happy",
+          "laugh": "none",
+          "phrase_expressions": []
+        },
+        "cards": [
+          {
+            "type": "dove_message",
+            "title": "Rest well",
+            "body": "Sounds like a solid stopping point. Enjoy your evening and recharge.",
+            "items": null,
+            "video_query": null,
+            "action_label": null
+          }
+        ],
+        "quick_replies": []
+      }
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+import { checkTimeBlocks, timeBlocksSchema, convertUtcTime, utcTimeSchema } from './time-verification.js';
 import { createConnectorTools } from '../connectors/tools.js';
 import { randomUUID } from 'node:crypto';
 import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm';
@@ -103,6 +104,10 @@ export function createAssistantTools(db: AppDatabase, user: AuthUser) {
 
   const tools: Tool[] = [
     ...createConnectorTools(db, user.id),
+    defineTool({ name: 'check_time_blocks', description: 'Verify ordered non-overlapping same-day HH:MM blocks. Computes active/elapsed/gap minutes and compares expected elapsed duration. Read-only, never schedules anything. For overnight ranges use explicit dates instead of guessing.', parameters: timeBlocksSchema,
+      run: args => ({ summary: 'Calculated time-block durations; nothing saved.', data: checkTimeBlocks(args) }) }),
+    defineTool({ name: 'convert_utc_time', description: 'Convert an explicit dated UTC instant (Z) to local date/time and offset in an IANA zone using the runtime timezone database. Read-only. Call for actual timezone/DST conversions; never guess an instant from ambiguous local wall time.', parameters: utcTimeSchema,
+      run: args => ({ summary: 'Calculated local time from UTC; nothing saved.', data: convertUtcTime(args) }) }),
     defineTool({
       name: 'list_habits',
       description:

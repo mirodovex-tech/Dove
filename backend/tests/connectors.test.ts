@@ -283,3 +283,52 @@ it('folds long Unicode subjects into valid encoded words without changing conten
   expect(words.every(word => word.length <= 75)).toBe(true);
   expect(words.map(word => Buffer.from(word.slice(10, -2), 'base64').toString()).join('')).toBe(subject);
 });
+
+
+describe('read-only owned action status reconciliation', () => {
+  it('returns owned receipt state without message content or a network request, including when disconnected', async () => {
+    await seed(); const proposal = await service().prepare(mail);
+    await db.update(connectorActions).set({ status: 'outcome_unknown', payload: '{}', result: null });
+    config.googleConnectors.services = [];
+    const rows = await service().actionStatuses(proposal.id);
+    expect(rows).toHaveLength(1); expect(rows[0]).toMatchObject({ id: proposal.id, status: 'outcome_unknown', receiptConfirmed: false });
+    expect(JSON.stringify(rows)).not.toContain(mail.subject); expect(JSON.stringify(rows)).not.toContain(mail.body);
+    expect(fetchMock).not.toHaveBeenCalled();
+    const other = await registerTestUser(app, { email: 'status-other@example.com' });
+    const theirs = createGoogleConnectorService(db, other.user.id, fetchMock);
+    expect(await theirs.actionStatuses(proposal.id)).toEqual([]);
+    expect(await theirs.actionStatuses()).toEqual([]);
+  });
+  it('does not treat completed without a usable provider receipt as verified success', async () => {
+    await seed(); const proposal = await service().prepare(mail);
+    for (const result of [null, '{}', '{broken', '{"id":42}', '{"id":""}']) {
+      await db.update(connectorActions).set({ status: 'completed', result });
+      expect((await service().actionStatuses(proposal.id))[0]).toMatchObject({ status: 'outcome_unknown', receiptConfirmed: false });
+    }
+    await db.update(connectorActions).set({ result: JSON.stringify({ id: 'provider-receipt' }) });
+    expect((await service().actionStatuses(proposal.id))[0]).toMatchObject({ status: 'completed', receiptConfirmed: true });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+  it('keeps unknown/executing unconfirmed even past expiry and never nudges approval retries', async () => {
+    await seed(); const proposal = await service().prepare(mail);
+    for (const status of ['outcome_unknown', 'executing']) {
+      await db.update(connectorActions).set({ status, payload: '{}', expiresAt: new Date(Date.now() - 1000).toISOString() });
+      expect((await service().actionStatuses(proposal.id))[0].status).toBe(status);
+      const response = await post('/actions/' + proposal.id + '/approve', { confirmed: true });
+      expect(response.status).toBe(409); expect(JSON.stringify(response.body)).toContain('will not retry');
+      expect(JSON.stringify(response.body)).not.toContain('Prepare a fresh action');
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+  it('marks elapsed pending review expired only in the read view and exposes read-only status as a chat tool', async () => {
+    await seed(); const proposal = await service().prepare(mail);
+    await db.update(connectorActions).set({ expiresAt: new Date(Date.now() - 1000).toISOString() });
+    expect((await service().actionStatuses(proposal.id))[0].status).toBe('expired');
+    expect((await db.select().from(connectorActions))[0].status).toBe('pending');
+    const user = (await request(app, '/api/v1/auth/me', { token: session.token })).body.user;
+    const tools = createAssistantTools(db, user);
+    const read = await tools.execute('list_action_statuses', { actionId: proposal.id });
+    expect(read.data).toEqual(await service().actionStatuses(proposal.id));
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
