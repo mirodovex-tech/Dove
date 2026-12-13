@@ -123,6 +123,7 @@ function mulberry32(seed: number): () => number {
 }
 
 export async function seedDatabase(db: AppDatabase): Promise<boolean> {
+  if (config.isProduction) throw new Error('Demo seeding is forbidden in production.');
   const [existing] = await db
     .select({ id: users.id })
     .from(users)
@@ -238,6 +239,7 @@ export async function seedDatabase(db: AppDatabase): Promise<boolean> {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  if (config.isProduction) throw new Error('Demo seed command is development-only.');
   const db = createDatabase(config.databaseUrl ?? config.databasePath);
   await runMigrations(db);
   const created = await seedDatabase(db);

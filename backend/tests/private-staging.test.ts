@@ -24,7 +24,8 @@ describe('empty Supabase staging initializer', () => {
     const externalForeignKeys = await rows("SELECT conname FROM pg_constraint c JOIN pg_class t ON t.oid = c.conrelid JOIN pg_namespace n ON n.oid = t.relnamespace JOIN pg_class referenced ON referenced.oid = c.confrelid JOIN pg_namespace rn ON rn.oid = referenced.relnamespace WHERE n.nspname = 'dove_private' AND c.contype = 'f' AND rn.nspname <> 'dove_private'");
     expect(externalForeignKeys).toEqual([]);
     await db.execute(sql`SET search_path TO dove_private, public`);
-    await runMigrations(db); // Correct journal means historical public FKs aren't replayed.
+    // Read-only history verification replaces generic migration replay for private schemas.
+    await expect(runMigrations(db)).rejects.toThrow('schema-aware');
     expect((await rows("SELECT count(*) AS count FROM pg_tables WHERE schemaname = 'dove_private'"))[0].count).toBe(26);
   });
   it('denies browser roles, including explicit grants that followed relocated tables', async () => {

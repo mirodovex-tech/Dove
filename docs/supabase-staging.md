@@ -122,3 +122,8 @@ Reports: `/home/user/dove-check/supabase-hosted-staging-audit.json`, `supabase-h
 The encrypted logical snapshot now has an owner-only offsite copy, with its remote SHA-256 matched to the previously restored local artifact. The recovery key was NOT uploaded alongside it. A separate recovery-key package was presented for storage in the user's password manager; vault custody is still awaiting confirmation. This is not scheduled backup/PITR, and an independent offsite-download recovery drill remains open.
 
 The user selected **review only: create no new production project**. Production runtime/readiness review completed with a no-go for cutover until implementation/acceptance gates are addressed. Detailed unresolved security findings and private offsite links are kept in the protected operator report, not the public repository. No runtime/configuration/schema/role change or production deploy was made in this follow-up.108targeted tests passed; the earlier full-suite result is not claimed as newly rerun.
+
+
+### Local hardening follow-up (not deployed)
+
+The staging branch has additional strict-TLS/private-runtime startup checks, maintenance controls, encryption compatibility/fail-closed reads and single-instance server-expiring/revocable gate sessions. Backend typecheck/build and553tests/44files passed; frontend44unit tests/build passed. See the cutover runbook for flags, limitations and remaining gates. These results are local synthetic/unit evidence, **not a new hosted browser acceptance run**. Existing hosted staging and live production were not redeployed, no new project was created, and no account/data/key/configuration was changed remotely. Work is paused before any deployment or production decision.

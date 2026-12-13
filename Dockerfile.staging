@@ -1,4 +1,4 @@
-# Isolated synthetic-only staging. Production Dockerfile and entrypoint are unchanged.
+# Isolated synthetic-only staging; uses its own entrypoint, not the production index.
 # ---- 1. Build Frontend ----
 FROM node:20-bookworm-slim AS frontend-builder
 

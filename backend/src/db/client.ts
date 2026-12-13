@@ -6,6 +6,7 @@ import { drizzle as drizzlePglite } from 'drizzle-orm/pglite';
 import pg from 'pg';
 import { createNeonDatabase, type AppDatabase } from './neon.js';
 import * as schema from './schema.js';
+import { postgresPoolOptions } from './postgres-options.js';
 
 export type { AppDatabase };
 
@@ -16,27 +17,14 @@ export type { AppDatabase };
  *   uses standard `pg.Pool` + `drizzle-orm/node-postgres`.
  * - Otherwise opens an embedded PGlite PostgreSQL instance (`:memory:` in tests, or local folder in dev).
  */
-export function createDatabase(target: string = ':memory:'): AppDatabase {
+export function createDatabase(target: string = ':memory:', options: { ca?: string } = {}): AppDatabase {
   if (target.startsWith('postgres://') || target.startsWith('postgresql://')) {
-    if (target.includes('.neon.tech')) {
+    if (new URL(target).hostname.endsWith('.neon.tech')) {
       return createNeonDatabase(target);
     }
 
-    const useSsl =
-      target.includes('sslmode=require') ||
-      (!target.includes('localhost') &&
-        !target.includes('127.0.0.1') &&
-        !target.includes('.svc.cluster.local') &&
-        !target.includes('sslmode=disable'));
-
-    const pool = new pg.Pool({
-      connectionString: target,
-      ...(useSsl ? { ssl: { rejectUnauthorized: false } } : {}),
-      max: 20,
-      idleTimeoutMillis: 30_000,
-      connectionTimeoutMillis: 5_000,
-      allowExitOnIdle: false,
-    });
+    const pool = new pg.Pool(postgresPoolOptions(target, options.ca));
+    pool.on('error', () => console.error('Database idle connection failed.'));
     const db = drizzlePg(pool, { schema }) as unknown as AppDatabase & { $pgPool?: pg.Pool };
     db.$pgPool = pool;
     db.close = () => pool.end();

@@ -95,22 +95,12 @@ async function findOrProvisionClerkUser(
     name = email.split('@')[0] || 'Dove Member';
   }
 
-  // 3. Match existing account by email or create a brand-new user row
+  // 3. Email equality is not permission to link an existing native account.
   const [byEmail] = await db.select(USER_SELECT).from(users).where(eq(users.email, email)).limit(1);
   const now = new Date().toISOString();
 
   if (byEmail) {
-    await db
-      .insert(oauthAccounts)
-      .values({
-        id: randomUUID(),
-        userId: byEmail.id,
-        provider: 'clerk',
-        providerAccountId: clerkUserId,
-        createdAt: now,
-      })
-      .onConflictDoNothing();
-    return byEmail;
+    throw unauthorized('Sign in to your existing Dove account before linking this identity.');
   }
 
   const newUserId = randomUUID();

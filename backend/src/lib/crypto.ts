@@ -4,6 +4,7 @@ import {
   createHmac,
   hkdfSync,
   randomBytes,
+  timingSafeEqual,
 } from 'node:crypto';
 import { config } from '../config.js';
 
@@ -49,19 +50,20 @@ export function encryptAtRest(plaintext: string): string {
  */
 export function decryptAtRest(stored: string): string {
   if (!stored || !stored.startsWith(ENC_PREFIX)) return stored;
-  const rest = stored.slice(ENC_PREFIX.length);
-  const parts = rest.split(':');
-  if (parts.length !== 3) return stored;
   try {
+    const parts = stored.slice(ENC_PREFIX.length).split(':');
+    if (parts.length !== 3) throw new Error();
+    const [ivText, tagText, ciphertextText] = parts;
+    if (parts.some(p => !/^[A-Za-z0-9_-]*$/.test(p))) throw new Error();
+    const iv = Buffer.from(ivText, 'base64url'), tag = Buffer.from(tagText, 'base64url'), ciphertext = Buffer.from(ciphertextText, 'base64url');
+    if (iv.length !== 12 || tag.length !== 16 || [iv, tag, ciphertext].some((bytes, i) => bytes.toString('base64url') !== parts[i])) throw new Error();
     const { fieldKey } = getDerivedKeys();
-    const iv = Buffer.from(parts[0], 'base64url');
-    const tag = Buffer.from(parts[1], 'base64url');
-    const ciphertext = Buffer.from(parts[2], 'base64url');
     const decipher = createDecipheriv('aes-256-gcm', fieldKey, iv);
     decipher.setAuthTag(tag);
     return Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString('utf8');
   } catch {
-    return '';
+    // Never confuse failed authentication with an intentionally empty field.
+    throw new Error('Protected data authentication failed.');
   }
 }
 
@@ -73,4 +75,16 @@ export function isEncryptedAtRest(value: string | null | undefined): boolean {
 export function hmacBlindIndex(value: string): string {
   const { indexKey } = getDerivedKeys();
   return createHmac('sha256', indexKey).update(value.trim().toLowerCase()).digest('hex');
+}
+
+
+/** Operator key-compatibility canary: derive from the ORIGINAL source, not a fresh key. */
+export function fieldKeyCompatibilityCheck(source: string): string {
+  if (!source) throw new Error('An explicit encryption source is required.');
+  const indexKey = Buffer.from(hkdfSync('sha256', source, 'dove-at-rest-salt-v1', 'dove-blind-index-hmac', 32));
+  try { return createHmac('sha256', indexKey).update('dove-field-key-compatibility-v1').digest('hex'); }
+  finally { indexKey.fill(0); }
+}
+export function assertFieldKeyCompatibility(expected: string, source: string): void {
+  if (!/^[a-f0-9]{64}$/.test(expected) || !timingSafeEqual(Buffer.from(expected, 'hex'), Buffer.from(fieldKeyCompatibilityCheck(source), 'hex'))) throw new Error('Encryption source compatibility check failed.');
 }

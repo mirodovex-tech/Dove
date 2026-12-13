@@ -28,6 +28,7 @@ describe('isolated staging runtime connection', () => {
     await db.execute(sql`CREATE ROLE dove_staging_app LOGIN INHERIT NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE`);
     await db.execute(sql`GRANT dove_staging_runtime TO dove_staging_app`);
     await db.execute(sql`SET ROLE dove_staging_app`);
+    await db.execute(sql`SET search_path=pg_catalog,dove_private,pg_temp`);
     expect(await verifyStagingRuntime(db)).toMatchObject({ restrictedLogin: true, migrationHashes: 11, startupDDL: false });
     await expect(db.execute(sql`CREATE TABLE dove_private.denied(id integer)`)).rejects.toThrow();
     await expect(db.execute(sql`UPDATE drizzle.__drizzle_migrations SET hash='invalid'`)).rejects.toThrow();

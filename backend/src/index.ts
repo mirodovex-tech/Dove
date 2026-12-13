@@ -4,24 +4,23 @@ import { readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
-import { Hono } from 'hono';
 import { createApp } from './app.js';
 import { config } from './config.js';
-import { createDatabase } from './db/client.js';
-import { runMigrations } from './db/migrate.js';
-import { seedDatabase } from './db/seed.js';
+import { createMaintenanceBoundary } from './maintenance.js';
+import { prepareApplicationDatabase } from './db/startup.js';
 
-const db = createDatabase(config.databaseUrl ?? config.databasePath);
-await runMigrations(db);
-await seedDatabase(db);
-await cleanupConnectorData(db).catch(() => console.warn('Connector cleanup will retry.'));
-let connectorCleanupRunning = false;
-const connectorCleanup = setInterval(() => {
-  if (connectorCleanupRunning) return;
-  connectorCleanupRunning = true;
-  void cleanupConnectorData(db).catch(() => console.warn('Connector cleanup will retry.')).finally(() => { connectorCleanupRunning = false; });
-}, 300_000);
-connectorCleanup.unref();
+const { db, backgroundJobs, maintenance } = await prepareApplicationDatabase(config);
+let connectorCleanup: ReturnType<typeof setInterval> | undefined;
+if (backgroundJobs) {
+  await cleanupConnectorData(db).catch(() => console.warn('Connector cleanup will retry.'));
+  let connectorCleanupRunning = false;
+  connectorCleanup = setInterval(() => {
+    if (connectorCleanupRunning) return;
+    connectorCleanupRunning = true;
+    void cleanupConnectorData(db).catch(() => console.warn('Connector cleanup will retry.')).finally(() => { connectorCleanupRunning = false; });
+  }, 300_000);
+  connectorCleanup.unref();
+}
 
 // Resolve static frontend directory (Sevalla unified container sets STATIC_DIR=/app/public)
 const resolvedStaticDir =
@@ -30,8 +29,8 @@ if (resolvedStaticDir) {
   config.staticDir = resolvedStaticDir;
 }
 
-const apiApp = createApp({ db });
-const entryApp = new Hono();
+const apiApp = createApp({ db, ...(maintenance ? { ai: null, ttsConfig: { provider: null } } : {}) });
+const entryApp = createMaintenanceBoundary(maintenance);
 
 if (resolvedStaticDir) {
   const staticMiddleware = serveStatic({ root: resolvedStaticDir });
@@ -67,7 +66,7 @@ const server = serve({ fetch: entryApp.fetch, port: config.port, hostname: confi
 // Close the server and database cleanly on Ctrl+C and on container shutdown.
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, () => {
-    clearInterval(connectorCleanup);
+    if (connectorCleanup) clearInterval(connectorCleanup);
     server.close(() => {
       void db.close?.().finally(() => process.exit(0));
     });
