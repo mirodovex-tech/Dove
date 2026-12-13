@@ -14,7 +14,11 @@ Supabase project **dove-staging**, reference `yyueancjykiyorfmwuch`, organizatio
 - Exercised Dove's existing registration, login, profile read, habit creation, second-user isolation and encrypted connector-token storage against real Supabase PostgreSQL under that restricted role.
 - Rolled back every synthetic test record, then checked that **all 26 application tables are empty**.
 
-**Not completed:** no live accounts/data copied, no production database switch, no deployed staging website/API service, no login credential for a persistent restricted backend role, no Supabase Auth migration, no real Google/email calls. Current production Dove remains on its previous database/configuration and deployment.
+**Next phase completed:** a separately credentialed restricted LOGIN (`dove_staging_app`) now connects through the session pooler with strict TLS and a private search path on every pooled connection. A separate `src/staging.ts` entrypoint verifies history without startup DDL, seeding or jobs. Staging has independent JWT/encryption keys, a password gate, no live provider credentials, blocked side-effect routes, an application-level outbound fetch guard and a same-origin browser CSP. Browser tests at390/1280px exercised real HTTP/native login/habit creation/second-user isolation without API mocks; four synthetic users were removed. The existing Swishy motion scene compiler requires `unsafe-eval` for bundled local scenes; the staging CSP permits that but not external scripts/connections/fonts. This is not an OS-level network firewall.
+
+An encrypted source application snapshot and real Supabase rollback-only copy rehearsal passed:347rows,283columns,52portable constraints,198NOT NULL attributes,11historical migration hashes and8authenticated encrypted fields. Regenerable AI/voice cache is deliberately excluded. No source writes/public database access change occurred; no production data was committed on staging. Rollback is not physical erasure from provider WAL. See [cutover and rollback runbook](supabase-cutover-runbook.md) for scope, commands and outstanding gates.
+
+**Still not done:** production database switch, Supabase Auth rewrite, offsite backup/separate key custody, production-capacity testing, live Google/email acceptance or lossless post-write reverse replication. Production remains on its previous database/configuration/deployment. The user approved separate H1 staging hosting; deployment/HTTPS verification is tracked below.
 
 ## Why a private schema?
 
@@ -82,7 +86,7 @@ Local reports, without credentials:
 - `/home/user/dove-check/supabase-staging-unit-tests.log`
 - `/home/user/dove-check/supabase-staging-all-backend.log`
 
-The smoke test uses the migration owner's verified connection with `SET LOCAL ROLE`, not an independently provisioned runtime login. It is not yet a deployed end-to-end staging environment or a load/latency test. Frontend files were not changed by this stage; prior frontend tests are not represented as newly rerun.
+The original baseline smoke used the migration owner with `SET LOCAL ROLE`. The subsequent independent LOGIN and real browser tests are separate evidence, not a claim that the initial smoke used a persistent login. Frontend production source behaviour is unchanged; a new opt-in staging browser test and a fresh frontend build were added. This is not a load test. Full backend suite subsequently passed41files/495tests (including23additional runtime/backup tests).
 
 ## Before production cutover
 
@@ -95,3 +99,10 @@ The smoke test uses the migration owner's verified connection with `SET LOCAL RO
 7. Only after explicit production approval: back up, perform the controlled cutover, verify, and retain the old database safely for the agreed rollback/retention window.
 
 Supabase does not replace Google OAuth approval or production transactional-email sender verification. Supabase Auth/Storage/Realtime adoption remains optional future work, not silently enabled by this database baseline.
+
+
+## Isolated hosted staging rollout
+
+A dedicated `Dockerfile.staging` builds the same frontend/backend but starts only `dist/staging.js`; production `Dockerfile`, `src/index.ts`, database driver/config and historical migrations are untouched. The staging entrypoint fails closed if live integration settings or broad database URLs are present. The local launcher constructs a clean environment and disables dotenv file loading; it never inherits production credentials. Persistent cloud rollout uses runtime-only secret variables, one H1 instance, a separate branch, auto-deploy disabled and no live database connection or billing/social/email provider credentials.
+
+Hosted deployment status and HTTPS test evidence will be recorded after provisioning; a workspace preview alone must not be described as an always-on cloud deployment. Approved compute budget is H1 $5/month before tax plus build/bandwidth, not a production infrastructure upgrade.
