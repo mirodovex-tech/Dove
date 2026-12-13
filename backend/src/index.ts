@@ -1,3 +1,4 @@
+import { cleanupConnectorData } from './integrations/connectors/cleanup.js';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
@@ -13,6 +14,14 @@ import { seedDatabase } from './db/seed.js';
 const db = createDatabase(config.databaseUrl ?? config.databasePath);
 await runMigrations(db);
 await seedDatabase(db);
+await cleanupConnectorData(db).catch(() => console.warn('Connector cleanup will retry.'));
+let connectorCleanupRunning = false;
+const connectorCleanup = setInterval(() => {
+  if (connectorCleanupRunning) return;
+  connectorCleanupRunning = true;
+  void cleanupConnectorData(db).catch(() => console.warn('Connector cleanup will retry.')).finally(() => { connectorCleanupRunning = false; });
+}, 300_000);
+connectorCleanup.unref();
 
 // Resolve static frontend directory (Sevalla unified container sets STATIC_DIR=/app/public)
 const resolvedStaticDir =
@@ -58,6 +67,7 @@ const server = serve({ fetch: entryApp.fetch, port: config.port, hostname: confi
 // Close the server and database cleanly on Ctrl+C and on container shutdown.
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, () => {
+    clearInterval(connectorCleanup);
     server.close(() => {
       void db.close?.().finally(() => process.exit(0));
     });

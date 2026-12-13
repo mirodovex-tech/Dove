@@ -136,6 +136,8 @@ const envSchema = z.object({
   GOOGLE_CLIENT_ID: z.string().trim().min(1).optional(),
   GOOGLE_CLIENT_SECRET: z.string().trim().min(1).optional(),
   GOOGLE_REDIRECT_URI: z.string().url().optional(),
+  GOOGLE_CONNECTOR_REDIRECT_URI: z.string().url().optional(),
+  GOOGLE_CONNECTOR_SERVICES: z.string().default(''),
   CLERK_SECRET_KEY: z.string().trim().min(1).optional(),
   CLERK_PUBLISHABLE_KEY: z.string().trim().min(1).optional(),
   RESEND_API_KEY: z.string().trim().min(1).optional(),
@@ -240,6 +242,7 @@ export type Config = {
   /** `'*'` or a list of allowed browser origins. */
   corsOrigins: string | string[];
   google: { clientId?: string; clientSecret?: string; redirectUri?: string };
+  googleConnectors: { redirectUri?: string; services: string[] };
   clerk: {
     secretKey?: string;
     publishableKey?: string;
@@ -565,6 +568,7 @@ export function loadConfig(env: Record<string, string | undefined> = typeof proc
               'capacitor://localhost',
             ]),
           ),
+    googleConnectors: { redirectUri: data.GOOGLE_CONNECTOR_REDIRECT_URI, services: data.GOOGLE_CONNECTOR_SERVICES.split(',').map(s => s.trim()).filter(Boolean) },
     google: { clientId: data.GOOGLE_CLIENT_ID, clientSecret: data.GOOGLE_CLIENT_SECRET, redirectUri: data.GOOGLE_REDIRECT_URI },
     clerk: {
       secretKey: data.CLERK_SECRET_KEY,

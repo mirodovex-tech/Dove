@@ -15,6 +15,7 @@ import { jsonContent } from './openapi.js';
 import { createMemoryRoutes } from './routes/memory.js';
 import { createAiRoutes } from './routes/ai.js';
 import { createAuthRoutes } from './routes/auth.js';
+import { createConnectorRoutes } from './routes/connectors.js';
 import { createGoogleAuthRoutes, type GoogleAuthOptions } from './routes/google-auth.js';
 import { createCalendarRoutes } from './routes/calendar.js';
 import { createCheckinRoutes } from './routes/checkins.js';
@@ -119,6 +120,7 @@ export function createApp({
   edgeSynthesizer,
   subscriptionOptions,
   googleAuthOptions,
+  connectorOptions,
 }: {
   db: AppDatabase;
   ai?: AiClient | null;
@@ -129,6 +131,7 @@ export function createApp({
   edgeSynthesizer?: EdgeSynthesizeFn;
   subscriptionOptions?: SubscriptionRouteOptions;
   googleAuthOptions?: GoogleAuthOptions;
+  connectorOptions?: GoogleAuthOptions;
 }) {
   const aiCache = createAiCache(db);
   const costTracker = createCostTracker(db, {
@@ -189,7 +192,7 @@ export function createApp({
   app.use('*', bodyLimit({ maxSize: 100 * 1024 }));
   if (config.nodeEnv !== 'test') {
     const requestLogger = logger();
-    app.use('*', (c, next) => c.req.path.startsWith('/api/v1/auth/google/') ? next() : requestLogger(c, next));
+    app.use('*', (c, next) => (c.req.path.startsWith('/api/v1/auth/google/') || c.req.path.startsWith('/api/v1/connectors/')) ? next() : requestLogger(c, next));
   }
   app.use(
     '*',
@@ -443,6 +446,7 @@ export function createApp({
     return c.json(result, result.sent ? 200 : 503);
   });
 
+  app.route('/api/v1/connectors', createConnectorRoutes(db, connectorOptions));
   app.route('/api/v1/auth/google', createGoogleAuthRoutes(db, googleAuthOptions));
   app.route('/api/v1/auth', createAuthRoutes(db));
   app.route('/api/v1/memory', createMemoryRoutes(db));

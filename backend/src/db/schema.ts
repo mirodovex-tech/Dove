@@ -544,3 +544,45 @@ export const doveMemories = pgTable('dove_memories', {
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
 }, table => [index('dove_memories_user_idx').on(table.userId)]);
+
+
+/** Per-user service authorization, deliberately separate from sign-in identities. */
+export const connectedApps = pgTable('connected_apps', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  provider: text('provider').notNull(),
+  subject: text('subject').notNull(),
+  email: text('email').notNull(),
+  scopes: jsonb('scopes').$type<string[]>().notNull(),
+  accessToken: encryptedText('access_token').notNull(),
+  refreshToken: encryptedText('refresh_token').notNull(),
+  expiresAt: text('expires_at').notNull(),
+  version: text('version').notNull(),
+  status: text('status').notNull().default('connected'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+}, t => [uniqueIndex('connected_apps_user_provider_idx').on(t.userId, t.provider)]);
+export const connectionRequests = pgTable('connection_requests', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  provider: text('provider').notNull(),
+  sessionHash: text('session_hash').notNull(),
+  accountVersion: text('account_version').notNull(),
+  grant: encryptedText('grant'),
+  expiresAt: text('expires_at').notNull(),
+  usedAt: text('used_at'),
+  createdAt: text('created_at').notNull(),
+}, t => [index('connection_requests_user_idx').on(t.userId)]);
+export const connectorActions = pgTable('connector_actions', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  connectionId: text('connection_id').notNull(),
+  connectionVersion: text('connection_version').notNull(),
+  provider: text('provider').notNull(),
+  payload: encryptedText('payload').notNull(),
+  status: text('status').notNull().default('pending'),
+  result: encryptedText('result'),
+  expiresAt: text('expires_at').notNull(),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+}, t => [index('connector_actions_user_idx').on(t.userId, t.status)]);

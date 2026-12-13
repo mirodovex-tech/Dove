@@ -71,6 +71,13 @@
       "when": 1797170514935,
       "tag": "0009_google_account_linking",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797170515935,
+      "tag": "0010_connected_apps",
+      "breakpoints": true
     }
   ]
 }

@@ -1,3 +1,4 @@
+import { ConnectorActionReview } from '@/components/ConnectedAppsPanel';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useDoveCompanion } from '@/context/DoveCompanionContext';
@@ -71,6 +72,7 @@ export default function TalkPage() {
       </section>}
     </div>
     <footer className="dove-conversation-footer">
+      <ConnectorActionReview refreshKey={c.messages.length + (c.busy ? 0 : 1)} />
       <div className="dove-notice-slot">
       {(c.micIssue||c.error)&&<p className="dove-conversation-notice" role="alert">{c.micIssue||c.error}</p>}
       {c.mode==='voice'&&(dove.deviceReady||dove.needsPlaybackTap)&&<div className="dove-conversation-notice"><p>{dove.deviceReady?'I could not play that reply. You can use your phone’s voice instead.':'Tap Listen to hear my reply.'}</p><button type="button" className="dove-quiet-button" onClick={()=>{c.stopMic();if(dove.deviceReady)dove.phoneVoice();else dove.replay();}}>Listen</button></div>}

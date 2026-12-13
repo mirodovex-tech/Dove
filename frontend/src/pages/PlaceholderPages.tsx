@@ -5,6 +5,7 @@
  * Today is the one that had to work first. Each stub says what will live here
  * instead of pretending to be finished.
  */
+import { ConnectedAppsPanel } from '@/components/ConnectedAppsPanel';
 import { GoogleAccountPanel } from '@/components/GoogleAccountPanel';
 import { DoveFace } from '@/components/dove/DoveFace';
 import { DoveMemoryPanel } from '@/components/dove/DoveMemoryPanel';
@@ -55,6 +56,7 @@ export function SettingsPage() {
         </dl>
       </div>
       <GoogleAccountPanel />
+      <ConnectedAppsPanel />
       <DoveMemoryPanel />
     </Stub>
   );

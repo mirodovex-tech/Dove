@@ -1,3 +1,4 @@
+import { createConnectorTools } from '../connectors/tools.js';
 import { randomUUID } from 'node:crypto';
 import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
@@ -101,6 +102,7 @@ export function createAssistantTools(db: AppDatabase, user: AuthUser) {
   }
 
   const tools: Tool[] = [
+    ...createConnectorTools(db, user.id),
     defineTool({
       name: 'list_habits',
       description:

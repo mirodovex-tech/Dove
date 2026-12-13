@@ -1,3 +1,4 @@
+import { CONNECTOR_SAFETY_PROMPT } from '../connectors/tools.js';
 import { BRAIN_VERSION, buildTurnGuide, turnGuidePrompt } from './turn-guide.js';
 import { createResponsePlan, CHARACTER_VERSION, type DoveResponsePlan } from './persona.js';
 import { memoryContext, readDoveMemory } from '../../services/dove-memory.js';
@@ -586,7 +587,7 @@ export async function runAssistant(options: {
         primaryMode: user.primaryMode,
         useCases: user.useCases,
         executiveContext,
-      }) + `\n\n${turnGuidePrompt(turnGuide)}\n\n${memoryContext(memory)}`,
+      }) + `\n\n${CONNECTOR_SAFETY_PROMPT}\n\n${turnGuidePrompt(turnGuide)}\n\n${memoryContext(memory)}`,
     },
     ...(intent === 'check_in'
       ? [
