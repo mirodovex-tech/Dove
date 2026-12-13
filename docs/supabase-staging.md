@@ -18,7 +18,7 @@ Supabase project **dove-staging**, reference `yyueancjykiyorfmwuch`, organizatio
 
 An encrypted source application snapshot and real Supabase rollback-only copy rehearsal passed:347rows,283columns,52portable constraints,198NOT NULL attributes,11historical migration hashes and8authenticated encrypted fields. Regenerable AI/voice cache is deliberately excluded. No source writes/public database access change occurred; no production data was committed on staging. Rollback is not physical erasure from provider WAL. See [cutover and rollback runbook](supabase-cutover-runbook.md) for scope, commands and outstanding gates.
 
-**Still not done:** production database switch, Supabase Auth rewrite, offsite backup/separate key custody, production-capacity testing, live Google/email acceptance or lossless post-write reverse replication. Production remains on its previous database/configuration/deployment. The user approved separate H1 staging hosting; deployment/HTTPS verification is tracked below.
+**Still not done:** production database switch, Supabase Auth rewrite, confirmed separate key custody/ongoing backup policy, production-capacity testing, live Google/email acceptance or lossless post-write reverse replication. Production remains on its previous database/configuration/deployment. The user approved separate H1 staging hosting; deployment/HTTPS verification is tracked below.
 
 ## Why a private schema?
 
@@ -116,3 +116,9 @@ A dedicated `Dockerfile.staging` builds the same frontend/backend but starts onl
 - Production health independently returned200 and its previous deployment/commit were verified unchanged after staging deployment. Google/email delivery remain untested, not silently bypassed.
 
 Reports: `/home/user/dove-check/supabase-hosted-staging-audit.json`, `supabase-hosted-staging-browser-report.json`, `supabase-final-runtime-security.json`, `supabase-staging-full-backend.log`. Outer gate password is handed to the user in a separate protected access note, never committed. The temporary duplicate local production DB URL/JWT file used for metadata/key-compatibility checks was removed; source key material needed for backup recovery is inside the sealed backup.
+
+## Subsequent backup and review-only follow-up
+
+The encrypted logical snapshot now has an owner-only offsite copy, with its remote SHA-256 matched to the previously restored local artifact. The recovery key was NOT uploaded alongside it. A separate recovery-key package was presented for storage in the user's password manager; vault custody is still awaiting confirmation. This is not scheduled backup/PITR, and an independent offsite-download recovery drill remains open.
+
+The user selected **review only: create no new production project**. Production runtime/readiness review completed with a no-go for cutover until implementation/acceptance gates are addressed. Detailed unresolved security findings and private offsite links are kept in the protected operator report, not the public repository. No runtime/configuration/schema/role change or production deploy was made in this follow-up.108targeted tests passed; the earlier full-suite result is not claimed as newly rerun.
