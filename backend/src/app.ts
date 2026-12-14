@@ -15,6 +15,9 @@ import { jsonContent } from './openapi.js';
 import { createMemoryRoutes } from './routes/memory.js';
 import { createAiRoutes } from './routes/ai.js';
 import { createAuthRoutes } from './routes/auth.js';
+import type {WhatsAppTestOptions} from './integrations/whatsapp/test-provider.js';
+import { createWhatsAppRoutes } from './routes/whatsapp.js';
+import { createWhatsAppWebhookRoutes } from './routes/whatsapp-webhook.js';
 import { createConnectorRoutes } from './routes/connectors.js';
 import { createGoogleAuthRoutes, type GoogleAuthOptions } from './routes/google-auth.js';
 import { createCalendarRoutes } from './routes/calendar.js';
@@ -121,8 +124,10 @@ export function createApp({
   subscriptionOptions,
   googleAuthOptions,
   connectorOptions,
+  whatsAppTestOptions,
 }: {
   db: AppDatabase;
+  whatsAppTestOptions?: WhatsAppTestOptions;
   ai?: AiClient | null;
   aiLimits?: { perMinute?: number; perDay?: number; simulationPerDay?: number };
   videoLookup?: VideoLookup;
@@ -195,7 +200,7 @@ export function createApp({
   });
   if (config.nodeEnv !== 'test') {
     const requestLogger = logger();
-    app.use('*', (c, next) => (c.req.path.startsWith('/api/v1/auth/google/') || c.req.path.startsWith('/api/v1/connectors/')) ? next() : requestLogger(c, next));
+    app.use('*', (c, next) => (c.req.path.startsWith('/api/v1/whatsapp/webhook') || c.req.path.startsWith('/api/v1/auth/google/') || c.req.path.startsWith('/api/v1/connectors/')) ? next() : requestLogger(c, next));
   }
   app.use(
     '*',
@@ -449,6 +454,8 @@ export function createApp({
     return c.json(result, result.sent ? 200 : 503);
   });
 
+  app.route('/api/v1/whatsapp/webhook', createWhatsAppWebhookRoutes(undefined, db));
+  app.route('/api/v1/whatsapp', createWhatsAppRoutes(db, whatsAppTestOptions));
   app.route('/api/v1/connectors', createConnectorRoutes(db, connectorOptions));
   app.route('/api/v1/auth/google', createGoogleAuthRoutes(db, googleAuthOptions));
   app.route('/api/v1/auth', createAuthRoutes(db));

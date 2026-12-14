@@ -78,6 +78,13 @@
       "when": 1797170515935,
       "tag": "0010_connected_apps",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797170516935,
+      "tag": "0011_whatsapp_inbox",
+      "breakpoints": true
     }
   ]
 }

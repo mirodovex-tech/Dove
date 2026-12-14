@@ -1,4 +1,5 @@
 import type { Server } from 'node:http';
+import {purgeExpiredWhatsAppInbox} from './integrations/whatsapp/inbox.js';
 import { cleanupConnectorData } from './integrations/connectors/cleanup.js';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
@@ -23,6 +24,22 @@ const connectorCleanup = setInterval(() => {
   void cleanupConnectorData(db).catch(() => console.warn('Connector cleanup will retry.')).finally(() => { connectorCleanupRunning = false; });
 }, 300_000);
 connectorCleanup.unref();
+
+// Off by default. Refuse startup on initial cleanup failure when intake retention
+// has been explicitly enabled; never log SQL errors containing event payloads.
+let whatsAppCleanup: ReturnType<typeof setInterval> | undefined;
+if (process.env.WHATSAPP_INBOX_RETENTION_ENABLED === 'true') {
+  await purgeExpiredWhatsAppInbox(db);
+  let running = false;
+  whatsAppCleanup = setInterval(() => {
+    if (running) return;
+    running = true;
+    void purgeExpiredWhatsAppInbox(db)
+      .catch(() => console.warn('WhatsApp retention cleanup will retry.'))
+      .finally(() => {running = false;});
+  }, 300_000);
+  whatsAppCleanup.unref();
+}
 
 // Resolve static frontend directory (Sevalla unified container sets STATIC_DIR=/app/public)
 const resolvedStaticDir =
@@ -85,6 +102,7 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     if (draining) return;
     draining = true;
     clearInterval(connectorCleanup);
+    if (whatsAppCleanup) clearInterval(whatsAppCleanup);
     const hardStop = setTimeout(() => {
       console.warn('Shutdown deadline reached; incomplete action outcomes must be checked before retry.');
       server.closeAllConnections();

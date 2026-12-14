@@ -3,6 +3,7 @@ import {
   boolean,
   customType,
   doublePrecision,
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -586,3 +587,38 @@ export const connectorActions = pgTable('connector_actions', {
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
 }, t => [index('connector_actions_user_idx').on(t.userId, t.status)]);
+
+/** Server-created asset ownership; no public write endpoint or token storage. */
+export const whatsAppBusinessConnections = pgTable('whatsapp_business_connections', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull().references(() => users.id, {onDelete: 'cascade'}),
+  wabaId: text('waba_id').notNull(),
+  phoneNumberId: text('phone_number_id').notNull(),
+  status: text('status').notNull().default('disabled'),
+  approvalVersion: text('approval_version'),
+  approvedAt: text('approved_at'),
+  expiresAt: text('expires_at'),
+  createdAt: text('created_at').notNull(),
+}, table => [
+  uniqueIndex('whatsapp_connection_phone_idx').on(table.phoneNumberId),
+  uniqueIndex('whatsapp_connection_owner_idx').on(table.id, table.userId),
+]);
+
+/** Quarantined receipt only; NOT a task or permission to reply. Payload uses
+ * existing field encryption, with no encryption key/algorithm changes. */
+export const whatsAppWebhookInbox = pgTable('whatsapp_webhook_inbox', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull().references(() => users.id, {onDelete: 'cascade'}),
+  connectionId: text('connection_id').notNull().references(() => whatsAppBusinessConnections.id, {onDelete: 'cascade'}),
+  eventKey: text('event_key').notNull(),
+  kind: text('kind').notNull(),
+  payload: encryptedText('payload').notNull(),
+  state: text('state').notNull().default('quarantined'),
+  receivedAt: text('received_at').notNull(),
+  expiresAt: text('expires_at').notNull(),
+}, table => [
+  foreignKey({name:'whatsapp_inbox_owner_fk',columns:[table.connectionId,table.userId],foreignColumns:[whatsAppBusinessConnections.id,whatsAppBusinessConnections.userId]}).onDelete('cascade'),
+  uniqueIndex('whatsapp_inbox_connection_event_idx').on(table.connectionId, table.eventKey),
+  index('whatsapp_inbox_user_idx').on(table.userId, table.receivedAt),
+  index('whatsapp_inbox_expiry_idx').on(table.expiresAt),
+]);

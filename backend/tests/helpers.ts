@@ -31,6 +31,7 @@ async function getSharedTestDb(): Promise<AppDatabase> {
  */
 export async function createTestApp(
   options: {
+    whatsAppTestOptions?: import('../src/integrations/whatsapp/test-provider.js').WhatsAppTestOptions;
     connectorOptions?: import('../src/routes/google-auth.js').GoogleAuthOptions;
     googleAuthOptions?: import('../src/routes/google-auth.js').GoogleAuthOptions;
     ai?: AiClient | null;
@@ -49,6 +50,7 @@ export async function createTestApp(
   return {
     app: createApp({
       db,
+      whatsAppTestOptions:options.whatsAppTestOptions,
       googleAuthOptions: options.googleAuthOptions,
       connectorOptions: options.connectorOptions,
       ai: options.ai ?? null,
