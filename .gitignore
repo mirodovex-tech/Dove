@@ -17,3 +17,6 @@ frontend/android/local.properties
 
 # Generated TypeScript incremental build cache
 *.tsbuildinfo
+
+# Local synthetic capacity reports (copy reviewed evidence separately)
+backend/capacity-results/

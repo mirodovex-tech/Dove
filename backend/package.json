@@ -22,7 +22,10 @@
     "test:conversation": "vitest run tests/dove-conversation.test.ts tests/dove-brain.test.ts",
     "review:conversation": "node scripts/review-dove-conversations.mjs",
     "test:google": "vitest run tests/google-auth.test.ts tests/google-linking.test.ts",
-    "test:connectors": "vitest run tests/connectors.test.ts"
+    "test:connectors": "vitest run tests/connectors.test.ts",
+    "capacity": "node scripts/capacity/run.mjs",
+    "capacity:typecheck": "tsc -p scripts/capacity/tsconfig.json --noEmit",
+    "capacity:diagnostic": "node scripts/capacity/serve-diagnostic.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-sts": "^3.1184.0",

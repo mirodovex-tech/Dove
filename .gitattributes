@@ -1,0 +1,2 @@
+# Keep Windows launchers usable while normalizing repository whitespace.
+*.cmd text eol=crlf
