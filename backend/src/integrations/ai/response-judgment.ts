@@ -24,7 +24,7 @@ export function applyTurnJudgment(reply: ModelDoveReply, guide: TurnGuide): Mode
   return {
     ...reply,
     bubble_mood: sober && reply.bubble_mood === 'celebratory' ? 'encouraging' : reply.bubble_mood,
-    delivery: { ...original, expression: expression(original.expression), laugh: sober ? 'none' : original.laugh, phrase_expressions: original.phrase_expressions.map(expression) },
+    delivery: { ...original, ...(sober || guide.care ? { reaction: 'none' as const } : {}), expression: expression(original.expression), laugh: sober ? 'none' : original.laugh, phrase_expressions: original.phrase_expressions.map(expression) },
     quick_replies: guide.questions === 'avoid' || guide.approach === 'listen' ? [] : reply.quick_replies,
   };
 }

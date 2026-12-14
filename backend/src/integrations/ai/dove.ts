@@ -178,7 +178,7 @@ Canonical expressions: neutral, happy, celebrating, encouraging, focused, curiou
 After any needed tool calls, reply ONLY with valid JSON. This is a literal valid shape, not text to copy:
 {
   "bubble_mood": "encouraging",
-  "delivery": {"mode": "conversational", "expression": "neutral", "laugh": "none", "phrase_expressions": []},
+  "delivery": {"mode": "conversational", "expression": "neutral", "laugh": "none", "phrase_expressions": [], "reaction": "none"},
   "cards": [{"type": "dove_message", "title": "Dove", "body": "The actual answer.", "items": null, "video_query": null, "action_label": null}],
   "quick_replies": []
 }

@@ -14,6 +14,7 @@ import RigLab from '@/pages/RigLab';
 import ExpressionLab from '@/pages/ExpressionLab';
 import SpeechLab from '@/pages/SpeechLab';
 import TalkPage from '@/pages/TalkPage';
+const ReactionLab = lazy(() => import('@/pages/ReactionLab'));
 const BrainLab = lazy(() => import('@/pages/BrainLab'));
 const MomentsLab = lazy(() => import('@/pages/MomentsLab'));
 import { useAuth } from '@/context/AuthContext';
@@ -81,6 +82,7 @@ export default function App() {
         <Route path="/settings" element={<SettingsPage />} />
       </Route>
 
+      {import.meta.env.VITE_DOVE_REACTION_PREVIEW === '1' && <Route path="/reactions" element={<Suspense fallback={<DoveLoader />}><ReactionLab /></Suspense>} />}
       <Route path="/rig" element={<RigLab />} />
       <Route path="/expressions" element={<ExpressionLab />} />
       <Route path="/moments" element={<Suspense fallback={<DoveLoader />}><MomentsLab /></Suspense>} />

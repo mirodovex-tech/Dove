@@ -5,7 +5,7 @@ import { useDoveCompanion } from '@/context/DoveCompanionContext';
 import { useDoveConversation } from '@/context/DoveConversationContext';
 import { DoveChatComposer } from '@/components/dove/DoveChatComposer';
 import { DoveActionMenu } from '@/components/dove/DoveActionMenu';
-import { DoveFace } from '@/components/dove/DoveFace';
+import { DoveReactionFace } from '@/components/dove/DoveReactionFace';
 import { DOVE_OPENING_GREETING } from '@/lib/doveOpeningGreeting';
 import '@/styles/dove-conversation.css';
 import '@/styles/dove-immersive.css';
@@ -96,7 +96,7 @@ export default function TalkPage() {
     <h1 className="sr-only">{title}</h1>
     <p id="dove-live-status" className="sr-only" role="status" aria-live="polite">{status}</p>
     <div className={`dove-immersive-face${overlay ? ' with-overlay' : ''}`} data-testid="fullscreen-dove-face" data-speaking={!!dove.frame?.speaking || c.opening === 'speaking'} data-mouth={dove.frame?.mouth.openness ?? 0}>
-      <DoveFace fullScreen backgroundColor="transparent" inkColor="#193b30" mood={opening ? 'happy' : listening ? 'curious' : dove.mood} performance={dove.frame} size={600} loadFonts={false} style={{ width: '100%', height: '100%', borderRadius: 0 }} />
+      <DoveReactionFace reaction={dove.reaction} reactionPositionMs={dove.reactionPositionMs} fullScreen backgroundColor="transparent" inkColor="#193b30" mood={opening ? 'happy' : listening ? 'curious' : dove.mood} performance={dove.frame} size={600} loadFonts={false} style={{ width: '100%', height: '100%', borderRadius: 0 }} />
     </div>
     {overlay && <div className="dove-chat-overlay" inert={menu ? true : undefined} aria-hidden={menu ? true : undefined}>
       <header className="dove-chat-overlay-header"><strong>{c.mode === 'text' ? 'Just us. No rush.' : 'Our conversation.'}</strong><button type="button" onClick={() => { setTranscript(false); if (c.mode === 'text') c.switchVoice(); }}>Back to Dove <span aria-hidden="true">↘</span></button></header>

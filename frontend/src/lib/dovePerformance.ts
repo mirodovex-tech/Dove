@@ -1,3 +1,4 @@
+import { parseReaction, type DoveReaction } from './doveReactions';
 import { EXPRESSION_DRAWINGS, type DoveExpression } from './doveExpressions';
 import { parseSpeechTimeline, type SpeechTimeline } from './doveSpeech';
 export type VoiceStyle = 'warm' | 'gentle' | 'firm' | 'bright' | 'amused';
@@ -7,6 +8,7 @@ export interface DoveResponsePlan {
   voice: { style: VoiceStyle; laugh: 'none' | 'amused' };
   utterances: { id: string; text: string; expression: DoveExpression; voiceStyle: VoiceStyle; laugh: 'none' | 'amused' }[];
   timing: 'awaiting_audio_alignment';
+  reaction?: DoveReaction;
 }
 export type AlignedPhrase = { id: string; startMs: number; endMs: number };
 const expressions = Object.keys(EXPRESSION_DRAWINGS);
@@ -19,6 +21,7 @@ export function parseResponsePlan(raw: unknown): DoveResponsePlan {
     || !['conversational', 'focused'].includes(p.mode) || !expressions.includes(p.expression) || !expressions.includes(p.restingExpression)
     || !p.voice || !styles.includes(p.voice.style) || !['none', 'amused'].includes(p.voice.laugh)
     || !Array.isArray(p.utterances) || p.utterances.length > 300) throw new Error('Unsupported response plan.');
+  parseReaction(p.reaction);
   const ids = new Set<string>();
   for (const u of p.utterances) {
     if (!u || typeof u.id !== 'string' || !u.id || ids.has(u.id) || typeof u.text !== 'string' || u.text.length > 2000

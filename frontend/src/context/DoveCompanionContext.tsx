@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { getToken } from '@/lib/api';
+import { parseReaction, type DoveReaction } from '@/lib/doveReactions';
 import type { DoveResponsePlan } from '@/lib/dovePerformance';
 import type { DoveExpression } from '@/lib/doveExpressions';
 import type { SpeechTimeline } from '@/lib/doveSpeech';
@@ -17,6 +18,9 @@ function useCompanionState() {
   function setIdleThoughts(value: boolean) { setIdleThoughtsState(value); try { localStorage.setItem('dove.idle-thoughts', value ? 'on' : 'off'); } catch { /* optional preference */ } }
   const [enabled, setEnabled] = useState(false); // A fresh mobile session always needs a real tap.
   const [gender, setGenderState] = useState<Gender>(() => { try { return localStorage.getItem('dove.live.gender') === 'female' ? 'female' : 'male'; } catch { return 'male'; } });
+  const [reaction, setReaction] = useState<DoveReaction>('none');
+  const [reactionOffset, setReactionOffset] = useState(0);
+  const clipOffset = useRef(0), clipDuration = useRef(0);
   const [mood, setMood] = useState<DoveExpression>('neutral');
   const [loading, setLoading] = useState(false);
   const [notice, setNotice] = useState('I am here when you need me.');
@@ -34,7 +38,7 @@ function useCompanionState() {
   const utterance = useRef<SpeechSynthesisUtterance | null>(null);
 
   function stop() {
-    serial.current++;
+    serial.current++; setReaction('none'); clipOffset.current=0; setReactionOffset(0);
     queue.current?.cancel(); queue.current = null; pending.current = false;
     player.interrupt();
     if (utterance.current && 'speechSynthesis' in window) { window.speechSynthesis.cancel(); utterance.current = null; }
@@ -78,7 +82,7 @@ function useCompanionState() {
     if (!audio) return;
     const currentQueue = queue.current;
     const next = currentQueue?.take();
-    if (!next) return;
+    if (!next) { setReaction('none'); return; }
     setLoading(true); setDeviceReady(false);
     try {
       const { text, value: { blob, track } } = await next;
@@ -86,6 +90,7 @@ function useCompanionState() {
       setCaption(text); audio.pause();
       if (source.current) URL.revokeObjectURL(source.current);
       source.current = URL.createObjectURL(blob); audio.src = source.current; audio.load();
+      clipDuration.current=track.durationMs;setReactionOffset(clipOffset.current);
       pending.current = true; setTimeline(track); setMood(expression); setNotice('Speaking.');
       // Start exactly one subsequent clip while this one plays, not after ended.
       currentQueue?.prefetch();
@@ -97,7 +102,7 @@ function useCompanionState() {
     } finally { if (serial.current === request) setLoading(false); }
   }
   function speak(plan: DoveResponsePlan) {
-    stop(); last.current = plan; setMood(plan.expression);
+    stop(); last.current = plan; setMood(plan.expression); setReaction(parseReaction(plan.reaction));
     if (!enabledRef.current) { setNotice('Your reply is ready. Turn on spoken replies to listen.'); return; }
     queue.current = createClipQueue(splitConversationalSpeech(plan.utterances.map(u => u.text).join(' ')), (text, signal) => prepareClip(text, plan.expression, signal));
     void loadNext(plan.expression, serial.current);
@@ -110,7 +115,7 @@ function useCompanionState() {
   }, [timeline, audio, player.play]);
   useEffect(() => {
     if (!audio) return;
-    const ended = () => { if (source.current && audio.src === source.current) nextRef.current(); };
+    const ended = () => { if (source.current && audio.src === source.current) { clipOffset.current+=clipDuration.current; nextRef.current(); } };
     audio.addEventListener('ended', ended);
     return () => audio.removeEventListener('ended', ended);
   }, [audio]);
@@ -142,13 +147,13 @@ function useCompanionState() {
     stop(); unlock();
     if (timeline && audio && !deviceReady && timeline.text === last.current?.utterances.map(u => u.text).join(' ')) {
       queue.current?.cancel(); queue.current = null;
-      audio.currentTime = 0; void player.play();
+      setReaction(parseReaction(last.current?.reaction)); audio.currentTime = 0; void player.play();
     } else if (last.current) speak(last.current);
   }
   function enable() { unlock(); }
   function setGender(value: Gender) { stop(); setGenderState(value); setTimeline(null); try { localStorage.setItem('dove.live.gender', value); } catch { /* optional */ } }
   const playing = player.status === 'playing' || deviceSpeaking;
-  return { setAudio, idleThoughts, setIdleThoughts, enabled, enable, gender, setGender, mood, setMood, loading, playing, needsPlaybackTap: !!player.error, notice: player.error ? 'Tap Listen to hear my reply.' : notice, deviceReady, phoneVoice, caption, speak, stop, replay,
+  return { reaction: !deviceSpeaking && !loading && player.status === 'playing' ? reaction : 'none' as DoveReaction, reactionPositionMs: reactionOffset + player.positionMs, setAudio, idleThoughts, setIdleThoughts, enabled, enable, gender, setGender, mood, setMood, loading, playing, needsPlaybackTap: !!player.error, notice: player.error ? 'Tap Listen to hear my reply.' : notice, deviceReady, phoneVoice, caption, speak, stop, replay,
     clear: () => { stop(); last.current = null; setCaption(''); setTimeline(null); setDeviceReady(false); if (audio) { audio.removeAttribute('src'); audio.load(); } if (source.current) { URL.revokeObjectURL(source.current); source.current = null; } setNotice('Conversation audio cleared.'); },
     hasReply: !!last.current, frame: timeline && !deviceSpeaking && player.status === 'playing' ? player.frame : undefined,
     mute: () => { stop(); enabledRef.current = false; setEnabled(false); setNotice('Spoken replies are muted.'); },

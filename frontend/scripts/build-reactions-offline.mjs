@@ -1,0 +1,16 @@
+import { build } from 'esbuild';
+import { readFile,writeFile,readdir } from 'node:fs/promises';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+const root=fileURLToPath(new URL('../',import.meta.url));
+const output='/home/user/dove-concepts/dove-talking-reactions.html';
+const result=await build({absWorkingDir:root,entryPoints:['scripts/reactions-standalone.tsx'],bundle:true,minify:true,jsx:'automatic',alias:{'@':path.join(root,'src')},define:{'process.env.NODE_ENV':'"production"'},plugins:[{name:'offline-review-labels',setup(b){b.onLoad({filter:/ReactionLab\.tsx$/},async args=>({contents:(await readFile(args.path,'utf8')).replace('href="/reactions"','href="#"').replace('Working preview · not deployed','Offline preview · not deployed').replace('Routing uses the real backend envelope validator, turn-safety judgment and response-plan builder. Here, model outputs are synthetic; no live AI call is made.','These synthetic routing examples were checked by the real backend envelope validator, turn-safety judgment and plan builder when this file was made. The browser validates and plays those saved plans offline; no live AI call is made.'),loader:'tsx'}))}}],loader:{'.css':'empty'},format:'iife',write:false});
+const scenes=JSON.parse(await readFile(path.join(root,'src/data/doveMoments.json'),'utf8')).filter(s=>['decision','discovery','thinking','first-sale','focus','amused','tabs','pun'].includes(s.id));
+const audio=Object.fromEntries(await Promise.all(scenes.flatMap(s=>Object.values(s.variants).map(async take=>[take.audio,'data:audio/ogg;base64,'+(await readFile(path.join(root,'public',take.audio))).toString('base64')]))));
+const files=await readdir(path.join(root,'dist/assets'));const base=files.find(n=>/^index-.*\.css$/.test(n));
+const css=(await readFile(path.join(root,'dist/assets',base),'utf8'))+'\n'+await readFile(path.join(root,'src/styles/dove-reactions.css'),'utf8');
+const fixtures=await readFile('/home/user/.cache/dove-reaction-preview/offline-fixtures.json','utf8');
+const boot=`window.__DOVE_MOMENT_AUDIO__=${JSON.stringify(audio)};const fixtures=${fixtures};window.fetch=async function(url,options){if(url==='/__preview/reaction'){const body=JSON.parse(options.body);const f=fixtures[body.reply.delivery.reaction];return new Response(JSON.stringify(f||{error:'Unknown offline study'}),{status:f?200:400,headers:{'Content-Type':'application/json'}})}throw new Error('This self-contained preview does not use the network.');};`;
+let js=result.outputFiles[0].text.replaceAll('</script','<\\/script');
+const html=`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Dove · Talking reactions · Offline review</title><style>${css}</style></head><body><div id="root"></div><script>${boot.replaceAll('</script','<\\/script')}</script><script>${js}</script></body></html>`;
+await writeFile(output,html);console.log('Created '+output+' ('+Buffer.byteLength(html)+' bytes). All sixteen recordings embedded; no sandbox or live services needed.');

@@ -38,7 +38,7 @@ try {
    if(path.endsWith('/connectors/actions'))return route.fulfill({json:{actions:[]}});
    return route.fulfill({json:{}});
   });
-  const openMenu=async()=>{const button=page.getByRole('button',{name:'Open Dove menu',exact:true});if(await button.count())await button.click();await page.getByRole('dialog',{name:'Dove menu',exact:true}).waitFor();};
+  const openMenu=async()=>{const button=page.getByRole('button',{name:'Open Dove menu',exact:true});await button.or(page.getByRole('dialog',{name:'Dove menu',exact:true})).first().waitFor();if(await button.isVisible())await button.click();await page.getByRole('dialog',{name:'Dove menu',exact:true}).waitFor();};
   await page.goto(origin+'/today');await page.getByRole('button',{name:'Open Dove',exact:true}).click();
   await page.waitForFunction(()=>(window as any).__opening.queued===1,{},{timeout:8000}).catch(async error=>{console.log(JSON.stringify({errors,state:await page.evaluate(()=>({opening:(window as any).__opening,body:document.body.innerText}))}));throw error;});
   assert.equal(await page.evaluate(()=>(window as any).__opening.utterance.text),'What would the boss like done?');

@@ -1,5 +1,5 @@
 import { modelDoveReplySchema, normalizeDoveReply, type ModelDoveReply } from './dove.js';
-import { DOVE_EXPRESSIONS } from './persona.js';
+import { DOVE_EXPRESSIONS, DOVE_REACTIONS } from './persona.js';
 
 const object = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value);
 const absent = (value: unknown) => value === undefined || value === null;
@@ -24,6 +24,7 @@ export function parseReplyEnvelope(value: unknown): ModelDoveReply | null {
       expression: validExpression ? d.expression : 'neutral',
       laugh: validExpression && d.laugh === 'amused' ? 'amused' : 'none',
       phrase_expressions: Array.isArray(d.phrase_expressions) ? d.phrase_expressions.filter(expression) : [],
+      ...(typeof d.reaction === 'string' && (DOVE_REACTIONS as readonly string[]).includes(d.reaction) ? { reaction: d.reaction } : {}),
     };
   } else delete candidate.delivery;
   candidate.cards = value.cards.flatMap(card => {
