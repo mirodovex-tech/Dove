@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { config, type AiSlotConfig } from '../../config.js';
 import { createAnthropicClient } from './anthropic.js';
 import { createAiClient } from './client.js';
@@ -46,11 +47,22 @@ export function createConfiguredAiClient(
     onUsage?: (report: AiUsageReport & { slotName: string }) => void;
     isBudgetDowngraded?: () => Promise<boolean> | boolean;
     getBudgetState?: () => Promise<BudgetThrottleState> | BudgetThrottleState;
+    /** Test clock only; not a provider timeout override. */
+    now?: () => number;
   } = {},
-): AiClient | null {
+): ReturnType<typeof createRoutedAiClient> | null {
   if (slots.length === 0) return null;
 
-  const maxRetriesPerSlot = slots.length > 1 ? 0 : undefined;
+  // Router owns cross-slot retries. Hidden per-client retries would amplify
+  // the same failing credentials before the shared circuit can see the error.
+  const maxRetriesPerSlot = 0;
+  const domains = new Map<string, object>();
+  const domainFor = (slot: AiSlotConfig) => {
+    const digest = createHash('sha256').update(JSON.stringify([new URL(slot.baseUrl).origin, slot.apiKey])).digest('hex');
+    let domain = domains.get(digest);
+    if (!domain) { domain = {}; domains.set(digest, domain); }
+    return domain;
+  };
   const routed: RoutedSlot[] = slots.map((slot) => ({
     slot: slot.slot,
     name: slot.name,
@@ -62,11 +74,13 @@ export function createConfiguredAiClient(
     supportsJson: slot.supportsJson,
     reasoningHeavy: slot.reasoningHeavy,
     priority: slot.priority,
+    failureDomain: domainFor(slot),
     client: buildSlotClient(slot, options.onUsage, maxRetriesPerSlot),
   }));
 
   // Even a single configured slot must respect declared tier/capability metadata.
   return createRoutedAiClient(routed, {
+    now: options.now,
     isBudgetDowngraded: options.isBudgetDowngraded,
     getBudgetState: options.getBudgetState,
   });

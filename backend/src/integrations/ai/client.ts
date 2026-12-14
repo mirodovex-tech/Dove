@@ -1,4 +1,5 @@
 import { AppError } from '../../lib/errors.js';
+import { retryAfterHeaders } from './upstream-circuit.js';
 import { parseStreamPayload, readSsePayloads, ToolCallAccumulator, type StreamUsage } from './sse-parse.js';
 import { toStrictJsonSchema } from './json-schema.js';
 import type {
@@ -53,7 +54,8 @@ function providerMessage(bodyText: string): string {
  * Turns a failed provider response into an error for the client. The provider's
  * own message is logged (with secrets masked) but never sent to the client.
  */
-function toProviderError(status: number, bodyText: string): AppError {
+function toProviderError(status: number, bodyText: string, retryAfter: string | null = null): AppError {
+  const headers = retryAfterHeaders(retryAfter);
   console.error(`[ai] provider returned ${status}: ${redact(providerMessage(bodyText))}`);
 
   if (status === 401 || status === 403) {
@@ -71,7 +73,7 @@ function toProviderError(status: number, bodyText: string): AppError {
     );
   }
   if (status === 429) {
-    return new AppError(503, 'AI_RATE_LIMITED', 'The AI service is rate limited. Try again shortly.');
+    return new AppError(503, 'AI_RATE_LIMITED', 'The AI service is rate limited. Try again shortly.', undefined, headers);
   }
   if (status >= 400 && status < 500) {
     return new AppError(502, 'AI_PROVIDER_ERROR', 'The AI service rejected the request.');
@@ -80,6 +82,7 @@ function toProviderError(status: number, bodyText: string): AppError {
     503,
     'AI_UNAVAILABLE',
     'The AI service is temporarily unavailable. Try again shortly.',
+    undefined, headers,
   );
 }
 
@@ -224,7 +227,7 @@ export function createAiClient(config: AiClientConfig): AiClient {
       ({ response, text } = await send(rest));
     }
 
-    if (!response.ok) throw toProviderError(response.status, text);
+    if (!response.ok) throw toProviderError(response.status, text, response.headers.get('retry-after'));
 
     try {
       return JSON.parse(text) as ProviderResponse;
@@ -304,7 +307,7 @@ export function createAiClient(config: AiClientConfig): AiClient {
       });
     } catch (error) {
       console.error('[ai] stream request failed:', error instanceof Error ? error.message : String(error));
-      return null;
+      throw new AppError(503, 'AI_UNAVAILABLE', 'The AI service could not be reached. Try again shortly.');
     }
 
     // Providers that do not implement streaming answer with a normal JSON body
@@ -312,9 +315,13 @@ export function createAiClient(config: AiClientConfig): AiClient {
     if (!response.ok || !response.body) {
       const text = await response.text().catch(() => '');
       if (!response.ok) {
-        console.warn(`[ai] stream rejected (${response.status}); falling back to buffered chat`);
+        // Only explicit protocol/capability incompatibility permits a buffered
+        // retry here. Never double-send an auth, quota, 429 or 5xx failure.
+        if (![400, 404, 405, 415, 422, 501].includes(response.status)) {
+          throw toProviderError(response.status, text, response.headers.get('retry-after'));
+        }
+        console.warn(`[ai] stream unsupported (${response.status}); falling back to buffered chat`);
       }
-      void text;
       return null;
     }
 
@@ -343,8 +350,10 @@ export function createAiClient(config: AiClientConfig): AiClient {
         if (delta.toolCall) toolCalls.add(delta.toolCall);
       }
     } catch (error) {
-      // A broken stream mid-reply is not recoverable — the caller would speak a
-      // truncated thought. Report failure so the caller retries buffered.
+      // Preserve the existing mid-stream recovery contract: a partial reply is
+      // not final, so recover once through the buffered path. This can incur
+      // additional upstream work; unlike an explicit 429/5xx, a broken stream
+      // alone does not establish a shared credential outage.
       console.error('[ai] stream interrupted:', error instanceof Error ? error.message : String(error));
       return null;
     }

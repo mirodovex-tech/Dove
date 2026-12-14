@@ -1,6 +1,7 @@
 import { AppError } from '../../lib/errors.js';
 import { normalizeTier, type SubscriptionTierId } from '../../lib/subscriptions.js';
 import { resolveDoveActivity, TIER_RANK } from './fleet.js';
+import { createUpstreamCircuit, isSharedUpstreamFailure, type UpstreamHealth } from './upstream-circuit.js';
 import type {
   AiCallMeta,
   AiClient,
@@ -23,6 +24,8 @@ export type RoutedSlot = {
   supportsJson?: boolean;
   reasoningHeavy?: boolean;
   priority?: number;
+  /** Opaque configured origin/credential identity; never returned in routing metadata. */
+  failureDomain?: object;
   client: AiClient;
 };
 
@@ -35,6 +38,7 @@ const COOLDOWN_MS = 60_000;
 
 const RETRYABLE_ERROR_CODES = new Set([
   'AI_AUTH_ERROR',
+  'AI_QUOTA_EXCEEDED',
   'AI_RATE_LIMITED',
   'AI_UNAVAILABLE',
   'AI_PROVIDER_ERROR',
@@ -181,8 +185,9 @@ export function createRoutedAiClient(
     getBudgetState?: () => Promise<BudgetThrottleState> | BudgetThrottleState;
   } = {},
 ): AiClient & {
-  readonly slots: ReadonlyArray<Omit<RoutedSlot, 'client'>>;
+  readonly slots: ReadonlyArray<Omit<RoutedSlot, 'client' | 'failureDomain'>>;
   getCandidateOrder(meta?: AiCallMeta): string[];
+  getUpstreamHealth(): UpstreamHealth;
 } {
   if (slots.length === 0) {
     throw new Error('createRoutedAiClient requires at least one AI slot');
@@ -208,6 +213,8 @@ export function createRoutedAiClient(
     return { downgraded: false, softThrottled: false };
   };
 
+  const domains = new Map(slots.map(slot => [slot, slot.failureDomain ?? {}]));
+  const circuit = createUpstreamCircuit([...domains.values()], now);
   const cooldownUntil = new Map<number, number>();
   const rotationCursor = new Map<string, number>();
   const hasLowOrMedium = slots.some((s) => s.complexity === 'low' || s.complexity === 'medium');
@@ -329,9 +336,9 @@ export function createRoutedAiClient(
       rotationCursor.set(rotKey, (cursor + 1) % 1000);
     }
 
-    // Keep fallback snappy even with a 38-model fleet (try up to 5 distinct models)
-    const combined = [...healthy, ...cooling];
-    return combined.length > 5 ? combined.slice(0, 5) : combined;
+    // Scan the configured pool so sibling aliases cannot conceal an independent
+    // eligible provider. The actual attempt budget is enforced below, not here.
+    return [...healthy, ...cooling];
   };
 
   async function runWithFallback<T>(
@@ -344,14 +351,28 @@ export function createRoutedAiClient(
     const candidates = orderedSlots(meta, budget, {
       ...callCapabilities,
       advanceRotation: true,
-    }).slice(0, meta?.thinkingMode === 'fast' ? 2 : 3);
+    });
+    const maxAttempts = meta?.thinkingMode === 'fast' ? 2 : 3;
     if (candidates.length === 0) throw new AppError(503, 'AI_NO_COMPATIBLE_SLOT', 'No configured AI slot meets this request’s access and capability requirements. Nothing was sent to an incompatible slot.');
     const startingLane = candidates[0].complexity;
     const thinkingMode = meta?.thinkingMode ?? 'auto';
     let lastError: unknown;
+    let attempts = 0;
+    let blockedRetrySeconds = Infinity;
+    const failedDomains = new Set<object>();
 
     for (let idx = 0; idx < candidates.length; idx += 1) {
+      if (attempts >= maxAttempts) break;
       const candidate = candidates[idx];
+      const domain = domains.get(candidate)!;
+      if (failedDomains.has(domain)) continue;
+      const admission = circuit.acquire(domain);
+      if (!admission.permit) {
+        blockedRetrySeconds = Math.min(blockedRetrySeconds, admission.retryAfterSeconds);
+        continue;
+      }
+      const permit = admission.permit;
+      attempts++;
       const escalated = LANE_RANK[candidate.complexity] > LANE_RANK[startingLane];
       const effectiveMeta: AiCallMeta = {
         ...meta,
@@ -362,11 +383,12 @@ export function createRoutedAiClient(
 
       try {
         const value = await runner(candidate, effectiveMeta);
+        permit.success();
         cooldownUntil.delete(candidate.slot);
 
         // Smooth upward escalation if a cheap model gave an empty/weak answer
         // and a stronger candidate remains in the lane order.
-        if (shouldEscalate?.(value) && idx < candidates.length - 1) {
+        if (shouldEscalate?.(value) && attempts < maxAttempts && idx < candidates.length - 1) {
           const next = candidates[idx + 1];
           if (LANE_RANK[next.complexity] >= LANE_RANK[candidate.complexity]) {
             console.warn(
@@ -383,19 +405,22 @@ export function createRoutedAiClient(
           downgraded: budget.downgraded || Boolean(budget.softThrottled),
         };
       } catch (error) {
+        permit.failure(error);
         lastError = error;
-        if (!isRetryableFailure(error) || idx === candidates.length - 1) {
-          throw error;
-        }
+        // Shared transport/credential failures must not be retried through an
+        // alias on the same origin/key within this logical operation.
+        if (isSharedUpstreamFailure(error)) failedDomains.add(domain);
+        if (!isRetryableFailure(error)) throw error;
         cooldownUntil.set(candidate.slot, now() + COOLDOWN_MS);
         const code = error instanceof AppError ? error.code : 'ERROR';
-        console.warn(
-          `[ai-router] slot #${candidate.slot} (${candidate.name}/${candidate.model}) failed with ${code}; falling back to #${candidates[idx + 1].slot} (${candidates[idx + 1].name})`,
-        );
+        console.warn(`[ai-router] slot #${candidate.slot} failed with ${code}; considering eligible fallback`);
       }
     }
 
-    throw lastError;
+    if (lastError) throw lastError;
+    throw new AppError(503, 'AI_CIRCUIT_OPEN', 'The AI service is temporarily paused after upstream failures. Try again shortly.', undefined, {
+      'Retry-After': String(Number.isFinite(blockedRetrySeconds) ? blockedRetrySeconds : 1),
+    });
   }
 
   const modelSummary =
@@ -413,6 +438,7 @@ export function createRoutedAiClient(
       minTier,
       activities,
     })),
+    getUpstreamHealth() { return circuit.snapshot(); },
     getCandidateOrder(meta?: AiCallMeta) {
       return orderedSlots(meta).map((s) => s.name);
     },

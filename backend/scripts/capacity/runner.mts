@@ -16,7 +16,7 @@ const log=console.log.bind(console),errorLog=console.error.bind(console);let app
 console.log=console.info=console.warn=console.error=()=>{applicationLogLines++;};
 const setupStarted=performance.now();
 const directory=`capacity-results/${new Date().toISOString().replace(/[:.]/g,'-')}-${profile}`;await mkdir(directory,{recursive:true});
-const report:any={schemaVersion:1,kind:'isolated-loopback-http-capacity-harness',status:'RUNNING',profile,startedAt:new Date().toISOString(),syntheticOnly:true,externalProviderCalls:0,productionTargetSupported:false,database:'fresh in-memory PGlite with application migrations',generator:'open-loop scheduled arrivals, bounded in-flight client requests, same process as local servers',runtime:{node:process.version,platform:platform(),arch:arch(),cpuCount:cpus().length},limits:{actors:64,maxClientInFlight:64,clientTimeoutMs:3000,parentWallTimeLimitMs:180000},phases:[],limitations:['Not production PostgreSQL pooling/TLS/lock or replica performance.','Synthetic stub checks response contract and marker isolation, not model intelligence.','No real STT, TTS, audio, external actions or provider capacity tested.','Stub provider status means attempted response status, not delivery; closed connections are counted separately.','Driver and servers share one process; dispatch lag and local event-loop contention are reported.','Fast overload errors are excluded from useful-answer latency and goodput.','No 50k monthly/concurrent-user capacity certification or production SLO.']};
+const report:any={schemaVersion:2,protectionRevision:'origin-credential-circuit-v1',kind:'isolated-loopback-http-capacity-harness',status:'RUNNING',profile,startedAt:new Date().toISOString(),syntheticOnly:true,externalProviderCalls:0,productionTargetSupported:false,database:'fresh in-memory PGlite with application migrations',generator:'open-loop scheduled arrivals, bounded in-flight client requests, same process as local servers',runtime:{node:process.version,platform:platform(),arch:arch(),cpuCount:cpus().length},limits:{actors:64,maxClientInFlight:64,clientTimeoutMs:3000,parentWallTimeLimitMs:180000},phases:[],limitations:['Not production PostgreSQL pooling/TLS/lock or replica performance.','Synthetic stub checks response contract and marker isolation, not model intelligence.','No real STT, TTS, audio, external actions or provider capacity tested.','Stub provider status means attempted response status, not delivery; closed connections are counted separately.','Driver and servers share one process; dispatch lag and local event-loop contention are reported.','Fast overload errors are excluded from useful-answer latency and goodput.','No 50k monthly/concurrent-user capacity certification or production SLO.','Circuit/cooldown test clock advances and a healthy preflight runs between independent scenarios; within scenarios request timing is real. This is not measured wall-clock recovery after a production cooldown.']};
 const save=async()=>{await writeFile(directory+'/report.json',JSON.stringify(report,null,2));await writeFile(directory+'/report.html',renderReport(report));};await save();
 let apiServer:Server|undefined,stub:Awaited<ReturnType<typeof startStubProvider>>|undefined,db:{close?:()=>Promise<void>}|undefined;
 const histogram=monitorEventLoopDelay({resolution:10});let sampleTimer:ReturnType<typeof setInterval>|undefined;
@@ -30,7 +30,8 @@ try {
   const now=new Date().toISOString();const actors=Array.from({length:64},(_,i)=>({id:randomUUID(),email:`capacity-${i}@example.invalid`,name:`Synthetic ${i}`,subscriptionTier:'plus',primaryMode:'chat',createdAt:now,updatedAt:now}));
   await database.insert(users).values(actors);const tokens=await Promise.all(actors.map(a=>signAccessToken(a.id)));
   stub=await startStubProvider();fence.allow(stub.port,['/v1/chat/completions']);
-  const ai=createConfiguredAiClient(Array.from({length:3},(_,i)=>({slot:i+1,name:`capacity-slot-${i+1}`,provider:'openai' as const,apiKey:STUB_KEY,baseUrl:`http://127.0.0.1:${stub!.port}/v1`,model:`synthetic-model-${i+1}`,complexity:'low' as const,minTier:'free' as const,supportsTools:true,supportsJson:true,timeoutMs:1000})));
+  let circuitClockAdvance=0;
+  const ai=createConfiguredAiClient(Array.from({length:3},(_,i)=>({slot:i+1,name:`capacity-slot-${i+1}`,provider:'openai' as const,apiKey:STUB_KEY,baseUrl:`http://127.0.0.1:${stub!.port}/v1`,model:`synthetic-model-${i+1}`,complexity:'low' as const,minTier:'free' as const,supportsTools:true,supportsJson:true,timeoutMs:1000})),{now:()=>performance.now()+circuitClockAdvance});
   if(!ai)throw Error('Stub AI client failed');
   const app=createApp({db:database,ai,aiLimits:{perMinute:1000,perDay:100000},ttsConfig:{provider:null},videoLookup:async()=>{throw Error('Video lookup not allowed in capacity harness');}});
   const server=serve({fetch:app.fetch,hostname:'127.0.0.1',port:0});apiServer=server as Server;await once(server,'listening');const address=server.address();if(!address||typeof address==='string')throw Error('No API listener');
@@ -43,6 +44,14 @@ try {
   histogram.enable();const cpuStart=process.cpuUsage();sampleTimer=setInterval(()=>{const memory=process.memoryUsage();rssPeak=Math.max(rssPeak,memory.rss);heapPeak=Math.max(heapPeak,memory.heapUsed);},50);
   let ordinal=0;
   for(const scenario of scenarios(profile)) {
+    circuitClockAdvance+=600001; // Do not wait real cooldowns in this isolated test.
+    // An expired circuit is half-open, not healthy. Explicitly verify one good
+    // probe before injecting the next independent fault; exclude preflight load.
+    stub.setScenario({...scenario,name:'preflight-'+scenario.name,delayMs:0,fault:'none'});
+    const preflightMarker='capacity_case_'+String(900000+report.phases.length);
+    const preflight=await fetch(origin+'/api/v1/ai/chat',{method:'POST',headers:{Authorization:`Bearer ${tokens[0]}`,'Content-Type':'application/json'},body:JSON.stringify({message:`Explain ${preflightMarker} briefly. No tools.`,history:[],thinkingMode:'fast'}),signal:AbortSignal.timeout(3000)});
+    if(classify(preflight.status,await preflight.json(),preflightMarker,'chat')!=='useful'||ai.getUpstreamHealth().closed!==ai.getUpstreamHealth().groups)throw Error('Healthy phase preflight failed');
+    report.warmup.preflightRequests=(report.warmup.preflightRequests??0)+1;
     stub.setScenario(scenario);const providerOffset=stub.rows.length;const before=performance.now();const phaseRows:Sample[]=[];let inFlight=0,clientPeak=0;
     const phaseProvider=stub;
     await Promise.all(Array.from({length:scenario.requests},async(_,i)=>{
@@ -62,7 +71,7 @@ try {
     // stub has actually drained; retain all remaining costs in phase duration.
     const drainDeadline=performance.now()+5000;while(phaseProvider.active&&performance.now()<drainDeadline)await sleep(10);if(phaseProvider.active)throw Error('Provider work did not drain');
     samples.push(...phaseRows);const providerRows=stub.rows.slice(providerOffset);const duration=performance.now()-before;
-    const phase={...scenario,clientPeak,...summarise(phaseRows,duration),provider:{requests:providerRows.length,statuses:providerRows.reduce<Record<string,number>>((a,r)=>{a[r.status]=(a[r.status]??0)+1;return a;},{}),latency:distribution(providerRows.map(r=>r.elapsedMs)),formatRequests:providerRows.filter(r=>r.formatRequest).length,connectionClosedBeforeResponse:providerRows.filter(r=>r.connectionClosedBeforeResponse).length}};
+    const phase={...scenario,clientPeak,upstreamHealth:ai.getUpstreamHealth(),...summarise(phaseRows,duration),provider:{requests:providerRows.length,statuses:providerRows.reduce<Record<string,number>>((a,r)=>{a[r.status]=(a[r.status]??0)+1;return a;},{}),latency:distribution(providerRows.map(r=>r.elapsedMs)),formatRequests:providerRows.filter(r=>r.formatRequest).length,connectionClosedBeforeResponse:providerRows.filter(r=>r.connectionClosedBeforeResponse).length}};
     report.phases.push(phase);await save();log(JSON.stringify({phase:scenario.name,planned:phase.planned,outcomes:phase.outcomes,usefulP95Ms:phase.usefulLatency.p95Ms,providerRequests:providerRows.length}));
   }
   // Real TCP client disconnect: observe that aborting the browser request does
@@ -92,6 +101,7 @@ try {
     {name:'Duplicate-user guard observed',pass:(find('duplicate-user').outcomes.user_busy??0)>0},
     {name:'Both injected upstream faults observable',pass:(find('provider-429').outcomes.provider_failure??0)>0&&(find('provider-outage').outcomes.provider_failure??0)>0},
     {name:'Provider deadlines fail boundedly, without client timeout',pass:(find('provider-deadline').outcomes.provider_failure??0)>0&&!samples.some(s=>s.scenario==='provider-deadline'&&s.outcome==='transport_error')},
+    {name:'Shared-domain faults suppress redundant upstream attempts',pass:['provider-429','provider-outage'].every(name=>find(name).provider.requests<find(name).requests-(find(name).outcomes.health_ok??0)&&(find(name).outcomes.circuit_rejected??0)>0)},
     {name:'Formatting-repair path exercised',pass:find('format-repair').provider.formatRequests>0},
     {name:'Recovery useful replies without unexpected failure',pass:(find('recovery').outcomes.useful??0)>0&&!samples.some(s=>s.scenario==='recovery'&&!['useful','health_ok'].includes(s.outcome))},
     {name:'No client timeout / unexpected HTTP failure',pass:!samples.some(s=>['transport_error','http_error'].includes(s.outcome))},

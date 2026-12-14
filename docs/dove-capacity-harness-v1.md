@@ -1,5 +1,7 @@
 # Dove isolated capacity harness v1
 
+> **Historical baseline:** this document's harness-only source/validation claims refer to commit `16f92aa`. The subsequent local `resilience-upstream-v1` branch changes AI runtime protection and extends the harness. See [upstream resilience v1](dove-upstream-resilience-v1.md) for current behaviour and limits; neither milestone implies deployment.
+
 ## Status and authorization boundary
 
 Built on production source `8a6beb582ff9fc3efa0a4fba5bd226a1c2a6c11b` in the separate local branch `capacity-harness-v1`. This is tooling, **not a production release**. No application runtime source, provider keys, production databases, billing configuration, quotas or hosted infrastructure were changed. No real AI provider calls were made. Existing live-call allowances remain exhausted.

@@ -17,6 +17,7 @@ describe('bounded isolated capacity harness',()=>{
    expect(classify(200,{cards:[{body:'Synthetic checked answer expected.'}],actions:[{}]},'expected','chat')).toBe('invalid_reply');
    expect(classify(200,{cards:[{body:'Synthetic checked answer expected.'}],actions:[]},'expected','chat')).toBe('useful');
    expect(classify(503,{error:{code:'AI_BUSY'}},'expected','chat')).toBe('admission_rejected');
+   expect(classify(503,{error:{code:'AI_CIRCUIT_OPEN'}},'expected','chat')).toBe('circuit_rejected');
    expect(classify(429,{error:{code:'AI_RATE_LIMITED'}},'expected','chat')).toBe('user_busy');
    expect(classify(200,{status:'ok'},'','health')).toBe('health_ok');
  });
