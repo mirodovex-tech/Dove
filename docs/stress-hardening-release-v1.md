@@ -35,6 +35,10 @@ No purchases, paid operator AI calls, production load generation, schema migrati
 - Actual isolated built-server startup/readiness and SIGTERM smoke on Node22: ready200, clean exit0 in32ms after signal in the selected no-inflight case. This does not prove long-running external actions finish inside the drain deadline.
 - Registry audits: backend production dependency tree0findings, frontend production dependency tree0findings; full backend tree9findings (5moderate/4high) in development tooling. No lockfile/dependency version change or force-audit fix was performed. An audit is not a complete application security certification.
 
+## Packaging follow-up
+
+The first cloud build (`7bca82c6-5e16-474e-b514-a83c43941d3f`, commit `3915d3c`) failed before rollout: the new blanket `**/data` Docker exclusion also removed required frontend source JSON. The correction scopes the root exclusion to `backend/data` and backend-only context to `data`. Required frontend source data stays in the context. This build failure was not a passed hosted release. A focused packaging regression check and rebuild accompany the corrected commit.
+
 ## Deployment gates and rollback
 
 - Verify remote main still matches reviewed base before a normal fast-forward push; never force-push over another release.

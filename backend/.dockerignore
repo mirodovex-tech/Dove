@@ -6,8 +6,7 @@
 **/.env.*
 **/.cache
 **/*.log
-backend/data
-**/data
+data
 **/*.db
 **/*.db-shm
 **/*.db-wal
