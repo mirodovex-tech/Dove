@@ -9,7 +9,9 @@ type Window = { count: number; resetAt: number };
  * The counters live in memory, which is enough for a single server. If the API
  * is ever run as several instances, this should move to a shared store.
  */
-export function createAiRateLimiter({ perMinute, perDay }: { perMinute: number; perDay: number }) {
+export function createAiRateLimiter({ perMinute, perDay, maxKeys = 100_000 }: { perMinute: number; perDay: number; maxKeys?: number }) {
+  if (!Number.isInteger(maxKeys) || maxKeys < 1) throw Error('Invalid limiter capacity');
+  let lastPrune = -Infinity;
   const minuteWindows = new Map<string, Window>();
   const dayWindows = new Map<string, Window>();
 
@@ -40,14 +42,20 @@ export function createAiRateLimiter({ perMinute, perDay }: { perMinute: number; 
   }
 
   return {
+    snapshot() { return { minuteKeys: minuteWindows.size, dayKeys: dayWindows.size, maxKeys }; },
     /** Records one AI request for the user, or throws a 429 if over budget. */
     consume(userId: string, nowOrOptions: number | { now?: number; perDay?: number } = Date.now()): void {
       const now = typeof nowOrOptions === 'number' ? nowOrOptions : (nowOrOptions.now ?? Date.now());
       const effectivePerDay =
         typeof nowOrOptions === 'number' ? perDay : (nowOrOptions.perDay ?? perDay);
 
-      if (minuteWindows.size > 5000) prune(minuteWindows, now);
-      if (dayWindows.size > 5000) prune(dayWindows, now);
+      if (now - lastPrune >= 60_000) {
+        prune(minuteWindows, now); prune(dayWindows, now); lastPrune = now;
+      }
+      if ((!minuteWindows.has(userId) && minuteWindows.size >= maxKeys) || (!dayWindows.has(userId) && dayWindows.size >= maxKeys)) {
+        // Never evict an unexpired user's quota to make space (quota bypass).
+        throw new AppError(503, 'RATE_LIMIT_CAPACITY', 'Request protection is at capacity. Try again shortly.', undefined, { 'Retry-After': '60' });
+      }
 
       const minuteWait = take(minuteWindows, userId, perMinute, 60_000, now);
       if (minuteWait !== null) {

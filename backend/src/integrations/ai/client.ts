@@ -1,3 +1,4 @@
+import { readLimitedResponse } from '../../lib/limited-response.js';
 import { AppError } from '../../lib/errors.js';
 import { retryAfterHeaders } from './upstream-circuit.js';
 import { parseStreamPayload, readSsePayloads, ToolCallAccumulator, type StreamUsage } from './sse-parse.js';
@@ -160,8 +161,9 @@ export function createAiClient(config: AiClientConfig): AiClient {
         body: JSON.stringify(body),
         signal: AbortSignal.timeout(config.timeoutMs),
       });
-      return { response, text: await response.text() };
+      return { response, text: (await readLimitedResponse(response, 2 * 1024 * 1024)).toString('utf8') };
     } catch (error) {
+      if (error instanceof AppError) throw error;
       // Timed out, DNS failed, connection dropped, ...
       console.error('[ai] request failed:', error instanceof Error ? error.message : String(error));
       throw new AppError(
@@ -313,7 +315,7 @@ export function createAiClient(config: AiClientConfig): AiClient {
     // Providers that do not implement streaming answer with a normal JSON body
     // or a 400. Neither is worth failing over — use the buffered path.
     if (!response.ok || !response.body) {
-      const text = await response.text().catch(() => '');
+      const text = (await readLimitedResponse(response, 2 * 1024 * 1024)).toString('utf8');
       if (!response.ok) {
         // Only explicit protocol/capability incompatibility permits a buffered
         // retry here. Never double-send an auth, quota, 429 or 5xx failure.

@@ -1,6 +1,6 @@
 export type Sample = {
   scenario:string; index:number; endpoint:'chat'|'health'; actor:number;
-  outcome:'useful'|'health_ok'|'admission_rejected'|'user_busy'|'provider_failure'|'circuit_rejected'|'invalid_reply'|'http_error'|'transport_error'|'generator_dropped';
+  outcome:'useful'|'health_ok'|'admission_rejected'|'user_busy'|'provider_failure'|'circuit_rejected'|'upstream_rejected'|'invalid_reply'|'http_error'|'transport_error'|'generator_dropped';
   status:number|null; elapsedMs:number; scheduledToCompleteMs:number; dispatchLagMs:number; responseBytes:number;
 };
 export function percentile(values:number[], q:number):number|null {
@@ -23,6 +23,7 @@ export function classify(status:number, body:unknown, marker:string, endpoint:'c
   if(endpoint==='health')return status===200&&b?.status==='ok'?'health_ok':'http_error';
   if(status===503&&b?.error?.code==='AI_BUSY')return 'admission_rejected';
   if(status===429&&b?.error?.code==='AI_RATE_LIMITED')return 'user_busy';
+  if(status===503&&b?.error?.code==='AI_UPSTREAM_BUSY')return 'upstream_rejected';
   if(status===503&&b?.error?.code==='AI_CIRCUIT_OPEN')return 'circuit_rejected';
   if(status>=500&&['AI_RATE_LIMITED','AI_UNAVAILABLE','AI_PROVIDER_ERROR'].includes(b?.error?.code??''))return 'provider_failure';
   if(status===200)return Array.isArray(b?.cards)&&b.cards.some(c=>c.body===`Synthetic checked answer ${marker}.`)&&Array.isArray(b.actions)&&b.actions.length===0?'useful':'invalid_reply';

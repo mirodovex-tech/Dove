@@ -1,3 +1,4 @@
+import type { Server } from 'node:http';
 import { cleanupConnectorData } from './integrations/connectors/cleanup.js';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
@@ -32,6 +33,11 @@ if (resolvedStaticDir) {
 
 const apiApp = createApp({ db });
 const entryApp = new Hono();
+let draining = false;
+entryApp.use('*', async (c, next) => {
+  if (draining) return c.json({ error: { code: 'SERVER_DRAINING', message: 'Dove is restarting. Please retry shortly.' } }, 503, { 'Retry-After': '5' });
+  await next();
+});
 
 if (resolvedStaticDir) {
   const staticMiddleware = serveStatic({ root: resolvedStaticDir });
@@ -62,14 +68,34 @@ entryApp.route('/', apiApp);
 const server = serve({ fetch: entryApp.fetch, port: config.port, hostname: config.host }, (info) => {
   console.log(`Dove listening on http://${config.host}:${info.port}`);
   console.log(`Interactive docs: http://localhost:${info.port}/docs`);
-});
+}) as Server;
 
-// Close the server and database cleanly on Ctrl+C and on container shutdown.
+// Bound slow request headers/bodies and idle keep-alive sockets. requestTimeout
+// limits receiving a request, not the time allowed for an already-running action.
+server.headersTimeout = 15_000;
+server.requestTimeout = 30_000;
+server.keepAliveTimeout = 5000;
+server.maxRequestsPerSocket = 1000;
+
+// Drain real work on termination; a bounded last resort prevents a stuck SSE
+// client from hanging container retirement forever. Never mark unknown actions
+// as failed/safe to repeat merely because shutdown reached its deadline.
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, () => {
+    if (draining) return;
+    draining = true;
     clearInterval(connectorCleanup);
+    const hardStop = setTimeout(() => {
+      console.warn('Shutdown deadline reached; incomplete action outcomes must be checked before retry.');
+      server.closeAllConnections();
+      process.exit(1);
+    }, 30_000);
+    hardStop.unref();
     server.close(() => {
-      void db.close?.().finally(() => process.exit(0));
+      void Promise.resolve(db.close?.()).then(() => {
+        clearTimeout(hardStop); process.exit(0);
+      }, () => { clearTimeout(hardStop); process.exit(1); });
     });
+    server.closeIdleConnections();
   });
 }

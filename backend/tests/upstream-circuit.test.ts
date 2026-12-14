@@ -66,7 +66,7 @@ describe('process-local upstream circuit state machine',()=>{
   it('honours bounded Retry-After and does not expose upstream identifiers',()=>{
     const f=fixture();f.acquire().failure(new AppError(503,'AI_RATE_LIMITED','Synthetic',undefined,{'Retry-After':'2'}));
     f.advance(1999);expect(f.circuit.acquire(f.domain)).toMatchObject({permit:null,retryAfterSeconds:1});
-    f.advance(1);f.acquire().success();expect(Object.keys(f.circuit.snapshot())).toEqual(['scope','groups','closed','open','halfOpen','blockedAttempts','opened','probes']);
+    f.advance(1);f.acquire().success();expect(Object.keys(f.circuit.snapshot())).toEqual(['scope','groups','active','peakPerGroup','capacityRejected','maxActivePerGroup','closed','open','halfOpen','blockedAttempts','opened','probes']);
   });
   it('rejects an unconfigured domain instead of growing a user-controlled map',()=>{
     const f=fixture();expect(()=>f.circuit.acquire({})).toThrow('Unknown configured');

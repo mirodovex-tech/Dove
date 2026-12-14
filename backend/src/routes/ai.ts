@@ -1,3 +1,5 @@
+import { createPeriodCounter } from '../lib/period-counter.js';
+import { createBoundedSse } from '../lib/bounded-sse.js';
 import { createAiAdmission } from '../integrations/ai/admission.js';
 import { randomUUID } from 'node:crypto';
 import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
@@ -242,7 +244,7 @@ export function createAiRoutes({
   const app = new OpenAPIHono<AppBindings>();
   const limiter = createAiRateLimiter({ perMinute, perDay });
   const simulationLimiter = createAiRateLimiter({ perMinute, perDay: simulationPerDay });
-  const monthlySimulationCounts = new Map<string, number>();
+  const monthlySimulationCounts = createPeriodCounter(65 * 86_400_000);
   const lookup = videoLookup ?? createVideoLookup(youtubeApiKey);
   const admission = createAiAdmission(8);
   const requestLeases = new WeakMap<Request, { release: () => void; deferred: boolean }>();
@@ -344,15 +346,13 @@ export function createAiRoutes({
         const monthlyCap = targetPlan.limits.customerTestMonthlyLimit;
         if (monthlyCap !== null && bonuses.extraMarketTests <= 0) {
           const monthKey = `${targetUser.id}:${new Date().toISOString().slice(0, 7)}`;
-          const usedThisMonth = monthlySimulationCounts.get(monthKey) ?? 0;
-          if (usedThisMonth >= monthlyCap) {
+          if (!monthlySimulationCounts.take(monthKey, monthlyCap)) {
             throw new AppError(
               403,
               'PLAN_LIMIT_REACHED',
               `Your ${targetPlan.name} plan includes ${monthlyCap} Market Test${monthlyCap === 1 ? '' : 's'} per month. Upgrade to Plus (2/day) or Ultra (15/day) for daily simulations.`,
             );
           }
-          monthlySimulationCounts.set(monthKey, usedThisMonth + 1);
         }
         simulationLimiter.consume(targetUser.id, {
           perDay:
@@ -596,15 +596,13 @@ export function createAiRoutes({
         const monthlyCap = userPlan.limits.customerTestMonthlyLimit;
         if (monthlyCap !== null && bonuses.extraMarketTests <= 0) {
           const monthKey = `${user.id}:${new Date().toISOString().slice(0, 7)}`;
-          const usedThisMonth = monthlySimulationCounts.get(monthKey) ?? 0;
-          if (usedThisMonth >= monthlyCap) {
+          if (!monthlySimulationCounts.take(monthKey, monthlyCap)) {
             throw new AppError(
               403,
               'PLAN_LIMIT_REACHED',
               `Your ${userPlan.name} plan includes ${monthlyCap} Market Test${monthlyCap === 1 ? '' : 's'} per month. Upgrade to Plus (2/day) or Ultra (15/day) for daily simulations.`,
             );
           }
-          monthlySimulationCounts.set(monthKey, usedThisMonth + 1);
         }
         simulationLimiter.consume(user.id, {
           perDay:
@@ -643,15 +641,13 @@ export function createAiRoutes({
       const monthlyCap = userPlan.limits.customerTestMonthlyLimit;
       if (monthlyCap !== null && bonuses.extraMarketTests <= 0) {
         const monthKey = `${user.id}:${new Date().toISOString().slice(0, 7)}`;
-        const usedThisMonth = monthlySimulationCounts.get(monthKey) ?? 0;
-        if (usedThisMonth >= monthlyCap) {
+        if (!monthlySimulationCounts.take(monthKey, monthlyCap)) {
           throw new AppError(
             403,
             'PLAN_LIMIT_REACHED',
             `Your ${userPlan.name} plan includes ${monthlyCap} Market Test${monthlyCap === 1 ? '' : 's'} per month. Upgrade to Plus (2/day) or Ultra (15/day) for daily simulations.`,
           );
         }
-        monthlySimulationCounts.set(monthKey, usedThisMonth + 1);
       }
       simulationLimiter.consume(user.id, {
         perDay:
@@ -671,21 +667,19 @@ export function createAiRoutes({
     activeSseStreams += 1;
     const response = streamSSE(c, async (stream) => {
       let closed = false;
-      const onAbort = () => {
-        closed = true;
-      };
+      const output = createBoundedSse(stream);
+      const onAbort = () => { closed = true; output.stop(); };
+      stream.onAbort(onAbort);
       c.req.raw.signal?.addEventListener('abort', onAbort, { once: true });
       const keepAlive = setInterval(() => {
         if (!closed) {
-          void stream.writeSSE({ event: 'ping', data: '{}' }).catch(() => {
-            closed = true;
-          });
+          output.optional({ event: 'ping', data: '{}' });
         }
       }, 7_000);
 
       try {
         if (!closed) {
-          await stream.writeSSE({
+          output.optional({
             event: 'stage',
             data: JSON.stringify({
               stage: 'connected',
@@ -696,21 +690,17 @@ export function createAiRoutes({
             }),
           });
         }
-        // Sentences are emitted while the model is still writing, not after.
-        // This is what lets the client start speaking before the reply exists.
+        // Sentence events remain provisional. Clients must wait for checked
+        // final output; bounded progress events are never speech authorization.
         const extractor = createSpokenDeltaExtractor();
         let sentenceIndex = 0;
         let hearingOffsetMs = 0;
         const emitSentences = (sentences: string[]) => {
           for (const sentence of sentences) {
             if (closed) return;
-            void stream
-              .writeSSE({
+            output.optional({
                 event: 'sentence',
                 data: JSON.stringify({ text: sentence, index: sentenceIndex, offsetMs: hearingOffsetMs, timing: 'estimate_only', provisional: true }),
-              })
-              .catch(() => {
-                closed = true;
               });
             sentenceIndex += 1;
             hearingOffsetMs += estimateSpeechMs(sentence);
@@ -731,17 +721,13 @@ export function createAiRoutes({
           onBeforeMarketTest: beforeMarketTest,
           onStage: (stage) => {
             if (!closed) {
-              void stream
-                .writeSSE({ event: 'stage', data: JSON.stringify(stage) })
-                .catch(() => {
-                  closed = true;
-                });
+              output.optional({ event: 'stage', data: JSON.stringify(stage) });
             }
           },
           onTextDelta: (delta) => emitSentences(extractor.push(delta)),
         });
         onChatReply?.(result);
-        if (!closed) await stream.writeSSE({ event: 'performance_plan', data: JSON.stringify(result.response_plan) });
+        if (!closed) await output.required({ event: 'performance_plan', data: JSON.stringify(result.response_plan) });
         // Flush anything the extractor held back, then — if streaming produced
         // no usable sentences at all (provider fell back to buffered, or the
         // reply was assembled from cards rather than streamed text) — emit the
@@ -753,15 +739,15 @@ export function createAiRoutes({
           }
         }
         if (!closed) {
-          await stream.writeSSE({ event: 'result', data: JSON.stringify(result) });
+          await output.required({ event: 'result', data: JSON.stringify(result) });
         }
       } catch (err) {
         if (!closed) {
           const status = err instanceof AppError ? err.status : 500;
           const code = err instanceof AppError ? err.code : 'AI_ERROR';
           const msg =
-            err instanceof Error ? err.message : 'Something went wrong while thinking.';
-          await stream.writeSSE({
+            err instanceof AppError ? err.message : 'Something went wrong while thinking. Please try again.';
+          await output.required({
             event: 'error',
             data: JSON.stringify({ status, code, message: msg }),
           });

@@ -359,6 +359,7 @@ export function createRoutedAiClient(
     let lastError: unknown;
     let attempts = 0;
     let blockedRetrySeconds = Infinity;
+    let capacityBlocked = false;
     const failedDomains = new Set<object>();
 
     for (let idx = 0; idx < candidates.length; idx += 1) {
@@ -368,6 +369,7 @@ export function createRoutedAiClient(
       if (failedDomains.has(domain)) continue;
       const admission = circuit.acquire(domain);
       if (!admission.permit) {
+        if (admission.reason === 'capacity') capacityBlocked = true;
         blockedRetrySeconds = Math.min(blockedRetrySeconds, admission.retryAfterSeconds);
         continue;
       }
@@ -418,7 +420,7 @@ export function createRoutedAiClient(
     }
 
     if (lastError) throw lastError;
-    throw new AppError(503, 'AI_CIRCUIT_OPEN', 'The AI service is temporarily paused after upstream failures. Try again shortly.', undefined, {
+    throw new AppError(503, capacityBlocked ? 'AI_UPSTREAM_BUSY' : 'AI_CIRCUIT_OPEN', capacityBlocked ? 'The AI service is at its work limit. Try again shortly.' : 'The AI service is temporarily paused after upstream failures. Try again shortly.', undefined, {
       'Retry-After': String(Number.isFinite(blockedRetrySeconds) ? blockedRetrySeconds : 1),
     });
   }

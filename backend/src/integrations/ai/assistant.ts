@@ -1,3 +1,4 @@
+import { createPeriodCounter } from '../../lib/period-counter.js';
 import { aiPowerFor } from './power-policy.js';
 import { selectConversationContext } from './conversation-context.js';
 import { selectToolsForProfile, toolProfileFor } from './tool-profile.js';
@@ -332,20 +333,10 @@ export function compressHistory(
   });
 }
 
-const deepTurnUsage = new Map<string, number>();
+const deepTurnUsage = createPeriodCounter(72 * 3_600_000);
 
 function consumeDeepTurnAllowance(userId: string, day: string, maxPerDay: number): boolean {
-  if (maxPerDay <= 0) return false;
-  const key = `${userId}:${day}`;
-  const used = deepTurnUsage.get(key) ?? 0;
-  if (used >= maxPerDay) return false;
-  deepTurnUsage.set(key, used + 1);
-  if (deepTurnUsage.size > 5000) {
-    for (const entryKey of deepTurnUsage.keys()) {
-      if (!entryKey.endsWith(`:${day}`)) deepTurnUsage.delete(entryKey);
-    }
-  }
-  return true;
+  return deepTurnUsage.take(`${userId}:${day}`, maxPerDay);
 }
 
 export async function runAssistant(options: {

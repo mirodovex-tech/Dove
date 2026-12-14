@@ -27,12 +27,14 @@ export function setToken(token: string | null): void {
 export class ApiError extends Error {
   status: number;
   code?: string;
+  retryAfterSeconds?: number;
 
-  constructor(message: string, status: number, code?: string) {
+  constructor(message: string, status: number, code?: string, retryAfterSeconds?: number) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
+    this.retryAfterSeconds = retryAfterSeconds;
   }
 }
 
@@ -85,7 +87,9 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
       (typeof nested.message === 'string' && nested.message) ||
       (typeof record.message === 'string' && record.message) ||
       `Request failed (${response.status})`;
-    throw new ApiError(message, response.status, typeof record.code === 'string' ? record.code : undefined);
+    const retry = Number(response.headers.get('Retry-After'));
+    const retryAfter = Number.isFinite(retry) && retry > 0 ? Math.min(86400, Math.ceil(retry)) : undefined;
+    throw new ApiError(message, response.status, typeof nested.code === 'string' ? nested.code : typeof record.code === 'string' ? record.code : undefined, retryAfter);
   }
 
   return payload as T;

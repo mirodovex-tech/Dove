@@ -189,7 +189,10 @@ export function createApp({
     await next();
   });
   // Every payload this API accepts is a small JSON document.
-  app.use('*', bodyLimit({ maxSize: 100 * 1024 }));
+  app.use('*', async (c, next) => {
+    if (c.req.method === 'POST' && c.req.path === '/api/v1/voice/transcribe') return next();
+    return bodyLimit({ maxSize: 100 * 1024 })(c, next);
+  });
   if (config.nodeEnv !== 'test') {
     const requestLogger = logger();
     app.use('*', (c, next) => (c.req.path.startsWith('/api/v1/auth/google/') || c.req.path.startsWith('/api/v1/connectors/')) ? next() : requestLogger(c, next));

@@ -5,6 +5,9 @@ import { ZodError } from 'zod';
 import { AppError, type ErrorDetail } from '../lib/errors.js';
 import type { AppBindings } from '../types.js';
 
+let alertInFlight = false;
+let nextAlertAt = -Infinity;
+
 const STATUS_CODES: Record<number, string> = {
   400: 'BAD_REQUEST',
   401: 'UNAUTHORIZED',
@@ -86,12 +89,15 @@ export function errorHandler(err: Error, c: Context): Response {
   };
   console.error('[error-500]', JSON.stringify(payload));
   const webhook = typeof process !== 'undefined' ? process.env.ALERT_WEBHOOK_URL : undefined;
-  if (webhook) {
+  if (webhook && !alertInFlight && Date.now() >= nextAlertAt) {
+    alertInFlight = true;
+    nextAlertAt = Date.now() + 60_000;
     void fetch(webhook, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text: `[Dove 500] ${payload.method} ${payload.path}: ${payload.message}`, ...payload }),
-    }).catch(() => {});
+      signal: AbortSignal.timeout(3000),
+    }).catch(() => {}).finally(() => { alertInFlight = false; });
   }
   return c.json({ error: { code: 'INTERNAL_ERROR', message: 'An unexpected error occurred' } }, 500);
 }

@@ -26,6 +26,8 @@ export function isSharedUpstreamFailure(error: unknown): error is AppError {
 }
 
 type State = {
+  active: number;
+  peak: number;
   epoch: number;
   failures: number;
   windowStart: number;
@@ -35,6 +37,10 @@ type State = {
 export type UpstreamHealth = {
   scope: 'process-local';
   groups: number;
+  active: number;
+  peakPerGroup: number;
+  capacityRejected: number;
+  maxActivePerGroup: number;
   closed: number;
   open: number;
   halfOpen: number;
@@ -52,10 +58,12 @@ export type CircuitPermit = {
  * actual work; older completions cannot close a newer open generation.
  * This is NOT a distributed/account-global quota manager or spend reservation.
  */
-export function createUpstreamCircuit(domains: object[], now: () => number) {
+export function createUpstreamCircuit(domains: object[], now: () => number, maxActivePerGroup = 8) {
+  if (!Number.isInteger(maxActivePerGroup) || maxActivePerGroup < 1) throw Error('Invalid upstream capacity');
   const states = new Map<object, State>();
-  for (const domain of domains) states.set(domain, { epoch: 0, failures: 0, windowStart: 0, openUntil: 0, probeInFlight: false });
+  for (const domain of domains) states.set(domain, { active: 0, peak: 0, epoch: 0, failures: 0, windowStart: 0, openUntil: 0, probeInFlight: false });
   let blockedAttempts = 0;
+  let capacityRejected = 0;
   let opened = 0;
   let probes = 0;
 
@@ -84,12 +92,14 @@ export function createUpstreamCircuit(domains: object[], now: () => number) {
   }
 
   return {
-    acquire(domain: object): { permit: CircuitPermit; retryAfterSeconds?: never } | { permit: null; retryAfterSeconds: number } {
+    acquire(domain: object): { permit: CircuitPermit; retryAfterSeconds?: never } | { permit: null; retryAfterSeconds: number; reason: 'circuit' | 'capacity' } {
       const state = stateFor(domain);
       if (state.openUntil > now() || state.probeInFlight) {
         blockedAttempts++;
-        return { permit: null, retryAfterSeconds: retrySeconds(state) };
+        return { permit: null, retryAfterSeconds: retrySeconds(state), reason: 'circuit' };
       }
+      if (state.active >= maxActivePerGroup) { capacityRejected++; return { permit: null, retryAfterSeconds: 1, reason: 'capacity' }; }
+      state.active++; state.peak = Math.max(state.peak, state.active);
       const probe = state.openUntil !== 0;
       if (probe) { state.probeInFlight = true; probes++; }
       const epoch = state.epoch;
@@ -97,6 +107,7 @@ export function createUpstreamCircuit(domains: object[], now: () => number) {
       const settle = (error?: unknown) => {
         if (settled) return;
         settled = true;
+        state.active--;
         if (epoch !== state.epoch) return;
         if (!error || !isSharedUpstreamFailure(error)) {
           // A model/request-specific response still establishes reachability.
@@ -115,13 +126,14 @@ export function createUpstreamCircuit(domains: object[], now: () => number) {
       return { permit: { success: () => settle(), failure: error => settle(error) } };
     },
     snapshot(): UpstreamHealth {
-      let closed = 0, open = 0, halfOpen = 0;
+      let closed = 0, open = 0, halfOpen = 0, active = 0, peakPerGroup = 0;
       for (const state of states.values()) {
+        active += state.active; peakPerGroup = Math.max(peakPerGroup, state.peak);
         if (state.probeInFlight || (state.openUntil !== 0 && state.openUntil <= now())) halfOpen++;
         else if (state.openUntil > now()) open++;
         else closed++;
       }
-      return { scope: 'process-local', groups: states.size, closed, open, halfOpen, blockedAttempts, opened, probes };
+      return { scope: 'process-local', groups: states.size, active, peakPerGroup, capacityRejected, maxActivePerGroup, closed, open, halfOpen, blockedAttempts, opened, probes };
     },
   };
 }

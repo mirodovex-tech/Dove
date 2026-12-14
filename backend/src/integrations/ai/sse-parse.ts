@@ -1,10 +1,11 @@
+import { AppError } from '../../lib/errors.js';
 /**
  * Minimal parser for OpenAI-compatible streaming chat completions.
  *
  * Streaming is what removes Dove's dead air: with a non-streaming call the
  * server has nothing until the model has finished the whole reply. With
  * streaming it can forward each delta the moment it arrives, and the first
- * sentence is speakable while the rest is still generating.
+ * sentence remains provisional until the final reply passes application checks.
  *
  * The parser is deliberately separate from the client so it can be tested
  * against recorded byte streams instead of a live provider.
@@ -136,12 +137,15 @@ export async function* readSsePayloads(
 ): AsyncGenerator<string> {
   const reader = body.getReader();
   const decoder = new TextDecoder();
+  let totalBytes = 0;
   let buffer = '';
 
   try {
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > 2 * 1024 * 1024) { void reader.cancel().catch(() => {}); throw new AppError(502, 'AI_INVALID_RESPONSE', 'The AI stream exceeded its resource limit.'); }
       buffer += decoder.decode(value, { stream: true });
 
       const frames = buffer.split(/\r?\n\r?\n/);

@@ -1,3 +1,4 @@
+import { createWorkGate } from '../lib/work-limits.js';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { and, eq, gt, isNull } from 'drizzle-orm';
 import { deleteCookie, setCookie } from 'hono/cookie';
@@ -304,10 +305,22 @@ export function createAuthRoutes(
   const requireAuth = createRequireAuth(db);
   const maxAttemptsPerMinute = options.maxAttemptsPerMinute ?? 15;
   const authAttempts = new Map<string, number[]>();
+  let lastAuthPrune = 0;
+  const passwordWork = createWorkGate(4, 4, 'AUTH_BUSY', 'Sign-in is busy. Please retry shortly.');
+  app.use('*', async (c, next) => {
+    if (c.req.method !== 'POST' || !/\/(login|register|change-password|reset-password|change-email|delete-account)$/.test(c.req.path)) { await next(); return; }
+    const release = passwordWork.acquire('password');
+    try { await next(); } finally { release(); }
+  });
 
   const consumeAuthLimit = (key: string) => {
     const now = Date.now();
     const cutoff = now - 60_000;
+    if (now - lastAuthPrune >= 60000) {
+      for (const [bucketKey, timestamps] of authAttempts) if (timestamps.every(ts => ts <= cutoff)) authAttempts.delete(bucketKey);
+      lastAuthPrune = now;
+    }
+    if (!authAttempts.has(key) && authAttempts.size >= 100000) throw new AppError(503, 'AUTH_BUSY', 'Sign-in protection is busy. Try again shortly.', undefined, { 'Retry-After': '60' });
     const recent = (authAttempts.get(key) ?? []).filter((ts) => ts > cutoff);
     if (recent.length >= maxAttemptsPerMinute) {
       authAttempts.set(key, recent);
@@ -321,14 +334,7 @@ export function createAuthRoutes(
     }
     recent.push(now);
     authAttempts.set(key, recent);
-    if (authAttempts.size > 5000) {
-      // Prune stale buckets to prevent unbounded memory growth under attack.
-      for (const [bucketKey, timestamps] of authAttempts.entries()) {
-        if (timestamps.every((ts) => ts <= cutoff)) {
-          authAttempts.delete(bucketKey);
-        }
-      }
-    }
+
   };
 
   const clientIpFor = (c: { req: { header: (name: string) => string | undefined } }) => {

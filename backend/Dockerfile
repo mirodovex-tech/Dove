@@ -1,10 +1,10 @@
 # ---- Build stage ----
-FROM node:20-bookworm-slim AS builder
+FROM node:22-bookworm-slim AS builder
 
 WORKDIR /app
 
 COPY package.json package-lock.json ./
-RUN npm ci
+RUN npm ci --ignore-scripts
 
 COPY tsconfig.json tsconfig.build.json ./
 COPY src ./src
@@ -12,10 +12,10 @@ COPY drizzle-pg ./drizzle-pg
 RUN npm run build
 
 # Prune devDependencies for runtime image
-RUN npm prune --omit=dev
+RUN npm prune --omit=dev --ignore-scripts
 
 # ---- Runtime stage ----
-FROM node:20-bookworm-slim AS runtime
+FROM node:22-bookworm-slim AS runtime
 
 WORKDIR /app
 

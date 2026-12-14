@@ -1,6 +1,6 @@
 # Unified Full-Stack Dove Container for Sevalla (Frontend SPA + Hono API + Managed PostgreSQL)
 # ---- 1. Build Frontend ----
-FROM node:20-bookworm-slim AS frontend-builder
+FROM node:22-bookworm-slim AS frontend-builder
 
 WORKDIR /app/frontend
 ARG VITE_API_URL=
@@ -12,7 +12,7 @@ COPY frontend/ ./
 RUN npm run build
 
 # ---- 2. Build Backend ----
-FROM node:20-bookworm-slim AS backend-builder
+FROM node:22-bookworm-slim AS backend-builder
 
 WORKDIR /app/backend
 COPY backend/package.json backend/package-lock.json ./
@@ -26,7 +26,7 @@ RUN npm run build
 RUN npm prune --omit=dev --ignore-scripts
 
 # ---- 3. Unified Runtime ----
-FROM node:20-bookworm-slim AS runtime
+FROM node:22-bookworm-slim AS runtime
 
 WORKDIR /app
 

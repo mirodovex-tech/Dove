@@ -1,4 +1,7 @@
+import { readLimitedResponse } from '../lib/limited-response.js';
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
+import { bodyLimit } from 'hono/body-limit';
+import { createWorkGate, holdStreamLease } from '../lib/work-limits.js';
 import { config } from '../config.js';
 import type { AppDatabase } from '../db/client.js';
 import type { AiCache } from '../integrations/ai/cost-control.js';
@@ -227,6 +230,8 @@ export function createVoiceService({
   fetchFn?: TtsFetch;
   edgeSynthesizer?: EdgeSynthesizeFn;
 }) {
+  const backgroundWarm = createWorkGate(2, 2, 'VOICE_BUSY', 'Background voice warm-up is busy.');
+  const providerWork = createWorkGate(8, 8, 'VOICE_BUSY', 'Voice synthesis is at capacity. Try again shortly.');
   const inFlight = new Map<
     string,
     Promise<{
@@ -275,32 +280,35 @@ export function createVoiceService({
     }
 
     const promise = (async () => {
-      const result = await synthesizeSpeech(ttsConfig, body, fetchFn, edgeSynthesizer);
-      if (
-        cache &&
-        result.provider === provider &&
-        result.audio.length > 0 &&
-        result.audio.length <= MAX_CACHED_AUDIO_BYTES
-      ) {
-        const ttlMs = config.ai.cacheTtlHours * 3_600_000;
-        await cache.set<CachedAudio>(
-          'tts',
-          cacheKey,
-          {
-            base64: result.audio.toString('base64'),
-            contentType: result.contentType,
-            provider: result.provider,
-            voice: result.voice,
-          },
-          ttlMs,
-        );
-      }
-      return {
-        audio: result.audio,
-        contentType: result.contentType,
-        provider: result.provider,
-        voice: result.voice,
-      };
+      const release = providerWork.acquire('tts');
+      try {
+        const result = await synthesizeSpeech(ttsConfig, body, fetchFn, edgeSynthesizer);
+        if (
+          cache &&
+          result.provider === provider &&
+          result.audio.length > 0 &&
+          result.audio.length <= MAX_CACHED_AUDIO_BYTES
+        ) {
+          const ttlMs = config.ai.cacheTtlHours * 3_600_000;
+          await cache.set<CachedAudio>(
+            'tts',
+            cacheKey,
+            {
+              base64: result.audio.toString('base64'),
+              contentType: result.contentType,
+              provider: result.provider,
+              voice: result.voice,
+            },
+            ttlMs,
+          );
+        }
+        return {
+          audio: result.audio,
+          contentType: result.contentType,
+          provider: result.provider,
+          voice: result.voice,
+        };
+      } finally { release(); }
     })();
 
     inFlight.set(cacheKey, promise);
@@ -349,7 +357,12 @@ export function createVoiceService({
       }
     }
 
-    const result = await synthesizeSpeechStream(ttsConfig, body, fetchFn, edgeSynthesizer);
+    const release = providerWork.acquire('tts');
+    let result: Awaited<ReturnType<typeof synthesizeSpeechStream>>;
+    try {
+      const raw = await synthesizeSpeechStream(ttsConfig, body, fetchFn, edgeSynthesizer);
+      result = { ...raw, stream: holdStreamLease(raw.stream, release) };
+    } catch (error) { release(); throw error; }
     if (!cache || result.provider !== provider) {
       return {
         stream: result.stream,
@@ -420,21 +433,25 @@ export function createVoiceService({
 
   function prewarmFirstSentence(text: string, mood: TtsMood = 'encouraging'): void {
     if (process.env.NODE_ENV === 'test') return;
-    if (!isTtsConfigured(ttsConfig)) return;
+    // Never spend paid synthesis speculatively for text-only replies. Edge
+    // warming is best effort and has its own small lane below interactive work.
+    if (ttsConfig.provider !== 'edge' || !isTtsConfigured(ttsConfig) || providerWork.snapshot().active >= 2) return;
     const trimmed = text.replace(/\s+/g, ' ').trim();
     if (!trimmed) return;
     const chunks = splitTextForTts(trimmed, 580);
     if (chunks.length === 0) return;
+    let releaseWarm: () => void;
+    try { releaseWarm = backgroundWarm.acquire('prewarm'); } catch { return; }
     void synthesizeWithCache({
       text: chunks[0],
       mood,
       rate: 1,
     }).catch(() => {
       // ignore background prewarm failures
-    });
+    }).finally(releaseWarm);
   }
 
-  return { synthesizeWithCache, synthesizeStreamWithCache, prewarmFirstSentence };
+  return { synthesizeWithCache, synthesizeStreamWithCache, prewarmFirstSentence, getWorkState: () => providerWork.snapshot() };
 }
 
 export function createVoiceRoutes({
@@ -465,6 +482,24 @@ export function createVoiceRoutes({
     createVoiceService({ ttsConfig, cache, fetchFn, edgeSynthesizer });
 
   router.use('*', requireAuth);
+  const voiceWork = createWorkGate(16, 2, 'VOICE_BUSY', 'Voice requests are at capacity. Try again shortly.');
+  const transcriptionWork = createWorkGate(4, 1, 'STT_BUSY', 'Voice transcription is at capacity. Try again shortly.');
+  router.use('*', async (c, next) => {
+    if (c.req.method !== 'POST') { await next(); return; }
+    const transcribe = c.req.path.endsWith('/transcribe');
+    const release = (transcribe ? transcriptionWork : voiceWork).acquire(c.get('user').id);
+    let deferred = false;
+    try {
+      await next();
+      if (c.req.path.endsWith('/stream') && c.res.status === 200 && c.res.body) {
+        c.res = new Response(holdStreamLease(c.res.body, release), c.res);
+        deferred = true;
+      }
+    } finally { if (!deferred) release(); }
+  });
+  // Audio alone may exceed the ordinary 100 KiB JSON cap. Authenticate and
+  // acquire the STT lane before reading this explicitly bounded larger body.
+  router.use('/transcribe', bodyLimit({ maxSize: 8_100_000 }));
 
   router.openapi(statusRoute, async (c) => {
     const provider = ttsConfig.provider;
@@ -596,6 +631,7 @@ export function createVoiceRoutes({
 
     const { audioBase64, mimeType, language } = c.req.valid('json');
     const cleanBase64 = audioBase64.replace(/^data:[^;]+;base64,/i, '').trim();
+    if (!/^[A-Za-z0-9+/]*={0,2}$/.test(cleanBase64) || cleanBase64.length % 4 !== 0) throw new AppError(400, 'INVALID_AUDIO', 'Recorded audio is not valid base64.');
     const audioBuffer = Buffer.from(cleanBase64, 'base64');
     if (audioBuffer.length < 32 || audioBuffer.length > 6 * 1024 * 1024) {
       throw new AppError(400, 'INVALID_AUDIO', 'Recorded audio clip is empty or exceeds 6 MB.');
@@ -618,24 +654,25 @@ export function createVoiceRoutes({
     }
 
     const activeFetch = fetchFn ?? fetch;
-    const res = await activeFetch(stt.endpoint, {
+    let res: Response;
+    try { res = await activeFetch(stt.endpoint, {
       method: 'POST',
       headers: { Authorization: `Bearer ${stt.apiKey}` },
       body: form,
       signal: AbortSignal.timeout(20_000),
-    });
+    }); } catch { throw new AppError(502, 'STT_UPSTREAM_ERROR', 'Voice transcription is temporarily unavailable. Try again shortly.'); }
     if (!res.ok) {
-      const errText = await res.text().catch(() => '');
+      void res.body?.cancel().catch(() => {});
       throw new AppError(
         502,
         'STT_UPSTREAM_ERROR',
-        `Voice transcription failed (${res.status})${errText ? `: ${errText.slice(0, 120)}` : ''}`,
+        'Voice transcription is temporarily unavailable. Try again shortly.',
       );
     }
-    const parsed = (await res.json()) as { text?: string };
+    const parsed = JSON.parse((await readLimitedResponse(res, 64 * 1024, 'STT_UPSTREAM_ERROR')).toString('utf8')) as { text?: string };
     return c.json(
       {
-        text: (parsed.text ?? '').trim(),
+        text: typeof parsed.text === 'string' ? parsed.text.trim().slice(0, 20000) : '',
         provider: stt.provider,
       },
       200,

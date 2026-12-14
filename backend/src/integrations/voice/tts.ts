@@ -1,3 +1,4 @@
+import { readLimitedResponse } from '../../lib/limited-response.js';
 import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts';
 import { AppError } from '../../lib/errors.js';
 
@@ -419,8 +420,8 @@ function openaiInstructionsForMood(mood: TtsMood): string {
 }
 
 async function readUpstreamError(res: Response, provider: TtsProvider): Promise<string> {
-  const raw = await res.text().catch(() => '');
-  return `${PROVIDER_LABELS[provider]} returned ${res.status}${raw ? `: ${raw.slice(0, 180)}` : ''}`;
+  void res.body?.cancel().catch(() => {});
+  return `${PROVIDER_LABELS[provider]} returned ${res.status}. Please try again shortly.`;
 }
 
 export type TtsFetch = typeof fetch;
@@ -481,13 +482,25 @@ function takeWarmEdgeClient(voice: string): MsEdgeTTS | null {
   return null;
 }
 
+const pendingWarmVoices = new Set<string>();
+
 export function prewarmEdgeConnection(voice = PROVIDER_VOICES.edge[0].id): void {
   if (process.env.NODE_ENV === 'test') return;
   const now = Date.now();
   const validCount = warmEdgePool.filter(
     (e) => e.voice === voice && now - e.createdAt < WARM_MAX_AGE_MS,
   ).length;
-  if (validCount >= 1) return;
+  if (validCount >= 1 || pendingWarmVoices.has(voice)) return;
+  // Close stale sockets and bound connections while metadata is still pending,
+  // not merely after it succeeds. No background warm-up fanout under bursts.
+  for (let i = warmEdgePool.length - 1; i >= 0; i--) {
+    if (now - warmEdgePool[i].createdAt >= WARM_MAX_AGE_MS) {
+      try { warmEdgePool[i].tts.close(); } catch { /* ignore */ }
+      warmEdgePool.splice(i, 1);
+    }
+  }
+  if (warmEdgePool.length + pendingWarmVoices.size >= 2) return;
+  pendingWarmVoices.add(voice);
 
   const tts = new MsEdgeTTS({ connectionTimeoutMs: 8_000, synthesisTimeoutMs: 25_000 });
   void tts
@@ -509,7 +522,7 @@ export function prewarmEdgeConnection(voice = PROVIDER_VOICES.edge[0].id): void 
       } catch {
         // ignore
       }
-    });
+    }).finally(() => pendingWarmVoices.delete(voice));
 }
 
 async function synthesizeSingleEdgeChunk({
@@ -535,8 +548,12 @@ async function synthesizeSingleEdgeChunk({
       const prosody = prosodyOverride ?? sentenceProsodyForEdge(text, mood, rate);
       const { audioStream } = tts.toStream(escapeSsmlText(text), prosody);
       const chunks: Buffer[] = [];
+      let totalBytes = 0;
       for await (const chunk of audioStream) {
-        chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+        const part = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+        totalBytes += part.length;
+        if (totalBytes > 8 * 1024 * 1024) throw new AppError(502, 'VOICE_UPSTREAM_ERROR', 'Voice audio exceeded its resource limit.');
+        chunks.push(part);
       }
       const audio = Buffer.concat(chunks);
       if (audio.length === 0) {
@@ -821,7 +838,7 @@ export async function fetchVoiceboxVoices(
       signal: AbortSignal.timeout(2500),
     });
     if (res.ok) {
-      const data = (await res.json()) as
+      const data = JSON.parse((await readLimitedResponse(res, 8 * 1024 * 1024, 'VOICE_UPSTREAM_ERROR')).toString('utf8')) as
         | Array<{ id?: string; name?: string; language?: string }>
         | { voices?: Array<{ id?: string; name?: string; language?: string }> };
       const list = Array.isArray(data) ? data : (data.voices ?? []);
@@ -843,7 +860,7 @@ export async function fetchVoiceboxVoices(
       signal: AbortSignal.timeout(2500),
     });
     if (res.ok) {
-      const profiles = (await res.json()) as Array<{ id?: string; name?: string; language?: string }>;
+      const profiles = JSON.parse((await readLimitedResponse(res, 8 * 1024 * 1024, 'VOICE_UPSTREAM_ERROR')).toString('utf8')) as Array<{ id?: string; name?: string; language?: string }>;
       if (Array.isArray(profiles) && profiles.length > 0) {
         const mapped = profiles
           .filter((p) => p.id)
@@ -975,7 +992,7 @@ async function synthesizeStreamWithProvider(
     if (res.body) {
       return { stream: res.body, contentType: 'audio/mpeg', provider, voice };
     }
-    const buf = Buffer.from(await res.arrayBuffer());
+    const buf = await readLimitedResponse(res, 8 * 1024 * 1024, 'VOICE_UPSTREAM_ERROR');
     return { stream: bufferToSingleChunkStream(buf), contentType: 'audio/mpeg', provider, voice };
   }
 
@@ -1098,7 +1115,7 @@ async function synthesizeWithProvider(
     if (speechRes.ok) {
       const ct = (speechRes.headers.get('content-type') ?? '').toLowerCase();
       return {
-        audio: Buffer.from(await speechRes.arrayBuffer()),
+        audio: await readLimitedResponse(speechRes, 8 * 1024 * 1024, 'VOICE_UPSTREAM_ERROR'),
         contentType: ct.includes('mpeg') || ct.includes('mp3') ? 'audio/mpeg' : 'audio/wav',
         provider,
         voice,
@@ -1123,7 +1140,7 @@ async function synthesizeWithProvider(
         throw new AppError(502, 'VOICE_UPSTREAM_ERROR', await readUpstreamError(genRes, provider));
       }
       return {
-        audio: Buffer.from(await genRes.arrayBuffer()),
+        audio: await readLimitedResponse(genRes, 8 * 1024 * 1024, 'VOICE_UPSTREAM_ERROR'),
         contentType: 'audio/wav',
         provider,
         voice,
@@ -1161,7 +1178,7 @@ async function synthesizeWithProvider(
       if (!res.ok) {
         throw new AppError(502, 'VOICE_UPSTREAM_ERROR', await readUpstreamError(res, provider));
       }
-      wavParts.push(Buffer.from(await res.arrayBuffer()));
+      wavParts.push(await readLimitedResponse(res, 8 * 1024 * 1024, 'VOICE_UPSTREAM_ERROR'));
     }
 
     return {
@@ -1206,7 +1223,7 @@ async function synthesizeWithProvider(
       throw new AppError(502, 'VOICE_UPSTREAM_ERROR', await readUpstreamError(res, provider));
     }
 
-    const payload = (await res.json()) as {
+    const payload = JSON.parse((await readLimitedResponse(res, 8 * 1024 * 1024, 'VOICE_UPSTREAM_ERROR')).toString('utf8')) as {
       candidates?: Array<{
         content?: {
           parts?: Array<{ inlineData?: { mimeType?: string; data?: string } }>;
@@ -1258,7 +1275,7 @@ async function synthesizeWithProvider(
       throw new AppError(502, 'VOICE_UPSTREAM_ERROR', await readUpstreamError(res, provider));
     }
     return {
-      audio: Buffer.from(await res.arrayBuffer()),
+      audio: await readLimitedResponse(res, 8 * 1024 * 1024, 'VOICE_UPSTREAM_ERROR'),
       contentType: 'audio/mpeg',
       provider,
       voice,
@@ -1293,7 +1310,7 @@ async function synthesizeWithProvider(
       throw new AppError(502, 'VOICE_UPSTREAM_ERROR', await readUpstreamError(res, provider));
     }
     return {
-      audio: Buffer.from(await res.arrayBuffer()),
+      audio: await readLimitedResponse(res, 8 * 1024 * 1024, 'VOICE_UPSTREAM_ERROR'),
       contentType: 'audio/mpeg',
       provider,
       voice,
@@ -1325,7 +1342,7 @@ async function synthesizeWithProvider(
       throw new AppError(502, 'VOICE_UPSTREAM_ERROR', await readUpstreamError(res, provider));
     }
     return {
-      audio: Buffer.from(await res.arrayBuffer()),
+      audio: await readLimitedResponse(res, 8 * 1024 * 1024, 'VOICE_UPSTREAM_ERROR'),
       contentType: 'audio/wav',
       provider,
       voice,
@@ -1356,7 +1373,7 @@ async function synthesizeWithProvider(
     throw new AppError(502, 'VOICE_UPSTREAM_ERROR', await readUpstreamError(res, provider));
   }
   return {
-    audio: Buffer.from(await res.arrayBuffer()),
+    audio: await readLimitedResponse(res, 8 * 1024 * 1024, 'VOICE_UPSTREAM_ERROR'),
     contentType: 'audio/mpeg',
     provider,
     voice,

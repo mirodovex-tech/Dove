@@ -1,3 +1,4 @@
+import { readLimitedResponse } from '../../lib/limited-response.js';
 import { AppError } from '../../lib/errors.js';
 import { retryAfterHeaders } from './upstream-circuit.js';
 import { toStrictJsonSchema } from './json-schema.js';
@@ -129,8 +130,9 @@ export function createAnthropicClient(config: AnthropicClientConfig): AiClient {
         body: JSON.stringify(body),
         signal: AbortSignal.timeout(config.timeoutMs),
       });
-      text = await response.text();
+      text = (await readLimitedResponse(response, 2 * 1024 * 1024)).toString('utf8');
     } catch (error) {
+      if (error instanceof AppError) throw error;
       console.error(
         '[ai:anthropic] request failed:',
         error instanceof Error ? error.message : String(error),
