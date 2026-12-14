@@ -1,0 +1,58 @@
+[
+  {
+    "bubble_mood": "focused",
+    "delivery": {
+      "mode": "focused",
+      "expression": "focused",
+      "laugh": "none",
+      "phrase_expressions": [
+        "focused"
+      ]
+    },
+    "cards": [
+      {
+        "type": "dove_message",
+        "title": "Fix the checkout, skip the logo",
+        "body": "Recommendation: fix the intermittently broken checkout button. A logo redesign is a nice-to-have; a failing checkout is a hard stop for revenue. With two hours and zero budget, you should spend your time removing friction that actively blocks sales rather than polishing brand aesthetics.\n\nAssumptions:\n- You or someone available has basic access to the shop platform (browser dev tools, admin panel, or code editor).\n- The intermittent failure is caused by something traceable in logs, browser console errors, race conditions, or third-party script conflicts rather than deep backend architecture requiring paid vendor support.\n- The current logo is functional enough not to drive customers away on sight.\n\nTwo-hour plan:\n0:00 to 0:20 - Reproduce and isolate. Try to trigger the failure across different browsers, devices, and cart states. Open developer tools and watch the network tab and console for errors exactly when it breaks.\n0:20 to 0:50 - Investigate the root cause. Check recent platform updates, conflicting plugins, payment gateway timeouts, or JavaScript race conditions. Look at platform error logs if accessible.\n0:50 to 1:30 - Implement the fix. Apply the patch, adjust the script load order, disable the conflicting plugin, or add error handling. If the true root cause takes longer than this window, implement a reliable temporary workaround (like a fallback manual checkout instruction) to stop the bleeding.\n1:30 to 1:50 - Test aggressively. Attempt to break it again using the same steps from the first twenty minutes. Verify successful checkouts complete end-to-end without errors.\n1:50 to 2:00 - Document what broke, what fixed it, and what to monitor going forward.\n\nHow to check success:\nDo not invent conversion rates. Instead, track these concrete signals over the next few days:\n- Zero new customer complaints about checkout failures.\n- Platform error logs show no recurrence of the specific error signature you found.\n- Completed transactions are recorded successfully without manual intervention.\n- The ratio of initiated checkouts to completed orders stabilizes compared to before the fix.",
+        "items": null,
+        "video_query": null,
+        "action_label": null
+      }
+    ],
+    "quick_replies": [
+      "What if I can't find the bug?",
+      "Logo tips for later?"
+    ]
+  },
+  {
+    "bubble_mood": "focused",
+    "delivery": {
+      "mode": "focused",
+      "expression": "focused",
+      "laugh": "none",
+      "phrase_expressions": [
+        "focused"
+      ]
+    },
+    "cards": [
+      {
+        "type": "dove_message",
+        "title": "Fix the checkout, skip logo",
+        "body": "Recommendation: fix the intermittently broken checkout button. A logo redesign is a nice-to-have; a failing checkout is a hard stop for revenue. With two hours and zero budget, spend your time removing friction that actively blocks sales rather than polishing brand aesthetics.\n\nAssumptions:\n- You or someone available has basic access to the shop platform (browser dev tools, admin panel, or code editor).\n- The intermittent failure is caused by something traceable in logs, browser console errors, race conditions, or third-party script conflicts rather than deep backend architecture requiring paid vendor support.\n- The current logo is functional enough not to drive customers away on sight.\n\nTwo-hour plan:\n0:00 to 0:20 - Reproduce and isolate. Try to trigger the failure across different browsers, devices, and cart states. Open developer tools and watch the network tab and console for errors exactly when it breaks.\n0:20 to 0:50 - Investigate the root cause. Check recent platform updates, conflicting plugins, payment gateway timeouts, or JavaScript race conditions. Look at platform error logs if accessible.\n0:50 to 1:30 - Implement the fix. Apply the patch, adjust the script load order, disable the conflicting plugin, or add error handling. If the true root cause takes longer than this window, implement a reliable temporary workaround like a fallback manual checkout instruction to stop the bleeding.\n1:30 to 1:50 - Test aggressively. Attempt to break it again using the same steps from the first twenty minutes. Verify successful checkouts complete end-to-end without errors.\n1:50 to 2:00 - Document what broke, what fixed it, and what to monitor going forward.\n\nHow to check success:\nDo not invent conversion rates. Instead, track these concrete signals over the next few days:\n- Zero new customer complaints about checkout failures.\n- Platform error logs show no recurrence of the specific error signature you found.\n- Completed transactions are recorded successfully without manual intervention.\n- The ratio of initiated checkouts to completed orders stabilizes compared to before the fix.",
+        "items": [
+          "0:00-0:20 Reproduce and isolate the bug",
+          "0:20-0:50 Investigate root cause in logs",
+          "0:50-1:30 Implement fix or workaround",
+          "1:30-1:50 Test aggressively across devices",
+          "1:50-2:00 Document findings and next steps"
+        ],
+        "video_query": null,
+        "action_label": null
+      }
+    ],
+    "quick_replies": [
+      "What if I cannot find it?",
+      "Logo tips for later?"
+    ]
+  }
+]
