@@ -1,3 +1,5 @@
+import { aiPowerFor } from './power-policy.js';
+import type { SubscriptionTierId } from '../../lib/subscriptions.js';
 import type { AiComplexity, ThinkingMode } from './types.js';
 
 type Turn = { role: 'user' | 'assistant'; content: string };
@@ -45,9 +47,11 @@ export type ConversationContext = {
  * system messages. Current request remains separate; latest corrections outrank old data.
  * Character counts are NOT token counts. Selection is deliberately lossy.
  */
-export function selectConversationContext(history: Turn[], message: string, complexity: AiComplexity, mode: ThinkingMode): ConversationContext {
-  const budget = mode === 'deep' ? 16000 : mode === 'fast' || complexity === 'low' ? 8000 : 11000;
-  const maxMessages = mode === 'deep' ? 10 : 8;
+export function selectConversationContext(history: Turn[], message: string, complexity: AiComplexity, mode: ThinkingMode, tier?: SubscriptionTierId): ConversationContext {
+  // Optional legacy defaults keep non-assistant callers stable; runtime always supplies the authenticated tier.
+  const power = tier ? aiPowerFor(tier, complexity, mode) : undefined;
+  const budget = power?.historyCharacters ?? (mode === 'deep' ? 16000 : mode === 'fast' || complexity === 'low' ? 8000 : 11000);
+  const maxMessages = power?.historyMessages ?? (mode === 'deep' ? 10 : 8);
   const input = history.slice(-20);
   const query = words(message).slice(0, 40);
   const topicReset = /^\s*(?:new topic|different topic|unrelated (?:topic|question))\b/i.test(message);

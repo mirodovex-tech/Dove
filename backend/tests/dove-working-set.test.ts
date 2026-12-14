@@ -165,3 +165,24 @@ describe('actual assistant wiring with scripted providers (no live-model score)'
     expect(selected.map(t => t.function.name)).toEqual(expect.arrayContaining(['convert_utc_time', 'check_time_blocks', 'list_action_statuses']));
   });
 });
+
+describe('authenticated tier power reaches actual assistant payloads', () => {
+  it('uses tier context and output caps, without extra calls on read-only Auto turns', async () => {
+    const { db, user } = await setup();
+    try {
+      const results: {tier: string; cap: number | undefined; history: number; effort: unknown}[] = [];
+      for (const tier of ['free', 'mid', 'plus', 'ultra'] as const) {
+        const calls: ChatOptions[] = [];
+        const ai = { model: 'scripted', chat: async (options: ChatOptions) => { calls.push(structuredClone(options)); return { message: { role: 'assistant' as const, content: JSON.stringify(sample), toolCalls: [] }, usage: null }; } } as unknown as AiClient;
+        const history = Array.from({ length: 20 }, (_, i) => ({role: i % 2 ? 'assistant' as const : 'user' as const, content: `Earlier budget reference ${i}: ` + 'background '.repeat(720)}));
+        await runAssistant({ db, user: { ...user, subscriptionTier: tier }, ai, history, message: 'Compare the earlier budget references in detail. Suggestions only; do not save anything.', thinkingMode: 'auto' });
+        expect(calls).toHaveLength(1);
+        const sent = calls[0];
+        results.push({ tier, cap: sent.maxTokens, history: sent.messages.filter(m => m.role === 'assistant' || m.role === 'user').slice(0, -1).length, effort: sent.meta?.reasoningEffort });
+      }
+      expect(results.map(r => r.cap)).toEqual([1000, 1800, 2200, 2800]);
+      expect(results.map(r => r.history)).toEqual([8, 8, 10, 14]);
+      expect(results.map(r => r.effort)).toEqual(['low', 'medium', 'medium', 'medium']);
+    } finally { await db.close?.(); }
+  });
+});

@@ -1,3 +1,4 @@
+import { aiPowerFor } from './power-policy.js';
 import { selectConversationContext } from './conversation-context.js';
 import { selectToolsForProfile, toolProfileFor } from './tool-profile.js';
 import { guardScheduleConsistency, timeReasoningContext } from './time-verification.js';
@@ -572,9 +573,11 @@ export async function runAssistant(options: {
     }
   }
 
+  const power = aiPowerFor(normalizedTier, complexity, thinkingMode);
   const task = intent === 'check_in' ? 'dove_check_in' : 'dove_chat';
   const meta: AiCallMeta = {
     requiresJson: true,
+    reasoningEffort: power.reasoningEffort,
     task,
     activity: resolveDoveActivity(task, message),
     complexity,
@@ -584,14 +587,8 @@ export async function runAssistant(options: {
     userId: user.id,
   };
 
-  const tokenCap =
-    thinkingMode === 'deep' || complexity === 'high'
-      ? 1800
-      : complexity === 'low'
-        ? 1000
-        : 1300;
-
-  const recentHistory = selectConversationContext(history, message, complexity, thinkingMode).turns;
+  const tokenCap = power.outputTokens;
+  const recentHistory = selectConversationContext(history, message, complexity, thinkingMode, normalizedTier).turns;
   const messages: ChatMessage[] = [
     {
       role: 'system',
@@ -717,8 +714,8 @@ export async function runAssistant(options: {
     // Two-stage cost optimization: in Auto mode, intermediate tool-dispatch rounds
     // step down one complexity notch (unless already low) before final synthesis.
     const roundMeta: AiCallMeta =
-      includeTools && thinkingMode === 'auto' && round === 0 && complexity === 'high'
-        ? { ...meta, complexity: 'medium', task: 'dove_tool_dispatch', preferredSlotName: pinnedSlotName }
+      includeTools && toolProfile === 'full' && thinkingMode === 'auto' && round === 0 && complexity === 'high'
+        ? { ...meta, complexity: 'medium', reasoningEffort: 'low', task: 'dove_tool_dispatch', preferredSlotName: pinnedSlotName }
         : { ...meta, preferredSlotName: pinnedSlotName };
 
     if (!includeTools && mutatingToolDone) {

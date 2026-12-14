@@ -2,7 +2,7 @@
  * Only fixed enum values enter the system prompt; raw messages stay in user/history.
  * The model must interpret negation, quotation, language and context semantically.
  */
-export const BRAIN_VERSION = 'dove-brain-5';
+export const BRAIN_VERSION = 'dove-brain-6';
 export type TurnGuide = {
   approach: 'auto' | 'listen' | 'solve' | 'explain' | 'play';
   depth: 'compact' | 'expanded';
