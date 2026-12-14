@@ -84,7 +84,7 @@ for(const width of [374,390,768,1280]){
  // A new send cannot be overwritten by a cancelled late response.
  await page.getByRole('textbox',{name:'Message Dove'}).fill('A fresh turn after stopping.');
  await page.getByRole('button',{name:'Send message',exact:true}).click();
- await page.getByRole('button',{name:'Send message',exact:true}).waitFor();
+ await page.getByRole('button',{name:'Use microphone',exact:true}).waitFor();
  assert.equal(await page.getByText('A late reply that must not appear.',{exact:true}).count(),0);
  assert.equal(await page.getByText(/A server action already started/).count(),0,'New send clears the notice');
  if(width===374)await page.screenshot({path:'/home/user/.cache/dove-live-smoke/fullscreen-text.png'});
@@ -116,4 +116,4 @@ for(const width of [374,390,768,1280]){
  const size=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth}));assert.equal(size.width,size.scroll);
  assert.deepEqual(errors,[]);results.push({width,audio,chatCalls,voiceCalls,firstThinkingMode,firstVoiceCharacters,finalToRequestMs,errors});await context.close();
 }
-await browser.close();await writeFile('/home/user/dove-check/speed-fullscreen-dove-browser-report.json',JSON.stringify({mockRecognition:true,mockApi:true,realAudioDecodeAndPlayback:true,results},null,2));console.log(JSON.stringify(results,null,2));
+await browser.close();await writeFile('/home/user/.cache/dove-chat-release/fullscreen-browser-report.json',JSON.stringify({mockRecognition:true,mockApi:true,realAudioDecodeAndPlayback:true,results},null,2));console.log(JSON.stringify(results,null,2));

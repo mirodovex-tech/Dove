@@ -23,6 +23,29 @@
         "lib/swishy-motion/shader-chunks/shape.ts",
         "lib/swishy-motion/shader-chunks/types.ts"
       ]
+    },
+    "uix-ai-chat-input": {
+      "hash": "b04c3a4e9d33678ff69f8ab7ab90e602f57f905b29f65efd37578b99e7fcef42",
+      "files": [
+        "components/swishy/uix-ai-chat-input.scene.d.ts",
+        "components/swishy/uix-ai-chat-input.scene.js",
+        "components/swishy/uix-ai-chat-input.tsx",
+        "lib/swishy-motion/gpu.ts",
+        "lib/swishy-motion/index.tsx",
+        "lib/swishy-motion/kit.ts",
+        "lib/swishy-motion/LICENSE.md",
+        "lib/swishy-motion/maths.ts",
+        "lib/swishy-motion/shader-chunks/blur.ts",
+        "lib/swishy-motion/shader-chunks/color.ts",
+        "lib/swishy-motion/shader-chunks/dither.ts",
+        "lib/swishy-motion/shader-chunks/glyph.ts",
+        "lib/swishy-motion/shader-chunks/hash.ts",
+        "lib/swishy-motion/shader-chunks/index.ts",
+        "lib/swishy-motion/shader-chunks/noise-chunks.ts",
+        "lib/swishy-motion/shader-chunks/optics.ts",
+        "lib/swishy-motion/shader-chunks/shape.ts",
+        "lib/swishy-motion/shader-chunks/types.ts"
+      ]
     }
   },
   "files": {
@@ -43,6 +66,9 @@
     "lib/swishy-motion/shader-chunks/noise-chunks.ts": "70ba5b37bce3ebc7f8ea021d214b34b6147f34cc226326f5bcf813737a91572b",
     "lib/swishy-motion/shader-chunks/optics.ts": "a878e98ee8a84482f93b8ed5d2aabc574783a91ab3af2696fcde3dd95d2d368a",
     "lib/swishy-motion/shader-chunks/shape.ts": "4b2d213d6d4bb4477dd8506bf36e34572938b505c3e6e2daaabfe7a46bd076ff",
-    "lib/swishy-motion/shader-chunks/types.ts": "3e65a3ba1b521c13e37deac47596d6b01f21019a5f49ff6930a64e69ae830928"
+    "lib/swishy-motion/shader-chunks/types.ts": "3e65a3ba1b521c13e37deac47596d6b01f21019a5f49ff6930a64e69ae830928",
+    "components/swishy/uix-ai-chat-input.scene.d.ts": "6bd4d71438fb33832af5eb06eff0ec81a2fbbaa682090bcbefc018f72068a634",
+    "components/swishy/uix-ai-chat-input.scene.js": "a96fe8eb0fb4fa5216a87a866b80b91268284b093daea0b6ec6e544b8130925a",
+    "components/swishy/uix-ai-chat-input.tsx": "4da78982f0fabaf495c21134a1fc26d022eb3206a1027b49d1963b195c4b854e"
   }
 }

@@ -1,0 +1,103 @@
+/* Dove's live controls sit above the untouched Swishy visual surface. */
+.dove-chat-composer {
+  position: relative;
+  isolation: isolate;
+  width: calc(100% - 20px);
+  min-width: 0;
+  margin: 0 auto 3px;
+  padding: 11px 18px;
+  border: 1px solid #dce5df;
+  border-radius: 34px;
+  background: #fffdf9;
+  box-shadow: 0 3px 12px #193b3005;
+  transition: width 360ms cubic-bezier(.24,1.25,.38,1), padding-bottom 360ms cubic-bezier(.24,1.25,.38,1), border-radius 360ms cubic-bezier(.24,1.25,.38,1), border-color 180ms, box-shadow 180ms;
+}
+.dove-chat-composer.is-expanded {
+  width: 100%;
+  padding-bottom: 60px;
+  border-radius: 26px;
+}
+.dove-chat-composer:focus-within {
+  border-color: #84a190;
+  box-shadow: 0 0 0 3px #cfe0d640, 0 6px 22px #193b3007;
+}
+.dove-chat-scene { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; z-index: -1; }
+.dove-chat-scene-stage { position: absolute; top: 50%; left: 0; width: 100%; transform-origin: center; }
+/* Remove the decorative demo pointer/glyphs, never expose a fake live control. */
+.dove-chat-scene svg { display: none; }
+.dove-chat-field { display: block; min-width: 0; padding-right: 54px; }
+.dove-chat-field textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  max-height: 112px;
+  padding: 10px 0;
+  resize: none;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  background: transparent;
+  color: #193b30;
+  font: inherit;
+  font-size: 16px;
+  line-height: 24px;
+  scrollbar-width: thin;
+  overflow-wrap: anywhere;
+}
+.dove-chat-field textarea::placeholder { color: #71766e; opacity: 1; }
+.dove-chat-composer.is-expanded .dove-chat-field { padding-right: 0; }
+.dove-chat-tools {
+  position: absolute;
+  left: 19px;
+  right: 76px;
+  bottom: 17px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 32px;
+  overflow: hidden;
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 160ms, transform 240ms cubic-bezier(.22,1,.36,1);
+  pointer-events: none;
+}
+.dove-chat-composer.is-expanded .dove-chat-tools { opacity: 1; transform: none; transition-delay: 70ms; }
+.dove-chat-identity { display: inline-flex; align-items: center; flex: none; gap: 8px; color: #526f5e; font-size: 11px; font-weight: 650; white-space: nowrap; }
+.dove-chat-identity svg { width: 15px; height: 15px; color: #3b6b51; }
+.dove-chat-tool-divider { width: 1px; height: 12px; background: #dce5df; }
+.dove-chat-key-hint { color: #71766e; font-size: 10px; white-space: nowrap; }
+.dove-chat-composer .dove-chat-primary {
+  position: absolute;
+  right: 11px;
+  bottom: 11px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #e7efea;
+  color: #245847;
+  touch-action: manipulation;
+  transition: background-color 160ms, color 160ms, transform 180ms cubic-bezier(.24,1.25,.38,1);
+}
+.dove-chat-primary svg { width: 22px; height: 22px; }
+.dove-chat-composer .dove-chat-primary.is-send, .dove-chat-composer .dove-chat-primary.is-stop { background: #245847; color: #fffdf9; }
+.dove-chat-composer .dove-chat-primary:hover { transform: translateY(-1px); }
+.dove-chat-composer .dove-chat-primary:active { transform: scale(.94); }
+.dove-chat-stop { width: 13px; height: 13px; border-radius: 3px; background: currentColor; }
+@media(max-width:600px) {
+  .dove-chat-composer { width: 100%; }
+  .dove-chat-key-hint { display: none; }
+}
+@media(max-height:550px) {
+  .dove-chat-field textarea { max-height: 72px; }
+  .dove-chat-composer.is-expanded { padding-bottom: 51px; }
+  .dove-chat-tools { bottom: 12px; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .dove-chat-composer, .dove-chat-tools, .dove-chat-composer .dove-chat-primary { transition: none; }
+}

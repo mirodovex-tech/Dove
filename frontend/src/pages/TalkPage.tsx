@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useDoveCompanion } from '@/context/DoveCompanionContext';
 import { useDoveConversation } from '@/context/DoveConversationContext';
+import { DoveChatComposer } from '@/components/dove/DoveChatComposer';
 import { DoveFace } from '@/components/dove/DoveFace';
 import '@/styles/dove-conversation.css';
 
@@ -81,7 +82,8 @@ export default function TalkPage() {
       </div>
       {c.mode==='text'?<>
         {!!c.reply?.quick_replies.length&&<div className="dove-suggestions">{c.reply.quick_replies.map(q=><button key={q} type="button" disabled={c.busy} onClick={()=>void c.send(q)}>{q}</button>)}</div>}
-        <form className="dove-compose" onSubmit={e=>{e.preventDefault();void c.send();}}><label><span className="sr-only">Message Dove</span><textarea ref={textarea} rows={2} maxLength={2000} value={c.draft} onChange={e=>c.setDraft(e.target.value)} placeholder="What’s on your mind?" onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();void c.send();}}}/></label>{c.busy?<button type="button" aria-label="Stop reply" onClick={c.stop}>■</button>:<button type="submit" aria-label="Send message" disabled={!c.draft.trim()}>↑</button>}</form>
+        <DoveChatComposer value={c.draft} busy={c.busy} textareaRef={textarea}
+          onChange={c.setDraft} onSend={()=>void c.send()} onStop={c.stop} onVoice={c.switchVoice}/>
         <button type="button" onClick={c.switchVoice} disabled={c.busy} className="dove-mode-switch"><MicIcon/> Talk instead</button>
       </>:<>
         <div className="dove-voice-actions"><button type="button" data-testid="dove-speak" aria-label="Speak to Dove" aria-pressed={listening} aria-busy={requesting||transcribing} onClick={microphone} className={`dove-mic-button ${listening?'is-listening':''}`}><MicIcon/></button></div>
