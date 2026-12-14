@@ -1,3 +1,5 @@
+import { selectConversationContext } from './conversation-context.js';
+import { selectToolsForProfile, toolProfileFor } from './tool-profile.js';
 import { guardScheduleConsistency, timeReasoningContext } from './time-verification.js';
 import { parseReplyEnvelope } from './reply-envelope.js';
 import { actionStatusReply, asksActionOutcome } from './action-status.js';
@@ -299,6 +301,7 @@ function serializeReplyForHistory(reply: ModelDoveReply): string {
  * digest caching when habit data hasn't changed, windowed history, and
  * single-pass JSON output whenever possible.
  */
+/** Legacy window retained for regression comparisons. Runtime uses selectConversationContext. */
 export function compressHistory(
   history: ChatTurn[],
   complexity: AiComplexity,
@@ -445,7 +448,7 @@ export async function runAssistant(options: {
   // 2. Check-in digest cache: reuse cached review if user's 14-day stats haven't changed.
   const checkInCacheKey =
     intent === 'check_in' && cache && !memory.enabled
-      ? JSON.stringify({ characterVersion: CHARACTER_VERSION, brainVersion: BRAIN_VERSION, userId: user.id, today, checkInInput, message, history: history.slice(-8), primaryMode: user.primaryMode })
+      ? JSON.stringify({ characterVersion: CHARACTER_VERSION, brainVersion: BRAIN_VERSION, userId: user.id, today, checkInInput, message, history: history.slice(-20), profile: { firstName, primaryMode: user.primaryMode, useCases: user.useCases, timezone: user.timezone, weekStartsOn: user.weekStartsOn, wakeTime: user.wakeTime, sleepTime: user.sleepTime, tier: normalizedTier } })
       : null;
 
   if (checkInCacheKey && cache) {
@@ -497,12 +500,13 @@ export async function runAssistant(options: {
   const hasHabits = intent === 'check_in' ? checkInInput !== null : activeHabits.length > 0;
 
   const tools = createAssistantTools(db, user);
-  const allToolDefinitions = [
+  const toolProfile = toolProfileFor(message);
+  const allToolDefinitions = selectToolsForProfile([
     ...tools.definitions,
     RUN_MARKET_TEST_TOOL,
     LOOKUP_LIVE_INFO_TOOL,
     DRAFT_WORKOUT_SCHEDULE_TOOL,
-  ];
+  ], toolProfile);
   const actions: AssistantAction[] = [];
   let marketTestReport: MarketTestReport | undefined;
 
@@ -570,6 +574,7 @@ export async function runAssistant(options: {
 
   const task = intent === 'check_in' ? 'dove_check_in' : 'dove_chat';
   const meta: AiCallMeta = {
+    requiresJson: true,
     task,
     activity: resolveDoveActivity(task, message),
     complexity,
@@ -586,7 +591,7 @@ export async function runAssistant(options: {
         ? 1000
         : 1300;
 
-  const recentHistory = compressHistory(history, complexity, thinkingMode);
+  const recentHistory = selectConversationContext(history, message, complexity, thinkingMode).turns;
   const messages: ChatMessage[] = [
     {
       role: 'system',
@@ -598,6 +603,7 @@ export async function runAssistant(options: {
         hasHabits,
         habitNames: activeHabits.map((h) => h.name),
         primaryMode: user.primaryMode,
+        toolProfile,
         useCases: user.useCases,
         executiveContext,
       }) + `\n\n${CONNECTOR_SAFETY_PROMPT}\n\n${turnGuidePrompt(turnGuide)}\n\n${timeReasoningContext(message)}\n\n${memoryContext(memory)}`,
@@ -707,7 +713,7 @@ export async function runAssistant(options: {
     // Check-ins already have full 14-day stats in context, so skip tools and force single-pass JSON.
     // Once mutating actions (like create_habit or draft_workout_schedule) succeed, ask directly
     // for the final Dove JSON summary instead of letting another round re-call creation tools.
-    const includeTools = intent !== 'check_in' && !mutatingToolDone;
+    const includeTools = intent !== 'check_in' && !mutatingToolDone && allToolDefinitions.length > 0;
     // Two-stage cost optimization: in Auto mode, intermediate tool-dispatch rounds
     // step down one complexity notch (unless already low) before final synthesis.
     const roundMeta: AiCallMeta =
@@ -776,7 +782,14 @@ export async function runAssistant(options: {
       }
     }
 
+    const advertisedNames = new Set(includeTools ? allToolDefinitions.map(d => d.function.name) : []);
     for (const call of result.message.toolCalls) {
+      // Model-generated names are not authority. Enforce exactly this round's
+      // advertised tool boundary even if an upstream ignores tools being absent.
+      if (!advertisedNames.has(call.function.name)) {
+        messages.push({ role: 'tool', tool_call_id: call.id, content: JSON.stringify({ error: 'This tool was not advertised for this round. No action was executed. Answer within the available capabilities or explain the limitation.' }) });
+        continue;
+      }
       const dedupeSignature = `${call.function.name}::${call.function.arguments.trim()}`;
       const priorResult = toolCallResults.get(dedupeSignature);
       if (priorResult !== undefined) {

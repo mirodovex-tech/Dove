@@ -65,9 +65,7 @@ export function createConfiguredAiClient(
     client: buildSlotClient(slot, options.onUsage, maxRetriesPerSlot),
   }));
 
-  if (routed.length === 1) {
-    return routed[0].client;
-  }
+  // Even a single configured slot must respect declared tier/capability metadata.
   return createRoutedAiClient(routed, {
     isBudgetDowngraded: options.isBudgetDowngraded,
     getBudgetState: options.getBudgetState,

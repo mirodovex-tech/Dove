@@ -8,6 +8,8 @@ export type ReasoningEffort = 'minimal' | 'low' | 'medium' | 'high';
 export type AiCallMeta = {
   /** Logical operation name, e.g. "parse_habits", "chat", "dream_schedule". */
   task?: string;
+  /** Require a JSON-capable slot even when JSON is requested by prompt rather than a wire response_format. */
+  requiresJson?: boolean;
   /** Optional activity specialty hint for model fleet routing. */
   activity?: string;
   /** Desired reasoning complexity for model selection. */

@@ -226,7 +226,7 @@ export function createRoutedAiClient(
     const tier = normalizeTier(meta?.tier ?? 'free');
     const activity = meta?.activity ?? resolveDoveActivity(meta?.task);
     const requiresTools = Boolean(options?.requiresTools);
-    const requiresJson = Boolean(options?.requiresJson);
+    const requiresJson = Boolean(options?.requiresJson || meta?.requiresJson);
     const state = budget ?? readSyncBudgetState();
     const cheapOnly = state.downgraded || tier === 'free';
     const lanes = laneOrderFor(complexity, tier, {
@@ -241,13 +241,13 @@ export function createRoutedAiClient(
     const tierEligible = slots.filter(
       (s) => !s.minTier || TIER_RANK[s.minTier] <= TIER_RANK[tier],
     );
-    const tierPool = tierEligible.length > 0 ? tierEligible : slots;
+    const tierPool = tierEligible;
     const capEligible = tierPool.filter((s) => {
       if (requiresTools && s.supportsTools === false) return false;
       if (requiresJson && s.supportsJson === false) return false;
       return true;
     });
-    const pool = capEligible.length > 0 ? capEligible : tierPool;
+    const pool = capEligible;
 
     const healthy: RoutedSlot[] = [];
     const cooling: RoutedSlot[] = [];
@@ -345,7 +345,8 @@ export function createRoutedAiClient(
       ...callCapabilities,
       advanceRotation: true,
     });
-    const startingLane = candidates[0]?.complexity ?? 'medium';
+    if (candidates.length === 0) throw new AppError(503, 'AI_NO_COMPATIBLE_SLOT', 'No configured AI slot meets this request’s access and capability requirements. Nothing was sent to an incompatible slot.');
+    const startingLane = candidates[0].complexity;
     const thinkingMode = meta?.thinkingMode ?? 'auto';
     let lastError: unknown;
 
