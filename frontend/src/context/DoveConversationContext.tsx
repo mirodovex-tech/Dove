@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useDoveCompanion } from './DoveCompanionContext';
 import { api } from '@/lib/api';
+import { conversationThinkingMode } from '@/lib/doveLiveAudio';
 import { parseResponsePlan, type DoveResponsePlan } from '@/lib/dovePerformance';
 import { microphoneError, recordMicrophone, recognitionConstructor, startBrowserRecognition } from '@/lib/doveMicrophone';
 
@@ -51,7 +52,7 @@ function useConversationState() {
     const id = ++chatSerial.current, abort = new AbortController(); controller.current = abort;
     setMessages(m => [...m,{ role:'user',content:text }]);
     try {
-      const value = await api<Reply>('/ai/chat', { method:'POST', body:{ message:text,history:history.current.slice(-20),thinkingMode:'auto' },signal:abort.signal });
+      const value = await api<Reply>('/ai/chat', { method:'POST', body:{ message:text,history:history.current.slice(-20),thinkingMode:conversationThinkingMode(text, modeRef.current) },signal:abort.signal });
       if (id !== chatSerial.current || !active.current) return;
       const plan = parseResponsePlan(value.response_plan);
       history.current = value.history; setReply(value);

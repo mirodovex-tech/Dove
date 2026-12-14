@@ -442,9 +442,15 @@ export async function runAssistant(options: {
   }
 
   const turnGuide = buildTurnGuide(message, history);
-  const memory = await readDoveMemory(db, user.id);
   const firstName = user.name.trim().split(/\s+/)[0] || null;
-  const checkInInput = intent === 'check_in' ? await buildCoachInput(db, user, 14) : null;
+  // Independent read-only context queries overlap. No parallel tool writes.
+  const [memory, checkInInput, activeHabits] = await Promise.all([
+    readDoveMemory(db, user.id),
+    intent === 'check_in' ? buildCoachInput(db, user, 14) : Promise.resolve(null),
+    intent === 'check_in' ? Promise.resolve([]) : db
+      .select({ id: habits.id, name: habits.name }).from(habits)
+      .where(and(eq(habits.userId, user.id), isNull(habits.archivedAt))).limit(10),
+  ]);
 
   // 2. Check-in digest cache: reuse cached review if user's 14-day stats haven't changed.
   const checkInCacheKey =
@@ -489,14 +495,6 @@ export async function runAssistant(options: {
     }
   }
 
-  const activeHabits =
-    intent === 'check_in'
-      ? []
-      : await db
-          .select({ id: habits.id, name: habits.name })
-          .from(habits)
-          .where(and(eq(habits.userId, user.id), isNull(habits.archivedAt)))
-          .limit(10);
 
   const hasHabits = intent === 'check_in' ? checkInInput !== null : activeHabits.length > 0;
 
@@ -524,7 +522,7 @@ export async function runAssistant(options: {
         conflictCount: number;
       }
     | undefined;
-  if (hasHabits) {
+  if (hasHabits && (intent === 'check_in' || /\b(?:habits?|routines?|progress|streaks?|consisten\w*|schedule|calendar|completed|check.?in)\b/i.test(message + ' ' + history.slice(-2).map(t => t.content).join(' ')))) {
     try {
       const report = (await tools.execute('get_consistency_report', { days: 7 })).data as {
         consistencyScore7d?: number;

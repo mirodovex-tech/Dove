@@ -2,7 +2,7 @@ import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { mkdir,writeFile } from 'node:fs/promises';
 import scripts from '../src/data/doveMoments.json';
-const plan=scripts[0].plan;
+const plan={...scripts[0].plan,utterances:Array.from({length:20},(_,i)=>({...scripts[0].plan.utterances[1],id:`phrase-${i}`}))};
 const rate=16000,wav=Buffer.alloc(44+rate*3*2);
 wav.write('RIFF');wav.writeUInt32LE(wav.length-8,4);wav.write('WAVEfmt ',8);wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(rate,24);wav.writeUInt32LE(rate*2,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write('data',36);wav.writeUInt32LE(wav.length-44,40);
 for(let i=0;i<rate*3;i++){const t=i/rate;wav.writeInt16LE((t>.2&&t<.7)||(t>1&&t<1.5)||(t>1.8&&t<2.6)?Math.round(9500*Math.sin(2*Math.PI*220*t)):0,44+i*2);}
@@ -10,25 +10,26 @@ await mkdir('/home/user/.cache/dove-live-smoke',{recursive:true});
 const browser=await chromium.launch({headless:true,args:['--no-sandbox']});const results:unknown[]=[];
 for(const width of [374,390,768,1280]){
  const context=await browser.newContext({viewport:{width,height:850},hasTouch:width<500,isMobile:width<500});const page=await context.newPage();
- const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));let voiceCalls=0,chatCalls=0,voiceDelay=0,failVoice=false,failChat=false,holdChat=false;let releaseChat: (()=>void)|undefined;let notifyHeld: (()=>void)|undefined;
+ const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));let firstThinkingMode='',firstVoiceCharacters=0;let voiceCalls=0,chatCalls=0,voiceDelay=0,failVoice=false,failChat=false,holdChat=false;let releaseChat: (()=>void)|undefined;let notifyHeld: (()=>void)|undefined;
  await page.addInitScript(()=>{
   localStorage.setItem('dove.token','isolated-test');localStorage.setItem('dove.questions.v1','1');localStorage.setItem('dove.welcome.v2','1');
   const w=window as any;
   w.__mic={starts:0,stops:0,active:false,deny:false,engine:null};
+  w.__speed={finalAt:0,requestAt:0};const originalFetch=window.fetch.bind(window);window.fetch=(...args:Parameters<typeof fetch>)=>{if(String(args[0]).endsWith('/api/v1/ai/chat')&&!w.__speed.requestAt)w.__speed.requestAt=performance.now();return originalFetch(...args);};
   w.SpeechRecognition=class{
    lang='';continuous=false;interimResults=false;onstart:any;onresult:any;onerror:any;onend:any;
    start(){w.__mic.starts++;w.__mic.engine=this;if(w.__mic.deny){queueMicrotask(()=>{this.onerror?.({error:'not-allowed'});this.onend?.();});return;}w.__mic.active=true;queueMicrotask(()=>this.onstart?.());}
    abort(){w.__mic.stops++;w.__mic.active=false;}
    stop(){w.__mic.stops++;w.__mic.active=false;this.onend?.();}
   };
-  w.__say=(text:string)=>{const r=w.__mic.engine;r.onresult?.({resultIndex:0,results:[{isFinal:true,0:{transcript:text}}]});w.__mic.active=false;r.onend?.();};
+  w.__say=(text:string)=>{if(!w.__speed.finalAt)w.__speed.finalAt=performance.now();const r=w.__mic.engine;r.onresult?.({resultIndex:0,results:[{isFinal:true,0:{transcript:text}}]});w.__mic.active=false;};
  });
  await page.route('**/api/v1/**',async route=>{
   const path=new URL(route.request().url()).pathname;
   if(path.endsWith('/auth/me'))return route.fulfill({json:{user:{id:'test',name:'Test',email:'test@example.com'}}});
   if(path.endsWith('/today'))return route.fulfill({json:{date:'2026-12-03',timezone:'Africa/Lusaka',habits:[],summary:{total:0,completed:0,remaining:0}}});
-  if(path.endsWith('/ai/chat')){chatCalls++;if(failChat)return route.fulfill({status:503,json:{error:{message:'Chat temporarily unavailable'}}});const held=holdChat;if(held){notifyHeld?.();await new Promise<void>(resolve=>{releaseChat=resolve;});}return route.fulfill({json:{response_plan:plan,cards:[{body:held?'A late reply that must not appear.':'A complete browser test reply.',items:null}],history:[],quick_replies:['Another thought'],actions:[]}}).catch(()=>{});}
-  if(path.endsWith('/voice/speak')){voiceCalls++;if(voiceDelay)await new Promise(r=>setTimeout(r,voiceDelay));return route.fulfill(failVoice?{status:503,json:{error:{message:'Unavailable'}}}:{contentType:'audio/wav',body:wav}).catch(()=>{});}
+  if(path.endsWith('/ai/chat')){chatCalls++;if(chatCalls===1)firstThinkingMode=route.request().postDataJSON().thinkingMode;if(failChat)return route.fulfill({status:503,json:{error:{message:'Chat temporarily unavailable'}}});const held=holdChat;if(held){notifyHeld?.();await new Promise<void>(resolve=>{releaseChat=resolve;});}return route.fulfill({json:{response_plan:plan,cards:[{body:held?'A late reply that must not appear.':'A complete browser test reply.',items:null}],history:[],quick_replies:['Another thought'],actions:[]}}).catch(()=>{});}
+  if(path.endsWith('/voice/speak')){voiceCalls++;if(voiceCalls===1)firstVoiceCharacters=route.request().postDataJSON().text.length;if(voiceDelay)await new Promise(r=>setTimeout(r,voiceDelay));return route.fulfill(failVoice?{status:503,json:{error:{message:'Unavailable'}}}:{contentType:'audio/wav',body:wav}).catch(()=>{});}
   return route.fulfill({json:{}});
  });
  await page.goto('http://127.0.0.1:5173/today');await page.getByTestId('floating-dove').waitFor();
@@ -48,6 +49,8 @@ for(const width of [374,390,768,1280]){
  // Final recognized speech uses the same chat path and real media-clock face.
  await page.evaluate(()=>(window as any).__say('Hi Dove, a spoken message.'));
  await page.waitForFunction(()=>{const a=document.querySelector('[data-testid="dove-live-audio"]')as HTMLAudioElement;return a&&!a.paused&&a.src.startsWith('blob:');});
+ const finalToRequestMs=await page.evaluate(()=>(window as any).__speed.requestAt-(window as any).__speed.finalAt);assert.ok(finalToRequestMs>=0&&finalToRequestMs<100,'Final text dispatches without waiting for onend');
+ assert.equal(firstThinkingMode,'fast','Short spoken turns use the fast lane');assert.ok(firstVoiceCharacters<=220,'First checked speech request is small');
  const audio=await page.evaluate(async()=>{
   const a=document.querySelector('[data-testid="dove-live-audio"]')as HTMLAudioElement,f=document.querySelector('[data-testid="fullscreen-dove-face"]')!;
   let open=0,voiced=0,closed=0,silent=0;const start=performance.now();
@@ -55,6 +58,7 @@ for(const width of [374,390,768,1280]){
   return{open,voiced,closed,silent};
  });
  assert.ok(audio.open>0&&audio.silent>0&&audio.closed/audio.silent>.8);
+ assert.equal(voiceCalls,2,'Exactly one next clip is prefetched during playback, not the entire reply');
  assert.equal(await page.evaluate(()=>(window as any).__mic.active),false,'Microphone is not listening to Dove');
  if(width===374)await page.screenshot({path:'/home/user/.cache/dove-live-smoke/fullscreen-voice.png'});
  await page.getByRole('button',{name:'Type instead',exact:true}).click();
@@ -110,6 +114,6 @@ for(const width of [374,390,768,1280]){
  await page.getByRole('button',{name:'Conversation settings',exact:true}).click();
  await page.getByRole('button',{name:'Female voice',exact:true}).click();await page.getByRole('button',{name:'Close conversation settings',exact:true}).click();
  const size=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth}));assert.equal(size.width,size.scroll);
- assert.deepEqual(errors,[]);results.push({width,audio,chatCalls,voiceCalls,errors});await context.close();
+ assert.deepEqual(errors,[]);results.push({width,audio,chatCalls,voiceCalls,firstThinkingMode,firstVoiceCharacters,finalToRequestMs,errors});await context.close();
 }
-await browser.close();await writeFile('/home/user/dove-check/fullscreen-dove-browser-report.json',JSON.stringify({mockRecognition:true,mockApi:true,realAudioDecodeAndPlayback:true,results},null,2));console.log(JSON.stringify(results,null,2));
+await browser.close();await writeFile('/home/user/dove-check/speed-fullscreen-dove-browser-report.json',JSON.stringify({mockRecognition:true,mockApi:true,realAudioDecodeAndPlayback:true,results},null,2));console.log(JSON.stringify(results,null,2));

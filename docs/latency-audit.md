@@ -1,3 +1,5 @@
+> **Historical audit:** the early/raw sentence-streaming claims below do not describe the current fullscreen conversation. Replies now pass final checks before speech; fullscreen posts `/ai/chat`. See `dove-latency-v1.md` for the current speed pass and evidence. Never remove the checked-speech boundary to follow the old timings below.
+
 # Dove response path — latency & sync audit
 
 **Date:** 2026-12-03

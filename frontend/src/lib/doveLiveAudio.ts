@@ -48,3 +48,21 @@ export function splitLiveSpeech(text: string, limit = 1200): string[] {
 export function clampCompanionPosition(x: number, y: number, width: number, height: number, viewportWidth: number, viewportHeight: number) {
   return { x: Math.max(8, Math.min(x, viewportWidth - width - 8)), y: Math.max(8, Math.min(y, viewportHeight - height - 8)) };
 }
+
+/** Small first checked speech packet; follow-up packets are bounded but amortise
+ * synthesis overhead. This only receives the final, validated response plan.
+ */
+export function splitConversationalSpeech(text: string): string[] {
+  const source = text.trim();
+  const first = splitLiveSpeech(source, 220)[0];
+  if (!first) return [];
+  return [first, ...splitLiveSpeech(source.slice(first.length).trimStart(), 600)];
+}
+
+/** Voice defaults to the fast lane only for short conversational turns. Explicit
+ * depth/planning and longer turns keep Auto; this is not an action permission.
+ */
+export function conversationThinkingMode(text: string, mode: 'voice' | 'text'): 'fast' | 'auto' {
+  if (mode === 'text' || text.length > 220 || /\b(?:in detail|detailed|step by step|thorough|deep(?:ly)?|analy[sz]e|compare|plan|strategy|debug|architecture|schedule|calculate|research)\b/i.test(text)) return 'auto';
+  return 'fast';
+}

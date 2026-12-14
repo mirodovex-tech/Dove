@@ -1,3 +1,4 @@
+import { createAiAdmission } from '../integrations/ai/admission.js';
 import { randomUUID } from 'node:crypto';
 import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
 import { streamSSE } from 'hono/streaming';
@@ -243,8 +244,8 @@ export function createAiRoutes({
   const simulationLimiter = createAiRateLimiter({ perMinute, perDay: simulationPerDay });
   const monthlySimulationCounts = new Map<string, number>();
   const lookup = videoLookup ?? createVideoLookup(youtubeApiKey);
-  const IN_FLIGHT_STALE_MS = 95_000;
-  const inFlightUsers = new Map<string, number>();
+  const admission = createAiAdmission(8);
+  const requestLeases = new WeakMap<Request, { release: () => void; deferred: boolean }>();
 
   app.use('*', createRequireAuth(db));
 
@@ -320,7 +321,7 @@ export function createAiRoutes({
   });
 
   // Every route below spends money when it calls the AI, so each user gets a
-  // tier-aware budget, token cap, and in-flight double-click lock (with stale-lock recovery).
+  // tier-aware budget, token cap, and in-flight admission held until actual completion (also for SSE).
   app.use('*', async (c, next) => {
     if (!ai) {
       await next();
@@ -328,68 +329,51 @@ export function createAiRoutes({
     }
 
     const user = c.get('user');
-    const startedAt = inFlightUsers.get(user.id);
-    if (startedAt !== undefined && Date.now() - startedAt < IN_FLIGHT_STALE_MS) {
-      throw new AppError(
-        429,
-        'AI_RATE_LIMITED',
-        'Please wait for your current request to finish before sending another.',
-        undefined,
-        { 'Retry-After': '2' },
-      );
-    }
-
-    const bonuses = await resolveEffectiveTierAndBonuses(db, user);
-    const effectiveUser = { ...user, subscriptionTier: bonuses.effectiveTier };
-
-    const enforceCustomerTestQuota = (targetUser: typeof user) => {
-      if (bonuses.extraMarketTests <= 0) {
-        assertCanRunCustomerTest(targetUser);
-      }
-      const targetPlan = getPlan(targetUser.subscriptionTier, targetUser.primaryMode);
-      const monthlyCap = targetPlan.limits.customerTestMonthlyLimit;
-      if (monthlyCap !== null && bonuses.extraMarketTests <= 0) {
-        const monthKey = `${targetUser.id}:${new Date().toISOString().slice(0, 7)}`;
-        const usedThisMonth = monthlySimulationCounts.get(monthKey) ?? 0;
-        if (usedThisMonth >= monthlyCap) {
-          throw new AppError(
-            403,
-            'PLAN_LIMIT_REACHED',
-            `Your ${targetPlan.name} plan includes ${monthlyCap} Market Test${monthlyCap === 1 ? '' : 's'} per month. Upgrade to Plus (2/day) or Ultra (15/day) for daily simulations.`,
-          );
-        }
-        monthlySimulationCounts.set(monthKey, usedThisMonth + 1);
-      }
-      simulationLimiter.consume(targetUser.id, {
-        perDay:
-          limits.simulationPerDay ??
-          Math.max(targetPlan.limits.customerTestDailyLimit, bonuses.extraMarketTests),
-      });
-    };
-
-    const plan = getPlan(effectiveUser.subscriptionTier, effectiveUser.primaryMode);
-    if (c.req.path.endsWith('/customer-test')) {
-      enforceCustomerTestQuota(effectiveUser);
-    } else {
-      limiter.consume(effectiveUser.id, {
-        perDay: limits.perDay ?? plan.limits.aiDailyLimit,
-      });
-    }
-    await costTracker?.assertUserWithinTokenBudget(effectiveUser.id, effectiveUser.subscriptionTier);
-
-    const lockTimestamp = Date.now();
-    inFlightUsers.set(user.id, lockTimestamp);
-    const releaseIfMine = () => {
-      if (inFlightUsers.get(user.id) === lockTimestamp) {
-        inFlightUsers.delete(user.id);
-      }
-    };
-    c.req.raw.signal?.addEventListener('abort', releaseIfMine, { once: true });
+    // Atomic admission before DB/quota awaits; disconnected work still counts.
+    const lease = { release: admission.acquire(user.id), deferred: false };
+    requestLeases.set(c.req.raw, lease);
     try {
+      const bonuses = await resolveEffectiveTierAndBonuses(db, user);
+      const effectiveUser = { ...user, subscriptionTier: bonuses.effectiveTier };
+
+      const enforceCustomerTestQuota = (targetUser: typeof user) => {
+        if (bonuses.extraMarketTests <= 0) {
+          assertCanRunCustomerTest(targetUser);
+        }
+        const targetPlan = getPlan(targetUser.subscriptionTier, targetUser.primaryMode);
+        const monthlyCap = targetPlan.limits.customerTestMonthlyLimit;
+        if (monthlyCap !== null && bonuses.extraMarketTests <= 0) {
+          const monthKey = `${targetUser.id}:${new Date().toISOString().slice(0, 7)}`;
+          const usedThisMonth = monthlySimulationCounts.get(monthKey) ?? 0;
+          if (usedThisMonth >= monthlyCap) {
+            throw new AppError(
+              403,
+              'PLAN_LIMIT_REACHED',
+              `Your ${targetPlan.name} plan includes ${monthlyCap} Market Test${monthlyCap === 1 ? '' : 's'} per month. Upgrade to Plus (2/day) or Ultra (15/day) for daily simulations.`,
+            );
+          }
+          monthlySimulationCounts.set(monthKey, usedThisMonth + 1);
+        }
+        simulationLimiter.consume(targetUser.id, {
+          perDay:
+            limits.simulationPerDay ??
+            Math.max(targetPlan.limits.customerTestDailyLimit, bonuses.extraMarketTests),
+        });
+      };
+
+      const plan = getPlan(effectiveUser.subscriptionTier, effectiveUser.primaryMode);
+      if (c.req.path.endsWith('/customer-test')) {
+        enforceCustomerTestQuota(effectiveUser);
+      } else {
+        limiter.consume(effectiveUser.id, {
+          perDay: limits.perDay ?? plan.limits.aiDailyLimit,
+        });
+      }
+      await costTracker?.assertUserWithinTokenBudget(effectiveUser.id, effectiveUser.subscriptionTier);
       await next();
     } finally {
-      c.req.raw.signal?.removeEventListener('abort', releaseIfMine);
-      releaseIfMine();
+      // SSE response creation is not worker completion. Its worker owns release.
+      if (!lease.deferred) lease.release();
     }
   });
 
@@ -595,6 +579,7 @@ export function createAiRoutes({
     const user = { ...rawUser, subscriptionTier: effectiveTier };
     const { message, history, intent, thinkingMode } = c.req.valid('json');
 
+    const assistantStarted = performance.now();
     const result = await runAssistant({
       ai: client,
       db,
@@ -628,6 +613,7 @@ export function createAiRoutes({
         });
       },
     });
+    c.header('Server-Timing', `assistant;dur=${(performance.now() - assistantStarted).toFixed(1)}`);
     onChatReply?.(result);
     return c.json(result, 200);
   });
@@ -683,7 +669,7 @@ export function createAiRoutes({
     }
 
     activeSseStreams += 1;
-    return streamSSE(c, async (stream) => {
+    const response = streamSSE(c, async (stream) => {
       let closed = false;
       const onAbort = () => {
         closed = true;
@@ -785,8 +771,12 @@ export function createAiRoutes({
         activeSseStreams = Math.max(0, activeSseStreams - 1);
         c.req.raw.signal?.removeEventListener('abort', onAbort);
         clearInterval(keepAlive);
+        requestLeases.get(c.req.raw)?.release();
       }
     });
+    const lease = requestLeases.get(c.req.raw);
+    if (lease) lease.deferred = true;
+    return response;
   });
 
   app.openapi(customerTestRoute, async (c) => {

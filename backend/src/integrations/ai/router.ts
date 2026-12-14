@@ -68,7 +68,7 @@ export function classifyChatComplexity(options: {
 
   if (
     trimmed.length > 280 ||
-    historyCount >= 8 ||
+    (intent === 'check_in' && historyCount >= 8) ||
     HIGH_COMPLEXITY_RE.test(trimmed)
   ) {
     return 'high';
@@ -344,7 +344,7 @@ export function createRoutedAiClient(
     const candidates = orderedSlots(meta, budget, {
       ...callCapabilities,
       advanceRotation: true,
-    });
+    }).slice(0, meta?.thinkingMode === 'fast' ? 2 : 3);
     if (candidates.length === 0) throw new AppError(503, 'AI_NO_COMPATIBLE_SLOT', 'No configured AI slot meets this request’s access and capability requirements. Nothing was sent to an incompatible slot.');
     const startingLane = candidates[0].complexity;
     const thinkingMode = meta?.thinkingMode ?? 'auto';

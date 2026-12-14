@@ -4,8 +4,10 @@ import type { DoveResponsePlan } from '@/lib/dovePerformance';
 import type { DoveExpression } from '@/lib/doveExpressions';
 import type { SpeechTimeline } from '@/lib/doveSpeech';
 import { useDoveAudio } from '@/lib/useDoveAudio';
-import { splitLiveSpeech, timelineFromPcm } from '@/lib/doveLiveAudio';
+import { splitConversationalSpeech, timelineFromPcm } from '@/lib/doveLiveAudio';
+import { createClipQueue } from '@/lib/doveClipQueue';
 
+type PreparedClip = { blob: Blob; track: SpeechTimeline };
 type Gender = 'male' | 'female';
 function useCompanionState() {
   const [audio, setAudio] = useState<HTMLAudioElement | null>(null);
@@ -23,18 +25,17 @@ function useCompanionState() {
   const [caption, setCaption] = useState('');
   const ctx = useRef<AudioContext | null>(null);
   const source = useRef<string | null>(null);
-  const abort = useRef<AbortController | null>(null);
   const serial = useRef(0);
   const last = useRef<DoveResponsePlan | null>(null);
-  const queue = useRef<string[]>([]);
+  const queue = useRef<ReturnType<typeof createClipQueue<PreparedClip>> | null>(null);
   const pending = useRef(false);
   const enabledRef = useRef(false);
   const nextRef = useRef<() => void>(() => {});
   const utterance = useRef<SpeechSynthesisUtterance | null>(null);
 
   function stop() {
-    serial.current++; abort.current?.abort(); abort.current = null;
-    queue.current = []; pending.current = false;
+    serial.current++;
+    queue.current?.cancel(); queue.current = null; pending.current = false;
     player.interrupt();
     if (utterance.current && 'speechSynthesis' in window) { window.speechSynthesis.cancel(); utterance.current = null; }
     setLoading(false); setDeviceSpeaking(false); setMood('neutral');
@@ -51,11 +52,12 @@ function useCompanionState() {
     }
     setNotice('Spoken replies are on.');
   }
-  async function loadClip(text: string, expression: DoveExpression, request: number) {
-    if (!audio) return;
-    setLoading(true); setDeviceReady(false); setCaption(text);
-    const controller = new AbortController(); abort.current = controller;
-    const timeout = window.setTimeout(() => controller.abort(), 25000);
+  async function prepareClip(text: string, expression: DoveExpression, signal: AbortSignal): Promise<PreparedClip> {
+    const controller = new AbortController();
+    const cancel = () => controller.abort();
+    signal.addEventListener('abort', cancel, { once: true });
+    if (signal.aborted) controller.abort();
+    const timeout = window.setTimeout(cancel, 12000);
     try {
       const token = getToken();
       const response = await fetch('/api/v1/voice/speak', {
@@ -65,36 +67,43 @@ function useCompanionState() {
       if (!response.ok) throw new Error(`Voice service returned ${response.status}.`);
       const blob = await response.blob();
       if (!blob.size || blob.size > 15 * 1024 * 1024 || !blob.type.startsWith('audio/')) throw new Error('The voice service returned invalid audio.');
-      if (serial.current !== request) return;
-      if (!ctx.current) throw new Error('Audio decoding is unavailable on this browser.');
+      if (controller.signal.aborted || !ctx.current) throw new Error('Voice preparation stopped.');
       const decoded = await ctx.current.decodeAudioData(await blob.arrayBuffer());
-      if (serial.current !== request) return;
+      if (controller.signal.aborted) throw new DOMException('Cancelled', 'AbortError');
       const track = timelineFromPcm(Array.from({ length: decoded.numberOfChannels }, (_, i) => decoded.getChannelData(i)), decoded.sampleRate, text, expression);
-      audio.pause();
+      return { blob, track };
+    } finally { clearTimeout(timeout); signal.removeEventListener('abort',cancel); }
+  }
+  async function loadNext(expression: DoveExpression, request: number) {
+    if (!audio) return;
+    const currentQueue = queue.current;
+    const next = currentQueue?.take();
+    if (!next) return;
+    setLoading(true); setDeviceReady(false);
+    try {
+      const { text, value: { blob, track } } = await next;
+      if (serial.current !== request || queue.current !== currentQueue) return;
+      setCaption(text); audio.pause();
       if (source.current) URL.revokeObjectURL(source.current);
       source.current = URL.createObjectURL(blob); audio.src = source.current; audio.load();
-      pending.current = true; setTimeline(track); setMood(expression);
-      setNotice('Speaking.');
+      pending.current = true; setTimeline(track); setMood(expression); setNotice('Speaking.');
+      // Start exactly one subsequent clip while this one plays, not after ended.
+      currentQueue?.prefetch();
     } catch (error) {
       if (serial.current !== request) return;
-      queue.current = [];
+      currentQueue?.cancel(); queue.current = null;
       setDeviceReady('speechSynthesis' in window);
       setNotice(`${error instanceof Error ? error.message : 'Voice is unavailable.'} ${'speechSynthesis' in window ? 'Tap Use phone voice to hear this reply.' : 'Your text reply is still available.'}`);
-    } finally {
-      clearTimeout(timeout);
-      if (serial.current === request) { setLoading(false); abort.current = null; }
-    }
+    } finally { if (serial.current === request) setLoading(false); }
   }
   function speak(plan: DoveResponsePlan) {
     stop(); last.current = plan; setMood(plan.expression);
     if (!enabledRef.current) { setNotice('Your reply is ready. Turn on spoken replies to listen.'); return; }
-    queue.current = splitLiveSpeech(plan.utterances.map(u => u.text).join(' '));
-    const first = queue.current.shift();
-    if (first) void loadClip(first, plan.expression, serial.current);
+    queue.current = createClipQueue(splitConversationalSpeech(plan.utterances.map(u => u.text).join(' ')), (text, signal) => prepareClip(text, plan.expression, signal));
+    void loadNext(plan.expression, serial.current);
   }
   nextRef.current = () => {
-    const next = queue.current.shift();
-    if (next && last.current) void loadClip(next, last.current.expression, serial.current);
+    if (last.current) void loadNext(last.current.expression, serial.current);
   };
   useEffect(() => {
     if (timeline && audio && pending.current) { pending.current = false; void player.play(); }
@@ -111,7 +120,7 @@ function useCompanionState() {
     return () => { document.removeEventListener('visibilitychange', hidden); };
   });
   useEffect(() => () => {
-    serial.current++; abort.current?.abort();
+    serial.current++; queue.current?.cancel();
     if (source.current) URL.revokeObjectURL(source.current);
     if (utterance.current && 'speechSynthesis' in window) window.speechSynthesis.cancel();
     void ctx.current?.close();
@@ -132,7 +141,7 @@ function useCompanionState() {
   function replay() {
     stop(); unlock();
     if (timeline && audio && !deviceReady && timeline.text === last.current?.utterances.map(u => u.text).join(' ')) {
-      queue.current = [];
+      queue.current?.cancel(); queue.current = null;
       audio.currentTime = 0; void player.play();
     } else if (last.current) speak(last.current);
   }

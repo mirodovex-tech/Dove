@@ -17,13 +17,14 @@ function setup(){
   const callbacks={listening:()=>events.push('listening'),interim:(s:string)=>events.push('partial:'+s),transcript:(s:string)=>events.push('sent:'+s),issue:(s:string)=>events.push('error:'+s),idle:()=>events.push('idle')};
   return {events,callbacks};
 }
-test('native microphone sends only final text, once recognition ends',()=>{
+test('native microphone commits final text immediately, without waiting for onend',()=>{
   const {events,callbacks}=setup();const session=startBrowserRecognition(callbacks)!;const engine=FakeRecognition.instances.at(-1)!;
   assert.equal(engine.continuous,false);
   engine.onresult?.({resultIndex:0,results:[{isFinal:false,0:{transcript:'An unfinished thought'}}]});
   assert.ok(!events.some(e=>e.startsWith('sent:')));
   engine.onresult?.({resultIndex:0,results:[{isFinal:true,0:{transcript:'A complete thought'}}]});
-  session.finish();assert.deepEqual(events.slice(-2),['idle','sent:A complete thought']);session.cancel();
+  assert.deepEqual(events.slice(-2),['idle','sent:A complete thought']);
+  engine.onend?.(); session.finish(); assert.equal(events.filter(e=>e.startsWith('sent:')).length,1); session.cancel();
 });
 test('cancel aborts capture and late callbacks cannot send or update text',()=>{
   const {events,callbacks}=setup();const session=startBrowserRecognition(callbacks)!;const engine=FakeRecognition.instances.at(-1)!;
@@ -75,4 +76,12 @@ test('cancelling an active recording does not upload its final data event',async
   Object.defineProperty(globalThis,'navigator',{value:{mediaDevices:{getUserMedia:async()=>({getTracks:()=>[{stop:()=>{stops++;}}]})}},configurable:true});
   const session=await recordMicrophone({...callbacks,recording:()=>{uploaded=true;}},new AbortController().signal);
   session.cancel();assert.equal(uploaded,false);assert.ok(stops>0);
+});
+
+test('final prefix plus unfinished trailing speech waits and never sends interim text',()=>{
+  const {events,callbacks}=setup();const session=startBrowserRecognition(callbacks)!;const engine=FakeRecognition.instances.at(-1)!;
+  engine.onresult?.({resultIndex:0,results:[{isFinal:true,0:{transcript:'First part'}},{isFinal:false,0:{transcript:'still speaking'}}]});
+  assert.equal(events.some(e=>e.startsWith('sent:')),false);
+  engine.onresult?.({resultIndex:1,results:[{isFinal:true,0:{transcript:'First part'}},{isFinal:true,0:{transcript:'and the rest'}}]});
+  assert.equal(events.filter(e=>e.startsWith('sent:')).join(''),'sent:First part and the rest');session.cancel();
 });

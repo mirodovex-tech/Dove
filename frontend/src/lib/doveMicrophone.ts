@@ -25,33 +25,43 @@ export function startBrowserRecognition(callbacks: Callbacks): { cancel: () => v
   const Constructor = recognitionConstructor();
   if (!Constructor) return null;
   const recognition = new Constructor();
-  let cancelled = false, failed = false, final = '';
-  recognition.lang = navigator.language?.startsWith('en') ? navigator.language : 'en-US';
-  recognition.continuous = false; recognition.interimResults = true;
-  recognition.onstart = () => { if (!cancelled) callbacks.listening(); };
-  recognition.onresult = event => {
-    if (cancelled) return;
-    let partial = '';
-    for (let i = event.resultIndex; i < event.results.length; i++) {
-      const result = event.results[i], text = result[0]?.transcript ?? '';
-      if (result.isFinal) final += text + ' '; else partial += text;
-    }
-    callbacks.interim((final + partial).trim().slice(0,2000));
-  };
-  recognition.onerror = event => { if (!cancelled && event.error !== 'aborted') { failed = true; callbacks.issue(microphoneError(event.error)); } };
-  const timer = window.setTimeout(() => recognition.stop(), 30000);
-  recognition.onend = () => {
-    clearTimeout(timer);
-    if (cancelled) return;
+  let cancelled = false, failed = false, completed = false, hasPartial = false;
+  const finals = new Map<number, string>();
+  const finalText = () => [...finals.entries()].sort((a,b) => a[0]-b[0]).map(([,text]) => text).join(' ').trim().slice(0,2000);
+  let timer = 0;
+  const complete = () => {
+    if (cancelled || completed) return;
+    completed = true; clearTimeout(timer);
     callbacks.idle();
-    if (final.trim()) callbacks.transcript(final.trim().slice(0,2000));
+    const text = finalText();
+    if (text) callbacks.transcript(text);
     else if (!failed) callbacks.issue(microphoneError('no-speech'));
   };
+  recognition.lang = navigator.language?.startsWith('en') ? navigator.language : 'en-US';
+  recognition.continuous = false; recognition.interimResults = true;
+  recognition.onstart = () => { if (!cancelled && !completed) callbacks.listening(); };
+  recognition.onresult = event => {
+    if (cancelled || completed) return;
+    let partial = '';
+    for (let i = 0; i < event.results.length; i++) {
+      const result = event.results[i], text = result[0]?.transcript ?? '';
+      if (result.isFinal) finals.set(i,text); else partial += text;
+    }
+    hasPartial = !!partial.trim();
+    callbacks.interim((finalText() + ' ' + partial).trim().slice(0,2000));
+    // Final means the recognition service has committed this non-continuous
+    // utterance. Do not wait seconds more for its separate onend notification.
+    // Never send an interim result or discard a trailing unfinished segment.
+    if (finalText() && !hasPartial) { complete(); try { recognition.abort(); } catch { /* already ended */ } }
+  };
+  recognition.onerror = event => { if (!cancelled && !completed && event.error !== 'aborted') { failed = true; callbacks.issue(microphoneError(event.error)); } };
+  timer = window.setTimeout(() => { try { recognition.stop(); } catch { complete(); } }, 30000);
+  recognition.onend = complete;
   try { recognition.start(); }
-  catch { clearTimeout(timer); failed = true; callbacks.issue('Tap the microphone to start, or type instead.'); }
+  catch { clearTimeout(timer); failed = true; completed = true; callbacks.issue('Tap the microphone to start, or type instead.'); }
   return {
     cancel: () => { cancelled = true; clearTimeout(timer); recognition.onend = null; recognition.onerror = null; recognition.onresult = null; recognition.onstart = null; try { recognition.abort(); } catch { /* already stopped */ } },
-    finish: () => { try { recognition.stop(); } catch { /* already stopped */ } },
+    finish: () => { if (finalText() && !hasPartial) { complete(); try { recognition.abort(); } catch { /* ended */ } } else try { recognition.stop(); } catch { complete(); } },
   };
 }
 
