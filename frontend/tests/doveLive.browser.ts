@@ -10,10 +10,13 @@ await mkdir('/home/user/.cache/dove-live-smoke',{recursive:true});
 const browser=await chromium.launch({headless:true,args:['--no-sandbox']});const results:unknown[]=[];
 for(const width of [374,390,768,1280]){
  const context=await browser.newContext({viewport:{width,height:850},hasTouch:width<500,isMobile:width<500});const page=await context.newPage();
+ const menuAction=async(name:string)=>{const open=page.getByRole('button',{name:'Open Dove menu',exact:true});if(await open.count())await open.click();await page.getByRole('tab',{name:'Talk',exact:true}).click();await page.getByRole('button',{name,exact:true}).click();};
  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));let firstThinkingMode='',firstVoiceCharacters=0;let voiceCalls=0,chatCalls=0,voiceDelay=0,failVoice=false,failChat=false,holdChat=false;let releaseChat: (()=>void)|undefined;let notifyHeld: (()=>void)|undefined;
+ await page.addInitScript('window.__name = (target) => target;');
  await page.addInitScript(()=>{
   localStorage.setItem('dove.token','isolated-test');localStorage.setItem('dove.questions.v1','1');localStorage.setItem('dove.welcome.v2','1');
   const w=window as any;
+  let greetingTimer=0; w.SpeechSynthesisUtterance=class{};Object.defineProperty(w,'speechSynthesis',{configurable:true,value:{getVoices:()=>[],cancel:()=>clearTimeout(greetingTimer),speak:(u:any)=>{queueMicrotask(()=>u.onstart?.());greetingTimer=window.setTimeout(()=>u.onend?.(),20);}}});
   w.__mic={starts:0,stops:0,active:false,deny:false,engine:null};
   w.__speed={finalAt:0,requestAt:0};const originalFetch=window.fetch.bind(window);window.fetch=(...args:Parameters<typeof fetch>)=>{if(String(args[0]).endsWith('/api/v1/ai/chat')&&!w.__speed.requestAt)w.__speed.requestAt=performance.now();return originalFetch(...args);};
   w.SpeechRecognition=class{
@@ -39,8 +42,7 @@ for(const width of [374,390,768,1280]){
  await page.getByRole('button',{name:'Open Dove',exact:true}).click();
  await page.getByRole('heading',{name:"I'm listening.",exact:true}).waitFor();
  assert.equal(await page.evaluate(()=>(window as any).__mic.starts),1,'Opening tap starts exactly one listening session');
- const speak=page.getByRole('button',{name:'Speak to Dove',exact:true});
- await speak.click();await speak.click();
+ await menuAction('Speak to Dove');await menuAction('Speak to Dove');
  assert.equal(await page.evaluate(()=>(window as any).__mic.active),true,'Tapping Speak while auto-listening must not dismiss it');
  assert.equal(await page.evaluate(()=>(window as any).__mic.starts),1,'No duplicate listening sessions from repeated taps');
  const full=await page.getByTestId('dove-fullscreen').boundingBox();assert.ok(full&&full.width===width&&full.height===850);
@@ -61,7 +63,7 @@ for(const width of [374,390,768,1280]){
  assert.equal(voiceCalls,2,'Exactly one next clip is prefetched during playback, not the entire reply');
  assert.equal(await page.evaluate(()=>(window as any).__mic.active),false,'Microphone is not listening to Dove');
  if(width===374)await page.screenshot({path:'/home/user/.cache/dove-live-smoke/fullscreen-voice.png'});
- await page.getByRole('button',{name:'Type instead',exact:true}).click();
+ await menuAction('Type instead');
  await page.getByRole('textbox',{name:'Message Dove'}).fill('I prefer to type.');
  const clips=voiceCalls;await page.getByRole('button',{name:'Send message',exact:true}).click();
  await page.getByRole('article').last().getByText('A complete browser test reply.',{exact:true}).waitFor();
@@ -88,22 +90,21 @@ for(const width of [374,390,768,1280]){
  assert.equal(await page.getByText('A late reply that must not appear.',{exact:true}).count(),0);
  assert.equal(await page.getByText(/A server action already started/).count(),0,'New send clears the notice');
  if(width===374)await page.screenshot({path:'/home/user/.cache/dove-live-smoke/fullscreen-text.png'});
- await page.getByRole('button',{name:'Close Dove',exact:true}).click();await page.getByRole('button',{name:'Open Dove',exact:true}).waitFor();
- // A text choice is respected when reopening during this session.
+ await menuAction('Close Dove');await page.getByRole('button',{name:'Open Dove',exact:true}).waitFor();
+ // User-selected immersive opening now always greets and then listens, even after text.
  const starts=await page.evaluate(()=>(window as any).__mic.starts);
- await page.getByRole('button',{name:'Open Dove',exact:true}).click();await page.getByRole('textbox',{name:'Message Dove'}).waitFor();
- assert.equal(await page.evaluate(()=>(window as any).__mic.starts),starts);
- await page.getByRole('button',{name:'Talk instead',exact:true}).click();await page.getByRole('heading',{name:"I'm listening.",exact:true}).waitFor();
+ await page.getByRole('button',{name:'Open Dove',exact:true}).click();await page.getByRole('heading',{name:"I'm listening.",exact:true}).waitFor();
+ assert.equal(await page.evaluate(()=>(window as any).__mic.starts),starts+1);
  // Permission failure is handled once, with no prompt loop and a text escape.
- await page.getByRole('button',{name:'Type instead',exact:true}).click();await page.evaluate(()=>(window as any).__mic.deny=true);
- await page.getByRole('button',{name:'Talk instead',exact:true}).click();await page.getByText(/Microphone access is off/).waitFor();
+ await menuAction('Type instead');await page.evaluate(()=>(window as any).__mic.deny=true);
+ await page.getByRole('button',{name:'Back to Dove',exact:true}).click();await page.getByText(/Microphone access is off/).waitFor();
  assert.equal(await page.evaluate(()=>(window as any).__mic.active),false);
  await page.evaluate(()=>(window as any).__mic.deny=false);
  await page.getByRole('button',{name:'Speak to Dove',exact:true}).click();
  await page.getByRole('heading',{name:"I'm listening.",exact:true}).waitFor();
  // Close cancels capture; cached late callbacks must never submit a message.
  const before=chatCalls;await page.evaluate(()=>{const w=window as any;w.__lateResult=w.__mic.engine.onresult;w.__lateEnd=w.__mic.engine.onend;});
- await page.getByRole('button',{name:'Close Dove',exact:true}).click();
+ await menuAction('Close Dove');
  await page.evaluate(()=>{const w=window as any;w.__lateResult?.({resultIndex:0,results:[{isFinal:true,0:{transcript:'Must not send'}}]});w.__lateEnd?.();});
  assert.equal(chatCalls,before);assert.equal(await page.evaluate(()=>(window as any).__mic.active),false);
  await page.getByRole('button',{name:'Open Dove',exact:true}).click();await page.getByRole('heading',{name:"I'm listening.",exact:true}).waitFor();
@@ -111,9 +112,9 @@ for(const width of [374,390,768,1280]){
  failVoice=true;await page.evaluate(()=>(window as any).__say('Voice service failure case.'));
  await page.getByRole('button',{name:'Listen',exact:true}).waitFor();failVoice=false;
  assert.equal(await page.getByText(/test voice|audio-reactive|phoneme/i).count(),0,'No developer audition labels');
- await page.getByRole('button',{name:'Conversation settings',exact:true}).click();
- await page.getByRole('button',{name:'Female voice',exact:true}).click();await page.getByRole('button',{name:'Close conversation settings',exact:true}).click();
+ const openSettings=page.getByRole('button',{name:'Open Dove menu',exact:true});if(await openSettings.count())await openSettings.click();await page.getByRole('tab',{name:'Settings',exact:true}).click();
+ await page.getByRole('button',{name:'Female voice',exact:true}).click();await page.getByRole('button',{name:'Close Dove menu',exact:true}).click();
  const size=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth}));assert.equal(size.width,size.scroll);
  assert.deepEqual(errors,[]);results.push({width,audio,chatCalls,voiceCalls,firstThinkingMode,firstVoiceCharacters,finalToRequestMs,errors});await context.close();
 }
-await browser.close();await writeFile('/home/user/.cache/dove-chat-release/fullscreen-browser-report.json',JSON.stringify({mockRecognition:true,mockApi:true,realAudioDecodeAndPlayback:true,results},null,2));console.log(JSON.stringify(results,null,2));
+await browser.close();await writeFile('/home/user/.cache/dove-fullscreen-release/audio-browser-report.json',JSON.stringify({mockRecognition:true,mockApi:true,realAudioDecodeAndPlayback:true,results},null,2));console.log(JSON.stringify(results,null,2));

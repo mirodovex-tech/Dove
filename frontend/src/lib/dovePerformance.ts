@@ -15,7 +15,7 @@ const styles = ['warm', 'gentle', 'firm', 'bright', 'amused'];
 export function parseResponsePlan(raw: unknown): DoveResponsePlan {
   if (!raw || typeof raw !== 'object') throw new Error('Missing response plan.');
   const p = raw as DoveResponsePlan;
-  if (p.version !== 1 || p.characterVersion !== 'dove-1' || p.timing !== 'awaiting_audio_alignment'
+  if (p.version !== 1 || !['dove-1', 'dove-3'].includes(p.characterVersion) || p.timing !== 'awaiting_audio_alignment'
     || !['conversational', 'focused'].includes(p.mode) || !expressions.includes(p.expression) || !expressions.includes(p.restingExpression)
     || !p.voice || !styles.includes(p.voice.style) || !['none', 'amused'].includes(p.voice.laugh)
     || !Array.isArray(p.utterances) || p.utterances.length > 300) throw new Error('Unsupported response plan.');

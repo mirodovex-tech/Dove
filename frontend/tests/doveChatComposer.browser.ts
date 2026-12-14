@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import scripts from '../src/data/doveMoments.json';
 const origin = process.env.DOVE_COMPOSER_ORIGIN || 'http://127.0.0.1:5173';
-const output = '/home/user/.cache/dove-chat-release';
+const output = '/home/user/.cache/dove-fullscreen-release/composer';
 await mkdir(output, { recursive: true });
 const browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
 const results: unknown[] = [];
@@ -13,9 +13,10 @@ try {
     const page = await context.newPage(); const errors: string[] = [], unexpectedApi: string[] = [], external: string[] = [];
     let chatCalls = 0, voiceCalls = 0, micStarts = 0;
     page.on('pageerror', e => errors.push(e.message));
+    await page.addInitScript('window.__name = (target) => target;');
     await page.addInitScript(() => {
       localStorage.setItem('dove.token', 'synthetic-ui-only'); localStorage.setItem('dove.questions.v1', '1'); localStorage.setItem('dove.welcome.v2', '1');
-      const w = window as any; w.__micStarts = 0;
+      const w = window as any; w.__micStarts = 0; w.SpeechSynthesisUtterance=class{}; Object.defineProperty(w,'speechSynthesis',{configurable:true,value:{getVoices:()=>[],cancel:()=>{},speak:()=>{}}});
       w.SpeechRecognition = class {
         onstart: any; onend: any;
         start() { w.__micStarts++; queueMicrotask(() => this.onstart?.()); }
@@ -38,11 +39,12 @@ try {
     });
     await page.goto(origin + '/today');
     await page.getByRole('button', { name: 'Open Dove', exact: true }).click();
+    await page.getByRole('button', { name: 'Open Dove menu', exact: true }).click();
     await page.getByRole('button', { name: 'Type instead', exact: true }).click();
     const composer = page.getByTestId('dove-chat-composer'), field = page.getByRole('textbox', { name: 'Message Dove' });
     await field.waitFor(); await page.locator('.dove-chat-scene-stage').waitFor();
     assert.equal(await composer.getAttribute('data-expanded'), 'true');
-    await page.getByRole('button', { name: 'Close Dove', exact: true }).focus();
+    await page.getByRole('button', { name: 'Back to Dove', exact: true }).focus();
     await page.waitForTimeout(450);
     assert.equal(await composer.getAttribute('data-expanded'), 'false');
     const closed = await composer.boundingBox(); assert.ok(closed && closed.height >= 64 && closed.height < 90);

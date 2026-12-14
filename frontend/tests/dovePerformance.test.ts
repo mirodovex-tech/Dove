@@ -48,3 +48,12 @@ test('aligner moods cannot override semantic expression choices', () => {
   const timeline = bindPlanToAlignedAudio(scene.plan, { ...take.timeline, expressions: [{ atMs: 0, expression: 'disappointed', transitionMs: 0 }] }, take.phrases);
   assert.equal(timeline.expressions[0].expression, 'happy');
 });
+
+test('the current backend semantic plan is accepted without weakening schema checks', async () => {
+  const { createResponsePlan } = await import('../../backend/src/integrations/ai/persona');
+  const plan = createResponsePlan({ bubble_mood: 'focused', cards: [{ type: 'dove_message', title: 'Test', body: 'An isolated compatibility check.', items: null, video_query: null, action_label: null }] });
+  assert.equal(plan.characterVersion, 'dove-3');
+  assert.equal(parseResponsePlan(plan).utterances[0].text, 'An isolated compatibility check.');
+  assert.throws(() => parseResponsePlan({ ...plan, version: 2 }));
+  assert.throws(() => parseResponsePlan({ ...plan, characterVersion: 'dove-999' }));
+});

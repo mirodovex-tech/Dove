@@ -131,6 +131,8 @@ export function moodFromReply(
 }
 
 export interface DoveFaceProps {
+  /** Fill an immersive viewport without changing the authored scene. */
+  fullScreen?: boolean;
   /** Audio-clock-driven performance. Takes priority over text-estimated speech. */
   performance?: SpeechFrame;
   mood?: DoveMood;
@@ -180,6 +182,7 @@ export interface DoveFaceProps {
  */
 export function DoveFace({
   performance: audioPerformance,
+  fullScreen = false,
   mood = 'idle',
   size = 96,
   backgroundColor = '#f7ff6e',
@@ -297,7 +300,7 @@ export function DoveFace({
         fit="fill"
         backgroundColor={backgroundColor}
         inkColor={inkColor}
-        faceSize={1.25}
+        faceSize={fullScreen ? 1.5 : 1.25}
         size={1.1}
         loadFonts={loadFonts}
         blinkAmount={blinkAmount}

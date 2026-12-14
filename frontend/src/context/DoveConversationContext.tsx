@@ -3,6 +3,7 @@ import { useDoveCompanion } from './DoveCompanionContext';
 import { api } from '@/lib/api';
 import { conversationThinkingMode } from '@/lib/doveLiveAudio';
 import { parseResponsePlan, type DoveResponsePlan } from '@/lib/dovePerformance';
+import { DOVE_OPENING_GREETING, speakOpeningGreeting } from '@/lib/doveOpeningGreeting';
 import { microphoneError, recordMicrophone, recognitionConstructor, startBrowserRecognition } from '@/lib/doveMicrophone';
 
 type Turn = { role: 'user' | 'assistant'; content: string };
@@ -10,6 +11,9 @@ type Reply = { response_plan: DoveResponsePlan; cards: { body: string; items: st
 type InputState = 'off' | 'requesting' | 'listening' | 'transcribing';
 function useConversationState() {
   const dove = useDoveCompanion();
+  const [opening, setOpening] = useState<'off' | 'starting' | 'speaking'>('off');
+  const greetingCancel = useRef<(() => void) | null>(null);
+  const openingSerial = useRef(0);
   const [mode, setMode] = useState<'voice' | 'text'>('voice');
   const [input, setInput] = useState<InputState>('off');
   const [draft, setDraft] = useState('');
@@ -34,7 +38,11 @@ function useConversationState() {
   const live = useRef(dove); live.current = dove;
   const sendRef = useRef<(text: string) => void>(() => {});
 
+  function pauseOpening() {
+    openingSerial.current++; greetingCancel.current?.(); greetingCancel.current = null; setOpening('off');
+  }
   function stopMic() {
+    pauseOpening();
     micSerial.current++; micAbort.current?.abort(); micAbort.current = null;
     capture.current?.cancel(); capture.current = null;
     setInput('off'); setPartial('');
@@ -110,16 +118,34 @@ function useConversationState() {
       setMicIssue(error instanceof DOMException ? microphoneError(error.name) : error instanceof Error ? error.message : 'Microphone access is unavailable. You can type instead.');
     }
   }
-  function enter() {
+  function beginOpening() {
     if (active.current) return;
     active.current = true;
-    if (modeRef.current === 'voice') { activateSoundOnce(); void listen(); }
+    modeRef.current = 'voice'; setMode('voice');
+    stopMic(); live.current.stop(); setMicIssue(''); setError(''); setInterruption('');
+    const audible = !soundInitialized.current || live.current.enabled;
+    activateSoundOnce();
+    if (!audible) { void listen(); return; } // Respect an explicitly muted session.
+    const id = openingSerial.current;
+    const valid = () => id === openingSerial.current && active.current && modeRef.current === 'voice' && !document.hidden;
+    const unavailable = () => {
+      if (!valid()) return;
+      greetingCancel.current = null; setOpening('off');
+      setMicIssue(`${DOVE_OPENING_GREETING} Open the menu and tap Speak, or type instead. The opening voice could not start.`);
+    };
+    if (!('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) { unavailable(); return; }
+    setOpening('starting');
+    greetingCancel.current = speakOpeningGreeting({
+      synthesis: window.speechSynthesis,
+      createUtterance: text => new SpeechSynthesisUtterance(text),
+      gender: live.current.gender,
+      onStart: () => { if (valid()) setOpening('speaking'); },
+      onComplete: () => { if (valid()) { greetingCancel.current = null; setOpening('off'); void listen(); } },
+      onUnavailable: unavailable,
+    });
   }
-  function openVoice() {
-    if (active.current) return;
-    active.current = true;
-    if (modeRef.current === 'voice') { activateSoundOnce(); void listen(); }
-  }
+  function enter() { beginOpening(); }
+  function openVoice() { beginOpening(); }
   function exit() { active.current = false; stopMic(); stopChat(); setInterruption(''); }
   function switchText() { stopMic(); live.current.stop(); modeRef.current = 'text'; setMode('text'); setMicIssue(''); }
   function switchVoice() {
@@ -129,9 +155,9 @@ function useConversationState() {
   useEffect(() => {
     const hidden = () => { if (document.hidden) { stopMic(); stopChat(); } };
     document.addEventListener('visibilitychange',hidden);
-    return () => { document.removeEventListener('visibilitychange',hidden); active.current = false; micSerial.current++; chatSerial.current++; micAbort.current?.abort(); capture.current?.cancel(); controller.current?.abort(); };
+    return () => { document.removeEventListener('visibilitychange',hidden); active.current = false; openingSerial.current++; greetingCancel.current?.(); greetingCancel.current = null; micSerial.current++; chatSerial.current++; micAbort.current?.abort(); capture.current?.cancel(); controller.current?.abort(); };
   },[]);
-  return { mode,input,draft,setDraft,partial,messages,reply,busy,error,micIssue,enter,openVoice,exit,switchText,switchVoice,listen,stopMic,
+  return { pauseOpening,opening,mode,input,draft,setDraft,partial,messages,reply,busy,error,micIssue,enter,openVoice,exit,switchText,switchVoice,listen,stopMic,
     send,interruption,stop: () => { const pending = busyRef.current; stopMic(); stopChat(); setInterruption(pending ? 'Reply stopped here. A server action already started may still finish; check its status before retrying.' : 'Listening and playback stopped.'); },
     finish: () => capture.current?.finish(),
     clear: () => { stopMic(); stopChat(); live.current.clear(); history.current=[]; setDraft(''); setMessages([]); setReply(null); setError(''); setInterruption(''); setMicIssue(''); },

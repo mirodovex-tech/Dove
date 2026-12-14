@@ -46,6 +46,29 @@
         "lib/swishy-motion/shader-chunks/shape.ts",
         "lib/swishy-motion/shader-chunks/types.ts"
       ]
+    },
+    "floating-action-menu-copy": {
+      "hash": "f56b62d877693ad751a646a146d518569907b791add8c988d34e23a81cd8ab75",
+      "files": [
+        "components/swishy/floating-action-menu-copy.scene.d.ts",
+        "components/swishy/floating-action-menu-copy.scene.js",
+        "components/swishy/floating-action-menu-copy.tsx",
+        "lib/swishy-motion/gpu.ts",
+        "lib/swishy-motion/index.tsx",
+        "lib/swishy-motion/kit.ts",
+        "lib/swishy-motion/LICENSE.md",
+        "lib/swishy-motion/maths.ts",
+        "lib/swishy-motion/shader-chunks/blur.ts",
+        "lib/swishy-motion/shader-chunks/color.ts",
+        "lib/swishy-motion/shader-chunks/dither.ts",
+        "lib/swishy-motion/shader-chunks/glyph.ts",
+        "lib/swishy-motion/shader-chunks/hash.ts",
+        "lib/swishy-motion/shader-chunks/index.ts",
+        "lib/swishy-motion/shader-chunks/noise-chunks.ts",
+        "lib/swishy-motion/shader-chunks/optics.ts",
+        "lib/swishy-motion/shader-chunks/shape.ts",
+        "lib/swishy-motion/shader-chunks/types.ts"
+      ]
     }
   },
   "files": {
@@ -69,6 +92,9 @@
     "lib/swishy-motion/shader-chunks/types.ts": "3e65a3ba1b521c13e37deac47596d6b01f21019a5f49ff6930a64e69ae830928",
     "components/swishy/uix-ai-chat-input.scene.d.ts": "6bd4d71438fb33832af5eb06eff0ec81a2fbbaa682090bcbefc018f72068a634",
     "components/swishy/uix-ai-chat-input.scene.js": "a96fe8eb0fb4fa5216a87a866b80b91268284b093daea0b6ec6e544b8130925a",
-    "components/swishy/uix-ai-chat-input.tsx": "4da78982f0fabaf495c21134a1fc26d022eb3206a1027b49d1963b195c4b854e"
+    "components/swishy/uix-ai-chat-input.tsx": "4da78982f0fabaf495c21134a1fc26d022eb3206a1027b49d1963b195c4b854e",
+    "components/swishy/floating-action-menu-copy.scene.d.ts": "12b49bec0a4ea4bd29dc5b27c883cfd6b0d9e64efc882a6c7cab86df0d63956c",
+    "components/swishy/floating-action-menu-copy.scene.js": "c462ecd5fb09d10cc52dceac39efeda9200dffd554d4fa7baa7479c570477f68",
+    "components/swishy/floating-action-menu-copy.tsx": "5efe22f73c29c797b9930e2ddf60c8d1d62dad3f397db5e64a140ed7fad80dbd"
   }
 }
