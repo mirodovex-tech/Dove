@@ -57,7 +57,7 @@ export function SettingsPage() {
         </dl>
       </div>
       <GoogleAccountPanel />
-      <ConnectedAppsPanel />
+      <div id="connected-apps" style={{scrollMarginTop:24}}><ConnectedAppsPanel /></div>
       <WhatsAppSetupPanel />
       <DoveMemoryPanel />
     </Stub>

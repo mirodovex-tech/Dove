@@ -39,13 +39,13 @@ try {
    return route.fulfill({json:{}});
   });
   const openMenu=async()=>{const button=page.getByRole('button',{name:'Open Dove menu',exact:true});await button.or(page.getByRole('dialog',{name:'Dove menu',exact:true})).first().waitFor();if(await button.isVisible())await button.click();await page.getByRole('dialog',{name:'Dove menu',exact:true}).waitFor();};
-  await page.goto(origin+'/today');await page.getByRole('button',{name:'Open Dove',exact:true}).click();
+  await page.goto(origin+'/today');await page.getByRole('link',{name:"Let's talk",exact:true}).click();
   await page.waitForFunction(()=>(window as any).__opening.queued===1,{},{timeout:8000}).catch(async error=>{console.log(JSON.stringify({errors,state:await page.evaluate(()=>({opening:(window as any).__opening,body:document.body.innerText}))}));throw error;});
   assert.equal(await page.evaluate(()=>(window as any).__opening.utterance.text),'What would the boss like done?');
   assert.equal(await page.evaluate(()=>(window as any).__mic.starts),0,'No mic before greeting ends');
   await page.getByRole('button',{name:'Open Dove menu',exact:true}).waitFor();
   const face=await page.getByTestId('fullscreen-dove-face').boundingBox();assert.ok(face&&face.width===width&&face.height===height&&face.x===0&&face.y===0);
-  assert.equal(await page.locator('button:visible').count(),1,'Only the floating menu icon is visible over the face');
+  assert.equal(await page.locator('button:visible').count(),3,'Visible Home and Menu controls supplement the existing floating menu');
   assert.equal(aiCalls,0);assert.equal(providerCalls,0);
   await page.screenshot({path:`${output}/face-${width}-${height}${reduced?'-reduced':''}.png`});
   await page.evaluate(()=>(window as any).__endOpening());
@@ -68,14 +68,14 @@ try {
   await openMenu();await page.getByRole('tab',{name:'Settings',exact:true}).click();
   await page.getByRole('button',{name:'Female voice',exact:true}).click();assert.equal(await page.getByRole('button',{name:'Female voice',exact:true}).getAttribute('aria-pressed'),'true');
   await page.keyboard.press('Escape');await page.getByRole('button',{name:'Open Dove menu',exact:true}).waitFor();
-  await openMenu();await page.getByRole('button',{name:'Close Dove',exact:true}).click();await page.getByRole('button',{name:'Open Dove',exact:true}).waitFor();
+  await openMenu();await page.getByRole('button',{name:'Close Dove',exact:true}).click();await page.getByRole('link',{name:"Let's talk",exact:true}).waitFor();
   const starts=await page.evaluate(()=>(window as any).__mic.starts);
-  await page.getByRole('button',{name:'Open Dove',exact:true}).click();await page.waitForFunction(()=>(window as any).__opening.queued===2);
+  await page.getByRole('link',{name:"Let's talk",exact:true}).click();await page.waitForFunction(()=>(window as any).__opening.queued===2);
   await page.evaluate(()=>{const w=window as any;w.__lateOpeningEnd=w.__opening.utterance.onend;});
   await openMenu();await page.evaluate(()=>(window as any).__lateOpeningEnd?.());
   assert.equal(await page.evaluate(()=>(window as any).__mic.starts),starts,'Menu cancels opening and blocks stale auto-listen');
-  await page.getByRole('button',{name:'Close Dove',exact:true}).click();await page.getByRole('button',{name:'Open Dove',exact:true}).waitFor();
-  await page.evaluate(()=>(window as any).__opening.failNext=true);await page.getByRole('button',{name:'Open Dove',exact:true}).click();
+  await page.getByRole('button',{name:'Close Dove',exact:true}).click();await page.getByRole('link',{name:"Let's talk",exact:true}).waitFor();
+  await page.evaluate(()=>(window as any).__opening.failNext=true);await page.getByRole('link',{name:"Let's talk",exact:true}).click();
   await page.getByRole('alert').filter({hasText:'The opening voice could not start'}).waitFor();
   assert.equal(await page.evaluate(()=>(window as any).__mic.starts),starts,'Blocked speech does not guess when to listen');
   await page.getByRole('button',{name:'Speak to Dove',exact:true}).click();await page.getByRole('heading',{name:"I'm listening.",exact:true}).waitFor();
@@ -84,20 +84,32 @@ try {
   if(width===374){
     // Hiding the tab must cancel the greeting; stale end events cannot restart capture.
     const beforeHidden=await page.evaluate(()=>(window as any).__mic.starts);
-    await page.getByRole('button',{name:'Open Dove',exact:true}).click();
+    await page.getByRole('link',{name:"Let's talk",exact:true}).click();
     await page.waitForFunction(()=>(window as any).__opening.active);
     await page.evaluate(()=>{const w=window as any;w.__hiddenEnd=w.__opening.utterance.onend;Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'));});
     await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:false});document.dispatchEvent(new Event('visibilitychange'));(window as any).__hiddenEnd?.();});
     assert.equal(await page.evaluate(()=>(window as any).__mic.starts),beforeHidden);
     await openMenu();await page.getByRole('tab',{name:'Settings',exact:true}).click();await page.getByRole('button',{name:'Mute spoken replies',exact:true}).click();
-    await page.getByRole('button',{name:'Close Dove',exact:true}).click();await page.getByRole('button',{name:'Open Dove',exact:true}).waitFor();
+    await page.getByRole('button',{name:'Close Dove',exact:true}).click();await page.getByRole('link',{name:"Let's talk",exact:true}).waitFor();
     const queued=await page.evaluate(()=>(window as any).__opening.queued);
-    await page.getByRole('button',{name:'Open Dove',exact:true}).click();await page.getByRole('heading',{name:"I'm listening.",exact:true}).waitFor();
+    await page.getByRole('link',{name:"Let's talk",exact:true}).click();await page.getByRole('heading',{name:"I'm listening.",exact:true}).waitFor();
     assert.equal(await page.evaluate(()=>(window as any).__opening.queued),queued,'Opening respects explicit mute');
     await openMenu();await page.getByRole('button',{name:'Close Dove',exact:true}).click();
   }
+  // New discoverable navigation works without relying on the animated dock.
+  await page.getByRole('link',{name:"Let's talk",exact:true}).click();
+  await page.getByRole('button',{name:'Open main menu',exact:true}).click();
+  await page.getByRole('dialog',{name:'Dove menu'}).waitFor();
+  assert.equal(await page.getByRole('tab',{name:'Today',exact:true}).getAttribute('aria-selected'),'true');
+  assert.equal(await page.evaluate(()=>(window as any).__mic.active),false,'Main menu stops capture before showing navigation');
+  await page.getByRole('button',{name:'Today',exact:true}).click();
+  await page.getByRole('heading',{name:'Good to see you, Test.'}).waitFor();
+  await page.getByRole('link',{name:"Let's talk",exact:true}).click();
+  await page.getByRole('button',{name:'Home',exact:true}).click();
+  await page.getByRole('heading',{name:'Good to see you, Test.'}).waitFor();
+  assert.equal(await page.evaluate(()=>(window as any).__mic.active),false,'Visible Home stops capture');
   assert.deepEqual(errors,[]);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
-  results.push({width,height,reducedMotion:reduced,openingQuestion:'fixed browser speech',faceFillsViewport:true,onlyMenuInitiallyVisible:true,keyboardAndFocusTrap:true,greetingCancelAndErrorRecovery:true,aiCallsMocked:aiCalls,providerCalls,nonApiWritesBlocked:forbiddenWrites,errors});
+  results.push({width,height,reducedMotion:reduced,openingQuestion:'fixed browser speech',faceFillsViewport:true,visibleHomeAndMenuControls:true,keyboardAndFocusTrap:true,greetingCancelAndErrorRecovery:true,aiCallsMocked:aiCalls,providerCalls,nonApiWritesBlocked:forbiddenWrites,errors});
   await context.close();
  }
 }finally{await browser.close();}

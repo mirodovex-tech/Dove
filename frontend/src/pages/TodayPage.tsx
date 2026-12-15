@@ -6,9 +6,13 @@
  * left rather than pretending the number is not there.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useOutletContext } from 'react-router-dom';
+import { Link, useOutletContext } from 'react-router-dom';
 import { DoveFace, type DoveMood } from '@/components/dove/DoveFace';
 import { ApiError, api } from '@/lib/api';
+import { useDoveCompanion } from '@/context/DoveCompanionContext';
+import { useDoveIdleThoughts } from '@/lib/useDoveIdleThoughts';
+import { useDoveConversation } from '@/context/DoveConversationContext';
+import { WorkspaceIcon } from '@/components/WorkspaceIcon';
 
 type Habit = {
   id: string;
@@ -45,6 +49,11 @@ function sectionLabel(section: string): string {
 }
 
 export default function TodayPage() {
+  const conversation = useDoveConversation(),
+    dove = useDoveCompanion();
+  const idle = useDoveIdleThoughts(
+    dove.idleThoughts && !dove.playing && !dove.loading && !conversation.busy,
+  );
   const { firstName } = useOutletContext<{ firstName: string }>();
   const [data, setData] = useState<TodayResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -79,7 +88,11 @@ export default function TodayPage() {
               ...current,
               habits: current.habits.map((item) =>
                 item.id === habit.id
-                  ? { ...item, completed: nextCompleted, status: nextCompleted ? 'completed' : 'pending' }
+                  ? {
+                      ...item,
+                      completed: nextCompleted,
+                      status: nextCompleted ? 'completed' : 'pending',
+                    }
                   : item,
               ),
               summary: {
@@ -133,123 +146,269 @@ export default function TodayPage() {
 
   const mood: DoveMood = !data
     ? 'idle'
-    : data.summary.remaining === 0
-      ? 'celebratory'
-      : data.summary.completed > 0
-        ? 'encouraging'
-        : 'focused';
-
-  const line = !data
-    ? 'Loading your day.'
-    : data.summary.remaining === 0
-      ? 'Everything done. Go outside.'
-      : data.summary.completed === 0
-        ? `Nothing done yet, ${firstName}. Pick the easiest one.`
-        : `${data.summary.remaining} left. You are already moving.`;
-
+    : data.summary.total === 0
+      ? 'happy'
+      : data.summary.remaining === 0
+        ? 'celebratory'
+        : data.summary.completed > 0
+          ? 'encouraging'
+          : 'focused';
+  const progress =
+    data && data.summary.total > 0
+      ? Math.round((data.summary.completed / data.summary.total) * 100)
+      : 0;
+  const dateLabel = data
+    ? new Date(data.date + 'T12:00:00Z').toLocaleDateString('en-GB', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+      })
+    : 'Your day, at your pace';
   return (
-    <div className="space-y-8">
-      <section className="flex flex-col items-start gap-5 rounded-3xl border border-line bg-paper p-6 sm:flex-row sm:items-center sm:p-7">
-        <DoveFace backgroundColor="transparent" size={104} mood={mood} speech={line} loadFonts={false} />
-        <div className="min-w-0 flex-1">
-          <p className="text-xs font-bold uppercase tracking-widest text-sage">
-            {data?.date ?? 'Today'}
+    <div className="home-dashboard">
+      <div className="home-page-heading">
+        <div>
+          <p className="workspace-eyebrow">A FRESH LITTLE START</p>
+          <h1>Good to see you, {firstName}.</h1>
+        </div>
+        <p>{dateLabel}</p>
+      </div>
+      <section className="home-hero" aria-labelledby="home-hero-heading">
+        <div className="home-hero-copy">
+          <span className="home-hero-tag">
+            <span /> YOUR SPACE TO THINK, PLAN & JUST BE
+          </span>
+          <h2 id="home-hero-heading">
+            A little clarity.
+            <br />
+            <em>A lot more you.</em>
+          </h2>
+          <p>
+            A busy mind deserves a little breathing room.
+            <br />
+            What would the boss like done?
           </p>
-          <h1 className="mt-1 text-2xl font-extrabold tracking-tight sm:text-3xl">
-            {data ? `${data.summary.completed} of ${data.summary.total} done` : 'Today'}
-          </h1>
-          <p className="mt-1.5 text-sm text-muted">{line}</p>
-
-          {data && data.summary.total > 0 && (
-            <div
-              className="mt-4 h-2.5 w-full overflow-hidden rounded-full bg-sage-pale"
-              role="progressbar"
-              aria-valuemin={0}
-              aria-valuemax={data.summary.total}
-              aria-valuenow={data.summary.completed}
-              aria-label="Habits completed today"
+          <div className="home-hero-actions">
+            <Link
+              to="/talk"
+              onClick={(event) => {
+                if (
+                  !event.metaKey &&
+                  !event.ctrlKey &&
+                  !event.shiftKey &&
+                  !event.altKey &&
+                  event.button === 0
+                )
+                  conversation.openVoice();
+              }}
+              className="home-primary"
             >
-              <div
-                className="h-full rounded-full bg-sage transition-[width] duration-500"
-                style={{ width: `${(data.summary.completed / data.summary.total) * 100}%` }}
-              />
-            </div>
-          )}
+              Let's talk <WorkspaceIcon name="arrow" size={16} />
+            </Link>
+            <Link to="/habits" className="home-secondary">
+              Find your rhythm <WorkspaceIcon name="chevron" size={12} />
+            </Link>
+          </div>
+        </div>
+        <div className="home-hero-art" aria-hidden="true">
+          <div className="home-art-orbit" />
+          <span className="home-art-spark">
+            <WorkspaceIcon name="spark" size={25} />
+          </span>
+          <span className="home-art-dot" />
+          <div className="home-face-stage">
+            <DoveFace
+              backgroundColor="transparent"
+              inkColor="#31563e"
+              size={245}
+              mood={idle.thought?.expression ?? mood}
+              loadFonts={false}
+            />
+          </div>
+          <span className="home-art-caption">
+            <span /> A little company. A fresh perspective.
+          </span>
         </div>
       </section>
-
+      <section aria-labelledby="home-shortcuts-heading">
+        <div className="home-section-title">
+          <h2 id="home-shortcuts-heading">A good place to start</h2>
+          <p>Less searching. More doing.</p>
+        </div>
+        <div className="home-shortcuts">
+          <Link to="/habits" className="home-shortcut">
+            <span className="home-shortcut-icon">
+              <WorkspaceIcon name="habits" />
+            </span>
+            <span className="home-shortcut-copy">
+              <strong>Build a routine</strong>
+              <small>Small steps that stick.</small>
+            </span>
+            <WorkspaceIcon name="arrow" size={15} />
+          </Link>
+          <Link to="/settings#connected-apps" className="home-shortcut">
+            <span className="home-shortcut-icon">
+              <WorkspaceIcon name="apps" />
+            </span>
+            <span className="home-shortcut-copy">
+              <strong>Connected apps</strong>
+              <small>Your tools, in one place.</small>
+            </span>
+            <WorkspaceIcon name="arrow" size={15} />
+          </Link>
+          <Link to="/settings" className="home-shortcut">
+            <span className="home-shortcut-icon">
+              <WorkspaceIcon name="settings" />
+            </span>
+            <span className="home-shortcut-copy">
+              <strong>Make it yours</strong>
+              <small>A space that feels like you.</small>
+            </span>
+            <WorkspaceIcon name="arrow" size={15} />
+          </Link>
+        </div>
+      </section>
       {error && (
-        <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
+        <p role="alert" className="home-error">
+          {error}{' '}
+          <button type="button" className="underline" onClick={() => void load()}>
+            Try again
+          </button>
         </p>
       )}
-
-      {loading && <p className="text-sm text-muted">Loading…</p>}
-
-      {!loading && data && data.habits.length === 0 && (
-        <div className="rounded-3xl border border-dashed border-sage-soft bg-paper p-10 text-center">
-          <p className="font-semibold">No habits yet.</p>
-          <p className="mt-1 text-sm text-muted">Add one and it will show up here every day.</p>
-        </div>
-      )}
-
-      {grouped.map(({ section, habits }) => (
-        <section key={section}>
-          <h2 className="mb-2.5 text-xs font-bold uppercase tracking-widest text-muted">
-            {sectionLabel(section)}
-          </h2>
-          <ul className="space-y-2">
-            {habits.map((habit) => {
-              const isPending = pending.has(habit.id);
-              return (
-                <li key={habit.id}>
-                  <button
-                    type="button"
-                    onClick={() => void toggle(habit)}
-                    disabled={isPending}
-                    aria-pressed={habit.completed}
-                    className={`flex w-full items-center gap-3.5 rounded-2xl border p-4 text-left transition ${
-                      habit.completed
-                        ? 'border-sage-soft bg-sage-pale/70'
-                        : 'border-line bg-paper hover:border-sage-soft hover:bg-white'
-                    } ${isPending ? 'opacity-60' : ''}`}
-                  >
-                    <span
-                      aria-hidden
-                      className={`grid h-7 w-7 shrink-0 place-items-center rounded-full border-2 text-sm font-bold transition ${
-                        habit.completed
-                          ? 'border-sage bg-sage text-white'
-                          : 'border-sage-soft bg-white text-transparent'
-                      }`}
-                    >
-                      ✓
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span
-                        className={`block truncate font-semibold ${
-                          habit.completed ? 'text-muted line-through' : ''
-                        }`}
-                      >
-                        {habit.icon ? `${habit.icon} ` : ''}
-                        {habit.name}
-                      </span>
-                      {habit.description && (
-                        <span className="mt-0.5 block truncate text-xs text-muted">{habit.description}</span>
-                      )}
-                    </span>
-                    {habit.startTime && (
-                      <span className="shrink-0 text-xs font-semibold tabular-nums text-muted">
-                        {habit.startTime}
-                        {habit.durationMinutes ? ` · ${habit.durationMinutes}m` : ''}
-                      </span>
-                    )}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+      <div className="home-day-grid">
+        <section className="home-day-card" aria-labelledby="home-today-heading">
+          <div className="home-section-title">
+            <h2 id="home-today-heading">Your day, gently organised.</h2>
+            <Link className="home-small-link" to="/habits">
+              Your habits <WorkspaceIcon name="arrow" size={12} />
+            </Link>
+          </div>
+          {loading && (
+            <p className="home-loading" role="status">
+              Getting your day together…
+            </p>
+          )}
+          {!loading && data && (
+            <>
+              <div className="home-progress">
+                <p>
+                  <strong>
+                    {data.summary.completed} of {data.summary.total}
+                  </strong>{' '}
+                  habits complete
+                </p>
+                <div
+                  className="home-progress-track"
+                  role="progressbar"
+                  aria-label="Habits completed today"
+                  aria-valuemin={0}
+                  aria-valuemax={Math.max(1, data.summary.total)}
+                  aria-valuenow={data.summary.completed}
+                >
+                  <div style={{ width: `${progress}%` }} />
+                </div>
+              </div>
+              {data.habits.length === 0 && (
+                <div className="home-empty">
+                  <p>No habits yet. Start with one small thing that makes your day feel better.</p>
+                  <Link to="/habits" className="home-primary">
+                    <WorkspaceIcon name="plus" size={15} /> Add your first habit
+                  </Link>
+                </div>
+              )}
+              {grouped.map(({ section, habits }) => (
+                <div className="home-habit-group" key={section}>
+                  <h3>{sectionLabel(section)}</h3>
+                  <ul>
+                    {habits.map((habit) => (
+                      <li key={habit.id}>
+                        <button
+                          type="button"
+                          onClick={() => void toggle(habit)}
+                          disabled={pending.has(habit.id)}
+                          aria-pressed={habit.completed}
+                          className={`home-habit-row${habit.completed ? ' is-complete' : ''}`}
+                        >
+                          <span className="home-habit-check" aria-hidden="true">
+                            <WorkspaceIcon name="check" size={12} />
+                          </span>
+                          <span className="home-habit-name">
+                            <strong>
+                              {habit.icon ? `${habit.icon} ` : ''}
+                              {habit.name}
+                            </strong>
+                            {habit.description && <small>{habit.description}</small>}
+                          </span>
+                          {habit.startTime && (
+                            <span className="home-habit-time">
+                              {habit.startTime}
+                              {habit.durationMinutes ? ` · ${habit.durationMinutes}m` : ''}
+                            </span>
+                          )}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+              {data.habits.length > 0 && (
+                <p className="home-day-note">
+                  {data.summary.remaining === 0
+                    ? 'Everything you planned is done. Leave a little room for yourself.'
+                    : 'Progress doesn’t have to be loud. One small thing at a time.'}
+                </p>
+              )}
+            </>
+          )}
         </section>
-      ))}
+        <aside className="home-note-card" aria-label="A note from Dove">
+          <p className="workspace-eyebrow">
+            <WorkspaceIcon name="spark" size={13} /> A NOTE FROM DOVE
+          </p>
+          <blockquote>
+            {idle.thought ? (
+              `“${idle.thought.text}”`
+            ) : (
+              <>
+                “You don’t have to do it all.
+                <br />
+                Just the next right thing.”
+              </>
+            )}
+          </blockquote>
+          {idle.thought && (
+            <button
+              type="button"
+              className="home-note-dismiss"
+              onClick={idle.dismiss}
+              aria-label="Dismiss Dove’s thought"
+            >
+              A little less wisdom, Dove <span aria-hidden="true">×</span>
+            </button>
+          )}
+          <div className="home-note-attribution">
+            <span aria-hidden="true">—</span> Your everyday co-pilot
+          </div>
+          <div className="home-note-divider" />
+          <p>Big plans, tiny wins, or a thought you need to untangle. I’m here for all of it.</p>
+          <Link
+            to="/talk"
+            onClick={(event) => {
+              if (
+                !event.metaKey &&
+                !event.ctrlKey &&
+                !event.shiftKey &&
+                !event.altKey &&
+                event.button === 0
+              )
+                conversation.openVoice();
+            }}
+          >
+            Make a little headspace <WorkspaceIcon name="arrow" size={14} />
+          </Link>
+        </aside>
+      </div>
     </div>
   );
 }
