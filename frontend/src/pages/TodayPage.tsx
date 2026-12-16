@@ -55,7 +55,7 @@ export default function TodayPage() {
     dove.idleThoughts && !dove.playing && !dove.loading && !conversation.busy,
   );
   const { firstName } = useOutletContext<{ firstName: string }>();
-  const [dayFilter,setDayFilter]=useState<'all'|'remaining'|'complete'>('all');
+  const [dayFilter, setDayFilter] = useState<'all' | 'remaining' | 'complete'>('all');
   const [data, setData] = useState<TodayResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -131,7 +131,11 @@ export default function TodayPage() {
     if (!data) return [] as { section: string; habits: Habit[] }[];
     const bySection = new Map<string, Habit[]>();
     for (const habit of data.habits) {
-      if(dayFilter==='remaining'&&habit.completed||dayFilter==='complete'&&!habit.completed)continue;
+      if (
+        (dayFilter === 'remaining' && habit.completed) ||
+        (dayFilter === 'complete' && !habit.completed)
+      )
+        continue;
       const section = habit.effectiveSection ?? 'anytime';
       const list = bySection.get(section) ?? [];
       list.push(habit);
@@ -144,7 +148,7 @@ export default function TodayPage() {
       section,
       habits: bySection.get(section)!,
     }));
-  }, [data,dayFilter]);
+  }, [data, dayFilter]);
 
   const mood: DoveMood = !data
     ? 'idle'
@@ -233,9 +237,66 @@ export default function TodayPage() {
         </div>
       </section>
       <section className="home-at-a-glance" aria-label="Today at a glance">
-        <button type="button" onClick={()=>{setDayFilter('all');document.getElementById('home-today-heading')?.scrollIntoView({block:'start',behavior:'smooth'})}}><span className="home-glance-icon"><WorkspaceIcon name="sun" size={18}/></span><span><small>On your horizon</small><strong>{data?data.summary.total:'—'} <span>planned today</span></strong></span><WorkspaceIcon name="chevron" size={13}/></button>
-        <button type="button" onClick={()=>{setDayFilter('remaining');document.getElementById('home-today-heading')?.scrollIntoView({block:'start',behavior:'smooth'})}}><span className="home-glance-icon"><WorkspaceIcon name="habits" size={18}/></span><span><small>Room for a small win</small><strong>{data?data.summary.remaining:'—'} <span>still to do</span></strong></span><WorkspaceIcon name="chevron" size={13}/></button>
-        <button type="button" onClick={()=>{setDayFilter('complete');document.getElementById('home-today-heading')?.scrollIntoView({block:'start',behavior:'smooth'})}}><span className="home-glance-icon"><WorkspaceIcon name="check" size={18}/></span><span><small>Give yourself credit</small><strong>{data?data.summary.completed:'—'} <span>complete</span></strong></span><WorkspaceIcon name="chevron" size={13}/></button>
+        <button
+          type="button"
+          onClick={() => {
+            setDayFilter('all');
+            document
+              .getElementById('home-today-heading')
+              ?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+          }}
+        >
+          <span className="home-glance-icon">
+            <WorkspaceIcon name="sun" size={18} />
+          </span>
+          <span>
+            <small>On your horizon</small>
+            <strong>
+              {data ? data.summary.total : '—'} <span>planned today</span>
+            </strong>
+          </span>
+          <WorkspaceIcon name="chevron" size={13} />
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setDayFilter('remaining');
+            document
+              .getElementById('home-today-heading')
+              ?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+          }}
+        >
+          <span className="home-glance-icon">
+            <WorkspaceIcon name="habits" size={18} />
+          </span>
+          <span>
+            <small>Room for a small win</small>
+            <strong>
+              {data ? data.summary.remaining : '—'} <span>still to do</span>
+            </strong>
+          </span>
+          <WorkspaceIcon name="chevron" size={13} />
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setDayFilter('complete');
+            document
+              .getElementById('home-today-heading')
+              ?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+          }}
+        >
+          <span className="home-glance-icon">
+            <WorkspaceIcon name="check" size={18} />
+          </span>
+          <span>
+            <small>Give yourself credit</small>
+            <strong>
+              {data ? data.summary.completed : '—'} <span>complete</span>
+            </strong>
+          </span>
+          <WorkspaceIcon name="chevron" size={13} />
+        </button>
       </section>
       <section aria-labelledby="home-shortcuts-heading">
         <div className="home-section-title">
@@ -318,14 +379,53 @@ export default function TodayPage() {
               </div>
               {data.habits.length === 0 && (
                 <div className="home-empty">
-                  <p>Nothing scheduled for today. Adjust your routine, or enjoy a little breathing room.</p>
+                  <p>
+                    Nothing scheduled for today. Adjust your routine, or enjoy a little breathing
+                    room.
+                  </p>
                   <Link to="/habits" className="home-primary">
                     <WorkspaceIcon name="plus" size={15} /> Manage your habits
                   </Link>
                 </div>
               )}
-              {data.habits.length>0&&<div className="ws-segmented home-day-filter" role="group" aria-label="Filter today’s habits">{(['all','remaining','complete']as const).map(filter=><button type="button" key={filter} aria-pressed={dayFilter===filter} onClick={()=>setDayFilter(filter)}>{filter==='all'?'All':filter==='remaining'?'Still to do':'Completed'}</button>)}</div>}
-              {data.habits.length>0&&grouped.length===0&&<div className="home-empty"><p>{dayFilter==='remaining'?'All done for today. That deserves a little pause.':'Nothing in this view yet. Small wins count when you’re ready.'}</p><button type="button" className="ws-text-button" onClick={()=>setDayFilter('all')}>Show all today’s habits</button></div>}
+              {data.habits.length > 0 && (
+                <div
+                  className="ws-segmented home-day-filter"
+                  role="group"
+                  aria-label="Filter today’s habits"
+                >
+                  {(['all', 'remaining', 'complete'] as const).map((filter) => (
+                    <button
+                      type="button"
+                      key={filter}
+                      aria-pressed={dayFilter === filter}
+                      onClick={() => setDayFilter(filter)}
+                    >
+                      {filter === 'all'
+                        ? 'All'
+                        : filter === 'remaining'
+                          ? 'Still to do'
+                          : 'Completed'}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {data.habits.length > 0 && grouped.length === 0 && (
+                <div className="home-empty">
+                  <p>
+                    {dayFilter === 'remaining'
+                      ? 'All done for today. That deserves a little pause.'
+                      : 'Nothing in this view yet. Small wins count when you’re ready.'}
+                  </p>
+                  <button
+                    type="button"
+                    className="ws-text-button"
+                    onClick={() => setDayFilter('all')}
+                  >
+                    Show all today’s habits
+                  </button>
+                </div>
+              )}
               {grouped.map(({ section, habits }) => (
                 <div className="home-habit-group" key={section}>
                   <h3>{sectionLabel(section)}</h3>

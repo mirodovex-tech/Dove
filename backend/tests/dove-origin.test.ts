@@ -17,7 +17,14 @@ describe('user-approved origin seed', () => {
   it('includes the origin in every role but does not grant unimplemented actions or spoiler knowledge', () => {
     expect(DOVE_CHARACTER).toContain(DOVE_ORIGIN_SEED);
     for (const primaryMode of ['chat', 'coach', 'business', 'secretary']) {
-      const prompt = buildDovePrompt({ today: '2026-12-03', weekday: 4, weekStartsOn: 1, firstName: null, hasHabits: false, primaryMode });
+      const prompt = buildDovePrompt({
+        today: '2026-12-03',
+        weekday: 4,
+        weekStartsOn: 1,
+        firstName: null,
+        hasHabits: false,
+        primaryMode,
+      });
       expect(prompt).toContain(DOVE_ORIGIN_SEED);
       expect(prompt).not.toContain('made by a group of friends');
       expect(prompt).toContain('No chapter state is supplied here');

@@ -24,7 +24,7 @@ const todayRoute = createRoute({
   tags: TAGS,
   summary: 'The daily screen',
   description:
-    "Active habits due on the given date (today by default), time-blocked sections, conflicts, capacity metrics, and missed-task reschedule suggestions.",
+    'Active habits due on the given date (today by default), time-blocked sections, conflicts, capacity metrics, and missed-task reschedule suggestions.',
   security: [{ bearerAuth: [] }],
   request: { query: todayQuerySchema },
   responses: {

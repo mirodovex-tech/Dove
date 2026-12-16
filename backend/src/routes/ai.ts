@@ -8,7 +8,11 @@ import { config } from '../config.js';
 import type { AppDatabase } from '../db/client.js';
 import { habits, type HabitRow } from '../db/schema.js';
 import { runAssistant, type AssistantReply } from '../integrations/ai/assistant.js';
-import { createSpokenDeltaExtractor, replyToSpokenText, splitSentences } from '../integrations/ai/speech.js';
+import {
+  createSpokenDeltaExtractor,
+  replyToSpokenText,
+  splitSentences,
+} from '../integrations/ai/speech.js';
 import type { AiCache, CostTracker } from '../integrations/ai/cost-control.js';
 import { DOVE_CHECKLIST_PROMPT } from '../integrations/ai/dove.js';
 import { HABIT_PARSER_PROMPT, HABIT_SUGGESTER_PROMPT } from '../integrations/ai/prompts.js';
@@ -23,11 +27,7 @@ import type { AiClient } from '../integrations/ai/types.js';
 import { createVideoLookup, type VideoLookup } from '../integrations/ai/videos.js';
 import { todayInTimezone } from '../lib/dates.js';
 import { AppError } from '../lib/errors.js';
-import {
-  getFleetTierCounts,
-  TIER_RANK,
-  XKRIRO_FREE_MODELS,
-} from '../integrations/ai/fleet.js';
+import { getFleetTierCounts, TIER_RANK, XKRIRO_FREE_MODELS } from '../integrations/ai/fleet.js';
 import {
   assertCanCreateHabits,
   assertCanRunCustomerTest,
@@ -98,7 +98,10 @@ const usageRoute = createRoute({
     'Reports daily user token usage, monthly spend vs budget cap, soft-throttle status, and $0 local/cache hits.',
   security: [{ bearerAuth: [] }],
   responses: {
-    200: { description: 'Current usage and savings metrics', ...jsonContent(aiUsageResponseSchema) },
+    200: {
+      description: 'Current usage and savings metrics',
+      ...jsonContent(aiUsageResponseSchema),
+    },
     401: aiErrors[401],
   },
 });
@@ -112,7 +115,10 @@ const fleetRoute = createRoute({
     'Returns the 38-model free fleet breakdown across tiers and which specialized models are unlocked for the signed-in user.',
   security: [{ bearerAuth: [] }],
   responses: {
-    200: { description: 'Tier model pool and activity mapping', ...jsonContent(aiFleetResponseSchema) },
+    200: {
+      description: 'Tier model pool and activity mapping',
+      ...jsonContent(aiFleetResponseSchema),
+    },
     401: aiErrors[401],
   },
 });
@@ -172,7 +178,10 @@ const chatRoute = createRoute({
   security: [{ bearerAuth: [] }],
   request: { body: { required: true, ...jsonContent(chatRequestSchema) } },
   responses: {
-    200: { description: "Dove's structured card reply and what changed", ...jsonContent(chatResponseSchema) },
+    200: {
+      description: "Dove's structured card reply and what changed",
+      ...jsonContent(chatResponseSchema),
+    },
     ...aiErrors,
   },
 });
@@ -183,7 +192,7 @@ const customerTestRoute = createRoute({
   tags: TAGS,
   summary: 'Run a 100-persona customer stress-test',
   description:
-    'Evaluates a product pitch (and optional catalog) across 100 diverse fictional customer personas and returns aggregate stats, individual reactions, and Dove\'s insight breakdown.',
+    "Evaluates a product pitch (and optional catalog) across 100 diverse fictional customer personas and returns aggregate stats, individual reactions, and Dove's insight breakdown.",
   security: [{ bearerAuth: [] }],
   request: { body: { required: true, ...jsonContent(customerTestRequestSchema) } },
   responses: {
@@ -369,7 +378,10 @@ export function createAiRoutes({
           perDay: limits.perDay ?? plan.limits.aiDailyLimit,
         });
       }
-      await costTracker?.assertUserWithinTokenBudget(effectiveUser.id, effectiveUser.subscriptionTier);
+      await costTracker?.assertUserWithinTokenBudget(
+        effectiveUser.id,
+        effectiveUser.subscriptionTier,
+      );
       await next();
     } finally {
       // SSE response creation is not worker completion. Its worker owns release.
@@ -383,10 +395,10 @@ export function createAiRoutes({
     const { text } = c.req.valid('json');
     const cacheKey = text.trim().toLowerCase();
 
-    const cached = await cache?.get<{ habits: ReturnType<typeof toHabitProposal>[]; notes: string | null }>(
-      'parse_habits',
-      cacheKey,
-    );
+    const cached = await cache?.get<{
+      habits: ReturnType<typeof toHabitProposal>[];
+      notes: string | null;
+    }>('parse_habits', cacheKey);
     if (cached) {
       await costTracker?.recordUsage({
         userId: user.id,
@@ -668,7 +680,10 @@ export function createAiRoutes({
     const response = streamSSE(c, async (stream) => {
       let closed = false;
       const output = createBoundedSse(stream);
-      const onAbort = () => { closed = true; output.stop(); };
+      const onAbort = () => {
+        closed = true;
+        output.stop();
+      };
       stream.onAbort(onAbort);
       c.req.raw.signal?.addEventListener('abort', onAbort, { once: true });
       const keepAlive = setInterval(() => {
@@ -699,9 +714,15 @@ export function createAiRoutes({
           for (const sentence of sentences) {
             if (closed) return;
             output.optional({
-                event: 'sentence',
-                data: JSON.stringify({ text: sentence, index: sentenceIndex, offsetMs: hearingOffsetMs, timing: 'estimate_only', provisional: true }),
-              });
+              event: 'sentence',
+              data: JSON.stringify({
+                text: sentence,
+                index: sentenceIndex,
+                offsetMs: hearingOffsetMs,
+                timing: 'estimate_only',
+                provisional: true,
+              }),
+            });
             sentenceIndex += 1;
             hearingOffsetMs += estimateSpeechMs(sentence);
           }
@@ -727,7 +748,11 @@ export function createAiRoutes({
           onTextDelta: (delta) => emitSentences(extractor.push(delta)),
         });
         onChatReply?.(result);
-        if (!closed) await output.required({ event: 'performance_plan', data: JSON.stringify(result.response_plan) });
+        if (!closed)
+          await output.required({
+            event: 'performance_plan',
+            data: JSON.stringify(result.response_plan),
+          });
         // Flush anything the extractor held back, then — if streaming produced
         // no usable sentences at all (provider fell back to buffered, or the
         // reply was assembled from cards rather than streamed text) — emit the
@@ -746,7 +771,9 @@ export function createAiRoutes({
           const status = err instanceof AppError ? err.status : 500;
           const code = err instanceof AppError ? err.code : 'AI_ERROR';
           const msg =
-            err instanceof AppError ? err.message : 'Something went wrong while thinking. Please try again.';
+            err instanceof AppError
+              ? err.message
+              : 'Something went wrong while thinking. Please try again.';
           await output.required({
             event: 'error',
             data: JSON.stringify({ status, code, message: msg }),

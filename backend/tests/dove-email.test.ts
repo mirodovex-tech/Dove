@@ -67,7 +67,12 @@ describe('draftDoveEmail', () => {
   });
 
   it('passes its own safety validator for every kind', () => {
-    for (const kind of ['habit_reminder', 'streak_risk', 'daily_summary', 'weekly_review'] as const) {
+    for (const kind of [
+      'habit_reminder',
+      'streak_risk',
+      'daily_summary',
+      'weekly_review',
+    ] as const) {
       const d = draftDoveEmail(kind, ctx);
       expect(d, kind).not.toBeNull();
       expect(validateDraft(d!), kind).toEqual([]);

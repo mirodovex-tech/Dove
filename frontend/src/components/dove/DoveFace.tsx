@@ -30,7 +30,12 @@ import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 
 import { MorphingLineFaceCopy } from '@/components/swishy/morphing-line-face-copy';
-import { EXPRESSION_DRAWINGS, EXPRESSION_DETAILS, EXPRESSION_IDS, type DoveExpression } from '@/lib/doveExpressions';
+import {
+  EXPRESSION_DRAWINGS,
+  EXPRESSION_DETAILS,
+  EXPRESSION_IDS,
+  type DoveExpression,
+} from '@/lib/doveExpressions';
 import { withUserGaze } from '@/lib/doveFaceState';
 import type { SpeechFrame } from '@/lib/doveSpeech';
 import { useDoveBlink } from '@/lib/doveBlink';
@@ -65,7 +70,7 @@ export type DoveMood =
  *   360  flat lids, sideways glance, flat mouth     → inquisitive
  */
 export const MOOD_FRAME: Record<DoveMood, number> = {
-  ...Object.fromEntries(EXPRESSION_IDS.map(id => [id, 0])) as Record<DoveExpression, number>,
+  ...(Object.fromEntries(EXPRESSION_IDS.map((id) => [id, 0])) as Record<DoveExpression, number>),
   idle: 0,
   celebratory: 60,
   focused: 0, // Softer custom drawing, independent neutral speaking window.
@@ -84,7 +89,7 @@ export const MOOD_FRAME: Record<DoveMood, number> = {
  * chosen one per pose in the first place.
  */
 export const MOOD_POSE: Record<DoveMood, number> = {
-  ...Object.fromEntries(EXPRESSION_IDS.map(id => [id, 0])) as Record<DoveExpression, number>,
+  ...(Object.fromEntries(EXPRESSION_IDS.map((id) => [id, 0])) as Record<DoveExpression, number>),
   idle: 0,
   celebratory: 1,
   focused: 0,
@@ -96,7 +101,10 @@ export const MOOD_POSE: Record<DoveMood, number> = {
 
 /** A short line describing what each mood is doing, for captions and tests. */
 export const MOOD_LABEL: Record<DoveMood, string> = {
-  ...Object.fromEntries(EXPRESSION_IDS.map(id => [id, EXPRESSION_DETAILS[id].label])) as Record<DoveExpression, string>,
+  ...(Object.fromEntries(EXPRESSION_IDS.map((id) => [id, EXPRESSION_DETAILS[id].label])) as Record<
+    DoveExpression,
+    string
+  >),
   idle: 'At rest',
   celebratory: 'Delighted',
   focused: 'Concentrating',
@@ -208,10 +216,17 @@ export function DoveFace({
   // reaction instead of a jump cut between two drawings. Respects reduced
   // motion by simply not running.
   useEffect(() => {
-    if (externallyDriven) { prevMood.current = mood; setSettle(false); return; }
+    if (externallyDriven) {
+      prevMood.current = mood;
+      setSettle(false);
+      return;
+    }
     if (prevMood.current === mood) return;
     prevMood.current = mood;
-    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+    if (
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    ) {
       return;
     }
     setSettle(true);
@@ -226,7 +241,10 @@ export function DoveFace({
       setTalkFrame(null);
       return undefined;
     }
-    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+    if (
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    ) {
       setTalkFrame(null);
       return undefined;
     }
@@ -269,13 +287,14 @@ export function DoveFace({
 
   // While talking, the frame is the mouth position; the pose it came from is
   // guaranteed to be this mood's, so the expression does not change.
-  const frame = externallyDriven ? 0 : talkFrame ?? MOOD_FRAME[mood];
+  const frame = externallyDriven ? 0 : (talkFrame ?? MOOD_FRAME[mood]);
   const drawing = Object.hasOwn(EXPRESSION_DRAWINGS, mood)
-    ? EXPRESSION_DRAWINGS[mood as DoveExpression] : undefined;
+    ? EXPRESSION_DRAWINGS[mood as DoveExpression]
+    : undefined;
   // Custom drawings use the neutral mouth window. A surprised resting mouth
   // must still close on M/B/P when speaking, rather than stay permanently open.
-  const expression = drawing && talking && MOOD_POSE[mood] === 0
-    ? { ...drawing, open: 0 } : drawing;
+  const expression =
+    drawing && talking && MOOD_POSE[mood] === 0 ? { ...drawing, open: 0 } : drawing;
 
   return (
     <div

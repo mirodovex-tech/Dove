@@ -2,7 +2,13 @@ import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { paymentTransactions } from '../src/db/schema.js';
 import { addDays, todayInTimezone } from '../src/lib/dates.js';
-import { createTestApp, createTestHabit, registerTestUser, request, type TestApp } from './helpers.js';
+import {
+  createTestApp,
+  createTestHabit,
+  registerTestUser,
+  request,
+  type TestApp,
+} from './helpers.js';
 import type { AppDatabase } from '../src/db/client.js';
 
 const today = todayInTimezone('UTC');
@@ -21,9 +27,21 @@ describe('Dove Tokens, Tier Metals, Store Unlocks & XP Leaderboard', () => {
     const plusUser = await registerTestUser(app, { email: 'silver@example.com' });
     const ultraUser = await registerTestUser(app, { email: 'gold@example.com' });
 
-    await request(app, '/api/v1/subscriptions/select', { method: 'POST', token: midUser.token, body: { tier: 'mid' } });
-    await request(app, '/api/v1/subscriptions/select', { method: 'POST', token: plusUser.token, body: { tier: 'plus' } });
-    await request(app, '/api/v1/subscriptions/select', { method: 'POST', token: ultraUser.token, body: { tier: 'ultra' } });
+    await request(app, '/api/v1/subscriptions/select', {
+      method: 'POST',
+      token: midUser.token,
+      body: { tier: 'mid' },
+    });
+    await request(app, '/api/v1/subscriptions/select', {
+      method: 'POST',
+      token: plusUser.token,
+      body: { tier: 'plus' },
+    });
+    await request(app, '/api/v1/subscriptions/select', {
+      method: 'POST',
+      token: ultraUser.token,
+      body: { tier: 'ultra' },
+    });
 
     const wFree = await request(app, '/api/v1/tokens/wallet', { token: freeUser.token });
     const wMid = await request(app, '/api/v1/tokens/wallet', { token: midUser.token });

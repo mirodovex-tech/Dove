@@ -39,7 +39,10 @@ const libraryRoute = createRoute({
     'Returns the complete anatomical study guide (muscle groups, roles, recovery) and exercise encyclopedia with form instructions.',
   security: [{ bearerAuth: [] }],
   responses: {
-    200: { description: 'Body parts & exercise encyclopedia', ...jsonContent(workoutLibraryResponseSchema) },
+    200: {
+      description: 'Body parts & exercise encyclopedia',
+      ...jsonContent(workoutLibraryResponseSchema),
+    },
     401: errorResponse('Missing, invalid or expired credentials'),
   },
 });
@@ -51,7 +54,10 @@ const guidesAliasRoute = createRoute({
   summary: 'Alias for workout study guides & exercise library',
   security: [{ bearerAuth: [] }],
   responses: {
-    200: { description: 'Body parts & exercise encyclopedia', ...jsonContent(workoutLibraryResponseSchema) },
+    200: {
+      description: 'Body parts & exercise encyclopedia',
+      ...jsonContent(workoutLibraryResponseSchema),
+    },
     401: errorResponse('Missing, invalid or expired credentials'),
   },
 });
@@ -63,7 +69,10 @@ const getPlanRoute = createRoute({
   summary: 'Get active workout schedule',
   security: [{ bearerAuth: [] }],
   responses: {
-    200: { description: 'Active weekly workout plan and recent completed workouts', ...jsonContent(workoutPlanResponseSchema) },
+    200: {
+      description: 'Active weekly workout plan and recent completed workouts',
+      ...jsonContent(workoutPlanResponseSchema),
+    },
     401: errorResponse('Missing, invalid or expired credentials'),
   },
 });
@@ -78,7 +87,10 @@ const draftPlanRoute = createRoute({
   security: [{ bearerAuth: [] }],
   request: { body: { required: true, ...jsonContent(draftWorkoutRequestSchema) } },
   responses: {
-    200: { description: 'Drafted weekly workout schedule', ...jsonContent(draftWorkoutResponseSchema) },
+    200: {
+      description: 'Drafted weekly workout schedule',
+      ...jsonContent(draftWorkoutResponseSchema),
+    },
     401: errorResponse('Missing, invalid or expired credentials'),
   },
 });
@@ -91,7 +103,10 @@ const completeWorkoutRoute = createRoute({
   security: [{ bearerAuth: [] }],
   request: { body: { required: true, ...jsonContent(completeWorkoutRequestSchema) } },
   responses: {
-    200: { description: 'Workout completion recorded', ...jsonContent(completeWorkoutResponseSchema) },
+    200: {
+      description: 'Workout completion recorded',
+      ...jsonContent(completeWorkoutResponseSchema),
+    },
     401: errorResponse('Missing, invalid or expired credentials'),
   },
 });

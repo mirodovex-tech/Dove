@@ -328,7 +328,10 @@ export type Config = {
   enforceHttps: boolean;
 };
 
-function loadAiSlots(env: Record<string, string | undefined>, defaultTimeoutMs: number): AiSlotConfig[] {
+function loadAiSlots(
+  env: Record<string, string | undefined>,
+  defaultTimeoutMs: number,
+): AiSlotConfig[] {
   const slots: AiSlotConfig[] = [];
   for (const preset of SLOT_PRESETS) {
     const prefix = `AI_SLOT_${preset.slot}_`;
@@ -366,7 +369,9 @@ function loadAiSlots(env: Record<string, string | undefined>, defaultTimeoutMs: 
  * Throws with a readable list of problems if anything is invalid, so a bad
  * deployment fails immediately instead of at the first request.
  */
-export function loadConfig(env: Record<string, string | undefined> = typeof process !== 'undefined' ? process.env : {}): Config {
+export function loadConfig(
+  env: Record<string, string | undefined> = typeof process !== 'undefined' ? process.env : {},
+): Config {
   const result = envSchema.safeParse(env);
   if (!result.success) {
     const problems = result.error.issues.map(
@@ -468,16 +473,18 @@ export function loadConfig(env: Record<string, string | undefined> = typeof proc
 
     if (data.TTS_API_KEY) {
       const key = data.TTS_API_KEY;
-      const inferred: Exclude<NonNullable<Config['tts']['provider']>, 'voicebox' | 'edge'> =
-        key.startsWith('gsk_')
-          ? 'groq'
-          : key.startsWith('AIza')
-            ? 'gemini'
-            : key.startsWith('sm_')
-              ? 'speechma'
-              : key.startsWith('sk-')
-                ? 'openai'
-                : 'elevenlabs';
+      const inferred: Exclude<
+        NonNullable<Config['tts']['provider']>,
+        'voicebox' | 'edge'
+      > = key.startsWith('gsk_')
+        ? 'groq'
+        : key.startsWith('AIza')
+          ? 'gemini'
+          : key.startsWith('sm_')
+            ? 'speechma'
+            : key.startsWith('sk-')
+              ? 'openai'
+              : 'elevenlabs';
       return {
         provider: inferred,
         apiKey: key,
@@ -568,8 +575,17 @@ export function loadConfig(env: Record<string, string | undefined> = typeof proc
               'capacitor://localhost',
             ]),
           ),
-    googleConnectors: { redirectUri: data.GOOGLE_CONNECTOR_REDIRECT_URI, services: data.GOOGLE_CONNECTOR_SERVICES.split(',').map(s => s.trim()).filter(Boolean) },
-    google: { clientId: data.GOOGLE_CLIENT_ID, clientSecret: data.GOOGLE_CLIENT_SECRET, redirectUri: data.GOOGLE_REDIRECT_URI },
+    googleConnectors: {
+      redirectUri: data.GOOGLE_CONNECTOR_REDIRECT_URI,
+      services: data.GOOGLE_CONNECTOR_SERVICES.split(',')
+        .map((s) => s.trim())
+        .filter(Boolean),
+    },
+    google: {
+      clientId: data.GOOGLE_CLIENT_ID,
+      clientSecret: data.GOOGLE_CLIENT_SECRET,
+      redirectUri: data.GOOGLE_REDIRECT_URI,
+    },
     clerk: {
       secretKey: data.CLERK_SECRET_KEY,
       publishableKey: data.CLERK_PUBLISHABLE_KEY,
@@ -623,8 +639,7 @@ export function loadConfig(env: Record<string, string | undefined> = typeof proc
         midAnnual: data.FLUTTERWAVE_PLAN_MID_ANNUAL,
         plusMonthly: data.FLUTTERWAVE_PLAN_PLUS_MONTHLY,
         plusAnnual: data.FLUTTERWAVE_PLAN_PLUS_ANNUAL,
-        ultraMonthly:
-          data.FLUTTERWAVE_PLAN_ULTRA_MONTHLY ?? data.FLUTTERWAVE_PLAN_BUSINESS_MONTHLY,
+        ultraMonthly: data.FLUTTERWAVE_PLAN_ULTRA_MONTHLY ?? data.FLUTTERWAVE_PLAN_BUSINESS_MONTHLY,
         ultraAnnual: data.FLUTTERWAVE_PLAN_ULTRA_ANNUAL ?? data.FLUTTERWAVE_PLAN_BUSINESS_ANNUAL,
       },
     },

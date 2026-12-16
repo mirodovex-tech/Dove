@@ -1,6 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { addDays, todayInTimezone } from '../src/lib/dates.js';
-import { createTestApp, createTestHabit, registerTestUser, request, type TestApp } from './helpers.js';
+import {
+  createTestApp,
+  createTestHabit,
+  registerTestUser,
+  request,
+  type TestApp,
+} from './helpers.js';
 
 describe('GET /api/v1/today', () => {
   let app: TestApp;
@@ -72,7 +78,7 @@ describe('GET /api/v1/today', () => {
     expect(result.body.error.code).toBe('FUTURE_DATE');
   });
 
-  it('uses the date in the user\'s timezone', async () => {
+  it("uses the date in the user's timezone", async () => {
     const { token } = await registerTestUser(app);
     await request(app, '/api/v1/auth/me', {
       method: 'PATCH',

@@ -11,7 +11,12 @@ import type { AssistantAction, AssistantReply, ChatTurn } from './assistant.js';
 import type { ModelDoveReply } from './dove.js';
 import type { HabitProposal } from './proposals.js';
 import { createAssistantTools } from './tools.js';
-import { isStandaloneFastIntent, matchFastIntent, mentionsFutureDate, type FastIntent } from './fast-intent.js';
+import {
+  isStandaloneFastIntent,
+  matchFastIntent,
+  mentionsFutureDate,
+  type FastIntent,
+} from './fast-intent.js';
 import { buildCannedReply, greetingReply, type LocalContext } from './canned-replies.js';
 
 export type BudgetState = {
@@ -32,7 +37,13 @@ export type UsageSummary = {
   callsThisMonth: number;
   cachedHits: number;
   localZeroCostHits: number;
-  byLane: Array<{ slotName: string; model: string; calls: number; tokens: number; microUsd: number }>;
+  byLane: Array<{
+    slotName: string;
+    model: string;
+    calls: number;
+    tokens: number;
+    microUsd: number;
+  }>;
 };
 
 export type CostTracker = {
@@ -71,7 +82,11 @@ const MODEL_PRICING_PER_1M: Array<{ match: RegExp; inputUsd: number; outputUsd: 
     outputUsd: 0,
   },
   { match: /8b-instant|flash-lite/i, inputUsd: 0.05, outputUsd: 0.1 },
-  { match: /gpt-4o-mini|gpt-5-mini|deepseek.*flash|gemini.*flash/i, inputUsd: 0.15, outputUsd: 0.6 },
+  {
+    match: /gpt-4o-mini|gpt-5-mini|deepseek.*flash|gemini.*flash/i,
+    inputUsd: 0.15,
+    outputUsd: 0.6,
+  },
   { match: /deepseek-chat|llama-3\.3-70b/i, inputUsd: 0.27, outputUsd: 1.1 },
   { match: /haiku/i, inputUsd: 0.8, outputUsd: 4.0 },
   { match: /gpt-4\.1|gpt-6/i, inputUsd: 2.0, outputUsd: 8.0 },
@@ -309,8 +324,7 @@ export function createCostTracker(
 const SIMPLE_GREETING_RE =
   /^(?:hi|hello|hey|good morning|good afternoon|good evening|yo|sup|thanks|thank you)(?:[\s!.,]+dove)?[!.\s]*$/i;
 
-const LIST_HABITS_RE =
-  /^(?:list|show|view|what are|see)\s+(?:all\s+)?(?:my\s+)?habits[?!.\s]*$/i;
+const LIST_HABITS_RE = /^(?:list|show|view|what are|see)\s+(?:all\s+)?(?:my\s+)?habits[?!.\s]*$/i;
 
 const CONSISTENCY_RE =
   /^(?:consistency\s+score|my\s+stats|my\s+analytics|streak\s+report|weekly\s+summary)[?!.\s]*$/i;
@@ -388,11 +402,21 @@ export async function tryLocalAssistantReply(options: {
   // [list_habits, log_checkin] action pair the app relies on — intercepting
   // "mark X done" here silently dropped the check-in.
   const MATCHER_ONLY: ReadonlySet<string> = new Set([
-    'thanks', 'goodbye', 'capabilities', 'who_made_you', 'count_habits',
+    'thanks',
+    'goodbye',
+    'capabilities',
+    'who_made_you',
+    'count_habits',
   ]);
   // a message that names a habit to check off is never a pure Q&A match
   const looksLikeCheckoff = CHECKIN_VERB_RE.test(trimmed) || UNDO_CHECKIN_RE.test(trimmed);
-  if (match && match.confidence >= 0.8 && MATCHER_ONLY.has(match.intent) && isStandaloneFastIntent(trimmed, match.intent) && !looksLikeCheckoff) {
+  if (
+    match &&
+    match.confidence >= 0.8 &&
+    MATCHER_ONLY.has(match.intent) &&
+    isStandaloneFastIntent(trimmed, match.intent) &&
+    !looksLikeCheckoff
+  ) {
     // habit counts need the list; everything else in this block does not
     let listed2: Awaited<ReturnType<typeof tools.execute>> | null = null;
     let habits2: Array<{ name: string; completedToday: boolean }> = [];
@@ -417,9 +441,13 @@ export async function tryLocalAssistantReply(options: {
     }
   }
 
-
   if (SIMPLE_GREETING_RE.test(trimmed)) {
-    return buildLocalReply(greetingReply({ firstName, totalHabits: 0, completedToday: 0 }), [], history, message);
+    return buildLocalReply(
+      greetingReply({ firstName, totalHabits: 0, completedToday: 0 }),
+      [],
+      history,
+      message,
+    );
   }
 
   if (LIST_HABITS_RE.test(trimmed)) {
@@ -466,9 +494,9 @@ export async function tryLocalAssistantReply(options: {
             type: 'task_checklist',
             title: 'Active habits today',
             body: 'Ticked items are already completed today.',
-            items: active.slice(0, 10).map(
-              (h) => `${h.name} (${h.completedToday ? 'Done today' : 'Pending'})`,
-            ),
+            items: active
+              .slice(0, 10)
+              .map((h) => `${h.name} (${h.completedToday ? 'Done today' : 'Pending'})`),
             video_query: null,
             action_label: null,
           },
@@ -683,9 +711,10 @@ export function matchOnboardingTemplate(
   targetCount: number,
 ): { strategyNote: string; activities: HabitProposal[] } {
   const combined = `${profile.interestedSkills.join(' ')} ${profile.dreamsText}`.toLowerCase();
-  const isBusiness = /\b(business|startup|sell|shop|market|sales|brand|product|coffee|store|client)\b/.test(
-    combined,
-  );
+  const isBusiness =
+    /\b(business|startup|sell|shop|market|sales|brand|product|coffee|store|client)\b/.test(
+      combined,
+    );
   const isTech = /\b(code|coding|software|web|app|data|ai|design|ui|programming|developer)\b/.test(
     combined,
   );

@@ -99,18 +99,99 @@ export type MarketSimulationResult = {
 };
 
 const FIRST_NAMES = [
-  'Liam', 'Emma', 'Noah', 'Olivia', 'Mateo', 'Sofia', 'Kenji', 'Mei', 'Arjun', 'Priya',
-  'Lucas', 'Clara', 'Daniel', 'Hannah', 'Benjamin', 'Lydia', 'Patrick', 'Faith', 'Samuel', 'Miriam',
-  'Amina', 'Kofi', 'Zainab', 'Tunde', 'Wanjiku', 'Brian', 'Elena', 'Marcus', 'Chloe', 'Ethan',
-  'Tariq', 'Nadia', 'Hassan', 'Rachel', 'Isaac', 'Fatima', 'Yusuf', 'Zoe', 'Victor', 'Grace',
-  'Gabriel', 'Camila', 'Hugo', 'Amara', 'Soren', 'Freya', 'Rohan', 'Ananya', 'Diego', 'Lucia',
+  'Liam',
+  'Emma',
+  'Noah',
+  'Olivia',
+  'Mateo',
+  'Sofia',
+  'Kenji',
+  'Mei',
+  'Arjun',
+  'Priya',
+  'Lucas',
+  'Clara',
+  'Daniel',
+  'Hannah',
+  'Benjamin',
+  'Lydia',
+  'Patrick',
+  'Faith',
+  'Samuel',
+  'Miriam',
+  'Amina',
+  'Kofi',
+  'Zainab',
+  'Tunde',
+  'Wanjiku',
+  'Brian',
+  'Elena',
+  'Marcus',
+  'Chloe',
+  'Ethan',
+  'Tariq',
+  'Nadia',
+  'Hassan',
+  'Rachel',
+  'Isaac',
+  'Fatima',
+  'Yusuf',
+  'Zoe',
+  'Victor',
+  'Grace',
+  'Gabriel',
+  'Camila',
+  'Hugo',
+  'Amara',
+  'Soren',
+  'Freya',
+  'Rohan',
+  'Ananya',
+  'Diego',
+  'Lucia',
 ];
 
 const LAST_NAMES = [
-  'Miller', 'Brooks', 'Garcia', 'Silva', 'Tanaka', 'Kim', 'Patel', 'Sharma', 'Chen', 'Lim',
-  'Rossi', 'Weber', 'Dubois', 'Bennett', 'Hughes', 'Novak', 'Kowalski', 'Santos', 'Al-Mansoor', 'Khoury',
-  'Okafor', 'Mensah', 'Kamau', 'Ndlovu', 'Adeyemi', 'Diallo', 'Haddad', 'Farouk', 'Nakamura', 'Park',
-  'Lindqvist', 'Jensen', 'Moreau', 'Costa', 'Fernandez', 'Wright', 'Campbell', 'Murphy', 'Nguyen', 'Tran',
+  'Miller',
+  'Brooks',
+  'Garcia',
+  'Silva',
+  'Tanaka',
+  'Kim',
+  'Patel',
+  'Sharma',
+  'Chen',
+  'Lim',
+  'Rossi',
+  'Weber',
+  'Dubois',
+  'Bennett',
+  'Hughes',
+  'Novak',
+  'Kowalski',
+  'Santos',
+  'Al-Mansoor',
+  'Khoury',
+  'Okafor',
+  'Mensah',
+  'Kamau',
+  'Ndlovu',
+  'Adeyemi',
+  'Diallo',
+  'Haddad',
+  'Farouk',
+  'Nakamura',
+  'Park',
+  'Lindqvist',
+  'Jensen',
+  'Moreau',
+  'Costa',
+  'Fernandez',
+  'Wright',
+  'Campbell',
+  'Murphy',
+  'Nguyen',
+  'Tran',
 ];
 
 const ROLES = [
@@ -262,13 +343,19 @@ function summarizeHighlights(personas: PersonaResult[]): {
 
   for (const p of personas) {
     if (p.wouldBuy !== 'no' && p.liked.trim()) {
-      const key = p.liked.trim().toLowerCase().replace(/[.!]+$/, '');
+      const key = p.liked
+        .trim()
+        .toLowerCase()
+        .replace(/[.!]+$/, '');
       const existing = positiveMap.get(key);
       if (existing) existing.count += 1;
       else positiveMap.set(key, { text: p.liked.trim(), count: 1 });
     }
     if (p.wouldBuy !== 'yes' && p.objection.trim() && !/^none\.?$/i.test(p.objection.trim())) {
-      const key = p.objection.trim().toLowerCase().replace(/[.!]+$/, '');
+      const key = p.objection
+        .trim()
+        .toLowerCase()
+        .replace(/[.!]+$/, '');
       const existing = objectionMap.get(key);
       if (existing) existing.count += 1;
       else objectionMap.set(key, { text: p.objection.trim(), count: 1 });
@@ -309,7 +396,8 @@ async function runWithConcurrency<T, R>(
 }
 
 const PRICE_OBJECTION_RE = /\b(price|cost|expensive|steep|budget|afford|cheap|fee|monthly|high)\b/i;
-const TRUST_OBJECTION_RE = /\b(trust|trial|sample|proof|review|clarity|unclear|delivery|schedule|quality|guarantee)\b/i;
+const TRUST_OBJECTION_RE =
+  /\b(trust|trial|sample|proof|review|clarity|unclear|delivery|schedule|quality|guarantee)\b/i;
 
 export function getSimulationTierProfile(tier: SubscriptionTierId): {
   tier: SubscriptionTierId;
@@ -614,7 +702,9 @@ function buildSimulationDepth(
     });
     const d3 = snap(day3State);
     day3RetentionPct =
-      d2.wouldBuy > 0 ? Math.min(98, Math.max(35, Math.round((d3.wouldBuy / d2.wouldBuy) * 100))) : 0;
+      d2.wouldBuy > 0
+        ? Math.min(98, Math.max(35, Math.round((d3.wouldBuy / d2.wouldBuy) * 100)))
+        : 0;
     days.push({
       day: 3,
       title: 'Day 3 · Retention & Repeat Test',
@@ -713,9 +803,7 @@ export async function simulateMarketPersonas(options: {
   }
 
   const localizedPersonas: PersonaProfile[] = trimmedTargetMarket
-    ? PERSONAS.map((p, idx) =>
-        idx % 2 === 0 ? { ...p, location: trimmedTargetMarket } : p,
-      )
+    ? PERSONAS.map((p, idx) => (idx % 2 === 0 ? { ...p, location: trimmedTargetMarket } : p))
     : PERSONAS;
 
   const batches: PersonaProfile[][] = [];
@@ -785,12 +873,7 @@ export async function simulateMarketPersonas(options: {
 
   const stats = computeStats(personas, primaryCurrency);
   const { topPositiveFeedback, topReasonsNotToBuy } = summarizeHighlights(personas);
-  const simulationDepth = buildSimulationDepth(
-    normalizedTier,
-    personas,
-    stats,
-    primaryCurrency,
-  );
+  const simulationDepth = buildSimulationDepth(normalizedTier, personas, stats, primaryCurrency);
   const result: MarketSimulationResult = {
     stats,
     topPositiveFeedback,
@@ -871,8 +954,7 @@ export async function runCustomerTest(options: {
     cache,
     costTracker,
   });
-  const { stats, topPositiveFeedback, topReasonsNotToBuy, personas, simulationDepth } =
-    simulation;
+  const { stats, topPositiveFeedback, topReasonsNotToBuy, personas, simulationDepth } = simulation;
 
   const sampleLikes = personas
     .filter((p) => p.wouldBuy === 'yes')

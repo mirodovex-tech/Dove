@@ -88,9 +88,13 @@ const gatewaysRoute = createRoute({
   path: '/gateways',
   tags: TAGS,
   summary: 'Check configured payment gateways',
-  description: 'Reports whether Stripe and Flutterwave keys are configured and whether sandbox fallback is permitted.',
+  description:
+    'Reports whether Stripe and Flutterwave keys are configured and whether sandbox fallback is permitted.',
   responses: {
-    200: { description: 'Configured payment gateways', ...jsonContent(gatewayStatusResponseSchema) },
+    200: {
+      description: 'Configured payment gateways',
+      ...jsonContent(gatewayStatusResponseSchema),
+    },
   },
 });
 
@@ -222,7 +226,9 @@ const portalRoute = createRoute({
   responses: {
     200: {
       description: 'Billing portal URL',
-      ...jsonContent(z.object({ mode: z.enum(['stripe', 'sandbox']), portalUrl: z.string().nullable() })),
+      ...jsonContent(
+        z.object({ mode: z.enum(['stripe', 'sandbox']), portalUrl: z.string().nullable() }),
+      ),
     },
     ...commonErrors,
   },
@@ -287,7 +293,8 @@ export function createSubscriptionRoutes(db: AppDatabase, options: SubscriptionR
   };
 
   const getStripeKey = (env?: Record<string, unknown>) =>
-    (typeof env?.STRIPE_SECRET_KEY === 'string' && env.STRIPE_SECRET_KEY) || config.stripe.secretKey;
+    (typeof env?.STRIPE_SECRET_KEY === 'string' && env.STRIPE_SECRET_KEY) ||
+    config.stripe.secretKey;
   const getStripeWebhookSecret = (env?: Record<string, unknown>) =>
     (typeof env?.STRIPE_WEBHOOK_SECRET === 'string' && env.STRIPE_WEBHOOK_SECRET) ||
     config.stripe.webhookSecret;
@@ -307,10 +314,7 @@ export function createSubscriptionRoutes(db: AppDatabase, options: SubscriptionR
       .select({ id: paymentWebhookEvents.id })
       .from(paymentWebhookEvents)
       .where(
-        and(
-          eq(paymentWebhookEvents.provider, provider),
-          eq(paymentWebhookEvents.eventId, eventId),
-        ),
+        and(eq(paymentWebhookEvents.provider, provider), eq(paymentWebhookEvents.eventId, eventId)),
       )
       .limit(1);
     if (existing.length > 0) return false;
@@ -495,9 +499,11 @@ export function createSubscriptionRoutes(db: AppDatabase, options: SubscriptionR
         const stripeKey = getStripeKey(c.env);
         let periodEndIso: string | null = null;
         if (stripeKey && obj.subscription) {
-          const sub = await retrieveStripeSubscription(stripeKey, obj.subscription, fetchImpl).catch(
-            () => null,
-          );
+          const sub = await retrieveStripeSubscription(
+            stripeKey,
+            obj.subscription,
+            fetchImpl,
+          ).catch(() => null);
           periodEndIso = sub?.currentPeriodEndIso ?? null;
         }
         await activatePaidSubscription({
@@ -608,7 +614,8 @@ export function createSubscriptionRoutes(db: AppDatabase, options: SubscriptionR
           to: updated.email,
           name: updated.name,
           event: 'subscription_cancelled',
-          summary: 'Your Dove paid subscription period has ended and your account was moved to Free.',
+          summary:
+            'Your Dove paid subscription period has ended and your account was moved to Free.',
         });
       }
     }
@@ -683,7 +690,10 @@ export function createSubscriptionRoutes(db: AppDatabase, options: SubscriptionR
   app.use('/portal', requireAuth);
 
   const rejectRawCards = async (c: { req: { raw: Request } }, next: () => Promise<void>) => {
-    const raw = await c.req.raw.clone().json().catch(() => null);
+    const raw = await c.req.raw
+      .clone()
+      .json()
+      .catch(() => null);
     assertNoRawCardData(raw);
     await next();
   };
@@ -699,13 +709,17 @@ export function createSubscriptionRoutes(db: AppDatabase, options: SubscriptionR
   ) => {
     const plan = getPlan(tier, primaryMode);
     const monthPrefix = todayInTimezone(timezone).slice(0, 7);
-    const [activeHabits, streakFreezesUsedThisMonth, autoReschedulesUsedThisWeek, manualBusyBlocks] =
-      await Promise.all([
-        countActiveHabits(db, userId),
-        countMonthlyStreakFreezes(db, userId, monthPrefix),
-        countWeeklyAutoReschedules(db, userId),
-        countManualBusyBlocks(db, userId),
-      ]);
+    const [
+      activeHabits,
+      streakFreezesUsedThisMonth,
+      autoReschedulesUsedThisWeek,
+      manualBusyBlocks,
+    ] = await Promise.all([
+      countActiveHabits(db, userId),
+      countMonthlyStreakFreezes(db, userId, monthPrefix),
+      countWeeklyAutoReschedules(db, userId),
+      countManualBusyBlocks(db, userId),
+    ]);
     return {
       plan,
       usage: {
@@ -771,8 +785,7 @@ export function createSubscriptionRoutes(db: AppDatabase, options: SubscriptionR
         subscriptionTier: tier,
         paymentProvider: tier === 'free' ? null : 'sandbox',
         billingCycle: tier === 'free' ? null : 'monthly',
-        subscriptionCurrentPeriodEnd:
-          tier === 'free' ? null : computeNextPeriodEndIso('monthly'),
+        subscriptionCurrentPeriodEnd: tier === 'free' ? null : computeNextPeriodEndIso('monthly'),
         subscriptionCancelAtPeriodEnd: false,
         subscriptionUpdatedAt: now,
         updatedAt: now,
@@ -996,11 +1009,13 @@ export function createSubscriptionRoutes(db: AppDatabase, options: SubscriptionR
         throw badRequest('sessionId is required to verify a Stripe Checkout payment.');
       }
 
-      const session = await retrieveStripeCheckoutSession(stripeKey, body.sessionId, fetchImpl).catch(
-        (err: Error) => {
-          throw badRequest(err.message, 'STRIPE_VERIFY_ERROR');
-        },
-      );
+      const session = await retrieveStripeCheckoutSession(
+        stripeKey,
+        body.sessionId,
+        fetchImpl,
+      ).catch((err: Error) => {
+        throw badRequest(err.message, 'STRIPE_VERIFY_ERROR');
+      });
       if (session.metadata.userId && session.metadata.userId !== user.id) {
         throw badRequest('This payment session belongs to a different user.', 'PAYMENT_MISMATCH');
       }
@@ -1172,11 +1187,7 @@ export function createSubscriptionRoutes(db: AppDatabase, options: SubscriptionR
   app.openapi(cancelRoute, async (c) => {
     const user = c.get('user');
     const currentTier = normalizeTier(user.subscriptionTier);
-    const [row] = await db
-      .select()
-      .from(users)
-      .where(eq(users.id, user.id))
-      .limit(1);
+    const [row] = await db.select().from(users).where(eq(users.id, user.id)).limit(1);
 
     if (currentTier === 'free' || !row) {
       const { plan, usage, allowances } = await buildUsage(

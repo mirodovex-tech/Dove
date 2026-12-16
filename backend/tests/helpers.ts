@@ -50,7 +50,7 @@ export async function createTestApp(
   return {
     app: createApp({
       db,
-      whatsAppTestOptions:options.whatsAppTestOptions,
+      whatsAppTestOptions: options.whatsAppTestOptions,
       googleAuthOptions: options.googleAuthOptions,
       connectorOptions: options.connectorOptions,
       ai: options.ai ?? null,
@@ -117,7 +117,11 @@ export async function registerTestUser(
   if (result.status !== 201) {
     throw new Error(`Test registration failed: ${JSON.stringify(result.body)}`);
   }
-  return { token: result.body.accessToken, refreshToken: result.body.refreshToken, user: result.body.user };
+  return {
+    token: result.body.accessToken,
+    refreshToken: result.body.refreshToken,
+    user: result.body.user,
+  };
 }
 
 /** Creates a habit and returns it. */

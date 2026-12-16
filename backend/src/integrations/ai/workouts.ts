@@ -67,7 +67,12 @@ export const BODY_PARTS_STUDY_GUIDE: BodyPartGuide[] = [
   {
     region: 'legs',
     label: 'Legs & Glutes',
-    keyMuscles: ['Quadriceps', 'Gluteus Maximus & Medius', 'Hamstrings', 'Calves (Gastrocnemius & Soleus)'],
+    keyMuscles: [
+      'Quadriceps',
+      'Gluteus Maximus & Medius',
+      'Hamstrings',
+      'Calves (Gastrocnemius & Soleus)',
+    ],
     roleInBody:
       'The largest metabolic engine in the body—supports walking, running, jumping, knee health, and lower-back protection.',
     trainingPrinciples:
@@ -110,7 +115,8 @@ export const WORKOUT_ENCYCLOPEDIA: WorkoutExercise[] = [
       'Press powerfully through your palms back to the top without letting your hips sag.',
     ],
     breathingCue: 'Inhale on the way down, exhale forcefully as you press up.',
-    commonMistake: 'Flaring elbows out to 90 degrees or letting the lower back arch toward the floor.',
+    commonMistake:
+      'Flaring elbows out to 90 degrees or letting the lower back arch toward the floor.',
   },
   {
     id: 'incline-push-ups',
@@ -288,8 +294,7 @@ export const WORKOUT_ENCYCLOPEDIA: WorkoutExercise[] = [
     bodyRegion: 'back',
     bodyPartLabel: 'Lats, Mid-Back & Biceps',
     musclesTargeted: ['Latissimus Dorsi', 'Rhomboids', 'Trapezius', 'Biceps Brachii'],
-    howItHelps:
-      'Builds thick back strength and posture support through strong horizontal pulling.',
+    howItHelps: 'Builds thick back strength and posture support through strong horizontal pulling.',
     type: 'reps',
     sets: 3,
     reps: 12,
@@ -328,7 +333,8 @@ export const WORKOUT_ENCYCLOPEDIA: WorkoutExercise[] = [
       'Extend arms slowly back to start without slouching.',
     ],
     breathingCue: 'Exhale pulling back, inhale extending forward.',
-    commonMistake: 'Leaning way back with the lower back instead of pulling with the arms and shoulder blades.',
+    commonMistake:
+      'Leaning way back with the lower back instead of pulling with the arms and shoulder blades.',
   },
 
   // SHOULDERS
@@ -361,7 +367,12 @@ export const WORKOUT_ENCYCLOPEDIA: WorkoutExercise[] = [
     name: 'Weighted/Bodyweight Shoulder Circles',
     bodyRegion: 'shoulders',
     bodyPartLabel: 'Full Deltoid Endurance & Rotator Cuff',
-    musclesTargeted: ['Lateral Deltoids', 'Anterior Deltoids', 'Posterior Deltoids', 'Supraspinatus'],
+    musclesTargeted: [
+      'Lateral Deltoids',
+      'Anterior Deltoids',
+      'Posterior Deltoids',
+      'Supraspinatus',
+    ],
     howItHelps:
       'Increases blood flow, rotator-cuff stamina, and shoulder stability without joint strain.',
     type: 'timed',
@@ -410,8 +421,7 @@ export const WORKOUT_ENCYCLOPEDIA: WorkoutExercise[] = [
     bodyRegion: 'shoulders',
     bodyPartLabel: 'Side Shoulders',
     musclesTargeted: ['Lateral Deltoids', 'Supraspinatus', 'Upper Trapezius'],
-    howItHelps:
-      'Directly widens shoulder silhouette and improves lateral shoulder stability.',
+    howItHelps: 'Directly widens shoulder silhouette and improves lateral shoulder stability.',
     type: 'reps',
     sets: 3,
     reps: 14,
@@ -436,8 +446,7 @@ export const WORKOUT_ENCYCLOPEDIA: WorkoutExercise[] = [
     bodyRegion: 'arms',
     bodyPartLabel: 'Triceps & Front Shoulders',
     musclesTargeted: ['Triceps Brachii', 'Anterior Deltoids', 'Lower Chest'],
-    howItHelps:
-      'Tones and strengthens the back of the upper arms using your own bodyweight.',
+    howItHelps: 'Tones and strengthens the back of the upper arms using your own bodyweight.',
     type: 'reps',
     sets: 3,
     reps: 12,
@@ -452,7 +461,8 @@ export const WORKOUT_ENCYCLOPEDIA: WorkoutExercise[] = [
       'Press through your palms to lock out your triceps at the top.',
     ],
     breathingCue: 'Inhale lowering down, exhale pressing up.',
-    commonMistake: 'Sliding too far forward away from the bench, which stresses the front shoulder.',
+    commonMistake:
+      'Sliding too far forward away from the bench, which stresses the front shoulder.',
   },
   {
     id: 'diamond-push-ups',
@@ -460,8 +470,7 @@ export const WORKOUT_ENCYCLOPEDIA: WorkoutExercise[] = [
     bodyRegion: 'arms',
     bodyPartLabel: 'Triceps & Inner Chest',
     musclesTargeted: ['Triceps Brachii', 'Inner Pectoralis Major', 'Core'],
-    howItHelps:
-      'Maximizes tricep activation and lockout strength without needing dumbbells.',
+    howItHelps: 'Maximizes tricep activation and lockout strength without needing dumbbells.',
     type: 'reps',
     sets: 3,
     reps: 10,
@@ -476,7 +485,8 @@ export const WORKOUT_ENCYCLOPEDIA: WorkoutExercise[] = [
       'Drive up forcefully squeezing your triceps at lockout.',
     ],
     breathingCue: 'Inhale going down, exhale pushing up.',
-    commonMistake: 'Letting elbows flare straight sideways or placing hands too high near the face.',
+    commonMistake:
+      'Letting elbows flare straight sideways or placing hands too high near the face.',
   },
   {
     id: 'plank-up-downs',
@@ -484,8 +494,7 @@ export const WORKOUT_ENCYCLOPEDIA: WorkoutExercise[] = [
     bodyRegion: 'arms',
     bodyPartLabel: 'Arms, Shoulders & Core',
     musclesTargeted: ['Triceps Brachii', 'Deltoids', 'Rectus Abdominis', 'Obliques'],
-    howItHelps:
-      'Combines dynamic arm pressing endurance with anti-rotation core stability.',
+    howItHelps: 'Combines dynamic arm pressing endurance with anti-rotation core stability.',
     type: 'timed',
     sets: 3,
     reps: null,
@@ -550,7 +559,8 @@ export const WORKOUT_ENCYCLOPEDIA: WorkoutExercise[] = [
       'Hold without letting hips sag or pike upward until the countdown finishes.',
     ],
     breathingCue: 'Breathe steadily through your nose and mouth—never hold your breath.',
-    commonMistake: 'Letting the hips drop toward the floor, which shifts tension into the lower back.',
+    commonMistake:
+      'Letting the hips drop toward the floor, which shifts tension into the lower back.',
   },
   {
     id: 'side-plank',
@@ -598,7 +608,8 @@ export const WORKOUT_ENCYCLOPEDIA: WorkoutExercise[] = [
       'Switch sides smoothly without pulling on your neck (count 1 per side).',
     ],
     breathingCue: 'Exhale on every twist, keeping your core tight.',
-    commonMistake: 'Pulling the head forward with your hands or rushing too fast without rotating the torso.',
+    commonMistake:
+      'Pulling the head forward with your hands or rushing too fast without rotating the torso.',
   },
   {
     id: 'mountain-climbers',
@@ -654,8 +665,7 @@ export const WORKOUT_ENCYCLOPEDIA: WorkoutExercise[] = [
     bodyRegion: 'core',
     bodyPartLabel: 'Lower Abs & Hip Flexors',
     musclesTargeted: ['Lower Rectus Abdominis', 'Iliopsoas', 'Transverse Abdominis'],
-    howItHelps:
-      'Targets the lower abdominal region and improves controlled hip flexion.',
+    howItHelps: 'Targets the lower abdominal region and improves controlled hip flexion.',
     type: 'reps',
     sets: 3,
     reps: 12,
@@ -680,8 +690,7 @@ export const WORKOUT_ENCYCLOPEDIA: WorkoutExercise[] = [
     bodyRegion: 'legs',
     bodyPartLabel: 'Quads, Glutes & Core',
     musclesTargeted: ['Quadriceps', 'Gluteus Maximus', 'Adductors', 'Core'],
-    howItHelps:
-      'Builds lower-body power, knee stability, and hip mobility for everyday movement.',
+    howItHelps: 'Builds lower-body power, knee stability, and hip mobility for everyday movement.',
     type: 'reps',
     sets: 3,
     reps: 15,
@@ -720,7 +729,8 @@ export const WORKOUT_ENCYCLOPEDIA: WorkoutExercise[] = [
       'Drive through your front heel to step back to standing, then switch legs.',
     ],
     breathingCue: 'Inhale stepping back, exhale pushing through the front heel.',
-    commonMistake: 'Stepping directly behind the front foot like a tightrope instead of staying hip-width.',
+    commonMistake:
+      'Stepping directly behind the front foot like a tightrope instead of staying hip-width.',
   },
   {
     id: 'glute-bridges',
@@ -800,8 +810,7 @@ export const WORKOUT_ENCYCLOPEDIA: WorkoutExercise[] = [
     bodyRegion: 'legs',
     bodyPartLabel: 'Calves & Ankle Stability',
     musclesTargeted: ['Gastrocnemius', 'Soleus', 'Ankle Stabilizers'],
-    howItHelps:
-      'Strengthens lower-leg tendons for running, jumping, and ankle injury prevention.',
+    howItHelps: 'Strengthens lower-leg tendons for running, jumping, and ankle injury prevention.',
     type: 'reps',
     sets: 3,
     reps: 20,
@@ -1235,12 +1244,7 @@ export function buildRuleBasedWorkoutSchedule(input: {
       }
     }
 
-    const exercises = pickExercisesForRegions(
-      regions,
-      equipment,
-      fitnessLevel,
-      tpl.perRegion ?? 2,
-    );
+    const exercises = pickExercisesForRegions(regions, equipment, fitnessLevel, tpl.perRegion ?? 2);
     const totalSeconds = exercises.reduce((sum, ex) => {
       const work = ex.type === 'timed' ? (ex.durationSeconds ?? 30) : (ex.reps ?? 12) * 3;
       return sum + ex.sets * (work + ex.restSeconds);
@@ -1382,7 +1386,7 @@ ${bodyMetricsNote}`;
         const exercises =
           resolvedExercises.length >= 2
             ? resolvedExercises
-            : fallback.schedule[idx]?.exercises ?? [];
+            : (fallback.schedule[idx]?.exercises ?? []);
 
         const totalSeconds = exercises.reduce((sum, ex) => {
           const work = ex.type === 'timed' ? (ex.durationSeconds ?? 30) : (ex.reps ?? 12) * 3;

@@ -158,7 +158,12 @@ describe('xKiro 38-model free fleet allocation', () => {
           function: {
             name: 'list_habits',
             description: 'List habits',
-            parameters: { type: 'object', properties: {}, required: [], additionalProperties: false },
+            parameters: {
+              type: 'object',
+              properties: {},
+              required: [],
+              additionalProperties: false,
+            },
           },
         },
       ],
@@ -221,7 +226,7 @@ describe('xKiro 38-model free fleet allocation', () => {
         },
         usage: { promptTokens: 20, completionTokens: 10, totalTokens: 30 },
       }),
-      generateObject: async <T>(): Promise<T> => ({} as T),
+      generateObject: async <T>(): Promise<T> => ({}) as T,
     };
 
     const { app } = await createTestApp({ ai: stubAi });

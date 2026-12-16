@@ -36,17 +36,9 @@ export interface StreamUsage {
  * chunk names the function and id, later chunks append argument fragments.
  */
 export class ToolCallAccumulator {
-  private calls = new Map<
-    number,
-    { id: string; name: string; arguments: string }
-  >();
+  private calls = new Map<number, { id: string; name: string; arguments: string }>();
 
-  add(call: {
-    index: number;
-    id?: string;
-    name?: string;
-    argumentsDelta: string;
-  }): void {
+  add(call: { index: number; id?: string; name?: string; argumentsDelta: string }): void {
     const existing = this.calls.get(call.index) ?? {
       id: '',
       name: '',
@@ -132,9 +124,7 @@ export function parseStreamPayload(raw: string): StreamDelta | null {
  * Splits a byte stream into SSE payloads. Handles `\n\n` and `\r\n\r\n`
  * separators, multi-line `data:` fields, and comment lines starting with `:`.
  */
-export async function* readSsePayloads(
-  body: ReadableStream<Uint8Array>,
-): AsyncGenerator<string> {
+export async function* readSsePayloads(body: ReadableStream<Uint8Array>): AsyncGenerator<string> {
   const reader = body.getReader();
   const decoder = new TextDecoder();
   let totalBytes = 0;
@@ -145,7 +135,14 @@ export async function* readSsePayloads(
       const { done, value } = await reader.read();
       if (done) break;
       totalBytes += value.byteLength;
-      if (totalBytes > 2 * 1024 * 1024) { void reader.cancel().catch(() => {}); throw new AppError(502, 'AI_INVALID_RESPONSE', 'The AI stream exceeded its resource limit.'); }
+      if (totalBytes > 2 * 1024 * 1024) {
+        void reader.cancel().catch(() => {});
+        throw new AppError(
+          502,
+          'AI_INVALID_RESPONSE',
+          'The AI stream exceeded its resource limit.',
+        );
+      }
       buffer += decoder.decode(value, { stream: true });
 
       const frames = buffer.split(/\r?\n\r?\n/);

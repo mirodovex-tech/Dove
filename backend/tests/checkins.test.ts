@@ -1,6 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { addDays, todayInTimezone } from '../src/lib/dates.js';
-import { createTestApp, createTestHabit, registerTestUser, request, type TestApp } from './helpers.js';
+import {
+  createTestApp,
+  createTestHabit,
+  registerTestUser,
+  request,
+  type TestApp,
+} from './helpers.js';
 
 const today = todayInTimezone('UTC');
 
@@ -96,7 +102,7 @@ describe('check-ins', () => {
       expect(result.body.error.details[0].field).toBe('date');
     });
 
-    it('does not allow checking in to another user\'s habit', async () => {
+    it("does not allow checking in to another user's habit", async () => {
       const alice = await registerTestUser(app, { email: 'alice@example.com' });
       const bob = await registerTestUser(app, { email: 'bob@example.com' });
       const habit = await createTestHabit(app, alice.token);
@@ -115,7 +121,12 @@ describe('check-ins', () => {
     it('returns check-ins newest first, filtered by range', async () => {
       const { token } = await registerTestUser(app);
       const habit = await createTestHabit(app, token);
-      const dates = [addDays(today, -4), addDays(today, -3), addDays(today, -2), addDays(today, -1)];
+      const dates = [
+        addDays(today, -4),
+        addDays(today, -3),
+        addDays(today, -2),
+        addDays(today, -1),
+      ];
       for (const date of dates) {
         await request(app, `/api/v1/habits/${habit.id}/checkins/${date}`, {
           method: 'PUT',
@@ -223,6 +234,11 @@ describe('check-ins', () => {
       longestStreak: 3,
       totalCheckins: 3,
     });
-    expect(result.body.stats.range).toMatchObject({ days: 30, completed: 3, scheduled: 30, rate: 0.1 });
+    expect(result.body.stats.range).toMatchObject({
+      days: 30,
+      completed: 3,
+      scheduled: 30,
+      rate: 0.1,
+    });
   });
 });

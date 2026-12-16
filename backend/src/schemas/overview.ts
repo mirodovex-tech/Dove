@@ -4,9 +4,7 @@ import { CHECKIN_STATUS_VALUES } from './checkins.js';
 import { dateStringSchema } from './common.js';
 import { ENERGY_LEVEL_VALUES, habitSchema, TIME_OF_DAY_VALUES } from './habits.js';
 
-const timeSchema = z
-  .string()
-  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use 24-hour time such as 07:30');
+const timeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use 24-hour time such as 07:30');
 
 /** A habit as it appears on the daily screen, with its status and schedule context for that day. */
 export const todayHabitSchema = habitSchema

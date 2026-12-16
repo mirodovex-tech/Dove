@@ -147,7 +147,12 @@ export function createCheckinRoutes(db: AppDatabase) {
     let resolvedStatus: 'completed' | 'partial' | 'frozen' = status ?? 'completed';
     if (!status && isMinimum) {
       resolvedStatus = 'completed';
-    } else if (!status && progressValue !== undefined && progressValue !== null && habit.targetValue) {
+    } else if (
+      !status &&
+      progressValue !== undefined &&
+      progressValue !== null &&
+      habit.targetValue
+    ) {
       resolvedStatus = progressValue >= habit.targetValue ? 'completed' : 'partial';
     }
 
@@ -167,8 +172,7 @@ export function createCheckinRoutes(db: AppDatabase) {
         .update(checkins)
         .set({
           note: note === undefined ? existing.note : note,
-          progressValue:
-            progressValue === undefined ? existing.progressValue : progressValue,
+          progressValue: progressValue === undefined ? existing.progressValue : progressValue,
           isMinimum: isMinimum === undefined ? existing.isMinimum : isMinimum,
           status:
             status === undefined && progressValue === undefined && isMinimum === undefined
@@ -182,7 +186,10 @@ export function createCheckinRoutes(db: AppDatabase) {
         updated.status === 'completed'
           ? await awardHabitCompletionRewards(db, user, habit, date)
           : undefined;
-      return c.json({ ...toCheckinResponse(updated), ...(tokenReward ? { tokenReward } : {}) }, 200);
+      return c.json(
+        { ...toCheckinResponse(updated), ...(tokenReward ? { tokenReward } : {}) },
+        200,
+      );
     }
 
     const created: CheckinRow = {

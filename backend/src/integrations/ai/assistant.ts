@@ -146,7 +146,9 @@ const lookupLiveInfoArgsSchema = z.object({
     .trim()
     .min(2, 'Provide a clear search query or question.')
     .max(300)
-    .describe('The topic, city weather, currency pair, crypto asset, or factual query to look up live.'),
+    .describe(
+      'The topic, city weather, currency pair, crypto asset, or factual query to look up live.',
+    ),
   kind: z
     .enum(['auto', 'weather', 'currency', 'crypto', 'facts'])
     .nullable()
@@ -262,9 +264,16 @@ function coercePlainTextToDoveReply(content: string | null): ModelDoveReply | nu
   // If it looks like broken/truncated JSON, let generateObject repair it properly.
   if (cleaned.startsWith('{') || cleaned.startsWith('```')) return null;
 
-  const lines = cleaned.split(/\n+/).map((l) => l.trim()).filter(Boolean);
+  const lines = cleaned
+    .split(/\n+/)
+    .map((l) => l.trim())
+    .filter(Boolean);
   const firstSentence = lines[0].split(/(?<=[.!?])\s+/)[0] ?? 'Dove';
-  const titleWords = firstSentence.replace(/[.!?]+$/, '').split(/\s+/).slice(0, 6).join(' ');
+  const titleWords = firstSentence
+    .replace(/[.!?]+$/, '')
+    .split(/\s+/)
+    .slice(0, 6)
+    .join(' ');
   const title = (titleWords || 'Here is my take').slice(0, 80);
 
   return normalizeDoveReply({
@@ -327,7 +336,10 @@ export function compressHistory(
       const marker = '\n[Earlier turn shortened; middle omitted]\n';
       const budget = olderCharCap - marker.length;
       const head = Math.floor(budget / 2);
-      return { role: turn.role, content: `${turn.content.slice(0, head)}${marker}${turn.content.slice(-(budget - head))}` };
+      return {
+        role: turn.role,
+        content: `${turn.content.slice(0, head)}${marker}${turn.content.slice(-(budget - head))}`,
+      };
     }
     return turn;
   });
@@ -376,16 +388,44 @@ export async function runAssistant(options: {
 
   onStage?.({
     stage: 'thinking',
-    label: intent === 'check_in' ? 'Reviewing your 14-day progress…' : 'Thinking through your request…',
+    label:
+      intent === 'check_in' ? 'Reviewing your 14-day progress…' : 'Thinking through your request…',
     detail: 'Selecting the best Dove AI model',
   });
 
   const today = todayInTimezone(user.timezone);
   if (intent === 'chat' && asksActionOutcome(message, history)) {
     const status = await actionStatusReply(db, user.id, message);
-    await costTracker?.recordUsage({ userId: user.id, task: 'action_status', model: 'local', slotName: 'local-zero-cost', promptTokens: 0, completionTokens: 0, cached: false });
-    return { ...buildLocalReply(status, [{ tool: 'list_action_statuses', summary: 'Read owned local action records; no provider request or retry.' }], history, message),
-      routing: { thinkingMode: requestedThinkingMode, complexity: 'low', model: 'local', slotName: 'local-zero-cost', lane: 'low', localZeroCost: true } };
+    await costTracker?.recordUsage({
+      userId: user.id,
+      task: 'action_status',
+      model: 'local',
+      slotName: 'local-zero-cost',
+      promptTokens: 0,
+      completionTokens: 0,
+      cached: false,
+    });
+    return {
+      ...buildLocalReply(
+        status,
+        [
+          {
+            tool: 'list_action_statuses',
+            summary: 'Read owned local action records; no provider request or retry.',
+          },
+        ],
+        history,
+        message,
+      ),
+      routing: {
+        thinkingMode: requestedThinkingMode,
+        complexity: 'low',
+        model: 'local',
+        slotName: 'local-zero-cost',
+        lane: 'low',
+        localZeroCost: true,
+      },
+    };
   }
   const normalizedTier = normalizeTier(user.subscriptionTier);
   const plan = getPlan(normalizedTier, user.primaryMode);
@@ -438,20 +478,44 @@ export async function runAssistant(options: {
   const [memory, checkInInput, activeHabits] = await Promise.all([
     readDoveMemory(db, user.id),
     intent === 'check_in' ? buildCoachInput(db, user, 14) : Promise.resolve(null),
-    intent === 'check_in' ? Promise.resolve([]) : db
-      .select({ id: habits.id, name: habits.name }).from(habits)
-      .where(and(eq(habits.userId, user.id), isNull(habits.archivedAt))).limit(10),
+    intent === 'check_in'
+      ? Promise.resolve([])
+      : db
+          .select({ id: habits.id, name: habits.name })
+          .from(habits)
+          .where(and(eq(habits.userId, user.id), isNull(habits.archivedAt)))
+          .limit(10),
   ]);
 
   // 2. Check-in digest cache: reuse cached review if user's 14-day stats haven't changed.
   const checkInCacheKey =
     intent === 'check_in' && cache && !memory.enabled
-      ? JSON.stringify({ characterVersion: CHARACTER_VERSION, brainVersion: BRAIN_VERSION, userId: user.id, today, checkInInput, message, history: history.slice(-20), profile: { firstName, primaryMode: user.primaryMode, useCases: user.useCases, timezone: user.timezone, weekStartsOn: user.weekStartsOn, wakeTime: user.wakeTime, sleepTime: user.sleepTime, tier: normalizedTier } })
+      ? JSON.stringify({
+          characterVersion: CHARACTER_VERSION,
+          brainVersion: BRAIN_VERSION,
+          userId: user.id,
+          today,
+          checkInInput,
+          message,
+          history: history.slice(-20),
+          profile: {
+            firstName,
+            primaryMode: user.primaryMode,
+            useCases: user.useCases,
+            timezone: user.timezone,
+            weekStartsOn: user.weekStartsOn,
+            wakeTime: user.wakeTime,
+            sleepTime: user.sleepTime,
+            tier: normalizedTier,
+          },
+        })
       : null;
 
   if (checkInCacheKey && cache) {
     const storedReply = await cache.get<ModelDoveReply>('checkin_digest', checkInCacheKey);
-    const cachedReply = storedReply ? applyTurnJudgment(guardScheduleConsistency(storedReply), turnGuide) : null;
+    const cachedReply = storedReply
+      ? applyTurnJudgment(guardScheduleConsistency(storedReply), turnGuide)
+      : null;
     if (cachedReply) {
       await costTracker?.recordUsage({
         userId: user.id,
@@ -486,17 +550,19 @@ export async function runAssistant(options: {
     }
   }
 
-
   const hasHabits = intent === 'check_in' ? checkInInput !== null : activeHabits.length > 0;
 
   const tools = createAssistantTools(db, user);
   const toolProfile = toolProfileFor(message);
-  const allToolDefinitions = selectToolsForProfile([
-    ...tools.definitions,
-    RUN_MARKET_TEST_TOOL,
-    LOOKUP_LIVE_INFO_TOOL,
-    DRAFT_WORKOUT_SCHEDULE_TOOL,
-  ], toolProfile);
+  const allToolDefinitions = selectToolsForProfile(
+    [
+      ...tools.definitions,
+      RUN_MARKET_TEST_TOOL,
+      LOOKUP_LIVE_INFO_TOOL,
+      DRAFT_WORKOUT_SCHEDULE_TOOL,
+    ],
+    toolProfile,
+  );
   const actions: AssistantAction[] = [];
   let marketTestReport: MarketTestReport | undefined;
 
@@ -513,7 +579,18 @@ export async function runAssistant(options: {
         conflictCount: number;
       }
     | undefined;
-  if (hasHabits && (intent === 'check_in' || /\b(?:habits?|routines?|progress|streaks?|consisten\w*|schedule|calendar|completed|check.?in)\b/i.test(message + ' ' + history.slice(-2).map(t => t.content).join(' ')))) {
+  if (
+    hasHabits &&
+    (intent === 'check_in' ||
+      /\b(?:habits?|routines?|progress|streaks?|consisten\w*|schedule|calendar|completed|check.?in)\b/i.test(
+        message +
+          ' ' +
+          history
+            .slice(-2)
+            .map((t) => t.content)
+            .join(' '),
+      ))
+  ) {
     try {
       const report = (await tools.execute('get_consistency_report', { days: 7 })).data as {
         consistencyScore7d?: number;
@@ -577,22 +654,30 @@ export async function runAssistant(options: {
   };
 
   const tokenCap = power.outputTokens;
-  const recentHistory = selectConversationContext(history, message, complexity, thinkingMode, normalizedTier).turns;
+  const recentHistory = selectConversationContext(
+    history,
+    message,
+    complexity,
+    thinkingMode,
+    normalizedTier,
+  ).turns;
   const messages: ChatMessage[] = [
     {
       role: 'system',
-      content: buildDovePrompt({
-        today,
-        weekday: dayOfWeek(today),
-        weekStartsOn: user.weekStartsOn,
-        firstName,
-        hasHabits,
-        habitNames: activeHabits.map((h) => h.name),
-        primaryMode: user.primaryMode,
-        toolProfile,
-        useCases: user.useCases,
-        executiveContext,
-      }) + `\n\n${CONNECTOR_SAFETY_PROMPT}\n\n${turnGuidePrompt(turnGuide)}\n\n${timeReasoningContext(message)}\n\n${memoryContext(memory)}`,
+      content:
+        buildDovePrompt({
+          today,
+          weekday: dayOfWeek(today),
+          weekStartsOn: user.weekStartsOn,
+          firstName,
+          hasHabits,
+          habitNames: activeHabits.map((h) => h.name),
+          primaryMode: user.primaryMode,
+          toolProfile,
+          useCases: user.useCases,
+          executiveContext,
+        }) +
+        `\n\n${CONNECTOR_SAFETY_PROMPT}\n\n${turnGuidePrompt(turnGuide)}\n\n${timeReasoningContext(message)}\n\n${memoryContext(memory)}`,
     },
     ...(intent === 'check_in'
       ? [
@@ -616,7 +701,10 @@ export async function runAssistant(options: {
   };
 
   const finish = async (rawReply: ModelDoveReply): Promise<AssistantReply> => {
-    const normalized = applyTurnJudgment(guardScheduleConsistency(normalizeDoveReply(rawReply)), turnGuide);
+    const normalized = applyTurnJudgment(
+      guardScheduleConsistency(normalizeDoveReply(rawReply)),
+      turnGuide,
+    );
     if (checkInCacheKey && cache) {
       await cache.set('checkin_digest', checkInCacheKey, normalized, CHECKIN_CACHE_TTL_MS);
     }
@@ -673,7 +761,8 @@ export async function runAssistant(options: {
         return {
           stage: 'simulating_market',
           label: 'Simulating 100 customer personas…',
-          detail: typeof parsed.productPitch === 'string' ? parsed.productPitch.slice(0, 70) : undefined,
+          detail:
+            typeof parsed.productPitch === 'string' ? parsed.productPitch.slice(0, 70) : undefined,
         };
       case 'lookup_live_info':
         return {
@@ -699,12 +788,23 @@ export async function runAssistant(options: {
     // Check-ins already have full 14-day stats in context, so skip tools and force single-pass JSON.
     // Once mutating actions (like create_habit or draft_workout_schedule) succeed, ask directly
     // for the final Dove JSON summary instead of letting another round re-call creation tools.
-    const includeTools = intent !== 'check_in' && !mutatingToolDone && allToolDefinitions.length > 0;
+    const includeTools =
+      intent !== 'check_in' && !mutatingToolDone && allToolDefinitions.length > 0;
     // Two-stage cost optimization: in Auto mode, intermediate tool-dispatch rounds
     // step down one complexity notch (unless already low) before final synthesis.
     const roundMeta: AiCallMeta =
-      includeTools && toolProfile === 'full' && thinkingMode === 'auto' && round === 0 && complexity === 'high'
-        ? { ...meta, complexity: 'medium', reasoningEffort: 'low', task: 'dove_tool_dispatch', preferredSlotName: pinnedSlotName }
+      includeTools &&
+      toolProfile === 'full' &&
+      thinkingMode === 'auto' &&
+      round === 0 &&
+      complexity === 'high'
+        ? {
+            ...meta,
+            complexity: 'medium',
+            reasoningEffort: 'low',
+            task: 'dove_tool_dispatch',
+            preferredSlotName: pinnedSlotName,
+          }
         : { ...meta, preferredSlotName: pinnedSlotName };
 
     if (!includeTools && mutatingToolDone) {
@@ -756,7 +856,8 @@ export async function runAssistant(options: {
             ...messages,
             {
               role: 'user',
-              content: 'Format the preceding answer as the required Dove JSON object. Preserve substantive answer text and items; do not add facts, new advice, claimed actions or permissions. Every card needs a nonempty string title/body; only items, video_query and action_label may be null. Use only the listed enum values; phrase_expressions contains expression labels, not sentences. Use [] for no suggested replies.',
+              content:
+                'Format the preceding answer as the required Dove JSON object. Preserve substantive answer text and items; do not add facts, new advice, claimed actions or permissions. Every card needs a nonempty string title/body; only items, video_query and action_label may be null. Use only the listed enum values; phrase_expressions contains expression labels, not sentences. Use [] for no suggested replies.',
             },
           ],
         });
@@ -768,23 +869,41 @@ export async function runAssistant(options: {
       }
     }
 
-    const advertisedNames = new Set(includeTools ? allToolDefinitions.map(d => d.function.name) : []);
+    const advertisedNames = new Set(
+      includeTools ? allToolDefinitions.map((d) => d.function.name) : [],
+    );
     for (const call of result.message.toolCalls) {
       // Model-generated names are not authority. Enforce exactly this round's
       // advertised tool boundary even if an upstream ignores tools being absent.
       if (!advertisedNames.has(call.function.name)) {
-        messages.push({ role: 'tool', tool_call_id: call.id, content: JSON.stringify({ error: 'This tool was not advertised for this round. No action was executed. Answer within the available capabilities or explain the limitation.' }) });
+        messages.push({
+          role: 'tool',
+          tool_call_id: call.id,
+          content: JSON.stringify({
+            error:
+              'This tool was not advertised for this round. No action was executed. Answer within the available capabilities or explain the limitation.',
+          }),
+        });
         continue;
       }
       const dedupeSignature = `${call.function.name}::${call.function.arguments.trim()}`;
       const priorResult = toolCallResults.get(dedupeSignature);
       if (priorResult !== undefined) {
         // Suppression is not success: preserve the actual earlier error/result.
-        messages.push({ role: 'tool', tool_call_id: call.id,
-          content: JSON.stringify({ duplicate_suppressed: true, previous_result: JSON.parse(priorResult) }) });
+        messages.push({
+          role: 'tool',
+          tool_call_id: call.id,
+          content: JSON.stringify({
+            duplicate_suppressed: true,
+            previous_result: JSON.parse(priorResult),
+          }),
+        });
         continue;
       }
-      onStage?.({ ...describeToolStage(call.function.name, call.function.arguments), model: lastRouting.model });
+      onStage?.({
+        ...describeToolStage(call.function.name, call.function.arguments),
+        model: lastRouting.model,
+      });
 
       let content: string;
       try {
@@ -974,7 +1093,8 @@ export async function runAssistant(options: {
       ...messages,
       {
         role: 'user',
-        content: 'Reply now with the Dove JSON object. Answer the actual request. Distinguish suggestions, pending review, attempted actions, errors and successful tool results. Claim completion only for what a successful tool result explicitly confirms. If the outcome is unknown, say so and do not advise blindly repeating an external action. Do not invent a success summary simply because the tool loop ended.',
+        content:
+          'Reply now with the Dove JSON object. Answer the actual request. Distinguish suggestions, pending review, attempted actions, errors and successful tool results. Claim completion only for what a successful tool result explicitly confirms. If the outcome is unknown, say so and do not advise blindly repeating an external action. Do not invent a success summary simply because the tool loop ended.',
       },
     ],
   });

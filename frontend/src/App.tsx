@@ -82,11 +82,34 @@ export default function App() {
         <Route path="/settings" element={<SettingsPage />} />
       </Route>
 
-      {import.meta.env.VITE_DOVE_REACTION_PREVIEW === '1' && <Route path="/reactions" element={<Suspense fallback={<DoveLoader />}><ReactionLab /></Suspense>} />}
+      {import.meta.env.VITE_DOVE_REACTION_PREVIEW === '1' && (
+        <Route
+          path="/reactions"
+          element={
+            <Suspense fallback={<DoveLoader />}>
+              <ReactionLab />
+            </Suspense>
+          }
+        />
+      )}
       <Route path="/rig" element={<RigLab />} />
       <Route path="/expressions" element={<ExpressionLab />} />
-      <Route path="/moments" element={<Suspense fallback={<DoveLoader />}><MomentsLab /></Suspense>} />
-      <Route path="/brain" element={<Suspense fallback={<DoveLoader />}><BrainLab /></Suspense>} />
+      <Route
+        path="/moments"
+        element={
+          <Suspense fallback={<DoveLoader />}>
+            <MomentsLab />
+          </Suspense>
+        }
+      />
+      <Route
+        path="/brain"
+        element={
+          <Suspense fallback={<DoveLoader />}>
+            <BrainLab />
+          </Suspense>
+        }
+      />
       <Route path="/speech" element={<SpeechLab />} />
 
       <Route path="*" element={<NotFoundPage />} />

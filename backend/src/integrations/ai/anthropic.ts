@@ -33,15 +33,32 @@ function redact(text: string): string {
   return text.replace(/[A-Za-z0-9_-]{24,}/g, '***').slice(0, 300);
 }
 
-function toProviderError(status: number, bodyText: string, retryAfter: string | null = null): AppError {
+function toProviderError(
+  status: number,
+  bodyText: string,
+  retryAfter: string | null = null,
+): AppError {
   const headers = retryAfterHeaders(retryAfter);
   console.error(`[ai:anthropic] provider returned ${status}: ${redact(bodyText)}`);
   if (status === 401 || status === 403) {
     return new AppError(502, 'AI_AUTH_ERROR', 'The Anthropic API rejected the server key.');
   }
-  if (status === 402) return new AppError(503, 'AI_QUOTA_EXCEEDED', 'The AI provider credits are exhausted.', undefined, headers);
+  if (status === 402)
+    return new AppError(
+      503,
+      'AI_QUOTA_EXCEEDED',
+      'The AI provider credits are exhausted.',
+      undefined,
+      headers,
+    );
   if (status === 429) {
-    return new AppError(503, 'AI_RATE_LIMITED', 'The AI service is rate limited. Try again shortly.', undefined, headers);
+    return new AppError(
+      503,
+      'AI_RATE_LIMITED',
+      'The AI service is rate limited. Try again shortly.',
+      undefined,
+      headers,
+    );
   }
   if (status >= 400 && status < 500) {
     return new AppError(502, 'AI_PROVIDER_ERROR', 'The AI service rejected the request.');
@@ -50,7 +67,8 @@ function toProviderError(status: number, bodyText: string, retryAfter: string | 
     503,
     'AI_UNAVAILABLE',
     'The AI service is temporarily unavailable. Try again shortly.',
-    undefined, headers,
+    undefined,
+    headers,
   );
 }
 
@@ -86,7 +104,10 @@ function toAnthropicMessages(messages: ChatMessage[]) {
           });
         }
       }
-      converted.push({ role: 'assistant', content: blocks.length > 0 ? blocks : msg.content ?? '' });
+      converted.push({
+        role: 'assistant',
+        content: blocks.length > 0 ? blocks : (msg.content ?? ''),
+      });
       continue;
     }
     if (msg.role === 'tool') {
@@ -144,7 +165,8 @@ export function createAnthropicClient(config: AnthropicClientConfig): AiClient {
       );
     }
 
-    if (!response.ok) throw toProviderError(response.status, text, response.headers.get('retry-after'));
+    if (!response.ok)
+      throw toProviderError(response.status, text, response.headers.get('retry-after'));
 
     try {
       return JSON.parse(text) as AnthropicResponse;

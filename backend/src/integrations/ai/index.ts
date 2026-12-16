@@ -2,11 +2,7 @@ import { createHash } from 'node:crypto';
 import { config, type AiSlotConfig } from '../../config.js';
 import { createAnthropicClient } from './anthropic.js';
 import { createAiClient } from './client.js';
-import {
-  createRoutedAiClient,
-  type BudgetThrottleState,
-  type RoutedSlot,
-} from './router.js';
+import { createRoutedAiClient, type BudgetThrottleState, type RoutedSlot } from './router.js';
 import type { AiClient, AiUsageReport } from './types.js';
 
 function buildSlotClient(
@@ -58,9 +54,14 @@ export function createConfiguredAiClient(
   const maxRetriesPerSlot = 0;
   const domains = new Map<string, object>();
   const domainFor = (slot: AiSlotConfig) => {
-    const digest = createHash('sha256').update(JSON.stringify([new URL(slot.baseUrl).origin, slot.apiKey])).digest('hex');
+    const digest = createHash('sha256')
+      .update(JSON.stringify([new URL(slot.baseUrl).origin, slot.apiKey]))
+      .digest('hex');
     let domain = domains.get(digest);
-    if (!domain) { domain = {}; domains.set(digest, domain); }
+    if (!domain) {
+      domain = {};
+      domains.set(digest, domain);
+    }
     return domain;
   };
   const routed: RoutedSlot[] = slots.map((slot) => ({

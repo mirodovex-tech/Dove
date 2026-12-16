@@ -66,18 +66,38 @@ export const PROVIDER_LABELS: Record<TtsProvider, string> = {
 
 export const PROVIDER_VOICES: Record<TtsProvider, TtsVoiceOption[]> = {
   edge: [
-    { id: 'en-US-AvaMultilingualNeural', label: 'Ava — Female (Warm & expressive)', gender: 'female' },
-    { id: 'en-US-AndrewMultilingualNeural', label: 'Andrew — Male (Friendly & upbeat)', gender: 'male' },
-    { id: 'en-US-EmmaMultilingualNeural', label: 'Emma — Female (Bright & cheerful)', gender: 'female' },
+    {
+      id: 'en-US-AvaMultilingualNeural',
+      label: 'Ava — Female (Warm & expressive)',
+      gender: 'female',
+    },
+    {
+      id: 'en-US-AndrewMultilingualNeural',
+      label: 'Andrew — Male (Friendly & upbeat)',
+      gender: 'male',
+    },
+    {
+      id: 'en-US-EmmaMultilingualNeural',
+      label: 'Emma — Female (Bright & cheerful)',
+      gender: 'female',
+    },
     { id: 'en-US-BrianMultilingualNeural', label: 'Brian — Male (Calm & steady)', gender: 'male' },
     { id: 'en-GB-SoniaNeural', label: 'Sonia — Female (British · Warm)', gender: 'female' },
     { id: 'en-GB-RyanNeural', label: 'Ryan — Male (British · Crisp)', gender: 'male' },
-    { id: 'en-AU-NatashaNeural', label: 'Natasha — Female (Australian · Lively)', gender: 'female' },
+    {
+      id: 'en-AU-NatashaNeural',
+      label: 'Natasha — Female (Australian · Lively)',
+      gender: 'female',
+    },
   ],
   voicebox: [
     { id: 'kokoro:af_heart', label: 'Kokoro Heart — Female (Warm & expressive)', gender: 'female' },
     { id: 'kokoro:am_adam', label: 'Kokoro Adam — Male (Upbeat coach)', gender: 'male' },
-    { id: 'kokoro:af_bella', label: 'Kokoro Bella — Female (Friendly & natural)', gender: 'female' },
+    {
+      id: 'kokoro:af_bella',
+      label: 'Kokoro Bella — Female (Friendly & natural)',
+      gender: 'female',
+    },
     { id: 'kokoro:bf_emma', label: 'Kokoro Emma — Female (British & clear)', gender: 'female' },
     { id: 'default', label: 'Voicebox Default Profile' },
   ],
@@ -108,12 +128,28 @@ export const PROVIDER_VOICES: Record<TtsProvider, TtsVoiceOption[]> = {
     { id: 'EXAVITQu4vr4xnSDxMaL', label: 'Sarah — Female (Warm & reassuring)', gender: 'female' },
     { id: 'pNInz6obpgDQGcFmaJgB', label: 'Adam — Male (Confident coach)', gender: 'male' },
     { id: '21m00Tcm4TlvDq8ikWAM', label: 'Rachel — Female (Clear & expressive)', gender: 'female' },
-    { id: 'XB0fDUnXU5powFXDhCwa', label: 'Charlotte — Female (Playful & smooth)', gender: 'female' },
+    {
+      id: 'XB0fDUnXU5powFXDhCwa',
+      label: 'Charlotte — Female (Playful & smooth)',
+      gender: 'female',
+    },
   ],
   cartesia: [
-    { id: '79a125e8-cd45-4c13-8a67-188112f4dd22', label: 'British Lady — Female (Clear & lively)', gender: 'female' },
-    { id: 'a0e99841-438c-4a64-b679-ae501e7d6091', label: 'Barbershop Man — Male (Warm)', gender: 'male' },
-    { id: '694f9389-aac1-45b6-b726-9d9369183238', label: 'Reflective Woman — Female (Calm)', gender: 'female' },
+    {
+      id: '79a125e8-cd45-4c13-8a67-188112f4dd22',
+      label: 'British Lady — Female (Clear & lively)',
+      gender: 'female',
+    },
+    {
+      id: 'a0e99841-438c-4a64-b679-ae501e7d6091',
+      label: 'Barbershop Man — Male (Warm)',
+      gender: 'male',
+    },
+    {
+      id: '694f9389-aac1-45b6-b726-9d9369183238',
+      label: 'Reflective Woman — Female (Calm)',
+      gender: 'female',
+    },
   ],
   speechma: [
     { id: 'voice-1', label: 'Speechma Default (voice-1)', gender: 'female' },
@@ -169,7 +205,12 @@ export function resolveEffectiveTtsConfig(
   return { effectiveConfig: ttsConfig, effectiveVoice, usedMaleOverride: false };
 }
 
-export type SentenceEmotion = 'celebratory' | 'inquisitive' | 'empathetic' | 'encouraging' | 'focused';
+export type SentenceEmotion =
+  | 'celebratory'
+  | 'inquisitive'
+  | 'empathetic'
+  | 'encouraging'
+  | 'focused';
 
 const EXCITED_CUE_RE =
   /\b(great job|awesome|amazing|congratulations|proud|nailed|crush|celebrat|momentum|unstoppable|win|wins|hooray|streak)\b/i;
@@ -204,7 +245,10 @@ export function formatTextForNaturalSpeech(raw: string): string {
 /**
  * Detects sentence-level emotion from punctuation and phrasing for more human prosody.
  */
-export function detectSentenceEmotion(sentence: string, fallbackMood: TtsMood = 'encouraging'): SentenceEmotion {
+export function detectSentenceEmotion(
+  sentence: string,
+  fallbackMood: TtsMood = 'encouraging',
+): SentenceEmotion {
   const trimmed = sentence.trim();
   if (!trimmed) return fallbackMood;
 
@@ -495,7 +539,11 @@ export function prewarmEdgeConnection(voice = PROVIDER_VOICES.edge[0].id): void 
   // not merely after it succeeds. No background warm-up fanout under bursts.
   for (let i = warmEdgePool.length - 1; i >= 0; i--) {
     if (now - warmEdgePool[i].createdAt >= WARM_MAX_AGE_MS) {
-      try { warmEdgePool[i].tts.close(); } catch { /* ignore */ }
+      try {
+        warmEdgePool[i].tts.close();
+      } catch {
+        /* ignore */
+      }
       warmEdgePool.splice(i, 1);
     }
   }
@@ -522,7 +570,8 @@ export function prewarmEdgeConnection(voice = PROVIDER_VOICES.edge[0].id): void 
       } catch {
         // ignore
       }
-    }).finally(() => pendingWarmVoices.delete(voice));
+    })
+    .finally(() => pendingWarmVoices.delete(voice));
 }
 
 async function synthesizeSingleEdgeChunk({
@@ -552,12 +601,21 @@ async function synthesizeSingleEdgeChunk({
       for await (const chunk of audioStream) {
         const part = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
         totalBytes += part.length;
-        if (totalBytes > 8 * 1024 * 1024) throw new AppError(502, 'VOICE_UPSTREAM_ERROR', 'Voice audio exceeded its resource limit.');
+        if (totalBytes > 8 * 1024 * 1024)
+          throw new AppError(
+            502,
+            'VOICE_UPSTREAM_ERROR',
+            'Voice audio exceeded its resource limit.',
+          );
         chunks.push(part);
       }
       const audio = Buffer.concat(chunks);
       if (audio.length === 0) {
-        throw new AppError(502, 'VOICE_UPSTREAM_ERROR', 'Built-in neural TTS returned empty audio.');
+        throw new AppError(
+          502,
+          'VOICE_UPSTREAM_ERROR',
+          'Built-in neural TTS returned empty audio.',
+        );
       }
       return audio;
     } finally {
@@ -770,7 +828,9 @@ async function synthesizeEdgeStream({
   // Multi-segment stream (>900 chars): stream each segment sequentially into one continuous MP3 stream
   let idx = 0;
   let currentReader: ReadableStreamDefaultReader<Uint8Array> | null = null;
-  const openSegment = async (segmentText: string): Promise<ReadableStreamDefaultReader<Uint8Array>> => {
+  const openSegment = async (
+    segmentText: string,
+  ): Promise<ReadableStreamDefaultReader<Uint8Array>> => {
     for (let i = 0; i < 3; i += 1) {
       try {
         const s = await openEdgeStreamOnce({ text: segmentText, voice, rate, useWarm: i === 0 });
@@ -838,7 +898,9 @@ export async function fetchVoiceboxVoices(
       signal: AbortSignal.timeout(2500),
     });
     if (res.ok) {
-      const data = JSON.parse((await readLimitedResponse(res, 8 * 1024 * 1024, 'VOICE_UPSTREAM_ERROR')).toString('utf8')) as
+      const data = JSON.parse(
+        (await readLimitedResponse(res, 8 * 1024 * 1024, 'VOICE_UPSTREAM_ERROR')).toString('utf8'),
+      ) as
         | Array<{ id?: string; name?: string; language?: string }>
         | { voices?: Array<{ id?: string; name?: string; language?: string }> };
       const list = Array.isArray(data) ? data : (data.voices ?? []);
@@ -860,7 +922,9 @@ export async function fetchVoiceboxVoices(
       signal: AbortSignal.timeout(2500),
     });
     if (res.ok) {
-      const profiles = JSON.parse((await readLimitedResponse(res, 8 * 1024 * 1024, 'VOICE_UPSTREAM_ERROR')).toString('utf8')) as Array<{ id?: string; name?: string; language?: string }>;
+      const profiles = JSON.parse(
+        (await readLimitedResponse(res, 8 * 1024 * 1024, 'VOICE_UPSTREAM_ERROR')).toString('utf8'),
+      ) as Array<{ id?: string; name?: string; language?: string }>;
       if (Array.isArray(profiles) && profiles.length > 0) {
         const mapped = profiles
           .filter((p) => p.id)
@@ -904,7 +968,11 @@ export async function synthesizeSpeech(
     const key = effectiveConfig.apiKey ?? '';
     const cooldownUntil =
       process.env.NODE_ENV === 'test' ? 0 : (maleOverrideCooldownByKey.get(key) ?? 0);
-    if (cooldownUntil > Date.now() && ttsConfig.provider && ttsConfig.provider !== effectiveConfig.provider) {
+    if (
+      cooldownUntil > Date.now() &&
+      ttsConfig.provider &&
+      ttsConfig.provider !== effectiveConfig.provider
+    ) {
       return synthesizeWithProvider(ttsConfig, input, fetchFn, edgeSynthesizeFn);
     }
 
@@ -1028,7 +1096,11 @@ export async function synthesizeSpeechStream(
     const key = effectiveConfig.apiKey ?? '';
     const cooldownUntil =
       process.env.NODE_ENV === 'test' ? 0 : (maleOverrideCooldownByKey.get(key) ?? 0);
-    if (cooldownUntil > Date.now() && ttsConfig.provider && ttsConfig.provider !== effectiveConfig.provider) {
+    if (
+      cooldownUntil > Date.now() &&
+      ttsConfig.provider &&
+      ttsConfig.provider !== effectiveConfig.provider
+    ) {
       return synthesizeStreamWithProvider(ttsConfig, input, fetchFn, edgeSynthesizeFn);
     }
 
@@ -1223,7 +1295,9 @@ async function synthesizeWithProvider(
       throw new AppError(502, 'VOICE_UPSTREAM_ERROR', await readUpstreamError(res, provider));
     }
 
-    const payload = JSON.parse((await readLimitedResponse(res, 8 * 1024 * 1024, 'VOICE_UPSTREAM_ERROR')).toString('utf8')) as {
+    const payload = JSON.parse(
+      (await readLimitedResponse(res, 8 * 1024 * 1024, 'VOICE_UPSTREAM_ERROR')).toString('utf8'),
+    ) as {
       candidates?: Array<{
         content?: {
           parts?: Array<{ inlineData?: { mimeType?: string; data?: string } }>;

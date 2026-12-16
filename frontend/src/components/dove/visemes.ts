@@ -35,19 +35,40 @@ const CLUSTERS: Array<[RegExp, MouthShape]> = [
 ];
 
 const CONSONANT: Record<string, MouthShape> = {
-  m: 'MBP', b: 'MBP', p: 'MBP',
-  f: 'FV', v: 'FV',
+  m: 'MBP',
+  b: 'MBP',
+  p: 'MBP',
+  f: 'FV',
+  v: 'FV',
   l: 'L',
-  w: 'WQ', q: 'WQ',
+  w: 'WQ',
+  q: 'WQ',
   // everything else is a near-closed shape while the tongue does the work
-  t: 'E', d: 'E', n: 'E', s: 'E', z: 'E', c: 'E', k: 'E', g: 'E',
-  r: 'E', h: 'E', j: 'E', x: 'E',
+  t: 'E',
+  d: 'E',
+  n: 'E',
+  s: 'E',
+  z: 'E',
+  c: 'E',
+  k: 'E',
+  g: 'E',
+  r: 'E',
+  h: 'E',
+  j: 'E',
+  x: 'E',
 };
 
 /** How long each shape holds, in ms, before rhythm scaling. */
 const BASE_MS: Partial<Record<MouthShape, number>> = {
-  AA: 130, E: 105, I: 100, O: 125, U: 115,
-  MBP: 80, FV: 85, L: 75, WQ: 85,
+  AA: 130,
+  E: 105,
+  I: 100,
+  O: 125,
+  U: 115,
+  MBP: 80,
+  FV: 85,
+  L: 75,
+  WQ: 85,
 };
 
 function push(out: Viseme[], shape: MouthShape, ms: number) {

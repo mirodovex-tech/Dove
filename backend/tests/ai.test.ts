@@ -586,7 +586,9 @@ describe('POST /api/v1/ai/chat (Dove)', () => {
     const ai = createStubAi({
       chat: (options) => {
         if (options.messages.length === 2) {
-          return calls(toolCall('call_1', 'log_checkin', { habitId: 'Read', date: addDays(today, 1) }));
+          return calls(
+            toolCall('call_1', 'log_checkin', { habitId: 'Read', date: addDays(today, 1) }),
+          );
         }
         const toolMessage = options.messages.at(-1);
         expect(toolMessage?.role).toBe('tool');
@@ -640,7 +642,9 @@ describe('POST /api/v1/ai/chat (Dove)', () => {
   it('makes the model wrap up with structured Dove cards if it hits the tool limit', async () => {
     const ai = createStubAi({
       chat: (options) =>
-        calls(toolCall(`call_${options.messages.length}`, 'list_habits', { includeArchived: false })),
+        calls(
+          toolCall(`call_${options.messages.length}`, 'list_habits', { includeArchived: false }),
+        ),
       generateObject: () => doveJson({ bubble_mood: 'focused' }),
     });
     const { app } = await createTestApp({ ai });
@@ -678,7 +682,9 @@ describe('POST /api/v1/ai/customer-test', () => {
                 maxPrice: bucket < 7 ? 120 + bucket * 10 : null,
                 liked: 'Fresh local beans roasted to order.',
                 objection:
-                  bucket < 4 ? 'Delivery schedule clarity.' : 'Price feels high for monthly budget.',
+                  bucket < 4
+                    ? 'Delivery schedule clarity.'
+                    : 'Price feels high for monthly budget.',
               };
             }),
           };
@@ -772,9 +778,15 @@ describe('POST /api/v1/ai/customer-test', () => {
         return doveJson();
       },
     });
-    const { app } = await createTestApp({ ai, aiLimits: { perMinute: 50, perDay: 50, simulationPerDay: 20 } });
+    const { app } = await createTestApp({
+      ai,
+      aiLimits: { perMinute: 50, perDay: 50, simulationPerDay: 20 },
+    });
 
-    const checkDepth = async (tier: 'free' | 'mid' | 'plus' | 'ultra', primaryMode: 'business' | 'coach') => {
+    const checkDepth = async (
+      tier: 'free' | 'mid' | 'plus' | 'ultra',
+      primaryMode: 'business' | 'coach',
+    ) => {
       const { token } = await registerTestUser(app, {
         email: `sim-depth-${tier}-${Date.now()}@example.com`,
         primaryMode,
@@ -848,7 +860,10 @@ describe('POST /api/v1/ai/customer-test', () => {
         return doveJson();
       },
     });
-    const { app } = await createTestApp({ ai, aiLimits: { perMinute: 50, perDay: 50, simulationPerDay: 1 } });
+    const { app } = await createTestApp({
+      ai,
+      aiLimits: { perMinute: 50, perDay: 50, simulationPerDay: 1 },
+    });
     const { token } = await registerTestUser(app);
     await request(app, '/api/v1/subscriptions/select', {
       method: 'POST',
@@ -983,7 +998,10 @@ describe('Conversational in-chat 100-person market test', () => {
               wouldBuy: idx % 5 === 0 ? 'no' : idx % 3 === 0 ? 'maybe' : 'yes',
               maxPrice: idx % 5 === 0 ? 10 : 18,
               liked: 'Natural lavender scent and gift appeal.',
-              objection: idx % 5 === 0 ? '$18 feels steep for an everyday candle.' : 'Would want free local delivery.',
+              objection:
+                idx % 5 === 0
+                  ? '$18 feels steep for an everyday candle.'
+                  : 'Would want free local delivery.',
             })),
           };
         }

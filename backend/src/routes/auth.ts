@@ -120,7 +120,8 @@ const logoutRoute = createRoute({
   path: '/logout',
   tags: TAGS,
   summary: 'Sign out',
-  description: 'Revokes the session behind a refresh token. Succeeds even if the token is already gone.',
+  description:
+    'Revokes the session behind a refresh token. Succeeds even if the token is already gone.',
   request: { body: { required: true, ...jsonContent(refreshSchema) } },
   responses: {
     204: { description: 'Signed out' },
@@ -129,9 +130,15 @@ const logoutRoute = createRoute({
 });
 
 const logoutCurrentRoute = createRoute({
-  method:'post',path:'/logout-current',tags:TAGS,
-  summary:'Sign out of Dove on all devices',security:[{bearerAuth:[]}],
-  responses:{204:{description:'Existing Dove sessions invalidated and auth cookie cleared'},...commonErrors},
+  method: 'post',
+  path: '/logout-current',
+  tags: TAGS,
+  summary: 'Sign out of Dove on all devices',
+  security: [{ bearerAuth: [] }],
+  responses: {
+    204: { description: 'Existing Dove sessions invalidated and auth cookie cleared' },
+    ...commonErrors,
+  },
 });
 
 const meRoute = createRoute({
@@ -226,7 +233,8 @@ const exportDataRoute = createRoute({
   path: '/export',
   tags: TAGS,
   summary: 'Download personal data (GDPR/CCPA)',
-  description: 'Exports all user profile, habit, check-in, workout, calendar, and safety records in JSON or CSV.',
+  description:
+    'Exports all user profile, habit, check-in, workout, calendar, and safety records in JSON or CSV.',
   security: [{ bearerAuth: [] }],
   request: {
     query: z.object({
@@ -244,7 +252,8 @@ const deleteAccountRoute = createRoute({
   path: '/delete-account',
   tags: TAGS,
   summary: 'Permanently delete account and all personal records',
-  description: 'Permanently erases the user account and all personal data from the database (GDPR/CCPA).',
+  description:
+    'Permanently erases the user account and all personal data from the database (GDPR/CCPA).',
   security: [{ bearerAuth: [] }],
   request: { body: { required: true, ...jsonContent(deleteAccountSchema) } },
   responses: {
@@ -303,10 +312,7 @@ export function toPublicUser(user: UserRow) {
   };
 }
 
-export function createAuthRoutes(
-  db: AppDatabase,
-  options: { maxAttemptsPerMinute?: number } = {},
-) {
+export function createAuthRoutes(db: AppDatabase, options: { maxAttemptsPerMinute?: number } = {}) {
   const app = new OpenAPIHono<AppBindings>();
   const requireAuth = createRequireAuth(db);
   const maxAttemptsPerMinute = options.maxAttemptsPerMinute ?? 15;
@@ -314,19 +320,39 @@ export function createAuthRoutes(
   let lastAuthPrune = 0;
   const passwordWork = createWorkGate(4, 4, 'AUTH_BUSY', 'Sign-in is busy. Please retry shortly.');
   app.use('*', async (c, next) => {
-    if (c.req.method !== 'POST' || !/\/(login|register|change-password|reset-password|change-email|delete-account)$/.test(c.req.path)) { await next(); return; }
+    if (
+      c.req.method !== 'POST' ||
+      !/\/(login|register|change-password|reset-password|change-email|delete-account)$/.test(
+        c.req.path,
+      )
+    ) {
+      await next();
+      return;
+    }
     const release = passwordWork.acquire('password');
-    try { await next(); } finally { release(); }
+    try {
+      await next();
+    } finally {
+      release();
+    }
   });
 
   const consumeAuthLimit = (key: string) => {
     const now = Date.now();
     const cutoff = now - 60_000;
     if (now - lastAuthPrune >= 60000) {
-      for (const [bucketKey, timestamps] of authAttempts) if (timestamps.every(ts => ts <= cutoff)) authAttempts.delete(bucketKey);
+      for (const [bucketKey, timestamps] of authAttempts)
+        if (timestamps.every((ts) => ts <= cutoff)) authAttempts.delete(bucketKey);
       lastAuthPrune = now;
     }
-    if (!authAttempts.has(key) && authAttempts.size >= 100000) throw new AppError(503, 'AUTH_BUSY', 'Sign-in protection is busy. Try again shortly.', undefined, { 'Retry-After': '60' });
+    if (!authAttempts.has(key) && authAttempts.size >= 100000)
+      throw new AppError(
+        503,
+        'AUTH_BUSY',
+        'Sign-in protection is busy. Try again shortly.',
+        undefined,
+        { 'Retry-After': '60' },
+      );
     const recent = (authAttempts.get(key) ?? []).filter((ts) => ts > cutoff);
     if (recent.length >= maxAttemptsPerMinute) {
       authAttempts.set(key, recent);
@@ -340,7 +366,6 @@ export function createAuthRoutes(
     }
     recent.push(now);
     authAttempts.set(key, recent);
-
   };
 
   const clientIpFor = (c: { req: { header: (name: string) => string | undefined } }) => {
@@ -378,7 +403,11 @@ export function createAuthRoutes(
     }
     const already = await isEmailUnsubscribed(db, email);
     if (!already) {
-      const [user] = await db.select({ id: users.id }).from(users).where(eq(users.email, email)).limit(1);
+      const [user] = await db
+        .select({ id: users.id })
+        .from(users)
+        .where(eq(users.email, email))
+        .limit(1);
       await db.insert(auditEmailLog).values({
         id: randomUUID(),
         userId: user?.id ?? null,
@@ -418,7 +447,11 @@ export function createAuthRoutes(
     const ageVerified =
       body.isAtLeast13 === true ||
       (body.birthYear !== undefined && currentYear - body.birthYear >= 13);
-    if (body.isAtLeast13 === false || (body.birthYear !== undefined && currentYear - body.birthYear < 13) || !ageVerified) {
+    if (
+      body.isAtLeast13 === false ||
+      (body.birthYear !== undefined && currentYear - body.birthYear < 13) ||
+      !ageVerified
+    ) {
       throw forbidden(
         'Users must confirm they are at least 13 years of age under COPPA.',
         'COPPA_AGE_RESTRICTED',
@@ -428,13 +461,9 @@ export function createAuthRoutes(
     // Teenagers are welcome. A tick-box that says "13 or older" is enough to
     // create the account, but we never want a minor's birth year quietly
     // passed through false as an adult, so a supplied birth year is authoritative.
-    const derivedAge =
-      body.birthYear !== undefined ? currentYear - body.birthYear : null;
+    const derivedAge = body.birthYear !== undefined ? currentYear - body.birthYear : null;
     if (derivedAge !== null && derivedAge < 13) {
-      throw forbidden(
-        'Dove is not available to children under 13.',
-        'COPPA_AGE_RESTRICTED',
-      );
+      throw forbidden('Dove is not available to children under 13.', 'COPPA_AGE_RESTRICTED');
     }
     if (body.acceptedTerms === false) {
       throw badRequest(
@@ -587,22 +616,25 @@ export function createAuthRoutes(
 
   // The web client does not retain refresh credentials. Clearing localStorage
   // alone leaves the HttpOnly auth cookie alive, so sign-out must reach server.
-  app.use('/logout-current', async(c,next)=>{
+  app.use('/logout-current', async (c, next) => {
     // Expired bearer credentials must not prevent clearing a browser cookie.
-    if(c.req.method==='POST')deleteCookie(c,ACCESS_TOKEN_COOKIE,{path:'/'});
+    if (c.req.method === 'POST') deleteCookie(c, ACCESS_TOKEN_COOKIE, { path: '/' });
     await next();
   });
   app.use('/logout-current', requireAuth);
-  app.openapi(logoutCurrentRoute, async c => {
+  app.openapi(logoutCurrentRoute, async (c) => {
     const user = c.get('user');
     consumeAuthLimit(`logout:${clientIpFor(c)}:${user.id}`);
     const now = new Date().toISOString();
-    await db.transaction(async tx => {
-      await tx.update(users).set({tokenValidAfter:now, updatedAt:now}).where(eq(users.id,user.id));
-      await revokeAllSessions(tx as unknown as AppDatabase,user.id);
+    await db.transaction(async (tx) => {
+      await tx
+        .update(users)
+        .set({ tokenValidAfter: now, updatedAt: now })
+        .where(eq(users.id, user.id));
+      await revokeAllSessions(tx as unknown as AppDatabase, user.id);
     });
-    deleteCookie(c, ACCESS_TOKEN_COOKIE, {path:'/'});
-    return c.body(null,204);
+    deleteCookie(c, ACCESS_TOKEN_COOKIE, { path: '/' });
+    return c.body(null, 204);
   });
 
   app.use('/me', requireAuth);
@@ -640,7 +672,9 @@ export function createAuthRoutes(
           ...(body.avatarId !== undefined ? { avatarId: body.avatarId } : {}),
           ...(body.bodyWeightKg !== undefined ? { bodyWeightKg: body.bodyWeightKg } : {}),
           ...(body.heightCm !== undefined ? { heightCm: body.heightCm } : {}),
-          ...(body.primaryMode !== undefined ? { primaryMode: normalizeMode(body.primaryMode) } : {}),
+          ...(body.primaryMode !== undefined
+            ? { primaryMode: normalizeMode(body.primaryMode) }
+            : {}),
           ...(body.useCases !== undefined ? { useCasesJson: body.useCases } : {}),
           ...(body.timezone !== undefined ? { timezone: body.timezone } : {}),
           ...(body.weekStartsOn !== undefined ? { weekStartsOn: body.weekStartsOn } : {}),
@@ -789,7 +823,8 @@ export function createAuthRoutes(
       to: userRow.email,
       name: userRow.name,
       event: 'password_changed',
-      summary: 'Your account password was reset using a 30-minute recovery token and all sessions were signed out.',
+      summary:
+        'Your account password was reset using a 30-minute recovery token and all sessions were signed out.',
     });
     return c.body(null, 204);
   });
@@ -905,7 +940,12 @@ export function createAuthRoutes(
 
     if (format === 'csv') {
       const csvCell = (val: unknown) => {
-        let s = val === null || val === undefined ? '' : typeof val === 'string' ? val : JSON.stringify(val);
+        let s =
+          val === null || val === undefined
+            ? ''
+            : typeof val === 'string'
+              ? val
+              : JSON.stringify(val);
         if (/^[=+\-@\t\r]/.test(s)) {
           s = `'${s}`;
         }
@@ -969,8 +1009,6 @@ export function createAuthRoutes(
       throw unauthorized('Account no longer exists');
     }
 
-
-
     await withRlsContext(db, userId, async (tx) => {
       await tx.delete(paymentTransactions).where(eq(paymentTransactions.userId, userId));
       await tx.delete(aiUsageLogs).where(eq(aiUsageLogs.userId, userId));
@@ -990,13 +1028,14 @@ export function createAuthRoutes(
     // Notify only after the database has durably committed deletion. A mail
     // outage must not turn a completed deletion into a misleading API failure.
     try {
-    await sendAccountSecurityEmail(db, {
-      userId: null,
-      to: row.email,
-      name: row.name,
-      event: 'account_deleted',
-      summary: 'Your Dove account and all associated personal data have been permanently deleted.',
-    });
+      await sendAccountSecurityEmail(db, {
+        userId: null,
+        to: row.email,
+        name: row.name,
+        event: 'account_deleted',
+        summary:
+          'Your Dove account and all associated personal data have been permanently deleted.',
+      });
     } catch {
       console.warn('[account-deletion] Post-commit notification could not be delivered.');
     }
@@ -1011,13 +1050,19 @@ export function createAuthRoutes(
 
     if (row.passwordHash) {
       if (!body.password && body.confirmText !== 'DELETE') {
-        throw badRequest('Provide your current password or type DELETE to confirm permanent deletion', 'CONFIRMATION_REQUIRED');
+        throw badRequest(
+          'Provide your current password or type DELETE to confirm permanent deletion',
+          'CONFIRMATION_REQUIRED',
+        );
       }
       if (body.password && !(await verifyPassword(body.password, row.passwordHash))) {
         throw unauthorized('Password is incorrect', 'INVALID_CREDENTIALS');
       }
     } else if (body.confirmText !== 'DELETE') {
-      throw badRequest('Type DELETE to confirm permanent account deletion', 'CONFIRMATION_REQUIRED');
+      throw badRequest(
+        'Type DELETE to confirm permanent account deletion',
+        'CONFIRMATION_REQUIRED',
+      );
     }
 
     await performAccountDeletion(user.id);

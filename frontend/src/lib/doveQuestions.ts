@@ -49,7 +49,8 @@ export const DOVE_QUESTIONS: Question[] = [
       { label: 'Honestly? I am not sure yet', tag: 'clarity' },
     ],
     reply: 'Good. That is an honest answer, and honest is easier to work with than impressive.',
-    hardReply: 'Not knowing is a fine place to start. We will find out by doing, not by thinking about it.',
+    hardReply:
+      'Not knowing is a fine place to start. We will find out by doing, not by thinking about it.',
     hardOption: 3,
   },
   {
@@ -64,7 +65,8 @@ export const DOVE_QUESTIONS: Question[] = [
       { label: 'My head — less noise, more clarity', tag: 'clarity' },
     ],
     reply: 'Noted. That is the one I will hold you to.',
-    hardReply: 'So the ninety days have been going somewhere you did not choose. We will fix that first.',
+    hardReply:
+      'So the ninety days have been going somewhere you did not choose. We will fix that first.',
   },
   {
     id: 'hardest-time',
@@ -77,8 +79,10 @@ export const DOVE_QUESTIONS: Question[] = [
       { label: 'Night. I stay up and regret it.', tag: 'rest' },
       { label: 'It is not a time. It is when I am overwhelmed.', tag: 'clarity' },
     ],
-    reply: 'That is the weak point, then. We build around it instead of pretending it is not there.',
-    hardReply: 'Overwhelm is not a character flaw, it is a list that got too long. We will shorten it.',
+    reply:
+      'That is the weak point, then. We build around it instead of pretending it is not there.',
+    hardReply:
+      'Overwhelm is not a character flaw, it is a list that got too long. We will shorten it.',
     hardOption: 3,
   },
   {
@@ -93,7 +97,8 @@ export const DOVE_QUESTIONS: Question[] = [
       { label: 'Push me harder than I would push myself', tag: 'career' },
     ],
     reply: 'Then that is how I will talk to you. You can change it any time.',
-    hardReply: 'Then I will be gentle about it, but I will still be honest. Those are not opposites.',
+    hardReply:
+      'Then I will be gentle about it, but I will still be honest. Those are not opposites.',
     hardOption: 2,
   },
   {

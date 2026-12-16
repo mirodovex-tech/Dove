@@ -16,7 +16,18 @@ export const IDLE_THOUGHT_DELAY_MS = 60_000;
 export const IDLE_THOUGHT_COOLDOWN_MS = 180_000;
 export const IDLE_THOUGHT_DURATION_MS = 7_000;
 export const IDLE_THOUGHT_SESSION_LIMIT = 3;
-export function canShowIdleThought(input: { idleMs: number; sinceLastMs: number; shown: number; visible: boolean; blocked: boolean }) {
-  return input.visible && !input.blocked && input.shown < IDLE_THOUGHT_SESSION_LIMIT
-    && input.idleMs >= IDLE_THOUGHT_DELAY_MS && input.sinceLastMs >= IDLE_THOUGHT_COOLDOWN_MS;
+export function canShowIdleThought(input: {
+  idleMs: number;
+  sinceLastMs: number;
+  shown: number;
+  visible: boolean;
+  blocked: boolean;
+}) {
+  return (
+    input.visible &&
+    !input.blocked &&
+    input.shown < IDLE_THOUGHT_SESSION_LIMIT &&
+    input.idleMs >= IDLE_THOUGHT_DELAY_MS &&
+    input.sinceLastMs >= IDLE_THOUGHT_COOLDOWN_MS
+  );
 }

@@ -44,15 +44,30 @@ function card(
 export function greetingReply(ctx: LocalContext): ModelDoveReply {
   return {
     bubble_mood: 'encouraging',
-    delivery: { mode: 'conversational', expression: 'happy', laugh: 'none', phrase_expressions: [] },
-    cards: [card(`Good to see you, ${ctx.firstName}`, 'What is on your mind? A plan, a problem, or a gloriously unnecessary question—all welcome.')],
+    delivery: {
+      mode: 'conversational',
+      expression: 'happy',
+      laugh: 'none',
+      phrase_expressions: [],
+    },
+    cards: [
+      card(
+        `Good to see you, ${ctx.firstName}`,
+        'What is on your mind? A plan, a problem, or a gloriously unnecessary question—all welcome.',
+      ),
+    ],
     quick_replies: ['Just chatting', 'Help me focus', 'Explore an idea'],
   };
 }
 export function thanksReply(ctx: LocalContext): ModelDoveReply {
   return {
     bubble_mood: 'encouraging',
-    delivery: { mode: 'conversational', expression: 'happy', laugh: 'none', phrase_expressions: [] },
+    delivery: {
+      mode: 'conversational',
+      expression: 'happy',
+      laugh: 'none',
+      phrase_expressions: [],
+    },
     cards: [card('Anytime', `Anytime, ${ctx.firstName}.`)],
     quick_replies: [],
   };
@@ -60,8 +75,18 @@ export function thanksReply(ctx: LocalContext): ModelDoveReply {
 export function goodbyeReply(ctx: LocalContext): ModelDoveReply {
   return {
     bubble_mood: 'encouraging',
-    delivery: { mode: 'conversational', expression: 'neutral', laugh: 'none', phrase_expressions: [] },
-    cards: [card('Until next time', `See you, ${ctx.firstName}. Take care. We can pick this up whenever you are ready.`)],
+    delivery: {
+      mode: 'conversational',
+      expression: 'neutral',
+      laugh: 'none',
+      phrase_expressions: [],
+    },
+    cards: [
+      card(
+        'Until next time',
+        `See you, ${ctx.firstName}. Take care. We can pick this up whenever you are ready.`,
+      ),
+    ],
     quick_replies: [],
   };
 }
@@ -111,9 +136,7 @@ export function countHabitsReply(
     cards: [
       card(
         `${habits.length} habit${habits.length === 1 ? '' : 's'}`,
-        habits.length === 0
-          ? 'None yet.'
-          : `${done} done today, ${habits.length - done} left.`,
+        habits.length === 0 ? 'None yet.' : `${done} done today, ${habits.length - done} left.`,
       ),
     ],
     quick_replies: ['Show my habits', 'Mark all done'],
@@ -131,7 +154,9 @@ export function consistencyReply(
   if (pct == null && !streak) {
     return {
       bubble_mood: 'encouraging',
-      cards: [card('Not enough data yet', 'Check a few habits off and I will start showing trends.')],
+      cards: [
+        card('Not enough data yet', 'Check a few habits off and I will start showing trends.'),
+      ],
       quick_replies: ['Show my habits'],
     };
   }
@@ -188,12 +213,7 @@ export function capabilitiesReply(): ModelDoveReply {
 export function whoMadeYouReply(): ModelDoveReply {
   return {
     bubble_mood: 'encouraging',
-    cards: [
-      card(
-        'My creator',
-        DOVE_ORIGIN_INTRO,
-      ),
-    ],
+    cards: [card('My creator', DOVE_ORIGIN_INTRO)],
     quick_replies: ['What can you do?', 'Show my habits'],
   };
 }
@@ -226,22 +246,38 @@ export function buildCannedReply(
   intent: FastIntent,
   ctx: LocalContext,
   habits: Array<{ name: string; completedToday: boolean; currentStreak?: number }> = [],
-  stats: { consistency7d?: number | null; topStreak?: { name: string; streak: number } | null } = {},
+  stats: {
+    consistency7d?: number | null;
+    topStreak?: { name: string; streak: number } | null;
+  } = {},
 ): ModelDoveReply | null {
   switch (intent) {
-    case 'greeting':      return greetingReply(ctx);
-    case 'thanks':        return thanksReply(ctx);
-    case 'goodbye':       return goodbyeReply(ctx);
-    case 'list_habits':   return listHabitsReply(habits);
-    case 'count_habits':  return countHabitsReply(habits);
-    case 'consistency':   return consistencyReply(ctx, stats);
-    case 'capabilities':  return capabilitiesReply();
-    case 'who_made_you':  return whoMadeYouReply();
-    case 'help':          return helpReply();
-    case 'affirm':        return affirmReply();
-    case 'deny':          return denyReply();
-    case 'unsupported':   return null;
-    default:              return null;
+    case 'greeting':
+      return greetingReply(ctx);
+    case 'thanks':
+      return thanksReply(ctx);
+    case 'goodbye':
+      return goodbyeReply(ctx);
+    case 'list_habits':
+      return listHabitsReply(habits);
+    case 'count_habits':
+      return countHabitsReply(habits);
+    case 'consistency':
+      return consistencyReply(ctx, stats);
+    case 'capabilities':
+      return capabilitiesReply();
+    case 'who_made_you':
+      return whoMadeYouReply();
+    case 'help':
+      return helpReply();
+    case 'affirm':
+      return affirmReply();
+    case 'deny':
+      return denyReply();
+    case 'unsupported':
+      return null;
+    default:
+      return null;
   }
 }
 

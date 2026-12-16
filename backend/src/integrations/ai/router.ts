@@ -1,7 +1,11 @@
 import { AppError } from '../../lib/errors.js';
 import { normalizeTier, type SubscriptionTierId } from '../../lib/subscriptions.js';
 import { resolveDoveActivity, TIER_RANK } from './fleet.js';
-import { createUpstreamCircuit, isSharedUpstreamFailure, type UpstreamHealth } from './upstream-circuit.js';
+import {
+  createUpstreamCircuit,
+  isSharedUpstreamFailure,
+  type UpstreamHealth,
+} from './upstream-circuit.js';
 import type {
   AiCallMeta,
   AiClient,
@@ -115,8 +119,7 @@ export function laneOrderFor(
   const cheapOnly = options.cheapOnly ?? normalizedTier === 'free';
 
   if (cheapOnly) {
-    const base: AiComplexity[] =
-      complexity === 'low' ? ['low', 'medium'] : ['medium', 'low'];
+    const base: AiComplexity[] = complexity === 'low' ? ['low', 'medium'] : ['medium', 'low'];
     return options.allowHighFallback ? [...base, 'high'] : base;
   }
 
@@ -152,10 +155,7 @@ function isRetryableFailure(error: unknown): boolean {
  * Checks whether a cheap-lane response is empty or broken JSON when JSON was expected,
  * allowing smooth upward escalation to a stronger lane.
  */
-export function isLowConfidenceChatResult(
-  result: ChatResult,
-  expectsJson: boolean,
-): boolean {
+export function isLowConfidenceChatResult(result: ChatResult, expectsJson: boolean): boolean {
   if (result.message.toolCalls.length > 0) return false;
   const content = result.message.content?.trim() ?? '';
   if (!content) return true;
@@ -213,7 +213,7 @@ export function createRoutedAiClient(
     return { downgraded: false, softThrottled: false };
   };
 
-  const domains = new Map(slots.map(slot => [slot, slot.failureDomain ?? {}]));
+  const domains = new Map(slots.map((slot) => [slot, slot.failureDomain ?? {}]));
   const circuit = createUpstreamCircuit([...domains.values()], now);
   const cooldownUntil = new Map<number, number>();
   const rotationCursor = new Map<string, number>();
@@ -245,9 +245,7 @@ export function createRoutedAiClient(
     const currentNow = now();
 
     // Filter fleet slots by subscription tier and hard tool/JSON capabilities.
-    const tierEligible = slots.filter(
-      (s) => !s.minTier || TIER_RANK[s.minTier] <= TIER_RANK[tier],
-    );
+    const tierEligible = slots.filter((s) => !s.minTier || TIER_RANK[s.minTier] <= TIER_RANK[tier]);
     const tierPool = tierEligible;
     const capEligible = tierPool.filter((s) => {
       if (requiresTools && s.supportsTools === false) return false;
@@ -353,7 +351,12 @@ export function createRoutedAiClient(
       advanceRotation: true,
     });
     const maxAttempts = meta?.thinkingMode === 'fast' ? 2 : 3;
-    if (candidates.length === 0) throw new AppError(503, 'AI_NO_COMPATIBLE_SLOT', 'No configured AI slot meets this request’s access and capability requirements. Nothing was sent to an incompatible slot.');
+    if (candidates.length === 0)
+      throw new AppError(
+        503,
+        'AI_NO_COMPATIBLE_SLOT',
+        'No configured AI slot meets this request’s access and capability requirements. Nothing was sent to an incompatible slot.',
+      );
     const startingLane = candidates[0].complexity;
     const thinkingMode = meta?.thinkingMode ?? 'auto';
     let lastError: unknown;
@@ -415,14 +418,24 @@ export function createRoutedAiClient(
         if (!isRetryableFailure(error)) throw error;
         cooldownUntil.set(candidate.slot, now() + COOLDOWN_MS);
         const code = error instanceof AppError ? error.code : 'ERROR';
-        console.warn(`[ai-router] slot #${candidate.slot} failed with ${code}; considering eligible fallback`);
+        console.warn(
+          `[ai-router] slot #${candidate.slot} failed with ${code}; considering eligible fallback`,
+        );
       }
     }
 
     if (lastError) throw lastError;
-    throw new AppError(503, capacityBlocked ? 'AI_UPSTREAM_BUSY' : 'AI_CIRCUIT_OPEN', capacityBlocked ? 'The AI service is at its work limit. Try again shortly.' : 'The AI service is temporarily paused after upstream failures. Try again shortly.', undefined, {
-      'Retry-After': String(Number.isFinite(blockedRetrySeconds) ? blockedRetrySeconds : 1),
-    });
+    throw new AppError(
+      503,
+      capacityBlocked ? 'AI_UPSTREAM_BUSY' : 'AI_CIRCUIT_OPEN',
+      capacityBlocked
+        ? 'The AI service is at its work limit. Try again shortly.'
+        : 'The AI service is temporarily paused after upstream failures. Try again shortly.',
+      undefined,
+      {
+        'Retry-After': String(Number.isFinite(blockedRetrySeconds) ? blockedRetrySeconds : 1),
+      },
+    );
   }
 
   const modelSummary =
@@ -440,7 +453,9 @@ export function createRoutedAiClient(
       minTier,
       activities,
     })),
-    getUpstreamHealth() { return circuit.snapshot(); },
+    getUpstreamHealth() {
+      return circuit.snapshot();
+    },
     getCandidateOrder(meta?: AiCallMeta) {
       return orderedSlots(meta).map((s) => s.name);
     },
@@ -448,8 +463,7 @@ export function createRoutedAiClient(
       const expectsJson = Boolean(callOptions.responseFormat);
       const requiresTools = Boolean(callOptions.tools && callOptions.tools.length > 0);
       const allowEscalate =
-        callOptions.meta?.escalateOnLowConfidence ??
-        (callOptions.meta?.thinkingMode !== 'fast');
+        callOptions.meta?.escalateOnLowConfidence ?? callOptions.meta?.thinkingMode !== 'fast';
 
       const { value, slot, escalated, downgraded } = await runWithFallback(
         callOptions.meta,

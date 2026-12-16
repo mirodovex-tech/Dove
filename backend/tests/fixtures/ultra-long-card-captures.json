@@ -5,9 +5,7 @@
       "mode": "focused",
       "expression": "focused",
       "laugh": "none",
-      "phrase_expressions": [
-        "focused"
-      ]
+      "phrase_expressions": ["focused"]
     },
     "cards": [
       {
@@ -19,10 +17,7 @@
         "action_label": null
       }
     ],
-    "quick_replies": [
-      "What if I can't find the bug?",
-      "Logo tips for later?"
-    ]
+    "quick_replies": ["What if I can't find the bug?", "Logo tips for later?"]
   },
   {
     "bubble_mood": "focused",
@@ -30,9 +25,7 @@
       "mode": "focused",
       "expression": "focused",
       "laugh": "none",
-      "phrase_expressions": [
-        "focused"
-      ]
+      "phrase_expressions": ["focused"]
     },
     "cards": [
       {
@@ -50,9 +43,6 @@
         "action_label": null
       }
     ],
-    "quick_replies": [
-      "What if I cannot find it?",
-      "Logo tips for later?"
-    ]
+    "quick_replies": ["What if I cannot find it?", "Logo tips for later?"]
   }
 ]

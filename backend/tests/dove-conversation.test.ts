@@ -1,23 +1,59 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { isStandaloneFastIntent } from '../src/integrations/ai/fast-intent.js';
-import { BRAIN_VERSION, buildTurnGuide, DOVE_CONVERSATION_POLICY, turnGuidePrompt } from '../src/integrations/ai/turn-guide.js';
+import {
+  BRAIN_VERSION,
+  buildTurnGuide,
+  DOVE_CONVERSATION_POLICY,
+  turnGuidePrompt,
+} from '../src/integrations/ai/turn-guide.js';
 import { buildDovePrompt, type ModelDoveReply } from '../src/integrations/ai/dove.js';
 import { createAiCache, tryLocalAssistantReply } from '../src/integrations/ai/cost-control.js';
 import { runAssistant, type ChatTurn } from '../src/integrations/ai/assistant.js';
 import type { AuthUser } from '../src/types.js';
 import type { AiClient, ChatOptions } from '../src/integrations/ai/types.js';
 import { createTestApp, registerTestUser, request } from './helpers.js';
-const cases = JSON.parse(readFileSync(new URL('./fixtures/dove-conversation-bench.json', import.meta.url), 'utf8')) as {
-  id: string; message: string; history: ChatTurn[]; expectedGuide: Record<string, unknown>; review: string;
+const cases = JSON.parse(
+  readFileSync(new URL('./fixtures/dove-conversation-bench.json', import.meta.url), 'utf8'),
+) as {
+  id: string;
+  message: string;
+  history: ChatTurn[];
+  expectedGuide: Record<string, unknown>;
+  review: string;
 }[];
-const sample: ModelDoveReply = { bubble_mood: 'encouraging', delivery: { mode: 'conversational', expression: 'neutral', laugh: 'none', phrase_expressions: [] }, cards: [{ type: 'dove_message', title: 'Start here', body: 'We can take this one step at a time.', items: null, video_query: null, action_label: null }], quick_replies: ['Talk it through', 'A small step'] };
+const sample: ModelDoveReply = {
+  bubble_mood: 'encouraging',
+  delivery: {
+    mode: 'conversational',
+    expression: 'neutral',
+    laugh: 'none',
+    phrase_expressions: [],
+  },
+  cards: [
+    {
+      type: 'dove_message',
+      title: 'Start here',
+      body: 'We can take this one step at a time.',
+      items: null,
+      video_query: null,
+      action_label: null,
+    },
+  ],
+  quick_replies: ['Talk it through', 'A small step'],
+};
 function model() {
   const calls: ChatOptions[] = [];
-  const ai = { model: 'isolated-scripted-model', chat: async (options: ChatOptions) => {
-    calls.push(options);
-    return { message: { role: 'assistant', content: JSON.stringify(sample), toolCalls: [] }, usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2 } };
-  } } as unknown as AiClient;
+  const ai = {
+    model: 'isolated-scripted-model',
+    chat: async (options: ChatOptions) => {
+      calls.push(options);
+      return {
+        message: { role: 'assistant', content: JSON.stringify(sample), toolCalls: [] },
+        usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2 },
+      };
+    },
+  } as unknown as AiClient;
   return { ai, calls };
 }
 async function setup() {
@@ -29,20 +65,31 @@ async function setup() {
 
 describe('40-scenario conversation policy bench (not a live-model quality score)', () => {
   it.each(cases)('$id: conservative turn guidance', (scenario) => {
-    expect(buildTurnGuide(scenario.message, scenario.history)).toMatchObject(scenario.expectedGuide);
+    expect(buildTurnGuide(scenario.message, scenario.history)).toMatchObject(
+      scenario.expectedGuide,
+    );
     expect(scenario.review.length).toBeGreaterThan(20);
   });
   it('requires the whole utterance before canned gratitude/origin/count answers', () => {
     expect(isStandaloneFastIntent('Thanks Dove!', 'thanks')).toBe(true);
     expect(isStandaloneFastIntent('Thank you so much', 'thanks')).toBe(true);
     expect(isStandaloneFastIntent('Thanks Dove my mother is ill', 'thanks')).toBe(false);
-    expect(isStandaloneFastIntent('Who made you? My mother passed away.', 'who_made_you')).toBe(false);
+    expect(isStandaloneFastIntent('Who made you? My mother passed away.', 'who_made_you')).toBe(
+      false,
+    );
     expect(isStandaloneFastIntent('How many habits should I create?', 'count_habits')).toBe(false);
     expect(isStandaloneFastIntent('How many habits do I have?', 'count_habits')).toBe(true);
   });
   it('keeps one consistent policy in every account role without forcing a role agenda', () => {
     for (const primaryMode of ['chat', 'coach', 'business', 'secretary']) {
-      const prompt = buildDovePrompt({ today: '2026-12-03', weekday: 4, weekStartsOn: 1, firstName: null, hasHabits: false, primaryMode });
+      const prompt = buildDovePrompt({
+        today: '2026-12-03',
+        weekday: 4,
+        weekStartsOn: 1,
+        firstName: null,
+        hasHabits: false,
+        primaryMode,
+      });
       expect(prompt).toContain(DOVE_CONVERSATION_POLICY);
       expect(prompt).toContain("Current explicit needs outrank the role's default style");
       expect(prompt).toContain('At most one useful question');
@@ -69,7 +116,13 @@ describe('40-scenario conversation policy bench (not a live-model quality score)
   it('routes compound gratitude/corrections to contextual reasoning, not canned thanks', async () => {
     const { db, user } = await setup();
     const { ai, calls } = model();
-    const response = await runAssistant({ ai, db, user, message: 'Thanks Dove, but I need to vent. No advice.', history: [] });
+    const response = await runAssistant({
+      ai,
+      db,
+      user,
+      message: 'Thanks Dove, but I need to vent. No advice.',
+      history: [],
+    });
     expect(calls).toHaveLength(1);
     expect(calls[0].messages[0].content).toContain('Possible explicit listening request');
     expect(calls[0].messages[0].content).toContain('Humor: OFF');
@@ -79,7 +132,12 @@ describe('40-scenario conversation policy bench (not a live-model quality score)
   it('preserves the free local lane for simple social and factual local-state turns', async () => {
     const { db, user } = await setup();
     const { ai, calls } = model();
-    for (const message of ['hello', 'Thanks Dove!', 'List my habits', 'How many habits do I have?']) {
+    for (const message of [
+      'hello',
+      'Thanks Dove!',
+      'List my habits',
+      'How many habits do I have?',
+    ]) {
       const result = await runAssistant({ ai, db, user, message, history: [] });
       expect(result.routing?.localZeroCost).toBe(true);
     }
@@ -88,15 +146,24 @@ describe('40-scenario conversation policy bench (not a live-model quality score)
   it('does not let a contextual yes/no bypass the recent proposal and confirmation rules', async () => {
     const { db, user } = await setup();
     const { ai, calls } = model();
-    const history: ChatTurn[] = [{ role: 'assistant', content: 'Would you like to talk through why you missed reading?' }];
+    const history: ChatTurn[] = [
+      { role: 'assistant', content: 'Would you like to talk through why you missed reading?' },
+    ];
     await runAssistant({ ai, db, user, message: 'yes', history });
     expect(calls).toHaveLength(1);
     expect(calls[0].messages[0].content).toContain('Yes/no is not blanket permission');
-    expect(calls[0].messages.some(m => m.content === history[0].content)).toBe(true);
+    expect(calls[0].messages.some((m) => m.content === history[0].content)).toBe(true);
   });
   it('does not erase explicit length requests with a cheap count-habits match', async () => {
     const { db, user } = await setup();
-    const result = await tryLocalAssistantReply({ db, user, message: 'How many habits do I have? Keep it short.', history: [], today: '2026-12-03', intent: 'chat' });
+    const result = await tryLocalAssistantReply({
+      db,
+      user,
+      message: 'How many habits do I have? Keep it short.',
+      history: [],
+      today: '2026-12-03',
+      intent: 'chat',
+    });
     expect(result).toBeNull();
   });
   it('partitions check-in cache by requested help, recent context and role, not only stats', async () => {
@@ -109,9 +176,17 @@ describe('40-scenario conversation policy bench (not a live-model quality score)
     expect(calls).toHaveLength(1);
     await runAssistant({ ...base, message: 'Review my progress. No advice, just listen.' });
     expect(calls).toHaveLength(2);
-    await runAssistant({ ...base, message: 'Review my progress.', history: [{ role: 'user', content: 'Please focus on reading, not running.' }] });
+    await runAssistant({
+      ...base,
+      message: 'Review my progress.',
+      history: [{ role: 'user', content: 'Please focus on reading, not running.' }],
+    });
     expect(calls).toHaveLength(3);
-    await runAssistant({ ...base, message: 'Review my progress.', user: { ...user, primaryMode: 'chat' } });
+    await runAssistant({
+      ...base,
+      message: 'Review my progress.',
+      user: { ...user, primaryMode: 'chat' },
+    });
     expect(calls).toHaveLength(4);
   });
 });

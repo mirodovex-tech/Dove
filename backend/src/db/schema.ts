@@ -96,7 +96,9 @@ export const users = pgTable(
     flutterwaveCustomerId: text('flutterwave_customer_id'),
     flutterwaveSubscriptionId: text('flutterwave_subscription_id'),
     subscriptionCurrentPeriodEnd: text('subscription_current_period_end'),
-    subscriptionCancelAtPeriodEnd: boolean('subscription_cancel_at_period_end').notNull().default(false),
+    subscriptionCancelAtPeriodEnd: boolean('subscription_cancel_at_period_end')
+      .notNull()
+      .default(false),
     /** Dove Tokens, XP Leagues & Referral Profile */
     leaderboardHandle: text('leaderboard_handle'),
     showOnLeaderboard: boolean('show_on_leaderboard').notNull().default(true),
@@ -134,12 +136,11 @@ export const oauthAccounts = pgTable(
     createdAt: text('created_at').notNull(),
   },
   (table) => [
-    uniqueIndex('oauth_accounts_provider_account_idx').on(
-      table.provider,
-      table.providerAccountId,
-    ),
+    uniqueIndex('oauth_accounts_provider_account_idx').on(table.provider, table.providerAccountId),
     index('oauth_accounts_user_idx').on(table.userId),
-    uniqueIndex('oauth_accounts_google_user_idx').on(table.userId).where(sql`${table.provider} = 'google'`),
+    uniqueIndex('oauth_accounts_google_user_idx')
+      .on(table.userId)
+      .where(sql`${table.provider} = 'google'`),
   ],
 );
 
@@ -148,14 +149,19 @@ export const oauthLinkRequests = pgTable(
   'oauth_link_requests',
   {
     id: text('id').primaryKey(),
-    userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
     sessionHash: text('session_hash').notNull(),
     accountVersion: text('account_version').notNull(),
     expiresAt: text('expires_at').notNull(),
     usedAt: text('used_at'),
     createdAt: text('created_at').notNull(),
   },
-  (table) => [index('oauth_link_requests_user_idx').on(table.userId), index('oauth_link_requests_expiry_idx').on(table.expiresAt)],
+  (table) => [
+    index('oauth_link_requests_user_idx').on(table.userId),
+    index('oauth_link_requests_expiry_idx').on(table.expiresAt),
+  ],
 );
 
 export const refreshTokens = pgTable(
@@ -534,91 +540,134 @@ export type TokenRewardRow = typeof tokenRewards.$inferSelect;
 
 /** Explicit, per-account opt-in; no automatic extraction from conversations. */
 export const doveMemorySettings = pgTable('dove_memory_settings', {
-  userId: text('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
+  userId: text('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
   enabled: boolean('enabled').notNull().default(false),
   updatedAt: text('updated_at').notNull(),
 });
-export const doveMemories = pgTable('dove_memories', {
-  id: text('id').primaryKey(),
-  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
-  content: encryptedText('content').notNull(),
-  createdAt: text('created_at').notNull(),
-  updatedAt: text('updated_at').notNull(),
-}, table => [index('dove_memories_user_idx').on(table.userId)]);
-
+export const doveMemories = pgTable(
+  'dove_memories',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    content: encryptedText('content').notNull(),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (table) => [index('dove_memories_user_idx').on(table.userId)],
+);
 
 /** Per-user service authorization, deliberately separate from sign-in identities. */
-export const connectedApps = pgTable('connected_apps', {
-  id: text('id').primaryKey(),
-  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
-  provider: text('provider').notNull(),
-  subject: text('subject').notNull(),
-  email: text('email').notNull(),
-  scopes: jsonb('scopes').$type<string[]>().notNull(),
-  accessToken: encryptedText('access_token').notNull(),
-  refreshToken: encryptedText('refresh_token').notNull(),
-  expiresAt: text('expires_at').notNull(),
-  version: text('version').notNull(),
-  status: text('status').notNull().default('connected'),
-  createdAt: text('created_at').notNull(),
-  updatedAt: text('updated_at').notNull(),
-}, t => [uniqueIndex('connected_apps_user_provider_idx').on(t.userId, t.provider)]);
-export const connectionRequests = pgTable('connection_requests', {
-  id: text('id').primaryKey(),
-  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
-  provider: text('provider').notNull(),
-  sessionHash: text('session_hash').notNull(),
-  accountVersion: text('account_version').notNull(),
-  grant: encryptedText('grant'),
-  expiresAt: text('expires_at').notNull(),
-  usedAt: text('used_at'),
-  createdAt: text('created_at').notNull(),
-}, t => [index('connection_requests_user_idx').on(t.userId)]);
-export const connectorActions = pgTable('connector_actions', {
-  id: text('id').primaryKey(),
-  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
-  connectionId: text('connection_id').notNull(),
-  connectionVersion: text('connection_version').notNull(),
-  provider: text('provider').notNull(),
-  payload: encryptedText('payload').notNull(),
-  status: text('status').notNull().default('pending'),
-  result: encryptedText('result'),
-  expiresAt: text('expires_at').notNull(),
-  createdAt: text('created_at').notNull(),
-  updatedAt: text('updated_at').notNull(),
-}, t => [index('connector_actions_user_idx').on(t.userId, t.status)]);
+export const connectedApps = pgTable(
+  'connected_apps',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    provider: text('provider').notNull(),
+    subject: text('subject').notNull(),
+    email: text('email').notNull(),
+    scopes: jsonb('scopes').$type<string[]>().notNull(),
+    accessToken: encryptedText('access_token').notNull(),
+    refreshToken: encryptedText('refresh_token').notNull(),
+    expiresAt: text('expires_at').notNull(),
+    version: text('version').notNull(),
+    status: text('status').notNull().default('connected'),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (t) => [uniqueIndex('connected_apps_user_provider_idx').on(t.userId, t.provider)],
+);
+export const connectionRequests = pgTable(
+  'connection_requests',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    provider: text('provider').notNull(),
+    sessionHash: text('session_hash').notNull(),
+    accountVersion: text('account_version').notNull(),
+    grant: encryptedText('grant'),
+    expiresAt: text('expires_at').notNull(),
+    usedAt: text('used_at'),
+    createdAt: text('created_at').notNull(),
+  },
+  (t) => [index('connection_requests_user_idx').on(t.userId)],
+);
+export const connectorActions = pgTable(
+  'connector_actions',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    connectionId: text('connection_id').notNull(),
+    connectionVersion: text('connection_version').notNull(),
+    provider: text('provider').notNull(),
+    payload: encryptedText('payload').notNull(),
+    status: text('status').notNull().default('pending'),
+    result: encryptedText('result'),
+    expiresAt: text('expires_at').notNull(),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (t) => [index('connector_actions_user_idx').on(t.userId, t.status)],
+);
 
 /** Server-created asset ownership; no public write endpoint or token storage. */
-export const whatsAppBusinessConnections = pgTable('whatsapp_business_connections', {
-  id: text('id').primaryKey(),
-  userId: text('user_id').notNull().references(() => users.id, {onDelete: 'cascade'}),
-  wabaId: text('waba_id').notNull(),
-  phoneNumberId: text('phone_number_id').notNull(),
-  status: text('status').notNull().default('disabled'),
-  approvalVersion: text('approval_version'),
-  approvedAt: text('approved_at'),
-  expiresAt: text('expires_at'),
-  createdAt: text('created_at').notNull(),
-}, table => [
-  uniqueIndex('whatsapp_connection_phone_idx').on(table.phoneNumberId),
-  uniqueIndex('whatsapp_connection_owner_idx').on(table.id, table.userId),
-]);
+export const whatsAppBusinessConnections = pgTable(
+  'whatsapp_business_connections',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    wabaId: text('waba_id').notNull(),
+    phoneNumberId: text('phone_number_id').notNull(),
+    status: text('status').notNull().default('disabled'),
+    approvalVersion: text('approval_version'),
+    approvedAt: text('approved_at'),
+    expiresAt: text('expires_at'),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('whatsapp_connection_phone_idx').on(table.phoneNumberId),
+    uniqueIndex('whatsapp_connection_owner_idx').on(table.id, table.userId),
+  ],
+);
 
 /** Quarantined receipt only; NOT a task or permission to reply. Payload uses
  * existing field encryption, with no encryption key/algorithm changes. */
-export const whatsAppWebhookInbox = pgTable('whatsapp_webhook_inbox', {
-  id: text('id').primaryKey(),
-  userId: text('user_id').notNull().references(() => users.id, {onDelete: 'cascade'}),
-  connectionId: text('connection_id').notNull().references(() => whatsAppBusinessConnections.id, {onDelete: 'cascade'}),
-  eventKey: text('event_key').notNull(),
-  kind: text('kind').notNull(),
-  payload: encryptedText('payload').notNull(),
-  state: text('state').notNull().default('quarantined'),
-  receivedAt: text('received_at').notNull(),
-  expiresAt: text('expires_at').notNull(),
-}, table => [
-  foreignKey({name:'whatsapp_inbox_owner_fk',columns:[table.connectionId,table.userId],foreignColumns:[whatsAppBusinessConnections.id,whatsAppBusinessConnections.userId]}).onDelete('cascade'),
-  uniqueIndex('whatsapp_inbox_connection_event_idx').on(table.connectionId, table.eventKey),
-  index('whatsapp_inbox_user_idx').on(table.userId, table.receivedAt),
-  index('whatsapp_inbox_expiry_idx').on(table.expiresAt),
-]);
+export const whatsAppWebhookInbox = pgTable(
+  'whatsapp_webhook_inbox',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    connectionId: text('connection_id')
+      .notNull()
+      .references(() => whatsAppBusinessConnections.id, { onDelete: 'cascade' }),
+    eventKey: text('event_key').notNull(),
+    kind: text('kind').notNull(),
+    payload: encryptedText('payload').notNull(),
+    state: text('state').notNull().default('quarantined'),
+    receivedAt: text('received_at').notNull(),
+    expiresAt: text('expires_at').notNull(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'whatsapp_inbox_owner_fk',
+      columns: [table.connectionId, table.userId],
+      foreignColumns: [whatsAppBusinessConnections.id, whatsAppBusinessConnections.userId],
+    }).onDelete('cascade'),
+    uniqueIndex('whatsapp_inbox_connection_event_idx').on(table.connectionId, table.eventKey),
+    index('whatsapp_inbox_user_idx').on(table.userId, table.receivedAt),
+    index('whatsapp_inbox_expiry_idx').on(table.expiresAt),
+  ],
+);

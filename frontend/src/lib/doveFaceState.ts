@@ -62,12 +62,13 @@ export const NEUTRAL: FaceState = {
   tongue: 0,
 };
 
-
 /**
  * Product gaze policy: the screen is the user. Expression-authored sideways or
  * downcast pupils must not make Dove address someone off-screen. Apply last,
  * independently of emotion, audio activity, pauses, or blink state.
  */
-export function withUserGaze(face: Readonly<Partial<FaceState>> = {}): Partial<FaceState> & { px: 0; py: 0; spread: 0 } {
+export function withUserGaze(
+  face: Readonly<Partial<FaceState>> = {},
+): Partial<FaceState> & { px: 0; py: 0; spread: 0 } {
   return { ...face, px: 0, py: 0, spread: 0 };
 }

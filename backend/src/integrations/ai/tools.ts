@@ -1,4 +1,9 @@
-import { checkTimeBlocks, timeBlocksSchema, convertUtcTime, utcTimeSchema } from './time-verification.js';
+import {
+  checkTimeBlocks,
+  timeBlocksSchema,
+  convertUtcTime,
+  utcTimeSchema,
+} from './time-verification.js';
 import { createConnectorTools } from '../connectors/tools.js';
 import { randomUUID } from 'node:crypto';
 import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm';
@@ -12,11 +17,20 @@ import { calculateStreaks, isScheduledOn } from '../../lib/streaks.js';
 import { assertCanCreateHabits, assertCanReschedule } from '../../lib/subscriptions.js';
 import { awardHabitCompletionRewards } from '../../lib/dove-tokens.js';
 import { createHabitSchema } from '../../schemas/habits.js';
-import { buildStats, getCheckinDatesByHabit, toSchedule, toScheduleColumns } from '../../services/habits.js';
+import {
+  buildStats,
+  getCheckinDatesByHabit,
+  toSchedule,
+  toScheduleColumns,
+} from '../../services/habits.js';
 import { buildDaySchedule } from '../../services/schedule.js';
 import type { AuthUser } from '../../types.js';
 import { toStrictJsonSchema } from './json-schema.js';
-import { modelScheduleSchema, toHabitProposal, toSchedule as toModelSchedule } from './proposals.js';
+import {
+  modelScheduleSchema,
+  toHabitProposal,
+  toSchedule as toModelSchedule,
+} from './proposals.js';
 import type { ToolDefinition } from './types.js';
 import { BODY_PARTS_STUDY_GUIDE, WORKOUT_ENCYCLOPEDIA } from './workouts.js';
 
@@ -87,7 +101,9 @@ export function createAssistantTools(db: AppDatabase, user: AuthUser) {
     const [byName] = await db
       .select()
       .from(habits)
-      .where(and(eq(habits.userId, user.id), sql`lower(${habits.name}) = ${idOrName.toLowerCase()}`))
+      .where(
+        and(eq(habits.userId, user.id), sql`lower(${habits.name}) = ${idOrName.toLowerCase()}`),
+      )
       .limit(1);
     if (byName) return byName;
 
@@ -104,10 +120,26 @@ export function createAssistantTools(db: AppDatabase, user: AuthUser) {
 
   const tools: Tool[] = [
     ...createConnectorTools(db, user.id),
-    defineTool({ name: 'check_time_blocks', description: 'Verify ordered non-overlapping same-day HH:MM blocks. Computes active/elapsed/gap minutes and compares expected elapsed duration. Read-only, never schedules anything. For overnight ranges use explicit dates instead of guessing.', parameters: timeBlocksSchema,
-      run: args => ({ summary: 'Calculated time-block durations; nothing saved.', data: checkTimeBlocks(args) }) }),
-    defineTool({ name: 'convert_utc_time', description: 'Convert an explicit dated UTC instant (Z) to local date/time and offset in an IANA zone using the runtime timezone database. Read-only. Call for actual timezone/DST conversions; never guess an instant from ambiguous local wall time.', parameters: utcTimeSchema,
-      run: args => ({ summary: 'Calculated local time from UTC; nothing saved.', data: convertUtcTime(args) }) }),
+    defineTool({
+      name: 'check_time_blocks',
+      description:
+        'Verify ordered non-overlapping same-day HH:MM blocks. Computes active/elapsed/gap minutes and compares expected elapsed duration. Read-only, never schedules anything. For overnight ranges use explicit dates instead of guessing.',
+      parameters: timeBlocksSchema,
+      run: (args) => ({
+        summary: 'Calculated time-block durations; nothing saved.',
+        data: checkTimeBlocks(args),
+      }),
+    }),
+    defineTool({
+      name: 'convert_utc_time',
+      description:
+        'Convert an explicit dated UTC instant (Z) to local date/time and offset in an IANA zone using the runtime timezone database. Read-only. Call for actual timezone/DST conversions; never guess an instant from ambiguous local wall time.',
+      parameters: utcTimeSchema,
+      run: (args) => ({
+        summary: 'Calculated local time from UTC; nothing saved.',
+        data: convertUtcTime(args),
+      }),
+    }),
     defineTool({
       name: 'list_habits',
       description:
@@ -120,7 +152,10 @@ export function createAssistantTools(db: AppDatabase, user: AuthUser) {
           .select()
           .from(habits)
           .where(
-            and(eq(habits.userId, user.id), includeArchived ? undefined : isNull(habits.archivedAt)),
+            and(
+              eq(habits.userId, user.id),
+              includeArchived ? undefined : isNull(habits.archivedAt),
+            ),
           )
           .orderBy(asc(habits.createdAt));
         const datesByHabit = await getCheckinDatesByHabit(db, user.id);
@@ -223,8 +258,15 @@ export function createAssistantTools(db: AppDatabase, user: AuthUser) {
       description: 'Rename a habit, change its schedule, or archive or restore it.',
       parameters: z.object({
         habitId: z.string().describe("The habit's id from list_habits."),
-        name: z.string().min(1).max(80).nullable().describe('A new name, or null to keep the current one.'),
-        schedule: modelScheduleSchema.nullable().describe('A new schedule, or null to keep the current one.'),
+        name: z
+          .string()
+          .min(1)
+          .max(80)
+          .nullable()
+          .describe('A new name, or null to keep the current one.'),
+        schedule: modelScheduleSchema
+          .nullable()
+          .describe('A new schedule, or null to keep the current one.'),
         archived: z
           .boolean()
           .nullable()
@@ -369,7 +411,13 @@ export function createAssistantTools(db: AppDatabase, user: AuthUser) {
       description:
         'Compute deep habit performance analytics: 7-day & 30-day Consistency Score, top streak, weakest/at-risk habit, today completion ratio, and schedule conflicts.',
       parameters: z.object({
-        days: z.number().int().min(7).max(90).nullable().describe('Window in days (default 30), or null.'),
+        days: z
+          .number()
+          .int()
+          .min(7)
+          .max(90)
+          .nullable()
+          .describe('Window in days (default 30), or null.'),
       }),
       run: async ({ days }) => {
         const windowDays = days ?? 30;
@@ -443,7 +491,9 @@ export function createAssistantTools(db: AppDatabase, user: AuthUser) {
           .array(z.string().min(1))
           .max(20)
           .nullable()
-          .describe('Specific habit IDs or names to mark done, or null to mark ALL remaining due habits today.'),
+          .describe(
+            'Specific habit IDs or names to mark done, or null to mark ALL remaining due habits today.',
+          ),
         date: dateArg.nullable().describe('Target date YYYY-MM-DD, or null for today.'),
       }),
       run: async ({ habitIdsOrNames, date }) => {
@@ -517,7 +567,13 @@ export function createAssistantTools(db: AppDatabase, user: AuthUser) {
         'Find open time slots in the user schedule between wake/sleep hours, work windows, calendar busy blocks, and already-timed habits.',
       parameters: z.object({
         date: dateArg.nullable().describe('Target date YYYY-MM-DD (default today), or null.'),
-        durationMinutes: z.number().int().min(5).max(240).nullable().describe('Desired duration in minutes (default 30).'),
+        durationMinutes: z
+          .number()
+          .int()
+          .min(5)
+          .max(240)
+          .nullable()
+          .describe('Desired duration in minutes (default 30).'),
       }),
       run: async ({ date, durationMinutes }) => {
         const targetDate = date ?? today;
@@ -588,7 +644,13 @@ export function createAssistantTools(db: AppDatabase, user: AuthUser) {
         'Retrieve recent check-in history, notes, partial progress, and streak details for one habit.',
       parameters: z.object({
         habitIdOrName: z.string().min(1).describe("The habit's id or exact name."),
-        limit: z.number().int().min(1).max(30).nullable().describe('How many recent check-ins to return (default 14).'),
+        limit: z
+          .number()
+          .int()
+          .min(1)
+          .max(30)
+          .nullable()
+          .describe('How many recent check-ins to return (default 14).'),
       }),
       run: async ({ habitIdOrName, limit }) => {
         const habit = await resolveHabit(habitIdOrName);
@@ -712,7 +774,11 @@ export function createAssistantTools(db: AppDatabase, user: AuthUser) {
           if (record.color === undefined) record.color = null;
           if (record.reminderTime === undefined) record.reminderTime = null;
         }
-        if ((name === 'create_habit' || name === 'update_habit') && record.schedule && typeof record.schedule === 'object') {
+        if (
+          (name === 'create_habit' || name === 'update_habit') &&
+          record.schedule &&
+          typeof record.schedule === 'object'
+        ) {
           const sched = { ...(record.schedule as Record<string, unknown>) };
           if (sched.daysOfWeek === undefined) sched.daysOfWeek = null;
           if (sched.targetPerWeek === undefined) sched.targetPerWeek = null;

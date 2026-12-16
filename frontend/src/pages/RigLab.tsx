@@ -8,18 +8,15 @@
 import { useState } from 'react';
 import { EXPRESSION_IDS } from '@/lib/doveExpressions';
 import { DoveFace, type DoveMood } from '@/components/dove/DoveFace';
-import {
-  EXPRESSIONS,
-  FaceSvg,
-  useDoveRig,
-  type ExpressionName,
-} from '@/lib/doveRig';
+import { EXPRESSIONS, FaceSvg, useDoveRig, type ExpressionName } from '@/lib/doveRig';
 
 const NAMES = Object.keys(EXPRESSIONS) as ExpressionName[];
 
 /** Which shipped mood to stand the rig's pose next to, where one exists. */
 const COMPARE: Partial<Record<ExpressionName, DoveMood>> = {
-  ...Object.fromEntries(EXPRESSION_IDS.map(id => [id, id])) as Partial<Record<ExpressionName, DoveMood>>,
+  ...(Object.fromEntries(EXPRESSION_IDS.map((id) => [id, id])) as Partial<
+    Record<ExpressionName, DoveMood>
+  >),
   disappointed: 'disappointed',
   idle: 'idle',
   celebratory: 'celebratory',
@@ -31,7 +28,9 @@ const COMPARE: Partial<Record<ExpressionName, DoveMood>> = {
 
 export default function RigLab() {
   const requested = new URLSearchParams(window.location.search).get('mood');
-  const initial: ExpressionName = NAMES.includes(requested as ExpressionName) ? requested as ExpressionName : 'idle';
+  const initial: ExpressionName = NAMES.includes(requested as ExpressionName)
+    ? (requested as ExpressionName)
+    : 'idle';
   const { face, setMood, blink, look, rig } = useDoveRig(initial);
   const [mood, setCurrentMood] = useState<ExpressionName>(initial);
   const [speech, setSpeech] = useState<string | null>(null);
@@ -48,8 +47,8 @@ export default function RigLab() {
       <div className="mx-auto max-w-5xl">
         <h1 className="text-2xl font-extrabold tracking-tight">Dove rig</h1>
         <p className="mt-1 text-sm text-muted">
-          Left is the animation rig; right is the actual app face renderer.
-          Custom expressions share the same drawing values.
+          Left is the animation rig; right is the actual app face renderer. Custom expressions share
+          the same drawing values.
         </p>
 
         <div className="mt-6 grid gap-4 sm:grid-cols-2">
@@ -61,7 +60,14 @@ export default function RigLab() {
           </div>
           <div>
             <div className="aspect-square overflow-hidden rounded-3xl">
-              <DoveFace size={360} mood={COMPARE[mood] ?? 'idle'} loadFonts={false} speech={speech} speechStartedAt={speechStartedAt} speechDurationMs={5000} />
+              <DoveFace
+                size={360}
+                mood={COMPARE[mood] ?? 'idle'}
+                loadFonts={false}
+                speech={speech}
+                speechStartedAt={speechStartedAt}
+                speechDurationMs={5000}
+              />
             </div>
             <p className="mt-2 text-center text-sm font-semibold">
               App face — {COMPARE[mood] ?? 'n/a'}
@@ -72,11 +78,21 @@ export default function RigLab() {
         {mood === 'disappointed' && (
           <div className="mt-5 rounded-2xl border border-line bg-paper p-4">
             <p className="font-semibold">Disappointed, but still with you</p>
-            <p className="mt-2 text-sm">“That didn’t go how we hoped. It’s okay — we can take one small step together.”</p>
-            <button type="button" className="mt-3 rounded-xl bg-ink px-4 py-2 text-sm font-bold text-dove" onClick={() => {
-              setSpeechStartedAt(performance.now());
-              setSpeech('That didn’t go how we hoped. It’s okay — we can take one small step together.');
-            }}>Preview speaking motion</button>
+            <p className="mt-2 text-sm">
+              “That didn’t go how we hoped. It’s okay — we can take one small step together.”
+            </p>
+            <button
+              type="button"
+              className="mt-3 rounded-xl bg-ink px-4 py-2 text-sm font-bold text-dove"
+              onClick={() => {
+                setSpeechStartedAt(performance.now());
+                setSpeech(
+                  'That didn’t go how we hoped. It’s okay — we can take one small step together.',
+                );
+              }}
+            >
+              Preview speaking motion
+            </button>
             <p className="mt-2 text-xs text-muted">Silent lip-sync preview; no audio.</p>
           </div>
         )}
@@ -121,7 +137,9 @@ export default function RigLab() {
               type="button"
               onClick={() => choose(name)}
               className={`rounded-2xl border-2 p-2 text-left transition ${
-                mood === name ? 'border-sage bg-white' : 'border-line bg-paper hover:border-sage-soft'
+                mood === name
+                  ? 'border-sage bg-white'
+                  : 'border-line bg-paper hover:border-sage-soft'
               }`}
             >
               <div className="aspect-square overflow-hidden rounded-xl bg-dove">

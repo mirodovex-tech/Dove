@@ -80,7 +80,14 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
     const record = (payload ?? {}) as Record<string, unknown>;
     const nested = (record.error ?? {}) as Record<string, unknown>;
     const detail = Array.isArray(nested.details)
-      ? (nested.details as { message?: string }[]).filter((item): item is {message:string} => typeof item === 'object' && item !== null && typeof item.message === 'string').map(item=>item.message).filter(Boolean).join('. ')
+      ? (nested.details as { message?: string }[])
+          .filter(
+            (item): item is { message: string } =>
+              typeof item === 'object' && item !== null && typeof item.message === 'string',
+          )
+          .map((item) => item.message)
+          .filter(Boolean)
+          .join('. ')
       : '';
     const message =
       (typeof nested.message === 'string' && detail ? `${nested.message}: ${detail}.` : '') ||
@@ -88,12 +95,26 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
       (typeof record.message === 'string' && record.message) ||
       `Request failed (${response.status})`;
     const retry = Number(response.headers.get('Retry-After'));
-    const retryAfter = Number.isFinite(retry) && retry > 0 ? Math.min(86400, Math.ceil(retry)) : undefined;
-    throw new ApiError(message, response.status, typeof nested.code === 'string' ? nested.code : typeof record.code === 'string' ? record.code : undefined, retryAfter);
+    const retryAfter =
+      Number.isFinite(retry) && retry > 0 ? Math.min(86400, Math.ceil(retry)) : undefined;
+    throw new ApiError(
+      message,
+      response.status,
+      typeof nested.code === 'string'
+        ? nested.code
+        : typeof record.code === 'string'
+          ? record.code
+          : undefined,
+      retryAfter,
+    );
   }
 
   if (text && typeof payload === 'string') {
-    throw new ApiError('The server returned an unexpected response. Please try again.',502,'INVALID_RESPONSE');
+    throw new ApiError(
+      'The server returned an unexpected response. Please try again.',
+      502,
+      'INVALID_RESPONSE',
+    );
   }
   return payload as T;
 }

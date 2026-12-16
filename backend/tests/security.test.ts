@@ -43,11 +43,7 @@ describe('Backend Security & Breach Penetration Tests', () => {
     expect(me.status).toBe(200);
     expect((me.body as { user: { email: string } }).user.email).toBe('sqli-test@example.com');
 
-    const lookupBadId = await request(
-      app,
-      "/api/v1/habits/' OR 1=1 --",
-      { token },
-    );
+    const lookupBadId = await request(app, "/api/v1/habits/' OR 1=1 --", { token });
     expect(lookupBadId.status).toBe(404);
   });
 
@@ -78,12 +74,19 @@ describe('Backend Security & Breach Penetration Tests', () => {
     const busyA = await request(app, '/api/v1/calendar/busy', {
       method: 'POST',
       token: userA.token,
-      body: { title: 'Confidential Board Call', date: '2026-12-03', startTime: '10:00', endTime: '11:00' },
+      body: {
+        title: 'Confidential Board Call',
+        date: '2026-12-03',
+        startTime: '10:00',
+        endTime: '11:00',
+      },
     });
     expect(busyA.status).toBe(201);
     const busyId = (busyA.body as { id: string }).id;
 
-    expect((await request(app, `/api/v1/habits/${habitA.id}`, { token: userB.token })).status).toBe(404);
+    expect((await request(app, `/api/v1/habits/${habitA.id}`, { token: userB.token })).status).toBe(
+      404,
+    );
     expect(
       (
         await request(app, `/api/v1/habits/${habitA.id}`, {
@@ -94,7 +97,8 @@ describe('Backend Security & Breach Penetration Tests', () => {
       ).status,
     ).toBe(404);
     expect(
-      (await request(app, `/api/v1/habits/${habitA.id}`, { method: 'DELETE', token: userB.token })).status,
+      (await request(app, `/api/v1/habits/${habitA.id}`, { method: 'DELETE', token: userB.token }))
+        .status,
     ).toBe(404);
     expect(
       (
@@ -106,7 +110,12 @@ describe('Backend Security & Breach Penetration Tests', () => {
       ).status,
     ).toBe(404);
     expect(
-      (await request(app, `/api/v1/calendar/busy/${busyId}`, { method: 'DELETE', token: userB.token })).status,
+      (
+        await request(app, `/api/v1/calendar/busy/${busyId}`, {
+          method: 'DELETE',
+          token: userB.token,
+        })
+      ).status,
     ).toBe(404);
   });
 
@@ -117,14 +126,26 @@ describe('Backend Security & Breach Penetration Tests', () => {
     // Forged JWT signed with wrong secret
     const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url');
     const payload = Buffer.from(
-      JSON.stringify({ sub: user.user.id, typ: 'access', exp: Math.floor(Date.now() / 1000) + 3600 }),
+      JSON.stringify({
+        sub: user.user.id,
+        typ: 'access',
+        exp: Math.floor(Date.now() / 1000) + 3600,
+      }),
     ).toString('base64url');
-    const badSig = createHmac('sha256', 'wrong-secret').update(`${header}.${payload}`).digest('base64url');
-    expect((await request(app, '/api/v1/auth/me', { token: `${header}.${payload}.${badSig}` })).status).toBe(401);
+    const badSig = createHmac('sha256', 'wrong-secret')
+      .update(`${header}.${payload}`)
+      .digest('base64url');
+    expect(
+      (await request(app, '/api/v1/auth/me', { token: `${header}.${payload}.${badSig}` })).status,
+    ).toBe(401);
 
     // alg: none attack
-    const noneHeader = Buffer.from(JSON.stringify({ alg: 'none', typ: 'JWT' })).toString('base64url');
-    expect((await request(app, '/api/v1/auth/me', { token: `${noneHeader}.${payload}.` })).status).toBe(401);
+    const noneHeader = Buffer.from(JSON.stringify({ alg: 'none', typ: 'JWT' })).toString(
+      'base64url',
+    );
+    expect(
+      (await request(app, '/api/v1/auth/me', { token: `${noneHeader}.${payload}.` })).status,
+    ).toBe(401);
 
     // Refresh token rotation + replay detection revokes user sessions
     const firstRefresh = await request(app, '/api/v1/auth/refresh', {
@@ -187,7 +208,8 @@ describe('Backend Security & Breach Penetration Tests', () => {
     const { app } = await createTestApp();
     const { token } = await registerTestUser(app, { email: 'crlf@example.com' });
     const me = await request(app, '/api/v1/auth/me', { token });
-    const calendarFeedToken = (me.body as { user: { calendarFeedToken: string } }).user.calendarFeedToken;
+    const calendarFeedToken = (me.body as { user: { calendarFeedToken: string } }).user
+      .calendarFeedToken;
 
     await createTestHabit(app, token, {
       name: 'Morning Run\r\nSUMMARY:INJECTED\r\nLOCATION:HACK',
@@ -312,7 +334,8 @@ describe('Backend Security & Breach Penetration Tests', () => {
     const rawUserRes = await db.execute(
       sql`SELECT dreams_text, calendar_ics_url FROM users WHERE id = ${user.id}`,
     );
-    const rawUser = (rawUserRes as { rows: { dreams_text: string; calendar_ics_url: string }[] }).rows[0] as { dreams_text: string; calendar_ics_url: string };
+    const rawUser = (rawUserRes as { rows: { dreams_text: string; calendar_ics_url: string }[] })
+      .rows[0] as { dreams_text: string; calendar_ics_url: string };
     expect(rawUser.dreams_text).toMatch(/^enc:v1:/);
     expect(rawUser.dreams_text).not.toContain('Lusaka');
     expect(rawUser.calendar_ics_url).toMatch(/^enc:v1:/);
@@ -337,13 +360,18 @@ describe('Backend Security & Breach Penetration Tests', () => {
     expect((me.body.user as { calendarIcsUrl: string }).calendarIcsUrl).toBe(
       'https://calendar.example.com/private-feed.ics',
     );
-    const busyList = await request(app, `/api/v1/calendar/busy?from=${today}&to=${today}`, { token });
+    const busyList = await request(app, `/api/v1/calendar/busy?from=${today}&to=${today}`, {
+      token,
+    });
     expect(busyList.body.busyBlocks[0].title).toBe('Private Doctor Appointment');
   });
 
   it('prevents X-Forwarded-For spoofing from bypassing per-email login brute-force throttling', async () => {
     const { app } = await createTestApp();
-    await registerTestUser(app, { email: 'spoof-target@example.com', password: 'StrongPassword123!' });
+    await registerTestUser(app, {
+      email: 'spoof-target@example.com',
+      password: 'StrongPassword123!',
+    });
 
     let blocked = false;
     for (let i = 0; i < 20; i += 1) {
@@ -392,13 +420,17 @@ describe('Backend Security & Breach Penetration Tests', () => {
     const payload = JSON.stringify({ id: 'evt_old', type: 'checkout.session.completed' });
     const staleTimestamp = Math.floor(Date.now() / 1000) - 600;
     const sig = createHmac('sha256', secret).update(`${staleTimestamp}.${payload}`).digest('hex');
-    expect(verifyStripeWebhookSignature(payload, `t=${staleTimestamp},v1=${sig}`, secret)).toBe(false);
+    expect(verifyStripeWebhookSignature(payload, `t=${staleTimestamp},v1=${sig}`, secret)).toBe(
+      false,
+    );
 
     const freshTimestamp = Math.floor(Date.now() / 1000);
-    const freshSig = createHmac('sha256', secret).update(`${freshTimestamp}.${payload}`).digest('hex');
-    expect(verifyStripeWebhookSignature(payload, `t=${freshTimestamp},v1=${freshSig}`, secret)).toBe(
-      true,
-    );
+    const freshSig = createHmac('sha256', secret)
+      .update(`${freshTimestamp}.${payload}`)
+      .digest('hex');
+    expect(
+      verifyStripeWebhookSignature(payload, `t=${freshTimestamp},v1=${freshSig}`, secret),
+    ).toBe(true);
   });
 
   it('blocks workout habit quota bypass and foreign workout planId IDOR', async () => {
@@ -461,7 +493,11 @@ describe('Backend Security & Breach Penetration Tests', () => {
     const { token } = await registerTestUser(app, { email: 'magic-byte@example.com' });
     const files = new Map<string, { body: Uint8Array; httpMetadata?: { contentType?: string } }>();
     const fakeBucket = {
-      put: async (k: string, b: ArrayBuffer, opts?: { httpMetadata?: { contentType?: string } }) => {
+      put: async (
+        k: string,
+        b: ArrayBuffer,
+        opts?: { httpMetadata?: { contentType?: string } },
+      ) => {
         files.set(k, { body: new Uint8Array(b), httpMetadata: opts?.httpMetadata });
       },
       get: async () => null,
@@ -550,7 +586,9 @@ describe('Backend Security & Breach Penetration Tests', () => {
       .from(passwordResetTokens)
       .where(eq(passwordResetTokens.userId, user.id));
     expect(row).toBeDefined();
-    expect(Date.parse(row.expiresAt) - Date.parse(row.createdAt)).toBeLessThanOrEqual(30 * 60_000 + 1000);
+    expect(Date.parse(row.expiresAt) - Date.parse(row.createdAt)).toBeLessThanOrEqual(
+      30 * 60_000 + 1000,
+    );
 
     // Force-expire test: setting expiresAt in the past must reject reset
     await db

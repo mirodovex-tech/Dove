@@ -6,7 +6,13 @@ const TONES = {
   info: 'border-line bg-paper text-ink/70',
 } as const;
 
-export function Alert({ tone = 'info', children }: { tone?: keyof typeof TONES; children: ReactNode }) {
+export function Alert({
+  tone = 'info',
+  children,
+}: {
+  tone?: keyof typeof TONES;
+  children: ReactNode;
+}) {
   return (
     <p
       role={tone === 'error' ? 'alert' : 'status'}

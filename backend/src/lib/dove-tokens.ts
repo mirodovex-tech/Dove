@@ -241,7 +241,8 @@ export const TOKEN_STORE_ITEMS: TokenStoreItem[] = [
   {
     id: 'discount_10',
     name: '10% Off Future Upgrade',
-    description: 'Redeemable coupon automatically taking 10% off your next Mid, Plus, or Ultra checkout.',
+    description:
+      'Redeemable coupon automatically taking 10% off your next Mid, Plus, or Ultra checkout.',
     category: 'discounts',
     kind: 'discount_coupon',
     powerCost: 35,
@@ -252,7 +253,8 @@ export const TOKEN_STORE_ITEMS: TokenStoreItem[] = [
   {
     id: 'discount_20',
     name: '20% Off Future Upgrade',
-    description: 'Redeemable coupon automatically taking 20% off your next Mid, Plus, or Ultra checkout.',
+    description:
+      'Redeemable coupon automatically taking 20% off your next Mid, Plus, or Ultra checkout.',
     category: 'discounts',
     kind: 'discount_coupon',
     powerCost: 65,
@@ -263,7 +265,8 @@ export const TOKEN_STORE_ITEMS: TokenStoreItem[] = [
   {
     id: 'discount_30',
     name: '30% Off Future Upgrade',
-    description: 'Maximum loyalty discount: 30% off your next Mid, Plus, or Ultra subscription checkout.',
+    description:
+      'Maximum loyalty discount: 30% off your next Mid, Plus, or Ultra subscription checkout.',
     category: 'discounts',
     kind: 'discount_coupon',
     powerCost: 100,
@@ -285,7 +288,8 @@ export const TOKEN_STORE_ITEMS: TokenStoreItem[] = [
   {
     id: 'crown_spotlight',
     name: 'Golden Crown & Spotlight (7d)',
-    description: 'Equips a Golden Crown & radiant spotlight row on the Top 100 Leaderboard for 7 days.',
+    description:
+      'Equips a Golden Crown & radiant spotlight row on the Top 100 Leaderboard for 7 days.',
     category: 'rankings',
     kind: 'cosmetic_crown',
     powerCost: 25,
@@ -325,16 +329,28 @@ export function getWeekKey(timezone: string, now = new Date()): string {
 }
 
 export function buildDefaultHandle(userId: string): string {
-  const clean = userId.replace(/[^a-zA-Z0-9]/g, '').slice(0, 4).toUpperCase() || 'DOVE';
+  const clean =
+    userId
+      .replace(/[^a-zA-Z0-9]/g, '')
+      .slice(0, 4)
+      .toUpperCase() || 'DOVE';
   return `Dove #${clean}`;
 }
 
 export function buildReferralCode(userId: string): string {
-  const clean = userId.replace(/[^a-zA-Z0-9]/g, '').slice(0, 6).toUpperCase() || 'DOVE01';
+  const clean =
+    userId
+      .replace(/[^a-zA-Z0-9]/g, '')
+      .slice(0, 6)
+      .toUpperCase() || 'DOVE01';
   return `DOVE-${clean}`;
 }
 
-export async function ensureReferralCode(db: AppDatabase, userId: string, existing?: string | null): Promise<string> {
+export async function ensureReferralCode(
+  db: AppDatabase,
+  userId: string,
+  existing?: string | null,
+): Promise<string> {
   if (existing && existing.trim()) return existing;
   const code = buildReferralCode(userId);
   await db
@@ -395,7 +411,8 @@ export async function awardTokens(
   const safeTokens = Math.max(0, Math.round(args.tokens));
   const powerDelta = safeTokens * spec.multiplier;
   invalidateLeaderboardCache(db);
-  const xpDelta = args.xp !== undefined ? Math.max(0, Math.round(args.xp)) : safeTokens * 10 * spec.multiplier;
+  const xpDelta =
+    args.xp !== undefined ? Math.max(0, Math.round(args.xp)) : safeTokens * 10 * spec.multiplier;
   const nowIso = new Date().toISOString();
 
   if (safeTokens === 0 && xpDelta === 0) {
@@ -663,7 +680,10 @@ export async function getActiveQuotaBonuses(db: AppDatabase, userId: string) {
     if (reward.kind === 'rank_boost') rankBoostScore += reward.bonusAmount;
     if (reward.kind === 'cosmetic_crown') hasCrown = true;
     if (reward.kind === 'discount_coupon' && reward.discountPercent) {
-      if (!bestDiscountReward || reward.discountPercent > (bestDiscountReward.discountPercent ?? 0)) {
+      if (
+        !bestDiscountReward ||
+        reward.discountPercent > (bestDiscountReward.discountPercent ?? 0)
+      ) {
         bestDiscountReward = reward;
       }
     }
@@ -852,7 +872,8 @@ export async function redeemStoreItem(db: AppDatabase, user: AuthUser, itemId: s
       delta: 0,
       powerDelta: -item.powerCost,
       xpDelta: 0,
-      source: item.kind === 'rank_boost' || item.kind === 'cosmetic_crown' ? 'rank_boost' : 'shop_redeem',
+      source:
+        item.kind === 'rank_boost' || item.kind === 'cosmetic_crown' ? 'rank_boost' : 'shop_redeem',
       idempotencyKey: null,
       description: `Redeemed "${item.name}" (-${item.powerCost} Power)`,
       metadataJson: { itemId: item.id, kind: item.kind, powerCost: item.powerCost },
@@ -1000,7 +1021,10 @@ export async function getLeaderboard(
           b.fullDayStreak - a.fullDayStreak,
       );
 
-    dbCache.set(cacheKey, { expiresAt: nowMs + LEADERBOARD_CACHE_TTL_MS, rankedPublic: publicEntries });
+    dbCache.set(cacheKey, {
+      expiresAt: nowMs + LEADERBOARD_CACHE_TTL_MS,
+      rankedPublic: publicEntries,
+    });
   }
 
   const top100 = publicEntries.slice(0, 100).map((entry, idx) => ({

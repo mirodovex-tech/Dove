@@ -55,13 +55,7 @@ const speakRequestSchema = z.object({
 
 const transcribeRequestSchema = z.object({
   audioBase64: z.string().min(8).max(8_000_000),
-  mimeType: z
-    .string()
-    .trim()
-    .min(3)
-    .max(80)
-    .optional()
-    .default('audio/webm'),
+  mimeType: z.string().trim().min(3).max(80).optional().default('audio/webm'),
   language: z.string().trim().min(2).max(16).optional(),
 });
 
@@ -146,7 +140,10 @@ const transcribeStatusRoute = createRoute({
   summary: 'Is server-side voice transcription (STT) configured?',
   security: [{ bearerAuth: [] }],
   responses: {
-    200: { description: 'Speech-to-text configuration status', ...jsonContent(transcribeStatusSchema) },
+    200: {
+      description: 'Speech-to-text configuration status',
+      ...jsonContent(transcribeStatusSchema),
+    },
     401: errorResponse('Missing, invalid or expired credentials'),
   },
 });
@@ -231,7 +228,12 @@ export function createVoiceService({
   edgeSynthesizer?: EdgeSynthesizeFn;
 }) {
   const backgroundWarm = createWorkGate(2, 2, 'VOICE_BUSY', 'Background voice warm-up is busy.');
-  const providerWork = createWorkGate(8, 8, 'VOICE_BUSY', 'Voice synthesis is at capacity. Try again shortly.');
+  const providerWork = createWorkGate(
+    8,
+    8,
+    'VOICE_BUSY',
+    'Voice synthesis is at capacity. Try again shortly.',
+  );
   const inFlight = new Map<
     string,
     Promise<{
@@ -308,7 +310,9 @@ export function createVoiceService({
           provider: result.provider,
           voice: result.voice,
         };
-      } finally { release(); }
+      } finally {
+        release();
+      }
     })();
 
     inFlight.set(cacheKey, promise);
@@ -362,7 +366,10 @@ export function createVoiceService({
     try {
       const raw = await synthesizeSpeechStream(ttsConfig, body, fetchFn, edgeSynthesizer);
       result = { ...raw, stream: holdStreamLease(raw.stream, release) };
-    } catch (error) { release(); throw error; }
+    } catch (error) {
+      release();
+      throw error;
+    }
     if (!cache || result.provider !== provider) {
       return {
         stream: result.stream,
@@ -435,23 +442,39 @@ export function createVoiceService({
     if (process.env.NODE_ENV === 'test') return;
     // Never spend paid synthesis speculatively for text-only replies. Edge
     // warming is best effort and has its own small lane below interactive work.
-    if (ttsConfig.provider !== 'edge' || !isTtsConfigured(ttsConfig) || providerWork.snapshot().active >= 2) return;
+    if (
+      ttsConfig.provider !== 'edge' ||
+      !isTtsConfigured(ttsConfig) ||
+      providerWork.snapshot().active >= 2
+    )
+      return;
     const trimmed = text.replace(/\s+/g, ' ').trim();
     if (!trimmed) return;
     const chunks = splitTextForTts(trimmed, 580);
     if (chunks.length === 0) return;
     let releaseWarm: () => void;
-    try { releaseWarm = backgroundWarm.acquire('prewarm'); } catch { return; }
+    try {
+      releaseWarm = backgroundWarm.acquire('prewarm');
+    } catch {
+      return;
+    }
     void synthesizeWithCache({
       text: chunks[0],
       mood,
       rate: 1,
-    }).catch(() => {
-      // ignore background prewarm failures
-    }).finally(releaseWarm);
+    })
+      .catch(() => {
+        // ignore background prewarm failures
+      })
+      .finally(releaseWarm);
   }
 
-  return { synthesizeWithCache, synthesizeStreamWithCache, prewarmFirstSentence, getWorkState: () => providerWork.snapshot() };
+  return {
+    synthesizeWithCache,
+    synthesizeStreamWithCache,
+    prewarmFirstSentence,
+    getWorkState: () => providerWork.snapshot(),
+  };
 }
 
 export function createVoiceRoutes({
@@ -478,14 +501,26 @@ export function createVoiceRoutes({
     perDay: limits?.perDay ?? 300,
   });
   const service =
-    voiceService ??
-    createVoiceService({ ttsConfig, cache, fetchFn, edgeSynthesizer });
+    voiceService ?? createVoiceService({ ttsConfig, cache, fetchFn, edgeSynthesizer });
 
   router.use('*', requireAuth);
-  const voiceWork = createWorkGate(16, 2, 'VOICE_BUSY', 'Voice requests are at capacity. Try again shortly.');
-  const transcriptionWork = createWorkGate(4, 1, 'STT_BUSY', 'Voice transcription is at capacity. Try again shortly.');
+  const voiceWork = createWorkGate(
+    16,
+    2,
+    'VOICE_BUSY',
+    'Voice requests are at capacity. Try again shortly.',
+  );
+  const transcriptionWork = createWorkGate(
+    4,
+    1,
+    'STT_BUSY',
+    'Voice transcription is at capacity. Try again shortly.',
+  );
   router.use('*', async (c, next) => {
-    if (c.req.method !== 'POST') { await next(); return; }
+    if (c.req.method !== 'POST') {
+      await next();
+      return;
+    }
     const transcribe = c.req.path.endsWith('/transcribe');
     const release = (transcribe ? transcriptionWork : voiceWork).acquire(c.get('user').id);
     let deferred = false;
@@ -495,7 +530,9 @@ export function createVoiceRoutes({
         c.res = new Response(holdStreamLease(c.res.body, release), c.res);
         deferred = true;
       }
-    } finally { if (!deferred) release(); }
+    } finally {
+      if (!deferred) release();
+    }
   });
   // Audio alone may exceed the ordinary 100 KiB JSON cap. Authenticate and
   // acquire the STT lane before reading this explicitly bounded larger body.
@@ -631,19 +668,21 @@ export function createVoiceRoutes({
 
     const { audioBase64, mimeType, language } = c.req.valid('json');
     const cleanBase64 = audioBase64.replace(/^data:[^;]+;base64,/i, '').trim();
-    if (!/^[A-Za-z0-9+/]*={0,2}$/.test(cleanBase64) || cleanBase64.length % 4 !== 0) throw new AppError(400, 'INVALID_AUDIO', 'Recorded audio is not valid base64.');
+    if (!/^[A-Za-z0-9+/]*={0,2}$/.test(cleanBase64) || cleanBase64.length % 4 !== 0)
+      throw new AppError(400, 'INVALID_AUDIO', 'Recorded audio is not valid base64.');
     const audioBuffer = Buffer.from(cleanBase64, 'base64');
     if (audioBuffer.length < 32 || audioBuffer.length > 6 * 1024 * 1024) {
       throw new AppError(400, 'INVALID_AUDIO', 'Recorded audio clip is empty or exceeds 6 MB.');
     }
 
-    const ext = mimeType.includes('mp4') || mimeType.includes('m4a')
-      ? 'm4a'
-      : mimeType.includes('ogg')
-        ? 'ogg'
-        : mimeType.includes('wav')
-          ? 'wav'
-          : 'webm';
+    const ext =
+      mimeType.includes('mp4') || mimeType.includes('m4a')
+        ? 'm4a'
+        : mimeType.includes('ogg')
+          ? 'ogg'
+          : mimeType.includes('wav')
+            ? 'wav'
+            : 'webm';
 
     const form = new FormData();
     form.append('file', new Blob([audioBuffer], { type: mimeType }), `voice.${ext}`);
@@ -655,12 +694,20 @@ export function createVoiceRoutes({
 
     const activeFetch = fetchFn ?? fetch;
     let res: Response;
-    try { res = await activeFetch(stt.endpoint, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${stt.apiKey}` },
-      body: form,
-      signal: AbortSignal.timeout(20_000),
-    }); } catch { throw new AppError(502, 'STT_UPSTREAM_ERROR', 'Voice transcription is temporarily unavailable. Try again shortly.'); }
+    try {
+      res = await activeFetch(stt.endpoint, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${stt.apiKey}` },
+        body: form,
+        signal: AbortSignal.timeout(20_000),
+      });
+    } catch {
+      throw new AppError(
+        502,
+        'STT_UPSTREAM_ERROR',
+        'Voice transcription is temporarily unavailable. Try again shortly.',
+      );
+    }
     if (!res.ok) {
       void res.body?.cancel().catch(() => {});
       throw new AppError(
@@ -669,7 +716,9 @@ export function createVoiceRoutes({
         'Voice transcription is temporarily unavailable. Try again shortly.',
       );
     }
-    const parsed = JSON.parse((await readLimitedResponse(res, 64 * 1024, 'STT_UPSTREAM_ERROR')).toString('utf8')) as { text?: string };
+    const parsed = JSON.parse(
+      (await readLimitedResponse(res, 64 * 1024, 'STT_UPSTREAM_ERROR')).toString('utf8'),
+    ) as { text?: string };
     return c.json(
       {
         text: typeof parsed.text === 'string' ? parsed.text.trim().slice(0, 20000) : '',

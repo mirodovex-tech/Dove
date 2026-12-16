@@ -127,7 +127,10 @@ describe('Legal, Privacy, Security & Compliance Suite', () => {
 
     // Confirm records are permanently wiped
     const remainingUsers = await db.select().from(users).where(eq(users.id, session.user.id));
-    const remainingHabits = await db.select().from(habits).where(eq(habits.userId, session.user.id));
+    const remainingHabits = await db
+      .select()
+      .from(habits)
+      .where(eq(habits.userId, session.user.id));
     expect(remainingUsers).toHaveLength(0);
     expect(remainingHabits).toHaveLength(0);
 
@@ -252,13 +255,19 @@ describe('Legal, Privacy, Security & Compliance Suite', () => {
     // CAN-SPAM / RFC 8058 one-click unsubscribe
     const { signUnsubscribeToken } = await import('../src/lib/tokens.js');
     const unsubToken = signUnsubscribeToken('gdpr@example.com');
-    const unsubPost = await request(app, `/api/v1/auth/unsubscribe?token=${encodeURIComponent(unsubToken)}`, {
-      method: 'POST',
-    });
+    const unsubPost = await request(
+      app,
+      `/api/v1/auth/unsubscribe?token=${encodeURIComponent(unsubToken)}`,
+      {
+        method: 'POST',
+      },
+    );
     expect(unsubPost.status).toBe(200);
     expect(unsubPost.body).toEqual({ unsubscribed: true, email: 'gdpr@example.com' });
 
-    const unsubGet = await app.request(`/api/v1/auth/unsubscribe?token=${encodeURIComponent(unsubToken)}`);
+    const unsubGet = await app.request(
+      `/api/v1/auth/unsubscribe?token=${encodeURIComponent(unsubToken)}`,
+    );
     expect(unsubGet.status).toBe(200);
     expect(await unsubGet.text()).toContain('unsubscribed');
   });

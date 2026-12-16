@@ -72,7 +72,13 @@ export async function rotateSession(
     const [consumed] = await tx
       .update(refreshTokens)
       .set({ revokedAt: now, replacedById: next.id })
-      .where(and(eq(refreshTokens.id, session.id), isNull(refreshTokens.revokedAt), gt(refreshTokens.expiresAt, now)))
+      .where(
+        and(
+          eq(refreshTokens.id, session.id),
+          isNull(refreshTokens.revokedAt),
+          gt(refreshTokens.expiresAt, now),
+        ),
+      )
       .returning({ id: refreshTokens.id });
     if (!consumed) throw unauthorized('Refresh token is no longer valid', 'INVALID_REFRESH_TOKEN');
     await tx.insert(refreshTokens).values(next);

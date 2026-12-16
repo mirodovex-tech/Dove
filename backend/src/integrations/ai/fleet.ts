@@ -398,12 +398,7 @@ export const XKRIRO_FREE_MODELS: ReadonlyArray<FreeModelSpec> = [
     label: 'Qwen3.8 Max',
     minTier: 'ultra',
     complexity: 'high',
-    activities: [
-      'dream_schedule',
-      'customer_test_summary',
-      'business_strategy',
-      'deep_reasoning',
-    ],
+    activities: ['dream_schedule', 'customer_test_summary', 'business_strategy', 'deep_reasoning'],
     supportsTools: true,
     supportsJson: true,
     reasoningHeavy: false,
@@ -596,16 +591,26 @@ export function resolveDoveActivity(task?: string, promptHint?: string): DoveAiA
   }
 
   const text = (promptHint ?? '').toLowerCase();
-  if (/\b(translate|translation|spanish|french|swahili|bemba|arabic|portuguese|chinese|japanese|german|hindi)\b/.test(text)) {
+  if (
+    /\b(translate|translation|spanish|french|swahili|bemba|arabic|portuguese|chinese|japanese|german|hindi)\b/.test(
+      text,
+    )
+  ) {
     return 'translate';
   }
-  if (/\b(code|script|api|typescript|python|bug|debug|sql|function|automation|workflow)\b/.test(text)) {
+  if (
+    /\b(code|script|api|typescript|python|bug|debug|sql|function|automation|workflow)\b/.test(text)
+  ) {
     return 'code_productivity';
   }
-  if (/\b(workout|exercise|muscle|pushup|squat|gym|cardio|stretch|fitness|body part)\b/.test(text)) {
+  if (
+    /\b(workout|exercise|muscle|pushup|squat|gym|cardio|stretch|fitness|body part)\b/.test(text)
+  ) {
     return 'draft_workout_schedule';
   }
-  if (/\b(business|market|startup|pricing|sell|revenue|customer|pitch|competitor|launch)\b/.test(text)) {
+  if (
+    /\b(business|market|startup|pricing|sell|revenue|customer|pitch|competitor|launch)\b/.test(text)
+  ) {
     return 'business_strategy';
   }
   if (/\b(image|photo|screenshot|picture|visual|camera|look at)\b/.test(text)) {

@@ -183,7 +183,10 @@ describe('Voice TTS routes & synthesis', () => {
       seenUrls.push(target);
       if (target.endsWith('/v1/audio/voices')) {
         return new Response(
-          JSON.stringify([{ id: 'kokoro:af_heart', name: 'Heart' }, { id: 'morgan-1', name: 'Morgan' }]),
+          JSON.stringify([
+            { id: 'kokoro:af_heart', name: 'Heart' },
+            { id: 'morgan-1', name: 'Morgan' },
+          ]),
           { status: 200, headers: { 'Content-Type': 'application/json' } },
         );
       }
@@ -224,7 +227,11 @@ describe('Voice TTS routes & synthesis', () => {
         Authorization: `Bearer ${session.token}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ text: 'Hello from Voicebox!', voice: 'morgan-1', mood: 'celebratory' }),
+      body: JSON.stringify({
+        text: 'Hello from Voicebox!',
+        voice: 'morgan-1',
+        mood: 'celebratory',
+      }),
     });
     expect(res1.status).toBe(200);
     expect(res1.headers.get('content-type')).toBe('audio/wav');
@@ -345,10 +352,9 @@ describe('Voice TTS routes & synthesis', () => {
     const mockFetch: TtsFetch = async (url, init) => {
       if (String(url).includes('api.openai.com/v1/audio/speech')) {
         if (openaiStatus !== 200) {
-          return new Response(
-            JSON.stringify({ error: { message: 'insufficient_quota' } }),
-            { status: openaiStatus },
-          );
+          return new Response(JSON.stringify({ error: { message: 'insufficient_quota' } }), {
+            status: openaiStatus,
+          });
         }
         const payload = JSON.parse(String(init?.body)) as { voice: string; model: string };
         expect(payload.voice).toBe('onyx');

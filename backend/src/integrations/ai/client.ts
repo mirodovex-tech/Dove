@@ -1,7 +1,12 @@
 import { readLimitedResponse } from '../../lib/limited-response.js';
 import { AppError } from '../../lib/errors.js';
 import { retryAfterHeaders } from './upstream-circuit.js';
-import { parseStreamPayload, readSsePayloads, ToolCallAccumulator, type StreamUsage } from './sse-parse.js';
+import {
+  parseStreamPayload,
+  readSsePayloads,
+  ToolCallAccumulator,
+  type StreamUsage,
+} from './sse-parse.js';
 import { toStrictJsonSchema } from './json-schema.js';
 import type {
   AiClient,
@@ -55,7 +60,11 @@ function providerMessage(bodyText: string): string {
  * Turns a failed provider response into an error for the client. The provider's
  * own message is logged (with secrets masked) but never sent to the client.
  */
-function toProviderError(status: number, bodyText: string, retryAfter: string | null = null): AppError {
+function toProviderError(
+  status: number,
+  bodyText: string,
+  retryAfter: string | null = null,
+): AppError {
   const headers = retryAfterHeaders(retryAfter);
   console.error(`[ai] provider returned ${status}: ${redact(providerMessage(bodyText))}`);
 
@@ -74,7 +83,13 @@ function toProviderError(status: number, bodyText: string, retryAfter: string | 
     );
   }
   if (status === 429) {
-    return new AppError(503, 'AI_RATE_LIMITED', 'The AI service is rate limited. Try again shortly.', undefined, headers);
+    return new AppError(
+      503,
+      'AI_RATE_LIMITED',
+      'The AI service is rate limited. Try again shortly.',
+      undefined,
+      headers,
+    );
   }
   if (status >= 400 && status < 500) {
     return new AppError(502, 'AI_PROVIDER_ERROR', 'The AI service rejected the request.');
@@ -83,7 +98,8 @@ function toProviderError(status: number, bodyText: string, retryAfter: string | 
     503,
     'AI_UNAVAILABLE',
     'The AI service is temporarily unavailable. Try again shortly.',
-    undefined, headers,
+    undefined,
+    headers,
   );
 }
 
@@ -95,7 +111,12 @@ function extractMessageText(raw: unknown): string | null {
     text = raw
       .map((part) => {
         if (typeof part === 'string') return part;
-        if (part && typeof part === 'object' && 'text' in part && typeof (part as { text?: unknown }).text === 'string') {
+        if (
+          part &&
+          typeof part === 'object' &&
+          'text' in part &&
+          typeof (part as { text?: unknown }).text === 'string'
+        ) {
           return (part as { text: string }).text;
         }
         return '';
@@ -122,7 +143,8 @@ function parseToolCalls(raw: unknown): ToolCall[] {
       type: 'function',
       function: {
         name: candidate.function.name,
-        arguments: typeof candidate.function.arguments === 'string' ? candidate.function.arguments : '{}',
+        arguments:
+          typeof candidate.function.arguments === 'string' ? candidate.function.arguments : '{}',
       },
     });
   }
@@ -146,11 +168,12 @@ export function createAiClient(config: AiClientConfig): AiClient {
     config.model,
   );
 
-  const maxRetries =
-    config.maxRetries ?? (process.env.NODE_ENV === 'test' ? 0 : 1);
+  const maxRetries = config.maxRetries ?? (process.env.NODE_ENV === 'test' ? 0 : 1);
   const streamingEnabled = config.streaming ?? true;
 
-  async function sendOnce(body: Record<string, unknown>): Promise<{ response: Response; text: string }> {
+  async function sendOnce(
+    body: Record<string, unknown>,
+  ): Promise<{ response: Response; text: string }> {
     try {
       const response = await fetch(endpoint, {
         method: 'POST',
@@ -161,7 +184,10 @@ export function createAiClient(config: AiClientConfig): AiClient {
         body: JSON.stringify(body),
         signal: AbortSignal.timeout(config.timeoutMs),
       });
-      return { response, text: (await readLimitedResponse(response, 2 * 1024 * 1024)).toString('utf8') };
+      return {
+        response,
+        text: (await readLimitedResponse(response, 2 * 1024 * 1024)).toString('utf8'),
+      };
     } catch (error) {
       if (error instanceof AppError) throw error;
       // Timed out, DNS failed, connection dropped, ...
@@ -174,12 +200,18 @@ export function createAiClient(config: AiClientConfig): AiClient {
     }
   }
 
-  async function send(body: Record<string, unknown>): Promise<{ response: Response; text: string }> {
+  async function send(
+    body: Record<string, unknown>,
+  ): Promise<{ response: Response; text: string }> {
     let lastError: unknown;
     for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
       try {
         const res = await sendOnce(body);
-        if (!res.response.ok && RETRYABLE_STATUSES.has(res.response.status) && attempt < maxRetries) {
+        if (
+          !res.response.ok &&
+          RETRYABLE_STATUSES.has(res.response.status) &&
+          attempt < maxRetries
+        ) {
           const retryAfter = Number(res.response.headers.get('retry-after'));
           const expDelay = Math.min(4_000, 300 * 2 ** attempt) + Math.round(Math.random() * 250);
           const waitMs =
@@ -229,7 +261,8 @@ export function createAiClient(config: AiClientConfig): AiClient {
       ({ response, text } = await send(rest));
     }
 
-    if (!response.ok) throw toProviderError(response.status, text, response.headers.get('retry-after'));
+    if (!response.ok)
+      throw toProviderError(response.status, text, response.headers.get('retry-after'));
 
     try {
       return JSON.parse(text) as ProviderResponse;
@@ -247,9 +280,7 @@ export function createAiClient(config: AiClientConfig): AiClient {
     const body: Record<string, unknown> = {
       model: config.model,
       messages: options.messages,
-      ...(supportsMaxCompletionTokens
-        ? { max_completion_tokens: limit }
-        : { max_tokens: limit }),
+      ...(supportsMaxCompletionTokens ? { max_completion_tokens: limit } : { max_tokens: limit }),
     };
     if (options.tools && options.tools.length > 0) {
       body.tools = options.tools;
@@ -308,8 +339,15 @@ export function createAiClient(config: AiClientConfig): AiClient {
         signal: AbortSignal.timeout(config.timeoutMs),
       });
     } catch (error) {
-      console.error('[ai] stream request failed:', error instanceof Error ? error.message : String(error));
-      throw new AppError(503, 'AI_UNAVAILABLE', 'The AI service could not be reached. Try again shortly.');
+      console.error(
+        '[ai] stream request failed:',
+        error instanceof Error ? error.message : String(error),
+      );
+      throw new AppError(
+        503,
+        'AI_UNAVAILABLE',
+        'The AI service could not be reached. Try again shortly.',
+      );
     }
 
     // Providers that do not implement streaming answer with a normal JSON body
@@ -356,7 +394,10 @@ export function createAiClient(config: AiClientConfig): AiClient {
       // not final, so recover once through the buffered path. This can incur
       // additional upstream work; unlike an explicit 429/5xx, a broken stream
       // alone does not establish a shared credential outage.
-      console.error('[ai] stream interrupted:', error instanceof Error ? error.message : String(error));
+      console.error(
+        '[ai] stream interrupted:',
+        error instanceof Error ? error.message : String(error),
+      );
       return null;
     }
 
@@ -509,7 +550,9 @@ export function createAiClient(config: AiClientConfig): AiClient {
     const retry = parse(retryContent);
     if (retry.ok) return retry.value;
 
-    console.error(`[ai] structured output "${options.name}" failed validation: ${retry.issues.join('; ')}`);
+    console.error(
+      `[ai] structured output "${options.name}" failed validation: ${retry.issues.join('; ')}`,
+    );
     throw new AppError(
       502,
       'AI_INVALID_RESPONSE',

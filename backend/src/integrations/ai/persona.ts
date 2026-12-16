@@ -3,8 +3,35 @@ import { DOVE_ORIGIN_SEED } from './story-seed.js';
 import { replyToSpokenText, splitSentences } from './speech.js';
 
 export const CHARACTER_VERSION = 'dove-3';
-export const DOVE_EXPRESSIONS = ['neutral', 'happy', 'celebrating', 'encouraging', 'focused', 'curious', 'confused', 'surprised', 'concerned', 'disappointed', 'sleepy', 'playful', 'thinking', 'relieved', 'apologetic', 'reminding'] as const;
-export const DOVE_REACTIONS = ['none', 'smart_glasses', 'lightbulb', 'detective', 'confetti', 'boss', 'knowing_wink', 'raised_brow', 'playful_challenge'] as const;
+export const DOVE_EXPRESSIONS = [
+  'neutral',
+  'happy',
+  'celebrating',
+  'encouraging',
+  'focused',
+  'curious',
+  'confused',
+  'surprised',
+  'concerned',
+  'disappointed',
+  'sleepy',
+  'playful',
+  'thinking',
+  'relieved',
+  'apologetic',
+  'reminding',
+] as const;
+export const DOVE_REACTIONS = [
+  'none',
+  'smart_glasses',
+  'lightbulb',
+  'detective',
+  'confetti',
+  'boss',
+  'knowing_wink',
+  'raised_brow',
+  'playful_challenge',
+] as const;
 export const deliverySchema = z.object({
   mode: z.enum(['conversational', 'focused']),
   expression: z.enum(DOVE_EXPRESSIONS),
@@ -28,9 +55,11 @@ Agency: never claim to have sent, saved, remembered, scheduled or completed anyt
 Reaction accessories: delivery.reaction is optional: none (default), smart_glasses (careful analysis), lightbulb (a useful insight), detective (investigating uncertainty), confetti (a user-reported or verified meaningful win), boss (crisp work planning), knowing_wink (a shared safe joke), raised_brow (a light situational aside), playful_challenge (an invited low-stakes challenge). Choose at most one, sparingly, based on YOUR response meaning; never keyword-match, claim a task finished, or use as a progress indicator. Use none for distress, grief, apology, refusals, errors, action drafts and unverified actions. A reaction grants no tools or permissions. Do not put reaction names or acting tags into spoken text.
 Performance: words, expression and voice must express the same intent. Select delivery as part of composing the answer, not by spotting keywords. phrase_expressions may give one expression per spoken sentence (dove_message bodies, then checklist items); use [] for a consistent reaction. Choose expressions that fit YOUR response, not just the user's emotion. mode is conversational or focused. laugh is none by default, amused only for a genuinely funny, safe conversational moment. Do not put acting tags such as <laugh> into spoken text. Delivery is metadata, never read aloud.`;
 
-function voiceFor(expression: typeof DOVE_EXPRESSIONS[number]) {
-  if (['concerned', 'apologetic', 'disappointed', 'confused', 'reminding'].includes(expression)) return 'gentle' as const;
-  if (['happy', 'celebrating', 'relieved', 'surprised'].includes(expression)) return 'bright' as const;
+function voiceFor(expression: (typeof DOVE_EXPRESSIONS)[number]) {
+  if (['concerned', 'apologetic', 'disappointed', 'confused', 'reminding'].includes(expression))
+    return 'gentle' as const;
+  if (['happy', 'celebrating', 'relieved', 'surprised'].includes(expression))
+    return 'bright' as const;
   if (expression === 'playful') return 'amused' as const;
   if (['focused', 'thinking'].includes(expression)) return 'firm' as const;
   return 'warm' as const;
@@ -42,35 +71,78 @@ export function createResponsePlan(reply: {
   cards: Parameters<typeof replyToSpokenText>[0];
   delivery?: Delivery;
 }) {
-  const fallback = reply.bubble_mood === 'celebratory' ? 'celebrating' : reply.bubble_mood === 'focused' ? 'focused' : 'encouraging';
+  const fallback =
+    reply.bubble_mood === 'celebratory'
+      ? 'celebrating'
+      : reply.bubble_mood === 'focused'
+        ? 'focused'
+        : 'encouraging';
   const delivery = reply.delivery;
   const mode = delivery?.mode ?? (reply.bubble_mood === 'focused' ? 'focused' : 'conversational');
   const expression = delivery?.expression ?? fallback;
   // A contradictory phrase or serious mode must not acquire an amused laugh.
-  const safeLaugh = mode === 'conversational' && ['happy', 'playful'].includes(expression)
-    && (delivery?.phrase_expressions ?? []).every(e => ['happy', 'playful', 'neutral', 'curious', 'surprised', 'relieved'].includes(e));
+  const safeLaugh =
+    mode === 'conversational' &&
+    ['happy', 'playful'].includes(expression) &&
+    (delivery?.phrase_expressions ?? []).every((e) =>
+      ['happy', 'playful', 'neutral', 'curious', 'surprised', 'relieved'].includes(e),
+    );
   const laugh: 'amused' | 'none' = delivery?.laugh === 'amused' && safeLaugh ? 'amused' : 'none';
   const utterances = splitSentences(replyToSpokenText(reply.cards)).map((text, index) => {
     const phraseExpression = delivery?.phrase_expressions[index] ?? expression;
-    return { id: `phrase-${index}`, text, expression: phraseExpression, voiceStyle: voiceFor(phraseExpression), laugh: index === 0 ? laugh : 'none' as 'none' | 'amused' };
+    return {
+      id: `phrase-${index}`,
+      text,
+      expression: phraseExpression,
+      voiceStyle: voiceFor(phraseExpression),
+      laugh: index === 0 ? laugh : ('none' as 'none' | 'amused'),
+    };
   });
   return {
-    version: 1 as const, characterVersion: CHARACTER_VERSION, mode, expression,
-    restingExpression: expression === 'thinking' ? 'neutral' as const : expression,
+    version: 1 as const,
+    characterVersion: CHARACTER_VERSION,
+    mode,
+    expression,
+    restingExpression: expression === 'thinking' ? ('neutral' as const) : expression,
     voice: { style: voiceFor(expression), laugh },
     utterances,
     timing: 'awaiting_audio_alignment' as const,
-    ...(delivery?.reaction ? { reaction: safeReaction(delivery.reaction, expression, mode, reply.cards, delivery.phrase_expressions) } : {}),
+    ...(delivery?.reaction
+      ? {
+          reaction: safeReaction(
+            delivery.reaction,
+            expression,
+            mode,
+            reply.cards,
+            delivery.phrase_expressions,
+          ),
+        }
+      : {}),
   };
 }
 export type DoveResponsePlan = ReturnType<typeof createResponsePlan>;
 
 /** Defensive presentation guard; action authority still belongs to the existing tool/review layer. */
-function safeReaction(reaction: string, expression: string, mode: string, cards: { type: string }[], phrases: readonly string[]) {
-  if (!(DOVE_REACTIONS as readonly string[]).includes(reaction) ||
-      ['concerned','apologetic','disappointed','confused','sleepy'].includes(expression) ||
-      cards.some(card => card.type === 'action_draft') || phrases.some(p => ['concerned','apologetic','disappointed','sleepy'].includes(p))) return 'none' as const;
-  if (['knowing_wink','raised_brow','playful_challenge'].includes(reaction) && (mode !== 'conversational' || !['happy','playful','curious','neutral'].includes(expression))) return 'none' as const;
-  if (reaction === 'confetti' && expression !== 'celebrating' && expression !== 'happy') return 'none' as const;
-  return reaction as typeof DOVE_REACTIONS[number];
+function safeReaction(
+  reaction: string,
+  expression: string,
+  mode: string,
+  cards: { type: string }[],
+  phrases: readonly string[],
+) {
+  if (
+    !(DOVE_REACTIONS as readonly string[]).includes(reaction) ||
+    ['concerned', 'apologetic', 'disappointed', 'confused', 'sleepy'].includes(expression) ||
+    cards.some((card) => card.type === 'action_draft') ||
+    phrases.some((p) => ['concerned', 'apologetic', 'disappointed', 'sleepy'].includes(p))
+  )
+    return 'none' as const;
+  if (
+    ['knowing_wink', 'raised_brow', 'playful_challenge'].includes(reaction) &&
+    (mode !== 'conversational' || !['happy', 'playful', 'curious', 'neutral'].includes(expression))
+  )
+    return 'none' as const;
+  if (reaction === 'confetti' && expression !== 'celebrating' && expression !== 'happy')
+    return 'none' as const;
+  return reaction as (typeof DOVE_REACTIONS)[number];
 }

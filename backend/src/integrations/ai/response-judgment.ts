@@ -18,13 +18,28 @@ export function applyTurnJudgment(reply: ModelDoveReply, guide: TurnGuide): Mode
   };
   const original: Delivery = reply.delivery ?? {
     mode: reply.bubble_mood === 'focused' ? 'focused' : 'conversational',
-    expression: guide.care || repairing ? fallback : reply.bubble_mood === 'celebratory' ? 'celebrating' : reply.bubble_mood === 'focused' ? 'focused' : 'encouraging',
-    laugh: 'none', phrase_expressions: [],
+    expression:
+      guide.care || repairing
+        ? fallback
+        : reply.bubble_mood === 'celebratory'
+          ? 'celebrating'
+          : reply.bubble_mood === 'focused'
+            ? 'focused'
+            : 'encouraging',
+    laugh: 'none',
+    phrase_expressions: [],
   };
   return {
     ...reply,
     bubble_mood: sober && reply.bubble_mood === 'celebratory' ? 'encouraging' : reply.bubble_mood,
-    delivery: { ...original, ...(sober || guide.care ? { reaction: 'none' as const } : {}), expression: expression(original.expression), laugh: sober ? 'none' : original.laugh, phrase_expressions: original.phrase_expressions.map(expression) },
-    quick_replies: guide.questions === 'avoid' || guide.approach === 'listen' ? [] : reply.quick_replies,
+    delivery: {
+      ...original,
+      ...(sober || guide.care ? { reaction: 'none' as const } : {}),
+      expression: expression(original.expression),
+      laugh: sober ? 'none' : original.laugh,
+      phrase_expressions: original.phrase_expressions.map(expression),
+    },
+    quick_replies:
+      guide.questions === 'avoid' || guide.approach === 'listen' ? [] : reply.quick_replies,
   };
 }

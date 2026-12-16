@@ -103,7 +103,9 @@ export function replyToSpokenText(cards: SpeechCard[]): string {
         parts.push(`Here is a thought to carry with you. ${card.body ?? ''}`);
         break;
       case 'insight_stat':
-        parts.push(`${card.title ?? ''}. ${card.body ?? ''}${card.items?.length ? ` ${card.items.slice(0, 4).join('. ')}.` : ''}`);
+        parts.push(
+          `${card.title ?? ''}. ${card.body ?? ''}${card.items?.length ? ` ${card.items.slice(0, 4).join('. ')}.` : ''}`,
+        );
         break;
       case 'task_checklist':
         parts.push(

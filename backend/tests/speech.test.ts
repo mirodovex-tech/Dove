@@ -40,9 +40,7 @@ describe('splitSentences', () => {
   });
 
   it('still speaks text that has no terminal punctuation', () => {
-    expect(splitSentences('A single line with no stop')).toEqual([
-      'A single line with no stop',
-    ]);
+    expect(splitSentences('A single line with no stop')).toEqual(['A single line with no stop']);
   });
 });
 

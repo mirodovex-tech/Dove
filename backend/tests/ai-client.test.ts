@@ -101,7 +101,12 @@ describe('toStrictJsonSchema', () => {
       properties: {
         items: {
           type: 'array',
-          items: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'], additionalProperties: false },
+          items: {
+            type: 'object',
+            properties: { id: { type: 'string' } },
+            required: ['id'],
+            additionalProperties: false,
+          },
         },
       },
     });
@@ -131,7 +136,11 @@ describe('AiClient.chat', () => {
   it('passes tools through and reads tool calls back', async () => {
     const sent = mockFetch(() => ({
       body: completion(null, [
-        { id: 'call_1', type: 'function', function: { name: 'list_habits', arguments: '{"includeArchived":false}' } },
+        {
+          id: 'call_1',
+          type: 'function',
+          function: { name: 'list_habits', arguments: '{"includeArchived":false}' },
+        },
       ]),
     }));
 
@@ -140,7 +149,11 @@ describe('AiClient.chat', () => {
       tools: [
         {
           type: 'function',
-          function: { name: 'list_habits', description: 'List habits', parameters: { type: 'object' } },
+          function: {
+            name: 'list_habits',
+            description: 'List habits',
+            parameters: { type: 'object' },
+          },
         },
       ],
     });
@@ -163,7 +176,9 @@ describe('AiClient.chat', () => {
       body: { error: { message: `Incorrect API key provided: ${API_KEY}` } },
     }));
 
-    const error = await client.chat({ messages: [{ role: 'user', content: 'Hi' }] }).catch((e: unknown) => e);
+    const error = await client
+      .chat({ messages: [{ role: 'user', content: 'Hi' }] })
+      .catch((e: unknown) => e);
 
     expect(error).toMatchObject({ status: 502, code: 'AI_AUTH_ERROR' });
     expect(JSON.stringify(error)).not.toContain(API_KEY);
@@ -181,7 +196,9 @@ describe('AiClient.chat', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     mockFetch(() => ({ status: providerStatus, body: { error: { message: 'nope' } } }));
 
-    const error = await client.chat({ messages: [{ role: 'user', content: 'Hi' }] }).catch((e: unknown) => e);
+    const error = await client
+      .chat({ messages: [{ role: 'user', content: 'Hi' }] })
+      .catch((e: unknown) => e);
 
     expect(error).toMatchObject({ status, code });
   });
@@ -208,11 +225,16 @@ describe('AiClient.chat', () => {
 
   it('reports a network failure as unavailable', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    vi.stubGlobal('fetch', vi.fn(async () => {
-      throw new Error('fetch failed');
-    }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        throw new Error('fetch failed');
+      }),
+    );
 
-    const error = await client.chat({ messages: [{ role: 'user', content: 'Hi' }] }).catch((e: unknown) => e);
+    const error = await client
+      .chat({ messages: [{ role: 'user', content: 'Hi' }] })
+      .catch((e: unknown) => e);
 
     expect(error).toMatchObject({ status: 503, code: 'AI_UNAVAILABLE' });
   });
@@ -230,8 +252,14 @@ describe('AiClient.chat', () => {
       return { body: completion('Hello!') };
     });
 
-    const first = await client.chat({ messages: [{ role: 'user', content: 'Hi' }], maxTokens: 250 });
-    const second = await client.chat({ messages: [{ role: 'user', content: 'Hi' }], maxTokens: 250 });
+    const first = await client.chat({
+      messages: [{ role: 'user', content: 'Hi' }],
+      maxTokens: 250,
+    });
+    const second = await client.chat({
+      messages: [{ role: 'user', content: 'Hi' }],
+      maxTokens: 250,
+    });
 
     expect(first.message.content).toBe('Hello!');
     expect(second.message.content).toBe('Hello!');
@@ -246,7 +274,9 @@ describe('AiClient.chat', () => {
   it('reports an unreadable success body', async () => {
     mockFetch(() => ({ body: 'not json at all' }));
 
-    const error = await client.chat({ messages: [{ role: 'user', content: 'Hi' }] }).catch((e: unknown) => e);
+    const error = await client
+      .chat({ messages: [{ role: 'user', content: 'Hi' }] })
+      .catch((e: unknown) => e);
 
     expect(error).toMatchObject({ status: 502, code: 'AI_INVALID_RESPONSE' });
   });
@@ -279,7 +309,9 @@ describe('AiClient.generateObject', () => {
     const sent = mockFetch((body) => {
       const isRetry = JSON.stringify(body.messages).includes('not usable');
       return {
-        body: completion(isRetry ? '{"name":"Run","days":[1]}' : '{"name":"Run","days":["Monday"]}'),
+        body: completion(
+          isRetry ? '{"name":"Run","days":[1]}' : '{"name":"Run","days":["Monday"]}',
+        ),
       };
     });
 
@@ -310,7 +342,10 @@ describe('AiClient.generateObject', () => {
     const sent = mockFetch((body) => {
       const format = body.response_format as { type: string };
       if (format.type === 'json_schema') {
-        return { status: 400, body: { error: { message: "Unsupported parameter: 'response_format'" } } };
+        return {
+          status: 400,
+          body: { error: { message: "Unsupported parameter: 'response_format'" } },
+        };
       }
       return { body: completion('{"name":"Run","days":[]}') };
     });

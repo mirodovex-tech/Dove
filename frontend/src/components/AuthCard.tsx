@@ -73,9 +73,15 @@ function SleepyBlob() {
     <div aria-hidden className="pointer-events-none absolute -top-8 -right-1 h-[80px] w-[104px]">
       <svg viewBox="0 0 112 86" className="h-full w-full">
         {/* z z z, climbing up and away from him */}
-        <text x="42" y="26" fontSize="10" fontWeight="800" fill="var(--color-ink)" opacity="0.8">z</text>
-        <text x="54" y="18" fontSize="12" fontWeight="800" fill="var(--color-ink)" opacity="0.9">z</text>
-        <text x="68" y="10" fontSize="14" fontWeight="800" fill="var(--color-ink)">z</text>
+        <text x="42" y="26" fontSize="10" fontWeight="800" fill="var(--color-ink)" opacity="0.8">
+          z
+        </text>
+        <text x="54" y="18" fontSize="12" fontWeight="800" fill="var(--color-ink)" opacity="0.9">
+          z
+        </text>
+        <text x="68" y="10" fontSize="14" fontWeight="800" fill="var(--color-ink)">
+          z
+        </text>
 
         <path
           fill="var(--color-dove)"

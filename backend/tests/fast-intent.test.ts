@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { isLiveDataQuestion, matchFastIntent, normalizeMessage } from '../src/integrations/ai/fast-intent.js';
+import {
+  isLiveDataQuestion,
+  matchFastIntent,
+  normalizeMessage,
+} from '../src/integrations/ai/fast-intent.js';
 import {
   ATTITUDE_PRESETS,
   attitudeLabel,
@@ -107,7 +111,13 @@ describe('canned replies', () => {
     expect(r?.bubble_mood).toBe('encouraging');
     expect(r?.cards[0].body).toBe(buildCannedReply('greeting', ctx)?.cards[0].body);
     // A requested habit list still celebrates completed work.
-    expect(buildCannedReply('list_habits', ctx, habits.map(h => ({ ...h, completedToday: true })))?.bubble_mood).toBe('celebratory');
+    expect(
+      buildCannedReply(
+        'list_habits',
+        ctx,
+        habits.map((h) => ({ ...h, completedToday: true })),
+      )?.bubble_mood,
+    ).toBe('celebratory');
   });
 
   it('welcomes a brand new user without inventing habits or pressuring setup', () => {
@@ -133,12 +143,26 @@ describe('canned replies', () => {
   });
 
   it('never produces an empty reply shape', () => {
-    for (const intent of ['greeting', 'thanks', 'goodbye', 'list_habits', 'count_habits',
-      'consistency', 'capabilities', 'who_made_you', 'help', 'affirm', 'deny'] as const) {
+    for (const intent of [
+      'greeting',
+      'thanks',
+      'goodbye',
+      'list_habits',
+      'count_habits',
+      'consistency',
+      'capabilities',
+      'who_made_you',
+      'help',
+      'affirm',
+      'deny',
+    ] as const) {
       const r = buildCannedReply(intent, ctx, habits, { consistency7d: 72 });
       expect(r, intent).not.toBeNull();
       expect(r!.cards.length, intent).toBeGreaterThan(0);
-      expect(r!.cards.some((c) => c.type === 'dove_message'), intent).toBe(true);
+      expect(
+        r!.cards.some((c) => c.type === 'dove_message'),
+        intent,
+      ).toBe(true);
       if (intent === 'thanks' || intent === 'goodbye') expect(r!.quick_replies, intent).toEqual([]);
       else expect(r!.quick_replies.length, intent).toBeGreaterThanOrEqual(2);
     }
@@ -212,7 +236,9 @@ describe('$0 lane reachability', () => {
   });
 
   it('still resolves check-offs locally after the matcher returns null', async () => {
-    const { createTestApp, createTestHabit, registerTestUser, request } = await import('./helpers.js');
+    const { createTestApp, createTestHabit, registerTestUser, request } = await import(
+      './helpers.js'
+    );
     const calls = { count: 0 };
     const { app } = await createTestApp({ ai: stubAi(calls) as never });
     const { token } = await registerTestUser(app, { email: `checkoff-${Date.now()}@example.com` });
@@ -237,7 +263,9 @@ describe('$0 lane reachability', () => {
   });
 
   it('resolves a batch complete locally', async () => {
-    const { createTestApp, createTestHabit, registerTestUser, request } = await import('./helpers.js');
+    const { createTestApp, createTestHabit, registerTestUser, request } = await import(
+      './helpers.js'
+    );
     const calls = { count: 0 };
     const { app } = await createTestApp({ ai: stubAi(calls) as never });
     const { token } = await registerTestUser(app, { email: `batch-${Date.now()}@example.com` });

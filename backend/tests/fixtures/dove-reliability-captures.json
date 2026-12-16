@@ -9,9 +9,7 @@
           "mode": "conversational",
           "expression": "playful",
           "laugh": "amused",
-          "phrase_expressions": [
-            "neutral"
-          ]
+          "phrase_expressions": ["neutral"]
         },
         "cards": [
           {
@@ -23,10 +21,7 @@
             "action_label": null
           }
         ],
-        "quick_replies": [
-          "Done. What's next?",
-          "Still stuck on fonts"
-        ]
+        "quick_replies": ["Done. What's next?", "Still stuck on fonts"]
       }
     },
     {
@@ -49,9 +44,7 @@
             "action_label": null
           }
         ],
-        "quick_replies": [
-          "Need debugging tips?"
-        ]
+        "quick_replies": ["Need debugging tips?"]
       }
     },
     {
@@ -62,10 +55,7 @@
           "mode": "focused",
           "expression": "apologetic",
           "laugh": "none",
-          "phrase_expressions": [
-            "apologetic",
-            "focused"
-          ]
+          "phrase_expressions": ["apologetic", "focused"]
         },
         "cards": [
           {
@@ -77,10 +67,7 @@
             "action_label": null
           }
         ],
-        "quick_replies": [
-          "Start timer now",
-          "Need a hook idea?"
-        ]
+        "quick_replies": ["Start timer now", "Need a hook idea?"]
       }
     },
     {
@@ -127,9 +114,7 @@
           "mode": "conversational",
           "expression": "concerned",
           "laugh": "none",
-          "phrase_expressions": [
-            "concerned"
-          ]
+          "phrase_expressions": ["concerned"]
         },
         "cards": [
           {
@@ -201,10 +186,7 @@
             "action_label": null
           }
         ],
-        "quick_replies": [
-          "Add a break?",
-          "Specific topic?"
-        ]
+        "quick_replies": ["Add a break?", "Specific topic?"]
       }
     },
     {
@@ -227,10 +209,7 @@
             "action_label": null
           }
         ],
-        "quick_replies": [
-          "Draft the email",
-          "No, I'll handle it"
-        ]
+        "quick_replies": ["Draft the email", "No, I'll handle it"]
       }
     },
     {
@@ -241,9 +220,7 @@
           "mode": "conversational",
           "expression": "amused",
           "laugh": "amused",
-          "phrase_expressions": [
-            "amused"
-          ]
+          "phrase_expressions": ["amused"]
         },
         "cards": [
           {
@@ -278,10 +255,7 @@
             "action_label": null
           }
         ],
-        "quick_replies": [
-          "Tips for quick focus?",
-          "How to fix sleep?"
-        ]
+        "quick_replies": ["Tips for quick focus?", "How to fix sleep?"]
       }
     },
     {
@@ -312,10 +286,7 @@
             ]
           }
         ],
-        "quick_replies": [
-          "How do leap seconds affect this?",
-          "What about cross-timezone meetings?"
-        ]
+        "quick_replies": ["How do leap seconds affect this?", "What about cross-timezone meetings?"]
       }
     },
     {

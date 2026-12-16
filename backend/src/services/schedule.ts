@@ -10,13 +10,7 @@ import {
   type HabitRow,
   type WorkWindow,
 } from '../db/schema.js';
-import {
-  addDays,
-  dayOfWeek,
-  minutesToTime,
-  timeToMinutes,
-  todayInTimezone,
-} from '../lib/dates.js';
+import { addDays, dayOfWeek, minutesToTime, timeToMinutes, todayInTimezone } from '../lib/dates.js';
 import { isOnVacation, isScheduledOn } from '../lib/streaks.js';
 import type { AuthUser } from '../types.js';
 import { toSchedule } from './habits.js';
@@ -76,7 +70,9 @@ function intervalsOverlap(aStart: number, aEnd: number, bStart: number, bEnd: nu
   return aStart < bEnd && bStart < aEnd;
 }
 
-function mergeIntervals(intervals: Array<{ start: number; end: number }>): Array<{ start: number; end: number }> {
+function mergeIntervals(
+  intervals: Array<{ start: number; end: number }>,
+): Array<{ start: number; end: number }> {
   if (intervals.length === 0) return [];
   const sorted = [...intervals].sort((a, b) => a.start - b.start);
   const merged: Array<{ start: number; end: number }> = [{ ...sorted[0] }];
@@ -435,7 +431,10 @@ export async function buildDaySchedule(db: AppDatabase, user: AuthUser, date: st
   const busyMinutes =
     sleepMin > wakeMin
       ? sumClippedMinutes(
-          busyRows.map((b) => ({ start: timeToMinutes(b.startTime), end: timeToMinutes(b.endTime) })),
+          busyRows.map((b) => ({
+            start: timeToMinutes(b.startTime),
+            end: timeToMinutes(b.endTime),
+          })),
           wakeMin,
           sleepMin,
         )
@@ -456,14 +455,14 @@ export async function buildDaySchedule(db: AppDatabase, user: AuthUser, date: st
         .from(checkins)
         .where(and(eq(checkins.userId, user.id), eq(checkins.date, yesterday)));
       const yDone = new Set(
-        yCheckins.filter((c) => c.status === 'completed' || c.status === 'frozen').map((c) => c.habitId),
+        yCheckins
+          .filter((c) => c.status === 'completed' || c.status === 'frozen')
+          .map((c) => c.habitId),
       );
       const yOverrides = await db
         .select({ habitId: habitOverrides.habitId })
         .from(habitOverrides)
-        .where(
-          and(eq(habitOverrides.userId, user.id), eq(habitOverrides.originalDate, yesterday)),
-        );
+        .where(and(eq(habitOverrides.userId, user.id), eq(habitOverrides.originalDate, yesterday)));
       const yMoved = new Set(yOverrides.map((o) => o.habitId));
 
       const occupiedForToday = [
@@ -574,7 +573,13 @@ function formatIcsDateTime(date: string, hhmm: string): string {
 
 /** Generates a valid RFC 5545 `.ics` calendar feed for the next 30 days of scheduled habits. */
 export function generateUserIcsFeed(
-  user: { id: string; name: string; timezone: string; vacationStart: string | null; vacationEnd: string | null },
+  user: {
+    id: string;
+    name: string;
+    timezone: string;
+    vacationStart: string | null;
+    vacationEnd: string | null;
+  },
   habitRows: HabitRow[],
   overrides: HabitOverrideRow[],
   today: string,
@@ -589,7 +594,10 @@ export function generateUserIcsFeed(
     `X-WR-TIMEZONE:${escapeIcsText(user.timezone)}`,
   ];
 
-  const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
+  const stamp = new Date()
+    .toISOString()
+    .replace(/[-:]/g, '')
+    .replace(/\.\d+Z$/, 'Z');
   const movedAway = new Set(overrides.map((o) => `${o.habitId}:${o.originalDate}`));
   const movedInto = new Map<string, HabitOverrideRow[]>();
   for (const ov of overrides) {
@@ -688,7 +696,9 @@ function parseIcsTimestamp(
   if (!dtMatch) return null;
   const [, y, m, d, hh, mm, ss = '00', zulu] = dtMatch;
   if (zulu) {
-    const utc = new Date(Date.UTC(Number(y), Number(m) - 1, Number(d), Number(hh), Number(mm), Number(ss)));
+    const utc = new Date(
+      Date.UTC(Number(y), Number(m) - 1, Number(d), Number(hh), Number(mm), Number(ss)),
+    );
     return toZonedDateAndTime(utc, timezone);
   }
   return {

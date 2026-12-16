@@ -145,9 +145,7 @@ export function createOnboardingRoutes({
     const resolvedMode = normalizeMode(body.primaryMode ?? authUser.primaryMode);
     const resolvedUseCases = body.useCases ?? authUser.useCases ?? [];
     const shouldAllocateTier =
-      body.primaryMode !== undefined ||
-      body.useCases !== undefined ||
-      authUser.useCases.length > 0;
+      body.primaryMode !== undefined || body.useCases !== undefined || authUser.useCases.length > 0;
 
     const allocation = shouldAllocateTier
       ? allocateIntelligentTier({
@@ -280,7 +278,15 @@ export function createOnboardingRoutes({
       tier: allocation.tier,
       timezone: updatedUser.timezone,
       tokens: 20,
-      xp: 150 * (allocation.tier === 'ultra' ? 5 : allocation.tier === 'plus' ? 3 : allocation.tier === 'mid' ? 2 : 1),
+      xp:
+        150 *
+        (allocation.tier === 'ultra'
+          ? 5
+          : allocation.tier === 'plus'
+            ? 3
+            : allocation.tier === 'mid'
+              ? 2
+              : 1),
       source: 'dream_milestone',
       idempotencyKey: 'dream_onboarding:v1',
       description: 'Dream blueprint & daily schedule launched!',

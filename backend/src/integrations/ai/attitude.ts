@@ -18,11 +18,11 @@
  */
 
 export type AttitudeTrait =
-  | 'warmth'      // how much emotional colour it adds
-  | 'directness'  // blunt vs cushioning
+  | 'warmth' // how much emotional colour it adds
+  | 'directness' // blunt vs cushioning
   | 'playfulness' // jokes and banter
-  | 'patience'    // how much it re-explains before moving on
-  | 'formality';  // register (casual -> professional)
+  | 'patience' // how much it re-explains before moving on
+  | 'formality'; // register (casual -> professional)
 
 export type AttitudeProfile = Record<AttitudeTrait, number>; // 0..100
 
@@ -46,11 +46,11 @@ export const TRAITS: AttitudeTrait[] = [
  * Presets are the thing you actually pick. 'default' is Dove as it shipped.
  */
 export const ATTITUDE_PRESETS: Record<Exclude<AttitudePreset, 'custom'>, AttitudeProfile> = {
-  default:     { warmth: 70, directness: 55, playfulness: 60, patience: 65, formality: 35 },
-  coach:       { warmth: 75, directness: 75, playfulness: 35, patience: 85, formality: 25 },
-  executive:   { warmth: 35, directness: 65, playfulness: 20, patience: 40, formality: 75 },
-  friend:      { warmth: 90, directness: 40, playfulness: 85, patience: 70, formality: 10 },
-  no_nonsense: { warmth: 25, directness: 95, playfulness: 5,  patience: 30, formality: 45 },
+  default: { warmth: 70, directness: 55, playfulness: 60, patience: 65, formality: 35 },
+  coach: { warmth: 75, directness: 75, playfulness: 35, patience: 85, formality: 25 },
+  executive: { warmth: 35, directness: 65, playfulness: 20, patience: 40, formality: 75 },
+  friend: { warmth: 90, directness: 40, playfulness: 85, patience: 70, formality: 10 },
+  no_nonsense: { warmth: 25, directness: 95, playfulness: 5, patience: 30, formality: 45 },
 };
 
 const clamp = (n: number) => Math.max(0, Math.min(100, Math.round(n)));
@@ -93,7 +93,7 @@ const STYLE_FRAGMENTS = {
   warmth: {
     low: 'Keep emotional colour minimal; acknowledge feelings only when clearly relevant.',
     mid: 'Be supportive without over-praising.',
-    high: 'Be visibly warm: acknowledge effort, use the person\'s name occasionally, celebrate small wins.',
+    high: "Be visibly warm: acknowledge effort, use the person's name occasionally, celebrate small wins.",
   },
   directness: {
     low: 'Soften corrections; offer options rather than verdicts.',
@@ -103,7 +103,7 @@ const STYLE_FRAGMENTS = {
   playfulness: {
     low: 'Do not joke.',
     mid: 'Allow a light touch of humour when the moment invites it.',
-    high: 'Banter freely; keep jokes short and never at the person\'s expense.',
+    high: "Banter freely; keep jokes short and never at the person's expense.",
   },
   patience: {
     low: 'If something did not land, restate once and move on.',

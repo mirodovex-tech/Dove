@@ -247,7 +247,11 @@ function extractCurrencyPair(query: string): { amount: number; base: string; tar
   const numMatch = query.match(/\b(\d+(?:\.\d+)?)\b/);
   const amount = numMatch ? Number(numMatch[1]) : 1;
 
-  const tokens = query.toLowerCase().replace(/[^a-z\s]/g, ' ').split(/\s+/).filter(Boolean);
+  const tokens = query
+    .toLowerCase()
+    .replace(/[^a-z\s]/g, ' ')
+    .split(/\s+/)
+    .filter(Boolean);
   const found: string[] = [];
   for (const tok of tokens) {
     const code = CURRENCY_ALIASES[tok];
@@ -256,9 +260,22 @@ function extractCurrencyPair(query: string): { amount: number; base: string; tar
     } else if (/^[a-z]{3}$/.test(tok)) {
       const upper = tok.toUpperCase();
       if (
-        ['USD', 'EUR', 'GBP', 'ZMW', 'ZAR', 'KES', 'NGN', 'GHS', 'CAD', 'AUD', 'INR', 'JPY', 'CNY', 'AED'].includes(
-          upper,
-        ) &&
+        [
+          'USD',
+          'EUR',
+          'GBP',
+          'ZMW',
+          'ZAR',
+          'KES',
+          'NGN',
+          'GHS',
+          'CAD',
+          'AUD',
+          'INR',
+          'JPY',
+          'CNY',
+          'AED',
+        ].includes(upper) &&
         !found.includes(upper)
       ) {
         found.push(upper);
@@ -295,7 +312,9 @@ async function lookupCurrency(query: string): Promise<LiveLookupResult> {
     if (typeof rate === 'number') {
       const converted = Math.round(amount * rate * 100) / 100;
       conversions[code] = converted;
-      lines.push(`${amount} ${base} = ${converted} ${code} (1 ${base} = ${rate.toFixed(4)} ${code})`);
+      lines.push(
+        `${amount} ${base} = ${converted} ${code} (1 ${base} = ${rate.toFixed(4)} ${code})`,
+      );
     }
   }
 
@@ -322,9 +341,7 @@ async function lookupCrypto(query: string): Promise<LiveLookupResult> {
   const targets = matched.length > 0 ? matched : CRYPTO_ALIASES.slice(0, 3);
   const ids = targets.map((t) => t.id).join(',');
 
-  const data = await fetchJson<
-    Record<string, { usd?: number; usd_24h_change?: number }>
-  >(
+  const data = await fetchJson<Record<string, { usd?: number; usd_24h_change?: number }>>(
     `https://api.coingecko.com/api/v3/simple/price?ids=${encodeURIComponent(ids)}&vs_currencies=usd&include_24hr_change=true`,
   );
 

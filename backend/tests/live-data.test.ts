@@ -18,7 +18,15 @@ describe('lookupLiveInfo', () => {
       if (url.includes('geocoding-api.open-meteo.com')) {
         return new Response(
           JSON.stringify({
-            results: [{ name: 'Ndola', admin1: 'Copperbelt', country: 'Zambia', latitude: -12.97, longitude: 28.64 }],
+            results: [
+              {
+                name: 'Ndola',
+                admin1: 'Copperbelt',
+                country: 'Zambia',
+                latitude: -12.97,
+                longitude: 28.64,
+              },
+            ],
           }),
           { status: 200 },
         );
@@ -60,16 +68,17 @@ describe('lookupLiveInfo', () => {
   });
 
   it('fetches live currency exchange rates', async () => {
-    globalThis.fetch = vi.fn(async () =>
-      new Response(
-        JSON.stringify({
-          result: 'success',
-          base_code: 'USD',
-          time_last_update_utc: 'Thu, 03 Dec 2026 00:00:00 +0000',
-          rates: { ZMW: 26.85, EUR: 0.92 },
-        }),
-        { status: 200 },
-      ),
+    globalThis.fetch = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            result: 'success',
+            base_code: 'USD',
+            time_last_update_utc: 'Thu, 03 Dec 2026 00:00:00 +0000',
+            rates: { ZMW: 26.85, EUR: 0.92 },
+          }),
+          { status: 200 },
+        ),
     ) as unknown as typeof fetch;
 
     const result = await lookupLiveInfo({ query: '100 USD to ZMW', kind: 'currency' });
@@ -78,16 +87,17 @@ describe('lookupLiveInfo', () => {
   });
 
   it('wires lookup_live_info into Dove chat tool calling', async () => {
-    globalThis.fetch = vi.fn(async () =>
-      new Response(
-        JSON.stringify({
-          result: 'success',
-          base_code: 'USD',
-          time_last_update_utc: 'Thu, 03 Dec 2026 00:00:00 +0000',
-          rates: { ZMW: 26.85 },
-        }),
-        { status: 200 },
-      ),
+    globalThis.fetch = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            result: 'success',
+            base_code: 'USD',
+            time_last_update_utc: 'Thu, 03 Dec 2026 00:00:00 +0000',
+            rates: { ZMW: 26.85 },
+          }),
+          { status: 200 },
+        ),
     ) as unknown as typeof fetch;
 
     const replies: ChatResult[] = [
@@ -154,8 +164,6 @@ describe('lookupLiveInfo', () => {
 
     expect(res.status).toBe(200);
     expect(res.body.cards[0].body).toContain('26.85 ZMW');
-    expect(res.body.actions).toEqual([
-      expect.objectContaining({ tool: 'lookup_live_info' }),
-    ]);
+    expect(res.body.actions).toEqual([expect.objectContaining({ tool: 'lookup_live_info' })]);
   });
 });

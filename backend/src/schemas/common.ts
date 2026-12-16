@@ -23,6 +23,4 @@ export const dateStringSchema = z
   .openapi({ description: 'Calendar date, YYYY-MM-DD', example: '2026-12-03' });
 
 /** Query strings carry booleans as the text "true" or "false". */
-export const booleanQuerySchema = z
-  .enum(['true', 'false'])
-  .transform((value) => value === 'true');
+export const booleanQuerySchema = z.enum(['true', 'false']).transform((value) => value === 'true');

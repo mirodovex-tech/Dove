@@ -59,21 +59,51 @@ export const EXPRESSIONS = {
 
   /** P1 — wide eyes and the broadest smile in the loop. */
   celebratory: {
-    ...NEUTRAL, left: 0.78, right: 0.78, py: 12, brow: 7, pinch: -19,
-    mw: 51, curve: 24, open: 1, my: 5, tilt: -2,
+    ...NEUTRAL,
+    left: 0.78,
+    right: 0.78,
+    py: 12,
+    brow: 7,
+    pinch: -19,
+    mw: 51,
+    curve: 24,
+    open: 1,
+    my: 5,
+    tilt: -2,
   },
-
 
   /** P4 — round worried eyes, frown: concerned. */
   empathetic: {
-    ...NEUTRAL, left: 0.88, right: 0.96, px: 6, py: -1, brow: 8, asym: 5,
-    mw: 70, curve: -23, open: 5, mx: 4, tongue: 0.5, tilt: 4,
+    ...NEUTRAL,
+    left: 0.88,
+    right: 0.96,
+    px: 6,
+    py: -1,
+    brow: 8,
+    asym: 5,
+    mw: 70,
+    curve: -23,
+    open: 5,
+    mx: 4,
+    tongue: 0.5,
+    tilt: 4,
   },
 
   /** P5 — flat lids, sideways glance: asking. This is `inquisitive`'s home. */
   inquisitive: {
-    ...NEUTRAL, left: 0.025, right: 0.95, px: 12, py: 0, brow: 8, asym: 18,
-    mw: 68, curve: -22, open: 1, mx: 8, slant: -6, tilt: -5,
+    ...NEUTRAL,
+    left: 0.025,
+    right: 0.95,
+    px: 12,
+    py: 0,
+    brow: 8,
+    asym: 18,
+    mw: 68,
+    curve: -22,
+    open: 1,
+    mx: 8,
+    slant: -6,
+    tilt: -5,
   },
 
   /* ---- the ones the baked loop could not reach ---- */
@@ -92,22 +122,58 @@ export const EXPRESSIONS = {
 
   /** Sly: one eye down, mouth pushed to one side. Straight from the loop. */
   sly: {
-    ...NEUTRAL, left: 0.7, right: 0.9, px: 13, py: 3, brow: 4, asym: 12,
-    mw: 68, curve: -12, open: 1, mx: 9, slant: -12, tilt: 3,
+    ...NEUTRAL,
+    left: 0.7,
+    right: 0.9,
+    px: 13,
+    py: 3,
+    brow: 4,
+    asym: 12,
+    mw: 68,
+    curve: -12,
+    open: 1,
+    mx: 9,
+    slant: -12,
+    tilt: 3,
   },
 
   /** Dimmed attention — half there, half thinking. */
   subdued: {
-    ...NEUTRAL, left: 0.53, right: 0.58, px: 12, py: 8, lid: 0.17, brow: -5,
-    mw: 54, curve: 1, mx: 6, slant: 5, tilt: -2,
+    ...NEUTRAL,
+    left: 0.53,
+    right: 0.58,
+    px: 12,
+    py: 8,
+    lid: 0.17,
+    brow: -5,
+    mw: 54,
+    curve: 1,
+    mx: 6,
+    slant: 5,
+    tilt: -2,
   },
   talk: {
-    ...NEUTRAL, left: 0.92, right: 0.92, px: 2, py: 2, brow: 3, mw: 57, curve: -4, open: 3, my: 2,
+    ...NEUTRAL,
+    left: 0.92,
+    right: 0.92,
+    px: 2,
+    py: 2,
+    brow: 3,
+    mw: 57,
+    curve: -4,
+    open: 3,
+    my: 2,
   },
   // Canonical library takes priority over legacy technical workbench poses.
-  ...Object.fromEntries(EXPRESSION_IDS.map(id => [id, {
-    ...NEUTRAL, ...EXPRESSION_DRAWINGS[id],
-  }])) as Record<DoveExpression, FaceState>,
+  ...(Object.fromEntries(
+    EXPRESSION_IDS.map((id) => [
+      id,
+      {
+        ...NEUTRAL,
+        ...EXPRESSION_DRAWINGS[id],
+      },
+    ]),
+  ) as Record<DoveExpression, FaceState>),
 } satisfies Record<string, FaceState>;
 
 export type ExpressionName = keyof typeof EXPRESSIONS;
@@ -306,7 +372,13 @@ export function FaceSvg({
       <g transform={`translate(${cx} ${cy}) scale(${sc}) rotate(${V.tilt})`}>
         {eye(-62, -1)}
         {eye(62, 1)}
-        <path d="M -6 22 Q 12 30 2 48" fill="none" stroke={ink} strokeWidth={lw} strokeLinecap="round" />
+        <path
+          d="M -6 22 Q 12 30 2 48"
+          fill="none"
+          stroke={ink}
+          strokeWidth={lw}
+          strokeLinecap="round"
+        />
         <g transform={`translate(${V.mx} ${96 + V.my}) rotate(${V.slant})`}>
           <path
             d={mouthShape}
@@ -361,7 +433,8 @@ export function useDoveRig(initial: ExpressionName = 'idle') {
   return {
     face,
     rig,
-    setMood: (name: ExpressionName, blendMs?: number) => rig.setMood(name, performance.now(), blendMs),
+    setMood: (name: ExpressionName, blendMs?: number) =>
+      rig.setMood(name, performance.now(), blendMs),
     blink: () => rig.blink(),
     look: (x: number, y: number) => rig.setGaze(x, y),
   };

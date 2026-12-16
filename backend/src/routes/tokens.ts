@@ -136,7 +136,10 @@ const walletRoute = createRoute({
   summary: 'Get Dove Token wallet, metal multiplier, XP league, roadmap, and active perks',
   security: [{ bearerAuth: [] }],
   responses: {
-    200: { description: 'User Dove Token wallet & XP summary', ...jsonContent(walletResponseSchema) },
+    200: {
+      description: 'User Dove Token wallet & XP summary',
+      ...jsonContent(walletResponseSchema),
+    },
     ...commonErrors,
   },
 });
@@ -388,7 +391,11 @@ export function createTokenRoutes(db: AppDatabase) {
       .limit(1);
 
     if (uRow?.referredByUserId) {
-      throw new AppError(409, 'REFERRAL_ALREADY_CLAIMED', 'You have already claimed a referral bonus.');
+      throw new AppError(
+        409,
+        'REFERRAL_ALREADY_CLAIMED',
+        'You have already claimed a referral bonus.',
+      );
     }
     if (normalizedCode === myCode.toUpperCase()) {
       throw badRequest('You cannot claim your own referral code.', 'SELF_REFERRAL_NOT_ALLOWED');
@@ -411,7 +418,11 @@ export function createTokenRoutes(db: AppDatabase) {
       .returning({ id: users.id });
 
     if (claimedRows.length === 0) {
-      throw new AppError(409, 'REFERRAL_ALREADY_CLAIMED', 'You have already claimed a referral bonus.');
+      throw new AppError(
+        409,
+        'REFERRAL_ALREADY_CLAIMED',
+        'You have already claimed a referral bonus.',
+      );
     }
 
     const guestAward = await awardTokens(db, {

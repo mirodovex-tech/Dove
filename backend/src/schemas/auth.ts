@@ -3,9 +3,7 @@ import { isValidDateString, isValidTimezone } from '../lib/dates.js';
 import { sanitizeText } from '../lib/sanitize.js';
 import { PRIMARY_MODES, SUBSCRIPTION_TIER_IDS } from '../lib/subscriptions.js';
 
-const timeSchema = z
-  .string()
-  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use 24-hour time such as 07:30');
+const timeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use 24-hour time such as 07:30');
 
 const dateSchema = z
   .string()
@@ -82,20 +80,17 @@ export const registerSchema = z
     bodyWeightKg: bodyWeightKgSchema.optional(),
     heightCm: heightCmSchema.optional(),
     primaryMode: z.enum(PRIMARY_MODES).optional(),
-    useCases: z.array(z.string().trim().transform(sanitizeText).pipe(z.string().min(1).max(60))).max(10).optional(),
+    useCases: z
+      .array(z.string().trim().transform(sanitizeText).pipe(z.string().min(1).max(60)))
+      .max(10)
+      .optional(),
     acceptedTerms: z.boolean().optional(),
     termsVersion: z.string().trim().max(32).optional(),
     isAtLeast13: z.boolean().optional(),
-    birthYear: z
-      .number()
-      .int()
-      .min(1900)
-      .max(2030)
-      .optional()
-      .openapi({
-        description:
-          'Birth year. Required for 13–17 year olds: under-18 accounts must prove age rather than only ticking a box.',
-      }),
+    birthYear: z.number().int().min(1900).max(2030).optional().openapi({
+      description:
+        'Birth year. Required for 13–17 year olds: under-18 accounts must prove age rather than only ticking a box.',
+    }),
   })
   .openapi('RegisterRequest');
 
@@ -104,7 +99,10 @@ export const loginSchema = z
     email: emailSchema,
     password: z.string().min(1, 'Password is required'),
     primaryMode: z.enum(PRIMARY_MODES).optional(),
-    useCases: z.array(z.string().trim().transform(sanitizeText).pipe(z.string().min(1).max(60))).max(10).optional(),
+    useCases: z
+      .array(z.string().trim().transform(sanitizeText).pipe(z.string().min(1).max(60)))
+      .max(10)
+      .optional(),
   })
   .openapi('LoginRequest');
 
@@ -155,7 +153,10 @@ export const updateProfileSchema = z
     bodyWeightKg: bodyWeightKgSchema.optional(),
     heightCm: heightCmSchema.optional(),
     primaryMode: z.enum(PRIMARY_MODES).optional(),
-    useCases: z.array(z.string().trim().transform(sanitizeText).pipe(z.string().min(1).max(60))).max(10).optional(),
+    useCases: z
+      .array(z.string().trim().transform(sanitizeText).pipe(z.string().min(1).max(60)))
+      .max(10)
+      .optional(),
     timezone: timezoneSchema.optional(),
     weekStartsOn: z
       .number()

@@ -96,7 +96,11 @@ export function AuthForm({ mode }: { mode: Mode }) {
     }
 
     const ageNumber = age.trim() ? Number(age.trim()) : null;
-    if (isRegister && ageNumber !== null && (!Number.isInteger(ageNumber) || ageNumber < 13 || ageNumber > 120)) {
+    if (
+      isRegister &&
+      ageNumber !== null &&
+      (!Number.isInteger(ageNumber) || ageNumber < 13 || ageNumber > 120)
+    ) {
       setError('Age needs to be a whole number, 13 or over.');
       return;
     }
@@ -211,7 +215,13 @@ export function AuthForm({ mode }: { mode: Mode }) {
         </p>
       )}
 
-      {!isRegister && <p className="mt-4 text-right text-sm"><Link to="/forgot-password" className="font-bold text-sage underline">Forgot password?</Link></p>}
+      {!isRegister && (
+        <p className="mt-4 text-right text-sm">
+          <Link to="/forgot-password" className="font-bold text-sage underline">
+            Forgot password?
+          </Link>
+        </p>
+      )}
 
       <button
         type="submit"
@@ -223,7 +233,9 @@ export function AuthForm({ mode }: { mode: Mode }) {
 
       <button
         type="button"
-        onClick={() => { window.location.assign('/api/v1/auth/google/start'); }}
+        onClick={() => {
+          window.location.assign('/api/v1/auth/google/start');
+        }}
         disabled={busy}
         className="mt-3 flex w-full items-center justify-center gap-2.5 rounded-xl border border-[#DCE5DF] bg-[#F4FBE1] px-4 py-3.5 text-[15px] font-bold text-ink transition hover:bg-[#EEF9D4]"
       >

@@ -45,8 +45,10 @@ function blinkAmountAt(elapsed: number): number {
 
 export function useDoveBlink({ enabled = true, signal }: Options = {}) {
   const [amount, setAmount] = useState(0);
-  const [reduced, setReduced] = useState(() =>
-    typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+  const [reduced, setReduced] = useState(
+    () =>
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   );
   useEffect(() => {
     const media = window.matchMedia('(prefers-reduced-motion: reduce)');

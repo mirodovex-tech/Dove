@@ -73,12 +73,16 @@ export const dreamScheduleSchema = z.object({
     .string()
     .min(1)
     .max(500)
-    .describe('2-3 warm, grounded sentences explaining why this daily schedule fits their background, skills, and dream.'),
+    .describe(
+      '2-3 warm, grounded sentences explaining why this daily schedule fits their background, skills, and dream.',
+    ),
   activities: z
     .array(modelHabitSchema)
     .min(1)
     .max(6)
-    .describe('Concrete daily or weekly activities the user can tick off each day toward their dream.'),
+    .describe(
+      'Concrete daily or weekly activities the user can tick off each day toward their dream.',
+    ),
 });
 
 function buildPrompt(profile: OnboardingProfileInput, targetCount: number): string {
@@ -146,7 +150,9 @@ function analyzeDreamHeuristic(input: {
 
   const missing: string[] = [];
   if (!hasDomain && !clarifications.some((c) => c.questionId === 'exact_target')) {
-    missing.push('Exact domain or tangible outcome (what specifically you want to build, master, or achieve)');
+    missing.push(
+      'Exact domain or tangible outcome (what specifically you want to build, master, or achieve)',
+    );
   }
   if (!hasMetric && !clarifications.some((c) => c.questionId === 'milestone_90d')) {
     missing.push('Measurable milestone or proof of progress');
@@ -166,7 +172,9 @@ function analyzeDreamHeuristic(input: {
     strengths.push('You named a concrete arena instead of staying purely abstract.');
   }
   if (hasMetric || hasTimeHorizon) {
-    strengths.push('Includes measurable targets or a real timeframe we can schedule backward from.');
+    strengths.push(
+      'Includes measurable targets or a real timeframe we can schedule backward from.',
+    );
   }
   if (clarifications.length > 0) {
     strengths.push(`Refined with ${clarifications.length} personalized scheduling details.`);
@@ -341,7 +349,7 @@ export async function analyzeDreamSpecificity(options: {
           role: 'system',
           content: [
             'You are Dove, a warm yet razor-sharp goal strategist.',
-            'Critically evaluate the user\'s stated dream for SPECIFICITY, MEASURABILITY, REALISM, AND SCHEDULABILITY.',
+            "Critically evaluate the user's stated dream for SPECIFICITY, MEASURABILITY, REALISM, AND SCHEDULABILITY.",
             'Rules:',
             '- Never accept vague aspirations like "I want to be great", "be successful", or "get rich" as specific. Score vague dreams low (<55) and respectfully explain WHY a schedule cannot be tailored without concrete domain, measurable 90-day target, baseline, and daily time budget.',
             '- If the user already provided clarifying answers ("clarifications"), incorporate them fully, score higher if specific, and ask at most 0-1 remaining scheduling questions.',
@@ -367,8 +375,7 @@ export async function analyzeDreamSpecificity(options: {
       ],
     });
 
-    const isSpecific =
-      result.specificityScore >= 70 && result.clarityVerdict !== 'needs_clarity';
+    const isSpecific = result.specificityScore >= 70 && result.clarityVerdict !== 'needs_clarity';
     const warmPraise = result.warmPraise.trim();
     return {
       specificityScore: result.specificityScore,
@@ -590,8 +597,7 @@ export async function generateDreamSchedule(options: {
   generatedBy: 'ai' | 'fallback';
   warning: string | null;
 }> {
-  const { ai, profile, maxActivities, tier = 'free', userId, isBudgetDowngraded = false } =
-    options;
+  const { ai, profile, maxActivities, tier = 'free', userId, isBudgetDowngraded = false } = options;
   const targetCount = Math.max(0, Math.min(5, maxActivities));
 
   if (targetCount === 0) {

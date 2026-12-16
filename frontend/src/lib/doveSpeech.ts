@@ -7,7 +7,7 @@ import { NEUTRAL, type FaceState } from './doveFaceState';
 import { EXPRESSION_DRAWINGS, type DoveExpression } from './doveExpressions';
 
 export const SPEECH_VISEMES = ['rest', 'MBP', 'FV', 'L', 'WQ', 'I', 'U', 'E', 'O', 'AA'] as const;
-export type SpeechViseme = typeof SPEECH_VISEMES[number];
+export type SpeechViseme = (typeof SPEECH_VISEMES)[number];
 export type SpeechMouth = { openness: number; width: number; roundness: number };
 export type VisemeCue = { startMs: number; endMs: number; shape: SpeechViseme; strength?: number };
 export type ExpressionCue = { atMs: number; expression: DoveExpression; transitionMs: number };
@@ -41,7 +41,8 @@ const MOUTHS: Record<SpeechViseme, SpeechMouth> = {
 };
 
 function object(value: unknown, label: string): Record<string, unknown> {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error(`${label} must be an object.`);
+  if (!value || typeof value !== 'object' || Array.isArray(value))
+    throw new Error(`${label} must be an object.`);
   return value as Record<string, unknown>;
 }
 function number(value: unknown, label: string, min: number, max: number): number {
@@ -52,24 +53,38 @@ function number(value: unknown, label: string, min: number, max: number): number
 }
 
 /** Validate untrusted API/file input before it can control the face. */
-export function parseSpeechTimeline(input: unknown): { timeline: SpeechTimeline; warnings: string[] } {
+export function parseSpeechTimeline(input: unknown): {
+  timeline: SpeechTimeline;
+  warnings: string[];
+} {
   const data = object(input, 'Timeline');
   if (data.version !== 1) throw new Error('Unsupported timeline version; expected 1.');
-  if (typeof data.text !== 'string' || data.text.length > 30_000) throw new Error('text must be a string of at most 30,000 characters.');
+  if (typeof data.text !== 'string' || data.text.length > 30_000)
+    throw new Error('text must be a string of at most 30,000 characters.');
   const durationMs = number(data.durationMs, 'durationMs', 1, 1_800_000);
-  if (!Array.isArray(data.visemes) || data.visemes.length > 30_000) throw new Error('visemes must be an array of at most 30,000 cues.');
-  if (!Array.isArray(data.expressions) || data.expressions.length > 1000) throw new Error('expressions must be an array of at most 1,000 cues.');
+  if (!Array.isArray(data.visemes) || data.visemes.length > 30_000)
+    throw new Error('visemes must be an array of at most 30,000 cues.');
+  if (!Array.isArray(data.expressions) || data.expressions.length > 1000)
+    throw new Error('expressions must be an array of at most 1,000 cues.');
   const warnings: string[] = [];
   let previousEnd = 0;
   const visemes = data.visemes.map((raw, i): VisemeCue => {
     const cue = object(raw, `visemes[${i}]`);
     const startMs = number(cue.startMs, `visemes[${i}].startMs`, 0, durationMs);
     const endMs = number(cue.endMs, `visemes[${i}].endMs`, 0, durationMs);
-    if (endMs <= startMs || startMs < previousEnd) throw new Error(`visemes[${i}] must have positive duration and not overlap earlier cues.`);
-    if (!SPEECH_VISEMES.includes(cue.shape as SpeechViseme)) throw new Error(`Unknown viseme at index ${i}. Map provider phonemes to Dove visemes first.`);
+    if (endMs <= startMs || startMs < previousEnd)
+      throw new Error(`visemes[${i}] must have positive duration and not overlap earlier cues.`);
+    if (!SPEECH_VISEMES.includes(cue.shape as SpeechViseme))
+      throw new Error(`Unknown viseme at index ${i}. Map provider phonemes to Dove visemes first.`);
     previousEnd = endMs;
-    const strength = cue.strength === undefined ? undefined : number(cue.strength, `visemes[${i}].strength`, 0, 1);
-    return { startMs, endMs, shape: cue.shape as SpeechViseme, ...(strength === undefined ? {} : { strength }) };
+    const strength =
+      cue.strength === undefined ? undefined : number(cue.strength, `visemes[${i}].strength`, 0, 1);
+    return {
+      startMs,
+      endMs,
+      shape: cue.shape as SpeechViseme,
+      ...(strength === undefined ? {} : { strength }),
+    };
   });
   let previousAt = -1;
   const expressions = data.expressions.map((raw, i): ExpressionCue => {
@@ -81,10 +96,19 @@ export function parseSpeechTimeline(input: unknown): { timeline: SpeechTimeline;
     if (typeof cue.expression === 'string' && Object.hasOwn(EXPRESSION_DRAWINGS, cue.expression)) {
       expression = cue.expression as DoveExpression;
     } else warnings.push(`Unknown expression at ${atMs} ms; using neutral.`);
-    return { atMs, expression, transitionMs: cue.transitionMs === undefined ? 250 : number(cue.transitionMs, 'transitionMs', 0, 2000) };
+    return {
+      atMs,
+      expression,
+      transitionMs:
+        cue.transitionMs === undefined ? 250 : number(cue.transitionMs, 'transitionMs', 0, 2000),
+    };
   });
-  if (!expressions.length || expressions[0].atMs > 0) expressions.unshift({ atMs: 0, expression: 'neutral', transitionMs: 0 });
-  if (!visemes.length) warnings.push('No aligned visemes: the mouth will stay at rest. Text alone is not audio alignment.');
+  if (!expressions.length || expressions[0].atMs > 0)
+    expressions.unshift({ atMs: 0, expression: 'neutral', transitionMs: 0 });
+  if (!visemes.length)
+    warnings.push(
+      'No aligned visemes: the mouth will stay at rest. Text alone is not audio alignment.',
+    );
   return { timeline: { version: 1, text: data.text, durationMs, visemes, expressions }, warnings };
 }
 
@@ -93,22 +117,32 @@ function mixFace(from: FaceState, to: FaceState, amount: number): FaceState {
   const t = clamp(amount);
   const smooth = t * t * (3 - 2 * t);
   const out = {} as FaceState;
-  for (const key of Object.keys(NEUTRAL) as (keyof FaceState)[]) out[key] = from[key] + (to[key] - from[key]) * smooth;
+  for (const key of Object.keys(NEUTRAL) as (keyof FaceState)[])
+    out[key] = from[key] + (to[key] - from[key]) * smooth;
   return out;
 }
 
 /** Last cue whose timestamp is <= time. O(log n), including after a seek. */
 function indexAt<T>(items: readonly T[], time: number, at: (item: T) => number): number {
-  let lo = 0, hi = items.length - 1, result = -1;
+  let lo = 0,
+    hi = items.length - 1,
+    result = -1;
   while (lo <= hi) {
     const mid = (lo + hi) >>> 1;
-    if (at(items[mid]) <= time) { result = mid; lo = mid + 1; } else hi = mid - 1;
+    if (at(items[mid]) <= time) {
+      result = mid;
+      lo = mid + 1;
+    } else hi = mid - 1;
   }
   return result;
 }
 
 export const LISTENING_FRAME: SpeechFrame = {
-  expression: 'neutral', face: { ...NEUTRAL }, mouth: REST_MOUTH, viseme: 'rest', speaking: false,
+  expression: 'neutral',
+  face: { ...NEUTRAL },
+  mouth: REST_MOUTH,
+  viseme: 'rest',
+  speaking: false,
 };
 
 /** Compile once per utterance; sampling is independent of frame rate and seek history. */
@@ -119,30 +153,52 @@ export function compileSpeechTimeline(timeline: SpeechTimeline) {
     if (i > 0) {
       const previous = timeline.expressions[i - 1];
       const transition = transitions[i - 1];
-      from = mixFace(transition.from, transition.to, previous.transitionMs === 0 ? 1 : (cue.atMs - previous.atMs) / previous.transitionMs);
+      from = mixFace(
+        transition.from,
+        transition.to,
+        previous.transitionMs === 0 ? 1 : (cue.atMs - previous.atMs) / previous.transitionMs,
+      );
     }
     transitions.push({ from, to: { ...NEUTRAL, ...EXPRESSION_DRAWINGS[cue.expression] } });
   });
 
   function sample(timeMs: number, playing = true, reducedMotion = false): SpeechFrame {
     const time = Number.isFinite(timeMs) ? Math.max(0, Math.min(timeline.durationMs, timeMs)) : 0;
-    const ei = Math.max(0, indexAt(timeline.expressions, time, cue => cue.atMs));
+    const ei = Math.max(
+      0,
+      indexAt(timeline.expressions, time, (cue) => cue.atMs),
+    );
     const cue = timeline.expressions[ei];
     const transition = transitions[ei];
-    const face = mixFace(transition.from, transition.to, reducedMotion || cue.transitionMs === 0 ? 1 : (time - cue.atMs) / cue.transitionMs);
-    const vi = indexAt(timeline.visemes, time, item => item.startMs);
+    const face = mixFace(
+      transition.from,
+      transition.to,
+      reducedMotion || cue.transitionMs === 0 ? 1 : (time - cue.atMs) / cue.transitionMs,
+    );
+    const vi = indexAt(timeline.visemes, time, (item) => item.startMs);
     const v = timeline.visemes[vi];
-    const active = playing && !reducedMotion && timeMs >= 0 && timeMs < timeline.durationMs && v && time < v.endMs;
+    const active =
+      playing &&
+      !reducedMotion &&
+      timeMs >= 0 &&
+      timeMs < timeline.durationMs &&
+      v &&
+      time < v.endMs;
     const viseme: SpeechViseme = active ? v.shape : 'rest';
     const rawTarget = MOUTHS[viseme];
-    const target = active && v?.strength !== undefined ? { ...rawTarget, openness: rawTarget.openness * v.strength } : rawTarget;
+    const target =
+      active && v?.strength !== undefined
+        ? { ...rawTarget, openness: rawTarget.openness * v.strength }
+        : rawTarget;
     let mouth = target;
     // A short opening blend softens popping; rests and MBP close immediately.
     // Never blend across an alignment gap or continue moving during a pause.
     if (active && target.openness > 0) {
       const previous = timeline.visemes[vi - 1];
       const prior = previous && Math.abs(previous.endMs - v.startMs) < 0.02 ? previous : null;
-      const from = prior ? { ...MOUTHS[prior.shape], openness: MOUTHS[prior.shape].openness * (prior.strength ?? 1) } : REST_MOUTH;
+      const from = prior
+        ? { ...MOUTHS[prior.shape], openness: MOUTHS[prior.shape].openness * (prior.strength ?? 1) }
+        : REST_MOUTH;
       const amount = clamp((time - v.startMs) / Math.min(20, (v.endMs - v.startMs) * 0.25));
       mouth = {
         openness: from.openness + (target.openness - from.openness) * amount,
@@ -150,7 +206,13 @@ export function compileSpeechTimeline(timeline: SpeechTimeline) {
         roundness: from.roundness + (target.roundness - from.roundness) * amount,
       };
     }
-    return { expression: cue.expression, face, mouth, viseme, speaking: Boolean(active && viseme !== 'rest') };
+    return {
+      expression: cue.expression,
+      face,
+      mouth,
+      viseme,
+      speaking: Boolean(active && viseme !== 'rest'),
+    };
   }
   return { sample, timeline };
 }

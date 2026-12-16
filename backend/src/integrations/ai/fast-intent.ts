@@ -32,8 +32,8 @@ export type FastIntent =
 
 export type FastIntentMatch = {
   intent: FastIntent;
-  confidence: number;   // 0..1
-  matched: string;      // the pattern that fired, for logging
+  confidence: number; // 0..1
+  matched: string; // the pattern that fired, for logging
 };
 
 type Rule = {
@@ -109,9 +109,7 @@ const RULES: Rule[] = [
   {
     intent: 'goodbye',
     confidence: 0.9,
-    patterns: [
-      /^(?:bye|goodbye|see\s+you|see\s+ya|later|good\s*night|gn)[\s!.,]*$/i,
-    ],
+    patterns: [/^(?:bye|goodbye|see\s+you|see\s+ya|later|good\s*night|gn)[\s!.,]*$/i],
   },
   {
     intent: 'greeting',
@@ -126,28 +124,23 @@ const RULES: Rule[] = [
   {
     intent: 'affirm',
     confidence: 0.85,
-    patterns: [
-      /^(?:yes|yeah|yep|yup|sure|ok|okay|alright|correct|right|indeed)[\s!.,]*$/i,
-    ],
+    patterns: [/^(?:yes|yeah|yep|yup|sure|ok|okay|alright|correct|right|indeed)[\s!.,]*$/i],
   },
   {
     intent: 'deny',
     confidence: 0.85,
-    patterns: [
-      /^(?:no|nope|nah|not\s+really|negative)[\s!.,]*$/i,
-    ],
+    patterns: [/^(?:no|nope|nah|not\s+really|negative)[\s!.,]*$/i],
   },
   {
     intent: 'help',
     confidence: 0.8,
-    patterns: [
-      /^(?:help|help\s+me|i\s+need\s+help)[\s!.,]*$/i,
-    ],
+    patterns: [/^(?:help|help\s+me|i\s+need\s+help)[\s!.,]*$/i],
   },
 ];
 
 /** Filler that never changes meaning in a short command. */
-const FILLER = /^(?:please|pls|plz|kindly|dove|hey\s+dove|ok\s+dove|so|just|like|could\s+you|can\s+you|would\s+you|will\s+you)\s+/i;
+const FILLER =
+  /^(?:please|pls|plz|kindly|dove|hey\s+dove|ok\s+dove|so|just|like|could\s+you|can\s+you|would\s+you|will\s+you)\s+/i;
 
 /** Common misspellings seen in habit apps. Cheap to fix, expensive to send to a model. */
 const TYPO_FIXES: Array<[RegExp, string]> = [
@@ -225,7 +218,8 @@ export function isLiveDataQuestion(raw: string): boolean {
  * future date and explains why. Without this guard the local regex answers a
  * question it cannot actually answer.
  */
-const FUTURE_DATE_RE = /\b(?:tomorrow|next\s+(?:week|month|monday|tuesday|wednesday|thursday|friday|saturday|sunday))\b/i;
+const FUTURE_DATE_RE =
+  /\b(?:tomorrow|next\s+(?:week|month|monday|tuesday|wednesday|thursday|friday|saturday|sunday))\b/i;
 
 export function mentionsFutureDate(raw: string): boolean {
   return FUTURE_DATE_RE.test(normalizeMessage(raw));
@@ -236,10 +230,17 @@ export function mentionsFutureDate(raw: string): boolean {
  * mother passed away" cannot disappear into a generic acknowledgment.
  */
 export function isStandaloneFastIntent(raw: string, intent: FastIntent): boolean {
-  const normal = normalizeMessage(raw).replace(/[.!?,]+$/, '').trim();
-  if (intent === 'count_habits') return /^(?:how many habits(?: do i have| have i got)?|number of (?:my )?habits|how many (?:do|have) i got)$/.test(normal);
-  return RULES.filter(rule => rule.intent === intent).some(rule => rule.patterns.some(pattern => {
-    const match = pattern.exec(normal);
-    return match?.index === 0 && match[0].length === normal.length;
-  }));
+  const normal = normalizeMessage(raw)
+    .replace(/[.!?,]+$/, '')
+    .trim();
+  if (intent === 'count_habits')
+    return /^(?:how many habits(?: do i have| have i got)?|number of (?:my )?habits|how many (?:do|have) i got)$/.test(
+      normal,
+    );
+  return RULES.filter((rule) => rule.intent === intent).some((rule) =>
+    rule.patterns.some((pattern) => {
+      const match = pattern.exec(normal);
+      return match?.index === 0 && match[0].length === normal.length;
+    }),
+  );
 }

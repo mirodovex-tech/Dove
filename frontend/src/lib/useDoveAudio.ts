@@ -1,7 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { compileSpeechTimeline, LISTENING_FRAME, type SpeechFrame, type SpeechTimeline } from './doveSpeech';
+import {
+  compileSpeechTimeline,
+  LISTENING_FRAME,
+  type SpeechFrame,
+  type SpeechTimeline,
+} from './doveSpeech';
 
-export type AudioStatus = 'idle' | 'ready' | 'playing' | 'paused' | 'buffering' | 'ended' | 'interrupted' | 'error';
+export type AudioStatus =
+  | 'idle'
+  | 'ready'
+  | 'playing'
+  | 'paused'
+  | 'buffering'
+  | 'ended'
+  | 'interrupted'
+  | 'error';
 interface Playback {
   status: AudioStatus;
   positionMs: number;
@@ -11,10 +24,16 @@ interface Playback {
 const INITIAL: Playback = { status: 'idle', positionMs: 0, frame: LISTENING_FRAME, error: null };
 
 /** The audio element is the sole clock. No independently advancing speech timer. */
-export function useDoveAudio(audio: HTMLAudioElement | null, timeline: SpeechTimeline | null, options: { offsetMs?: number } = {}) {
+export function useDoveAudio(
+  audio: HTMLAudioElement | null,
+  timeline: SpeechTimeline | null,
+  options: { offsetMs?: number } = {},
+) {
   const offset = useRef(0);
-  offset.current = Number.isFinite(options.offsetMs) ? Math.max(-200, Math.min(200, options.offsetMs!)) : 0;
-  const compiled = useMemo(() => timeline ? compileSpeechTimeline(timeline) : null, [timeline]);
+  offset.current = Number.isFinite(options.offsetMs)
+    ? Math.max(-200, Math.min(200, options.offsetMs!))
+    : 0;
+  const compiled = useMemo(() => (timeline ? compileSpeechTimeline(timeline) : null), [timeline]);
   const [playback, setPlayback] = useState<Playback>(INITIAL);
   const generation = useRef(0);
   const interrupted = useRef(false);
@@ -36,32 +55,97 @@ export function useDoveAudio(audio: HTMLAudioElement | null, timeline: SpeechTim
 
     const update = () => {
       const positionMs = audio.currentTime * 1000;
-      const active = !audio.paused && !audio.ended && !buffering && !audio.seeking && !audio.error && !playFailure.current && !interrupted.current;
-      const status: AudioStatus = interrupted.current ? 'interrupted' : audio.error || playFailure.current ? 'error' : audio.ended ? 'ended' :
-        buffering || audio.seeking ? 'buffering' : active ? 'playing' : audio.currentTime > 0 ? 'paused' : 'ready';
-      setPlayback({ status, positionMs,
-        frame: interrupted.current ? LISTENING_FRAME : compiled.sample(positionMs + offset.current, active, reduced),
-        error: playFailure.current ?? (audio.error ? 'Audio could not be played. Try a supported audio file.' : null),
+      const active =
+        !audio.paused &&
+        !audio.ended &&
+        !buffering &&
+        !audio.seeking &&
+        !audio.error &&
+        !playFailure.current &&
+        !interrupted.current;
+      const status: AudioStatus = interrupted.current
+        ? 'interrupted'
+        : audio.error || playFailure.current
+          ? 'error'
+          : audio.ended
+            ? 'ended'
+            : buffering || audio.seeking
+              ? 'buffering'
+              : active
+                ? 'playing'
+                : audio.currentTime > 0
+                  ? 'paused'
+                  : 'ready';
+      setPlayback({
+        status,
+        positionMs,
+        frame: interrupted.current
+          ? LISTENING_FRAME
+          : compiled.sample(positionMs + offset.current, active, reduced),
+        error:
+          playFailure.current ??
+          (audio.error ? 'Audio could not be played. Try a supported audio file.' : null),
       });
     };
     refresh.current = update;
     const tick = (now: number) => {
-      if (now - lastPaint >= 1000 / 60 - 1) { update(); lastPaint = now; }
-      if (!audio.paused && !audio.ended && !buffering && !audio.seeking && !audio.error && !playFailure.current && !interrupted.current) raf = requestAnimationFrame(tick);
+      if (now - lastPaint >= 1000 / 60 - 1) {
+        update();
+        lastPaint = now;
+      }
+      if (
+        !audio.paused &&
+        !audio.ended &&
+        !buffering &&
+        !audio.seeking &&
+        !audio.error &&
+        !playFailure.current &&
+        !interrupted.current
+      )
+        raf = requestAnimationFrame(tick);
     };
     const sync = () => {
       cancelAnimationFrame(raf);
       update();
-      if (!audio.paused && !audio.ended && !buffering && !audio.seeking && !audio.error && !playFailure.current && !interrupted.current) raf = requestAnimationFrame(tick);
+      if (
+        !audio.paused &&
+        !audio.ended &&
+        !buffering &&
+        !audio.seeking &&
+        !audio.error &&
+        !playFailure.current &&
+        !interrupted.current
+      )
+        raf = requestAnimationFrame(tick);
     };
-    const playing = () => { buffering = false; sync(); };
-    const waiting = () => { buffering = true; sync(); };
-    const seeked = () => { buffering = false; sync(); };
-    const changedPreference = () => { reduced = media.matches; sync(); };
+    const playing = () => {
+      buffering = false;
+      sync();
+    };
+    const waiting = () => {
+      buffering = true;
+      sync();
+    };
+    const seeked = () => {
+      buffering = false;
+      sync();
+    };
+    const changedPreference = () => {
+      reduced = media.matches;
+      sync();
+    };
     const listeners: [string, () => void][] = [
-      ['playing', playing], ['waiting', waiting], ['pause', sync], ['ended', sync],
-      ['seeking', sync], ['seeked', seeked], ['loadedmetadata', sync],
-      ['timeupdate', update], ['ratechange', sync], ['error', sync], ['emptied', sync],
+      ['playing', playing],
+      ['waiting', waiting],
+      ['pause', sync],
+      ['ended', sync],
+      ['seeking', sync],
+      ['seeked', seeked],
+      ['loadedmetadata', sync],
+      ['timeupdate', update],
+      ['ratechange', sync],
+      ['error', sync],
+      ['emptied', sync],
     ];
     listeners.forEach(([name, fn]) => audio.addEventListener(name, fn));
     media.addEventListener('change', changedPreference);
@@ -78,7 +162,9 @@ export function useDoveAudio(audio: HTMLAudioElement | null, timeline: SpeechTim
     };
   }, [audio, compiled]);
 
-  useEffect(() => { refresh.current(); }, [options.offsetMs]);
+  useEffect(() => {
+    refresh.current();
+  }, [options.offsetMs]);
 
   const play = useCallback(async () => {
     if (!audio || !compiled) return;
@@ -98,7 +184,10 @@ export function useDoveAudio(audio: HTMLAudioElement | null, timeline: SpeechTim
       if (generation.current !== request) return;
       playFailure.current = error instanceof Error ? error.message : 'Playback could not start.';
       audio.pause();
-      setPlayback(p => ({ ...p, status: 'error', frame: { ...p.frame, mouth: LISTENING_FRAME.mouth, viseme: 'rest', speaking: false },
+      setPlayback((p) => ({
+        ...p,
+        status: 'error',
+        frame: { ...p.frame, mouth: LISTENING_FRAME.mouth, viseme: 'rest', speaking: false },
         error: error instanceof Error ? error.message : 'Playback could not start.',
       }));
     }
@@ -115,23 +204,37 @@ export function useDoveAudio(audio: HTMLAudioElement | null, timeline: SpeechTim
     interrupted.current = true;
     playFailure.current = null;
     audio?.pause();
-    setPlayback({ status: 'interrupted', positionMs: (audio?.currentTime ?? 0) * 1000, frame: LISTENING_FRAME, error: null });
+    setPlayback({
+      status: 'interrupted',
+      positionMs: (audio?.currentTime ?? 0) * 1000,
+      frame: LISTENING_FRAME,
+      error: null,
+    });
   }, [audio]);
 
   const stop = useCallback(() => {
     generation.current++;
     interrupted.current = false;
     playFailure.current = null;
-    if (audio) { audio.pause(); audio.currentTime = 0; }
+    if (audio) {
+      audio.pause();
+      audio.currentTime = 0;
+    }
     refresh.current();
   }, [audio]);
 
-  const seek = useCallback((timeMs: number) => {
-    if (!audio || !compiled || !Number.isFinite(timeMs)) return;
-    const maximum = Math.min(compiled.timeline.durationMs, Number.isFinite(audio.duration) ? audio.duration * 1000 : Infinity);
-    audio.currentTime = Math.max(0, Math.min(timeMs, maximum)) / 1000;
-    refresh.current();
-  }, [audio, compiled]);
+  const seek = useCallback(
+    (timeMs: number) => {
+      if (!audio || !compiled || !Number.isFinite(timeMs)) return;
+      const maximum = Math.min(
+        compiled.timeline.durationMs,
+        Number.isFinite(audio.duration) ? audio.duration * 1000 : Infinity,
+      );
+      audio.currentTime = Math.max(0, Math.min(timeMs, maximum)) / 1000;
+      refresh.current();
+    },
+    [audio, compiled],
+  );
 
   return { ...playback, play, pause, stop, interrupt, seek };
 }

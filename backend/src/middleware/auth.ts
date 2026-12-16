@@ -51,11 +51,7 @@ const USER_SELECT = {
   createdAt: users.createdAt,
 };
 
-async function findOrProvisionClerkUser(
-  db: AppDatabase,
-  clerkUserId: string,
-  secretKey: string,
-) {
+async function findOrProvisionClerkUser(db: AppDatabase, clerkUserId: string, secretKey: string) {
   // 1. Check oauth_accounts ('clerk' -> providerAccountId)
   const [linked] = await db
     .select({ userId: oauthAccounts.userId })
@@ -78,14 +74,22 @@ async function findOrProvisionClerkUser(
   // not an account-link approval or proof that this address was verified.
   const clerk = createClerkClient({ secretKey });
   const profile = await clerk.users.getUser(clerkUserId);
-  const primary = profile.emailAddresses.find(e => e.id === profile.primaryEmailAddressId);
+  const primary = profile.emailAddresses.find((e) => e.id === profile.primaryEmailAddressId);
   if (!primary || primary.verification?.status !== 'verified') {
     throw unauthorized('A verified primary email is required for sign-in.');
   }
   const email = primary.emailAddress.trim().toLowerCase();
   if (!email || !email.includes('@')) throw unauthorized('A verified email is required.');
-  const name = [profile.firstName, profile.lastName].filter(Boolean).join(' ').trim() || profile.username || email.split('@')[0] || 'Dove Member';
-  const [byEmail] = await db.select({id:users.id}).from(users).where(eq(users.email, email)).limit(1);
+  const name =
+    [profile.firstName, profile.lastName].filter(Boolean).join(' ').trim() ||
+    profile.username ||
+    email.split('@')[0] ||
+    'Dove Member';
+  const [byEmail] = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(eq(users.email, email))
+    .limit(1);
   if (byEmail) {
     // Only an already-stored (provider, subject) binding above can select an
     // existing account. Email equality alone must never grant account access.
@@ -209,14 +213,11 @@ export function createRequireAuth(db: AppDatabase) {
         if (!clerkUserId) {
           throw unauthorized('Invalid Clerk session token');
         }
-        row = await findOrProvisionClerkUser(
-          db,
-          clerkUserId,
-          clerkSecret,
-        );
+        row = await findOrProvisionClerkUser(db, clerkUserId, clerkSecret);
         if (row?.tokenValidAfter) {
           const issuedAtMs = typeof verified.iat === 'number' ? verified.iat * 1000 : 0;
-          if (issuedAtMs < Date.parse(row.tokenValidAfter)) throw unauthorized('Session has been invalidated. Please sign in again.');
+          if (issuedAtMs < Date.parse(row.tokenValidAfter))
+            throw unauthorized('Session has been invalidated. Please sign in again.');
         }
       } catch {
         throw unauthorized('Invalid or expired access token');

@@ -102,7 +102,10 @@ const listReportsRoute = createRoute({
   summary: 'List content reports submitted by the signed-in user',
   security: [{ bearerAuth: [] }],
   responses: {
-    200: { description: 'User reports', ...jsonContent(z.object({ reports: z.array(reportItemSchema) })) },
+    200: {
+      description: 'User reports',
+      ...jsonContent(z.object({ reports: z.array(reportItemSchema) })),
+    },
     ...commonErrors,
   },
 });
@@ -140,7 +143,10 @@ const listBlocksRoute = createRoute({
   summary: 'List blocked users/targets for the signed-in account',
   security: [{ bearerAuth: [] }],
   responses: {
-    200: { description: 'Blocked targets', ...jsonContent(z.object({ blocks: z.array(blockedItemSchema) })) },
+    200: {
+      description: 'Blocked targets',
+      ...jsonContent(z.object({ blocks: z.array(blockedItemSchema) })),
+    },
     ...commonErrors,
   },
 });
@@ -154,7 +160,9 @@ const submitDmcaRoute = createRoute({
   responses: {
     201: {
       description: 'DMCA notice logged',
-      ...jsonContent(z.object({ referenceId: z.string(), status: z.string(), createdAt: z.string() })),
+      ...jsonContent(
+        z.object({ referenceId: z.string(), status: z.string(), createdAt: z.string() }),
+      ),
     },
     400: commonErrors[400],
   },
@@ -189,7 +197,10 @@ export function createSafetyRoutes(db: AppDatabase) {
   };
 
   app.openapi(submitDmcaRoute, async (c) => {
-    const ip = c.req.header('x-forwarded-for')?.split(',')[0]?.trim() || c.req.header('x-real-ip')?.trim() || 'local';
+    const ip =
+      c.req.header('x-forwarded-for')?.split(',')[0]?.trim() ||
+      c.req.header('x-real-ip')?.trim() ||
+      'local';
     consumeSafetyLimit(`dmca:${ip}`, 5, 15 * 60_000);
     const body = c.req.valid('json');
     const now = new Date().toISOString();

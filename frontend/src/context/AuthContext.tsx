@@ -5,7 +5,15 @@
  * token in localStorage and the user in memory. On boot it asks /auth/me once;
  * an expired token simply lands as "signed out" rather than an error screen.
  */
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
 import { ApiError, api, getToken, setToken } from '@/lib/api';
 
 export type User = {
@@ -103,10 +111,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [adopt],
   );
 
-  const completeGoogle = useCallback(async (input: { isAtLeast13?: boolean; acceptedTerms?: boolean }) => {
-    const session = await api<SessionResponse>('/auth/google/complete', { method: 'POST', body: input, auth: false });
-    adopt(session);
-  }, [adopt]);
+  const completeGoogle = useCallback(
+    async (input: { isAtLeast13?: boolean; acceptedTerms?: boolean }) => {
+      const session = await api<SessionResponse>('/auth/google/complete', {
+        method: 'POST',
+        body: input,
+        auth: false,
+      });
+      adopt(session);
+    },
+    [adopt],
+  );
 
   const logout = useCallback(() => {
     setToken(null);
@@ -117,8 +132,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Security sign-out is not merely clearing the visible React state: the
   // server must clear its auth cookie and invalidate existing Dove sessions.
   const signOut = useCallback(async () => {
-    try {await api('/auth/logout-current', {method:'POST'});}
-    catch(error){if(!(error instanceof ApiError)||error.status!==401)throw error;}
+    try {
+      await api('/auth/logout-current', { method: 'POST' });
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.status !== 401) throw error;
+    }
     logout();
   }, [logout]);
 

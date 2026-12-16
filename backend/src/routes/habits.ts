@@ -32,7 +32,7 @@ const listHabitsRoute = createRoute({
   path: '/',
   tags: TAGS,
   summary: 'List habits',
-  description: 'Returns the signed-in user\'s habits, oldest first, each with streak stats.',
+  description: "Returns the signed-in user's habits, oldest first, each with streak stats.",
   security: [{ bearerAuth: [] }],
   request: {
     query: z.object({
@@ -101,7 +101,8 @@ const updateHabitRoute = createRoute({
   path: '/{habitId}',
   tags: TAGS,
   summary: 'Update a habit',
-  description: 'Only the fields sent are changed. Set `archived` to true to archive or false to restore.',
+  description:
+    'Only the fields sent are changed. Set `archived` to true to archive or false to restore.',
   security: [{ bearerAuth: [] }],
   request: {
     params: habitIdParamSchema,
@@ -118,7 +119,8 @@ const deleteHabitRoute = createRoute({
   path: '/{habitId}',
   tags: TAGS,
   summary: 'Delete a habit',
-  description: 'Permanently deletes the habit and all of its check-ins. Archive instead to keep the history.',
+  description:
+    'Permanently deletes the habit and all of its check-ins. Archive instead to keep the history.',
   security: [{ bearerAuth: [] }],
   request: { params: habitIdParamSchema },
   responses: {

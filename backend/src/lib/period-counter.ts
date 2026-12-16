@@ -16,10 +16,22 @@ export function createPeriodCounter(retentionMs: number, maxKeys = 100_000) {
       const entry = counts.get(key);
       const current = entry && entry.expires > now ? entry : undefined;
       if (current && current.count >= limit) return false;
-      if (!entry && counts.size >= maxKeys) throw new AppError(503, 'RATE_LIMIT_CAPACITY', 'Usage protection is at capacity. Try again shortly.', undefined, { 'Retry-After': '60' });
-      counts.set(key, { count: (current?.count ?? 0) + 1, expires: current?.expires ?? now + retentionMs });
+      if (!entry && counts.size >= maxKeys)
+        throw new AppError(
+          503,
+          'RATE_LIMIT_CAPACITY',
+          'Usage protection is at capacity. Try again shortly.',
+          undefined,
+          { 'Retry-After': '60' },
+        );
+      counts.set(key, {
+        count: (current?.count ?? 0) + 1,
+        expires: current?.expires ?? now + retentionMs,
+      });
       return true;
     },
-    snapshot() { return { keys: counts.size, maxKeys }; },
+    snapshot() {
+      return { keys: counts.size, maxKeys };
+    },
   };
 }

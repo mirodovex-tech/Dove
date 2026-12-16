@@ -119,7 +119,9 @@ describe('Dual-Gateway Real Payment System (Stripe + Flutterwave)', () => {
           { status: 200 },
         );
       }
-      return new Response(JSON.stringify({ error: { message: 'Unexpected call' } }), { status: 404 });
+      return new Response(JSON.stringify({ error: { message: 'Unexpected call' } }), {
+        status: 404,
+      });
     };
 
     const { app, db } = await createTestApp({

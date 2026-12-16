@@ -15,7 +15,7 @@ import { jsonContent } from './openapi.js';
 import { createMemoryRoutes } from './routes/memory.js';
 import { createAiRoutes } from './routes/ai.js';
 import { createAuthRoutes } from './routes/auth.js';
-import type {WhatsAppTestOptions} from './integrations/whatsapp/test-provider.js';
+import type { WhatsAppTestOptions } from './integrations/whatsapp/test-provider.js';
 import { createWhatsAppRoutes } from './routes/whatsapp.js';
 import { createWhatsAppWebhookRoutes } from './routes/whatsapp-webhook.js';
 import { createConnectorRoutes } from './routes/connectors.js';
@@ -33,7 +33,12 @@ import { createTokenRoutes } from './routes/tokens.js';
 import { createVoiceRoutes, createVoiceService } from './routes/voice.js';
 import { createWorkoutRoutes } from './routes/workouts.js';
 import type { AppBindings } from './types.js';
-import { prewarmEdgeConnection, type EdgeSynthesizeFn, type TtsConfig, type TtsFetch } from './integrations/voice/tts.js';
+import {
+  prewarmEdgeConnection,
+  type EdgeSynthesizeFn,
+  type TtsConfig,
+  type TtsFetch,
+} from './integrations/voice/tts.js';
 import { getAwsConnectionStatus } from './integrations/aws/status.js';
 import { sendWelcomeEmail } from './integrations/email/resend.js';
 import { createRequireAuth, readExplicitAccessToken } from './middleware/auth.js';
@@ -87,7 +92,8 @@ const awsStatusRoute = createRoute({
   path: '/api/v1/system/aws',
   tags: ['System'],
   summary: 'AWS project connection status',
-  description: 'Verifies live AWS STS identity using the configured AWS profile and selected Region.',
+  description:
+    'Verifies live AWS STS identity using the configured AWS profile and selected Region.',
   responses: {
     200: {
       description: 'Current AWS project connection status',
@@ -200,7 +206,13 @@ export function createApp({
   });
   if (config.nodeEnv !== 'test') {
     const requestLogger = logger();
-    app.use('*', (c, next) => (c.req.path.startsWith('/api/v1/whatsapp/webhook') || c.req.path.startsWith('/api/v1/auth/google/') || c.req.path.startsWith('/api/v1/connectors/')) ? next() : requestLogger(c, next));
+    app.use('*', (c, next) =>
+      c.req.path.startsWith('/api/v1/whatsapp/webhook') ||
+      c.req.path.startsWith('/api/v1/auth/google/') ||
+      c.req.path.startsWith('/api/v1/connectors/')
+        ? next()
+        : requestLogger(c, next),
+    );
   }
   app.use(
     '*',
@@ -256,12 +268,22 @@ export function createApp({
   app.use('/api/*', async (c, next) => {
     const method = c.req.method.toUpperCase();
     if (method === 'POST' || method === 'PUT' || method === 'PATCH' || method === 'DELETE') {
-      const hasBearer = Boolean(readExplicitAccessToken(c.req.header('Authorization'),c.req.header('X-Access-Token')));
+      const hasBearer = Boolean(
+        readExplicitAccessToken(c.req.header('Authorization'), c.req.header('X-Access-Token')),
+      );
       const cookieHeader = c.req.header('Cookie') ?? '';
       const usesAuthCookie = !hasBearer && cookieHeader.includes('dove_access_token=');
       const origin = c.req.header('Origin');
       if (usesAuthCookie && c.req.header('Sec-Fetch-Site') === 'cross-site' && !origin) {
-        return c.json({error:{code:'CSRF_ORIGIN_REJECTED',message:'Cross-site cookie mutation rejected.'}},403);
+        return c.json(
+          {
+            error: {
+              code: 'CSRF_ORIGIN_REJECTED',
+              message: 'Cross-site cookie mutation rejected.',
+            },
+          },
+          403,
+        );
       }
       if (usesAuthCookie && origin) {
         const reqHost = c.req.header('host');
@@ -270,7 +292,12 @@ export function createApp({
           (Array.isArray(config.corsOrigins) && config.corsOrigins.includes(origin));
         if (!allowed) {
           return c.json(
-            { error: { code: 'CSRF_ORIGIN_REJECTED', message: 'Cross-origin cookie mutation rejected.' } },
+            {
+              error: {
+                code: 'CSRF_ORIGIN_REJECTED',
+                message: 'Cross-origin cookie mutation rejected.',
+              },
+            },
             403,
           );
         }
@@ -291,7 +318,11 @@ export function createApp({
   // Someone opening the root address in a browser wants the web UI when STATIC_DIR is set,
   // or the interactive API docs in API-only mode.
   app.use('/', async (c, next) => {
-    if (!config.staticDir && c.req.method === 'GET' && c.req.header('accept')?.includes('text/html')) {
+    if (
+      !config.staticDir &&
+      c.req.method === 'GET' &&
+      c.req.header('accept')?.includes('text/html')
+    ) {
       return c.redirect('/docs');
     }
     await next();
@@ -346,9 +377,7 @@ export function createApp({
       clientVersion?: unknown;
     };
     const sanitize = (v: unknown, maxLen: number) =>
-      typeof v === 'string'
-        ? v.replace(/[A-Za-z0-9_-]{28,}/g, '***').slice(0, maxLen)
-        : 'unknown';
+      typeof v === 'string' ? v.replace(/[A-Za-z0-9_-]{28,}/g, '***').slice(0, maxLen) : 'unknown';
     const report = {
       level: 'error',
       type: 'client_crash',
@@ -365,7 +394,10 @@ export function createApp({
       void fetch(webhook, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: `[Dove Client Crash] ${report.route}: ${report.message}`, ...report }),
+        body: JSON.stringify({
+          text: `[Dove Client Crash] ${report.route}: ${report.message}`,
+          ...report,
+        }),
       }).catch(() => {});
     }
     return c.json({ recorded: true }, 202);
@@ -465,10 +497,7 @@ export function createApp({
   app.route('/api/v1/memory', createMemoryRoutes(db));
   app.route('/api/v1/safety', createSafetyRoutes(db));
   app.route('/api/v1/storage', createStorageRoutes(db));
-  app.route(
-    '/api/v1/onboarding',
-    createOnboardingRoutes({ db, ai: aiClient, costTracker }),
-  );
+  app.route('/api/v1/onboarding', createOnboardingRoutes({ db, ai: aiClient, costTracker }));
   app.route('/api/v1/subscriptions', createSubscriptionRoutes(db, subscriptionOptions));
   app.route('/api/v1/tokens', createTokenRoutes(db));
   app.route('/api/v1/habits', createHabitRoutes(db));
@@ -534,7 +563,11 @@ export function createApp({
       { name: 'Overview', description: 'Screens that combine several resources' },
       { name: 'AI', description: 'Features powered by Dove AI' },
       { name: 'Voice', description: 'Neural text-to-speech playback for Dove' },
-      { name: 'Workouts', description: 'Anatomical workout study guide, AI daily exercise schedules, and guided sessions' },
+      {
+        name: 'Workouts',
+        description:
+          'Anatomical workout study guide, AI daily exercise schedules, and guided sessions',
+      },
     ],
   });
 

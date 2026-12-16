@@ -104,7 +104,10 @@ describe('ToolCallAccumulator', () => {
   it('joins split argument fragments into one call', () => {
     const acc = new ToolCallAccumulator();
     const deltas: StreamDelta[] = [
-      { content: '', toolCall: { index: 0, id: 'c1', name: 'log_checkin', argumentsDelta: '{"habit' } },
+      {
+        content: '',
+        toolCall: { index: 0, id: 'c1', name: 'log_checkin', argumentsDelta: '{"habit' },
+      },
       { content: '', toolCall: { index: 0, argumentsDelta: 'Id":7' } },
       { content: '', toolCall: { index: 0, argumentsDelta: '}' } },
     ];

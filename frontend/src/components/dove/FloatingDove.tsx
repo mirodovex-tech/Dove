@@ -11,7 +11,11 @@ function workspacePosition(x: number, y: number, w: number, h: number) {
     topInset = w < 1024 ? 84 : 96;
   const clamped = clampCompanionPosition(x, y, 92, 116, w, Math.max(1, h - bottomInset));
   const maximum = Math.max(8, h - bottomInset - 124);
-  return { ...clamped, x:Math.max(w>=1024?(w<1200?235:264):8,clamped.x), y: Math.max(Math.min(topInset, maximum), clamped.y) };
+  return {
+    ...clamped,
+    x: Math.max(w >= 1024 ? (w < 1200 ? 235 : 264) : 8, clamped.x),
+    y: Math.max(Math.min(topInset, maximum), clamped.y),
+  };
 }
 
 /** The idle app presence is just Dove. A tap opens the actual conversation. */
@@ -27,7 +31,9 @@ export default function FloatingDove() {
       !dove.loading &&
       !conversation.busy,
   );
-  const [position, setPosition] = useState<{ x: number; y: number }>(() => workspacePosition(innerWidth-108,innerHeight-210,innerWidth,innerHeight));
+  const [position, setPosition] = useState<{ x: number; y: number }>(() =>
+    workspacePosition(innerWidth - 108, innerHeight - 210, innerWidth, innerHeight),
+  );
   const card = useRef<HTMLDivElement>(null);
   const drag = useRef<{ pointer: number; x: number; y: number; left: number; top: number } | null>(
     null,
@@ -62,7 +68,7 @@ export default function FloatingDove() {
         ref={card}
         data-testid="floating-dove"
         className="fixed z-40 w-[92px] bg-transparent"
-        style={{ position:'fixed',zIndex:40,width:92,left: position.x, top: position.y }}
+        style={{ position: 'fixed', zIndex: 40, width: 92, left: position.x, top: position.y }}
       >
         {idle.thought && (
           <aside

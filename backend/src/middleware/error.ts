@@ -51,7 +51,13 @@ export const validationHook: Hook<any, AppBindings, any, any> = (result, c) => {
 export function errorHandler(err: Error, c: Context): Response {
   if (err instanceof AppError) {
     return c.json(
-      { error: { code: err.code, message: err.message, ...(err.details ? { details: err.details } : {}) } },
+      {
+        error: {
+          code: err.code,
+          message: err.message,
+          ...(err.details ? { details: err.details } : {}),
+        },
+      },
       err.status,
       err.headers,
     );
@@ -59,7 +65,12 @@ export function errorHandler(err: Error, c: Context): Response {
 
   if (err instanceof HTTPException) {
     return c.json(
-      { error: { code: STATUS_CODES[err.status] ?? 'ERROR', message: err.message || 'Request failed' } },
+      {
+        error: {
+          code: STATUS_CODES[err.status] ?? 'ERROR',
+          message: err.message || 'Request failed',
+        },
+      },
       err.status,
     );
   }
@@ -95,11 +106,21 @@ export function errorHandler(err: Error, c: Context): Response {
     void fetch(webhook, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: `[Dove 500] ${payload.method} ${payload.path}: ${payload.message}`, ...payload }),
+      body: JSON.stringify({
+        text: `[Dove 500] ${payload.method} ${payload.path}: ${payload.message}`,
+        ...payload,
+      }),
       signal: AbortSignal.timeout(3000),
-    }).catch(() => {}).finally(() => { alertInFlight = false; });
+    })
+      .catch(() => {})
+      .finally(() => {
+        alertInFlight = false;
+      });
   }
-  return c.json({ error: { code: 'INTERNAL_ERROR', message: 'An unexpected error occurred' } }, 500);
+  return c.json(
+    { error: { code: 'INTERNAL_ERROR', message: 'An unexpected error occurred' } },
+    500,
+  );
 }
 
 export function notFoundHandler(c: Context): Response {

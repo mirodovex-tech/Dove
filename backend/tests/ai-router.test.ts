@@ -68,11 +68,12 @@ describe('Multi-API AI router (10 slots)', () => {
   });
 
   it('classifies chat turns into low, medium, and high complexity', () => {
+    expect(classifyChatComplexity({ message: 'Hi!', historyCount: 0, intent: 'chat' })).toBe('low');
     expect(
-      classifyChatComplexity({ message: 'Hi!', historyCount: 0, intent: 'chat' }),
-    ).toBe('low');
-    expect(
-      classifyChatComplexity({ message: 'How can I stay consistent with reading?', historyCount: 2 }),
+      classifyChatComplexity({
+        message: 'How can I stay consistent with reading?',
+        historyCount: 2,
+      }),
     ).toBe('medium');
     expect(
       classifyChatComplexity({
@@ -346,7 +347,13 @@ describe('Multi-API AI router (10 slots)', () => {
     // 1. Escalates smoothly low-fast -> med-balanced when low returns empty
     const escalated = await router.chat({
       messages: [{ role: 'user', content: 'Help me' }],
-      meta: { task: 'dove_chat', complexity: 'low', thinkingMode: 'auto', tier: 'plus', escalateOnLowConfidence: true },
+      meta: {
+        task: 'dove_chat',
+        complexity: 'low',
+        thinkingMode: 'auto',
+        tier: 'plus',
+        escalateOnLowConfidence: true,
+      },
     });
     expect(escalated.message.content).toBe('Strong balanced answer');
     expect(escalated.routing?.escalated).toBe(true);
@@ -372,7 +379,11 @@ describe('Multi-API AI router (10 slots)', () => {
     const deep = await router.chat({
       messages: [{ role: 'user', content: 'Hi' }],
       meta: {
-        complexity: classifyChatComplexity({ message: 'Hi', historyCount: 0, thinkingMode: 'deep' }),
+        complexity: classifyChatComplexity({
+          message: 'Hi',
+          historyCount: 0,
+          thinkingMode: 'deep',
+        }),
         thinkingMode: 'deep',
         tier: 'ultra',
       },

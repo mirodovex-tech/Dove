@@ -3,10 +3,7 @@ import { createTestApp, registerTestUser, request } from './helpers.js';
 import { sendWelcomeEmail } from '../src/integrations/email/resend.js';
 
 function createMemoryR2Bucket() {
-  const store = new Map<
-    string,
-    { body: Uint8Array; httpMetadata?: { contentType?: string } }
-  >();
+  const store = new Map<string, { body: Uint8Array; httpMetadata?: { contentType?: string } }>();
   return {
     async put(
       key: string,
@@ -79,14 +76,12 @@ describe('Cloudflare + Neon + Clerk + Resend + R2 stack endpoints', () => {
     });
     expect(unconfigured.sent).toBe(false);
 
-    const fetchSpy = vi
-      .spyOn(globalThis, 'fetch')
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ id: 'email_123' }), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
-        }),
-      );
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(JSON.stringify({ id: 'email_123' }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
 
     try {
       const sent = await sendWelcomeEmail('ada@example.com', 'Ada Lovelace', {

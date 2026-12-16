@@ -2,8 +2,9 @@ import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 process.env.NODE_ENV = 'test';
-const { createTestApp, registerTestUser, createTestHabit, request } =
-  await import('../../backend/tests/helpers.ts');
+const { createTestApp, registerTestUser, createTestHabit, request } = await import(
+  '../../backend/tests/helpers.ts'
+);
 const { app, db } = await createTestApp();
 const session = await registerTestUser(app, {
   email: 'workspace-preview@example.invalid',
@@ -181,7 +182,12 @@ try {
       if (width === 1440) await page.screenshot({ path: out + '/desktop-first-screen.png' });
       todayMode = 'empty';
       await page.reload();
-      await page.getByText('Nothing scheduled for today. Adjust your routine, or enjoy a little breathing room.', {exact:true}).waitFor();
+      await page
+        .getByText(
+          'Nothing scheduled for today. Adjust your routine, or enjoy a little breathing room.',
+          { exact: true },
+        )
+        .waitFor();
       assert.equal(
         await page.evaluate(() => document.documentElement.scrollWidth > innerWidth),
         false,

@@ -27,8 +27,8 @@ export async function createFlutterwavePaymentLink(
   },
   fetchImpl: typeof fetch = fetch,
 ): Promise<{ checkoutUrl: string }> {
-    const tierLabel = args.tier === 'mid' ? 'Mid' : args.tier === 'plus' ? 'Plus' : 'Ultra';
-    const payload: Record<string, unknown> = {
+  const tierLabel = args.tier === 'mid' ? 'Mid' : args.tier === 'plus' ? 'Plus' : 'Ultra';
+  const payload: Record<string, unknown> = {
     tx_ref: args.txRef,
     amount: args.amountDollars,
     currency: 'USD',

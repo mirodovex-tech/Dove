@@ -15,9 +15,16 @@ let db: Awaited<ReturnType<typeof createTestApp>>['db'];
 let nonce = '';
 let claims: Record<string, unknown>;
 let fetchMock: ReturnType<typeof vi.fn<typeof fetch>>;
-let verifierMock: ReturnType<typeof vi.fn<(token: string, audience: string) => Promise<JWTPayload>>>;
+let verifierMock: ReturnType<
+  typeof vi.fn<(token: string, audience: string) => Promise<JWTPayload>>
+>;
 function cookieFrom(res: Response, name: string) {
-  return res.headers.getSetCookie().find((s) => s.startsWith(name + '=') && !s.startsWith(name + '=;'))?.split(';')[0] ?? '';
+  return (
+    res.headers
+      .getSetCookie()
+      .find((s) => s.startsWith(name + '=') && !s.startsWith(name + '=;'))
+      ?.split(';')[0] ?? ''
+  );
 }
 async function begin() {
   const response = await app.request(base + '/start');
@@ -27,20 +34,52 @@ async function begin() {
 }
 async function callback() {
   const start = await begin();
-  const response = await app.request(base + '/callback?code=sample-code&state=' + start.url.searchParams.get('state'), { headers: { Cookie: start.cookie } });
+  const response = await app.request(
+    base + '/callback?code=sample-code&state=' + start.url.searchParams.get('state'),
+    { headers: { Cookie: start.cookie } },
+  );
   return { ...start, response, pending: cookieFrom(response, 'dove_google_pending') };
 }
-function complete(cookie: string, body: unknown = { isAtLeast13: true, acceptedTerms: true }, from = origin) {
-  return request(app, base + '/complete', { method: 'POST', body, headers: { Cookie: cookie, Origin: from } });
+function complete(
+  cookie: string,
+  body: unknown = { isAtLeast13: true, acceptedTerms: true },
+  from = origin,
+) {
+  return request(app, base + '/complete', {
+    method: 'POST',
+    body,
+    headers: { Cookie: cookie, Origin: from },
+  });
 }
 beforeEach(async () => {
-  Object.assign(config.google, { clientId: 'test.apps.googleusercontent.com', clientSecret: 'server-only-secret', redirectUri: origin + base + '/callback' });
-  claims = { sub: 'google-subject-1', email: 'Google.User@example.com', email_verified: true, name: 'Google User' };
-  fetchMock = vi.fn<typeof fetch>(async () => new Response(JSON.stringify({ id_token: 'signed-id-token', access_token: 'not-retained' }), { status: 200 }));
-  verifierMock = vi.fn<(token: string, audience: string) => Promise<JWTPayload>>(async () => ({ ...claims, nonce }));
-  ({ app, db } = await createTestApp({ googleAuthOptions: { fetchImpl: fetchMock, verifyIdToken: verifierMock } }));
+  Object.assign(config.google, {
+    clientId: 'test.apps.googleusercontent.com',
+    clientSecret: 'server-only-secret',
+    redirectUri: origin + base + '/callback',
+  });
+  claims = {
+    sub: 'google-subject-1',
+    email: 'Google.User@example.com',
+    email_verified: true,
+    name: 'Google User',
+  };
+  fetchMock = vi.fn<typeof fetch>(
+    async () =>
+      new Response(JSON.stringify({ id_token: 'signed-id-token', access_token: 'not-retained' }), {
+        status: 200,
+      }),
+  );
+  verifierMock = vi.fn<(token: string, audience: string) => Promise<JWTPayload>>(async () => ({
+    ...claims,
+    nonce,
+  }));
+  ({ app, db } = await createTestApp({
+    googleAuthOptions: { fetchImpl: fetchMock, verifyIdToken: verifierMock },
+  }));
 });
-afterEach(() => { Object.assign(config.google, original); });
+afterEach(() => {
+  Object.assign(config.google, original);
+});
 
 describe('Google auth-code flow', () => {
   it('redirects only to Google with state, nonce, S256 PKCE, exact callback and minimal scopes', async () => {
@@ -57,12 +96,16 @@ describe('Google auth-code flow', () => {
     expect(response.headers.getSetCookie().join(';')).toContain('SameSite=Lax');
     const tx = JSON.parse(decryptAtRest(decodeURIComponent(cookie.slice(cookie.indexOf('=') + 1))));
     expect(tx.purpose).toBe('transaction');
-    expect(url.searchParams.get('code_challenge')).toBe(createHash('sha256').update(tx.value.verifier).digest('base64url'));
+    expect(url.searchParams.get('code_challenge')).toBe(
+      createHash('sha256').update(tx.value.verifier).digest('base64url'),
+    );
     expect(response.headers.get('cache-control')).toBe('no-store');
   });
   it('rejects missing/mismatched state before exchanging any code', async () => {
     const start = await begin();
-    const res = await app.request(base + '/callback?code=code&state=wrong', { headers: { Cookie: start.cookie } });
+    const res = await app.request(base + '/callback?code=code&state=wrong', {
+      headers: { Cookie: start.cookie },
+    });
     expect(res.headers.get('location')).toBe('/login?google_error=expired');
     expect(fetchMock).not.toHaveBeenCalled();
     const missing = await app.request(base + '/callback?code=code');
@@ -70,7 +113,10 @@ describe('Google auth-code flow', () => {
   });
   it('handles consent cancellation without token exchange', async () => {
     const start = await begin();
-    const res = await app.request(base + '/callback?error=access_denied&state=' + start.url.searchParams.get('state'), { headers: { Cookie: start.cookie } });
+    const res = await app.request(
+      base + '/callback?error=access_denied&state=' + start.url.searchParams.get('state'),
+      { headers: { Cookie: start.cookie } },
+    );
     expect(res.headers.get('location')).toBe('/login?google_error=cancelled');
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -89,7 +135,8 @@ describe('Google auth-code flow', () => {
   it.each(['email', 'email_verified', 'nonce'])('rejects invalid %s claims', async (field) => {
     if (field === 'email') claims.email = 'invalid';
     if (field === 'email_verified') claims.email_verified = false;
-    if (field === 'nonce') verifierMock.mockImplementation(async () => ({ ...claims, nonce: 'wrong' }));
+    if (field === 'nonce')
+      verifierMock.mockImplementation(async () => ({ ...claims, nonce: 'wrong' }));
     const result = await callback();
     expect(result.response.headers.get('location')).toBe('/login?google_error=failed');
     expect(result.pending).toBe('');
@@ -125,7 +172,10 @@ describe('Google auth-code flow', () => {
     expect((await db.select().from(oauthAccounts))[0].providerAccountId).toBe('google-subject-1');
     expect((await request(app, base + '/pending')).status).toBe(401);
     const next = await callback();
-    expect((await request(app, base + '/pending', { headers: { Cookie: next.pending } })).body.requiresSignup).toBe(false);
+    expect(
+      (await request(app, base + '/pending', { headers: { Cookie: next.pending } })).body
+        .requiresSignup,
+    ).toBe(false);
     expect((await complete(next.pending, {})).body.user.id).toBe(user.id);
     expect(await db.select().from(users)).toHaveLength(1);
   });
@@ -142,8 +192,17 @@ describe('Google auth-code flow', () => {
     expect((await complete(pending, {}, 'https://evil.example')).status).toBe(403);
     expect((await complete(pending, {}, '')).status).toBe(403);
     expect((await complete('')).status).toBe(401);
-    expect((await complete('dove_google_pending=' + encodeURIComponent(JSON.stringify({ sub: 'fake', email: 'fake@example.com' })))).status).toBe(401);
-    const expired = encryptAtRest(JSON.stringify({ purpose: 'identity', expires: Date.now() - 1, value: claims }));
+    expect(
+      (
+        await complete(
+          'dove_google_pending=' +
+            encodeURIComponent(JSON.stringify({ sub: 'fake', email: 'fake@example.com' })),
+        )
+      ).status,
+    ).toBe(401);
+    const expired = encryptAtRest(
+      JSON.stringify({ purpose: 'identity', expires: Date.now() - 1, value: claims }),
+    );
     expect((await complete('dove_google_pending=' + encodeURIComponent(expired))).status).toBe(401);
   });
   it('does not expose the secret in public configuration and fails safely when unconfigured', async () => {
@@ -165,21 +224,46 @@ describe('real Google ID-token cryptographic verification', () => {
     const jwk = await exportJWK(publicKey);
     const keys = createLocalJWKSet({ keys: [{ ...jwk, kid: 'test' }] });
     async function signed(extra: Record<string, unknown> = {}) {
-      return new SignJWT({ sub: 'subject', nonce: 'nonce', email: 'a@example.com', email_verified: true,
-        iss: 'https://accounts.google.com', aud: 'client', iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + 300, ...extra })
-        .setProtectedHeader({ alg: 'RS256', kid: 'test' }).sign(privateKey);
+      return new SignJWT({
+        sub: 'subject',
+        nonce: 'nonce',
+        email: 'a@example.com',
+        email_verified: true,
+        iss: 'https://accounts.google.com',
+        aud: 'client',
+        iat: Math.floor(Date.now() / 1000),
+        exp: Math.floor(Date.now() / 1000) + 300,
+        ...extra,
+      })
+        .setProtectedHeader({ alg: 'RS256', kid: 'test' })
+        .sign(privateKey);
     }
     const valid = await signed();
     expect((await verifyGoogleIdToken(valid, 'client', keys)).sub).toBe('subject');
     await expect(verifyGoogleIdToken(valid, 'wrong-client', keys)).rejects.toThrow();
-    await expect(verifyGoogleIdToken(await signed({ iss: 'https://evil.example' }), 'client', keys)).rejects.toThrow();
+    await expect(
+      verifyGoogleIdToken(await signed({ iss: 'https://evil.example' }), 'client', keys),
+    ).rejects.toThrow();
     await expect(verifyGoogleIdToken(await signed({ exp: 1 }), 'client', keys)).rejects.toThrow();
-    await expect(verifyGoogleIdToken(await signed({ nonce: undefined }), 'client', keys)).rejects.toThrow();
-    await expect(verifyGoogleIdToken(await signed({ azp: 'wrong-client' }), 'client', keys)).rejects.toThrow();
-    await expect(verifyGoogleIdToken(await signed({ iat: Math.floor(Date.now() / 1000) + 3600 }), 'client', keys)).rejects.toThrow();
-    const pieces = valid.split('.'); pieces[1] = Buffer.from(JSON.stringify({ sub: 'attacker' })).toString('base64url');
+    await expect(
+      verifyGoogleIdToken(await signed({ nonce: undefined }), 'client', keys),
+    ).rejects.toThrow();
+    await expect(
+      verifyGoogleIdToken(await signed({ azp: 'wrong-client' }), 'client', keys),
+    ).rejects.toThrow();
+    await expect(
+      verifyGoogleIdToken(
+        await signed({ iat: Math.floor(Date.now() / 1000) + 3600 }),
+        'client',
+        keys,
+      ),
+    ).rejects.toThrow();
+    const pieces = valid.split('.');
+    pieces[1] = Buffer.from(JSON.stringify({ sub: 'attacker' })).toString('base64url');
     await expect(verifyGoogleIdToken(pieces.join('.'), 'client', keys)).rejects.toThrow();
-    const hmac = await new SignJWT({ sub: 'fake' }).setProtectedHeader({ alg: 'HS256' }).sign(new Uint8Array(32));
+    const hmac = await new SignJWT({ sub: 'fake' })
+      .setProtectedHeader({ alg: 'HS256' })
+      .sign(new Uint8Array(32));
     await expect(verifyGoogleIdToken(hmac, 'client', keys)).rejects.toThrow();
   });
 });

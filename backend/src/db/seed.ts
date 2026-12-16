@@ -200,33 +200,32 @@ export async function seedDatabase(db: AppDatabase): Promise<boolean> {
   const passwordHash = await hashPassword(DEMO_ACCOUNT.password);
 
   await db.transaction(async (tx) => {
-    await tx.insert(users)
-      .values({
-        id: userId,
-        email: DEMO_ACCOUNT.email,
-        passwordHash,
-        name: DEMO_ACCOUNT.name,
-        avatarId: 'preset:aurora-dove',
-        timezone: TIMEZONE,
-        weekStartsOn: 1,
-        subscriptionTier: 'ultra',
-        subscriptionUpdatedAt: now,
-        gender: 'Prefer not to say',
-        age: 28,
-        educationLevel: "Bachelor's Degree",
-        interestedSkills: ['Business & Sales', 'Productivity & Habits'],
-        dreamsText: 'Build steady daily health habits and grow a calm, sustainable local business.',
-        onboardingPlanNote: 'Daily movement, deep reading, mindfulness, and weekly outreach.',
-        onboardingCompleted: true,
-        wakeTime: '06:30',
-        sleepTime: '22:30',
-        workHoursJson: [{ days: [1, 2, 3, 4, 5], start: '09:00', end: '17:00', label: 'Work hours' }],
-        calendarIcsUrl: null,
-        vacationStart: null,
-        vacationEnd: null,
-        createdAt: now,
-        updatedAt: now,
-      });
+    await tx.insert(users).values({
+      id: userId,
+      email: DEMO_ACCOUNT.email,
+      passwordHash,
+      name: DEMO_ACCOUNT.name,
+      avatarId: 'preset:aurora-dove',
+      timezone: TIMEZONE,
+      weekStartsOn: 1,
+      subscriptionTier: 'ultra',
+      subscriptionUpdatedAt: now,
+      gender: 'Prefer not to say',
+      age: 28,
+      educationLevel: "Bachelor's Degree",
+      interestedSkills: ['Business & Sales', 'Productivity & Habits'],
+      dreamsText: 'Build steady daily health habits and grow a calm, sustainable local business.',
+      onboardingPlanNote: 'Daily movement, deep reading, mindfulness, and weekly outreach.',
+      onboardingCompleted: true,
+      wakeTime: '06:30',
+      sleepTime: '22:30',
+      workHoursJson: [{ days: [1, 2, 3, 4, 5], start: '09:00', end: '17:00', label: 'Work hours' }],
+      calendarIcsUrl: null,
+      vacationStart: null,
+      vacationEnd: null,
+      createdAt: now,
+      updatedAt: now,
+    });
     await tx.insert(habits).values(habitRows);
     await tx.insert(checkins).values(checkinRows);
   });

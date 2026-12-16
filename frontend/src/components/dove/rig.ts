@@ -63,8 +63,20 @@ export const VIEW_H = 304;
 export type EyeMode = 'open' | 'happy' | 'closed' | 'wink' | 'half' | 'wide';
 export type BrowMode = 'neutral' | 'up' | 'down' | 'angry' | 'sad';
 export type MouthShape =
-  | 'rest' | 'smile' | 'grin' | 'sad' | 'yawn'
-  | 'AA' | 'E' | 'I' | 'O' | 'U' | 'MBP' | 'FV' | 'L' | 'WQ';
+  | 'rest'
+  | 'smile'
+  | 'grin'
+  | 'sad'
+  | 'yawn'
+  | 'AA'
+  | 'E'
+  | 'I'
+  | 'O'
+  | 'U'
+  | 'MBP'
+  | 'FV'
+  | 'L'
+  | 'WQ';
 export type ArmPose = 'idle' | 'up' | 'out' | 'chin';
 
 let uid = 0;
@@ -144,12 +156,12 @@ function eyePath(
     // iris (mostly filling the eye), pupil, catchlights
     `<circle cx="${ix}" cy="${iy}" r="${ir}" fill="url(#${gid})"/>`,
     `<circle cx="${ix}" cy="${iy + 1}" r="${ir * 0.46}" fill="${PAL.pupil}"/>`,
-    `<circle cx="${ix - ir * 0.36}" cy="${iy - ir * 0.42}" r="${ir * 0.30}" fill="#FFFFFF" opacity="0.95"/>`,
+    `<circle cx="${ix - ir * 0.36}" cy="${iy - ir * 0.42}" r="${ir * 0.3}" fill="#FFFFFF" opacity="0.95"/>`,
     `<circle cx="${ix + ir * 0.34}" cy="${iy + ir * 0.36}" r="${ir * 0.15}" fill="#FFFFFF" opacity="0.75"/>`,
     // the upper lid shadow — this is what removes the startled look
     `<path d="M ${cx - rx - 2} ${cy - ry} L ${cx + rx + 2} ${cy - ry}
                L ${cx + rx + 2} ${cy - ry * 0.42}
-               Q ${cx} ${cy - ry * 0.10} ${cx - rx - 2} ${cy - ry * 0.42} Z"
+               Q ${cx} ${cy - ry * 0.1} ${cx - rx - 2} ${cy - ry * 0.42} Z"
              fill="${PAL.pupil}" opacity="0.20"/>`,
     mode === 'wide'
       ? ''
@@ -175,7 +187,10 @@ function eyePath(
 
 /** Cream, because they sit inside the dark mask. Heavy enough to read, soft enough not to shout. */
 function browPaths(mode: BrowMode, y = 86): string {
-  const Lo = 64, li = 82, ri = 118, R = 136;
+  const Lo = 64,
+    li = 82,
+    ri = 118,
+    R = 136;
   let dl: string, dr: string;
 
   switch (mode) {
@@ -210,8 +225,11 @@ function browPaths(mode: BrowMode, y = 86): string {
 /* ----------------------------------------------------------------- mouth */
 
 function mouthPath(shape: MouthShape): string {
-  const ox = 100, oy = 131;
-  const M = PAL.mouth, T = PAL.tooth, TG = PAL.tongue;
+  const ox = 100,
+    oy = 131;
+  const M = PAL.mouth,
+    T = PAL.tooth,
+    TG = PAL.tongue;
 
   const filled = (d: string) =>
     `<path d="${d}" fill="${M}" stroke="${L}" stroke-width="1.9" stroke-linejoin="round"/>`;
@@ -224,65 +242,108 @@ function mouthPath(shape: MouthShape): string {
 
   switch (shape) {
     case 'rest':
-      return line(`M ${ox - 8} ${oy - 3} Q ${ox} ${oy + 3} ${ox + 8} ${oy - 3}`) +
-        teeth(ox - 3.6, oy - 1.6, 7.2, 4.6) + split(ox, oy - 1.4, oy + 3);
+      return (
+        line(`M ${ox - 8} ${oy - 3} Q ${ox} ${oy + 3} ${ox + 8} ${oy - 3}`) +
+        teeth(ox - 3.6, oy - 1.6, 7.2, 4.6) +
+        split(ox, oy - 1.4, oy + 3)
+      );
 
     case 'smile':
-      return line(`M ${ox - 11.5} ${oy - 4} Q ${ox} ${oy + 6.5} ${ox + 11.5} ${oy - 4}`, 2.8) +
-        teeth(ox - 4.2, oy - 1.4, 8.4, 5.4) + split(ox, oy - 1.2, oy + 3.8);
+      return (
+        line(`M ${ox - 11.5} ${oy - 4} Q ${ox} ${oy + 6.5} ${ox + 11.5} ${oy - 4}`, 2.8) +
+        teeth(ox - 4.2, oy - 1.4, 8.4, 5.4) +
+        split(ox, oy - 1.2, oy + 3.8)
+      );
 
     case 'grin':
-      return filled(`M ${ox - 13.5} ${oy - 5} Q ${ox} ${oy + 12} ${ox + 13.5} ${oy - 5} Q ${ox} ${oy - 1} ${ox - 13.5} ${oy - 5} Z`) +
+      return (
+        filled(
+          `M ${ox - 13.5} ${oy - 5} Q ${ox} ${oy + 12} ${ox + 13.5} ${oy - 5} Q ${ox} ${oy - 1} ${ox - 13.5} ${oy - 5} Z`,
+        ) +
         `<rect x="${ox - 10}" y="${oy - 3.6}" width="20" height="4.6" rx="1.7" fill="${T}"/>` +
         `<path d="M ${ox} ${oy - 3.4} L ${ox} ${oy + 1.2}" stroke="${L}" stroke-width="1.1"/>` +
-        `<ellipse cx="${ox}" cy="${oy + 5.4}" rx="5.6" ry="2.8" fill="${TG}"/>`;
+        `<ellipse cx="${ox}" cy="${oy + 5.4}" rx="5.6" ry="2.8" fill="${TG}"/>`
+      );
 
     case 'AA':
-      return filled(`M ${ox - 10} ${oy - 3.4} Q ${ox - 12.5} ${oy + 14} ${ox} ${oy + 14} Q ${ox + 12.5} ${oy + 14} ${ox + 10} ${oy - 3.4} Q ${ox} ${oy + 1.6} ${ox - 10} ${oy - 3.4} Z`) +
+      return (
+        filled(
+          `M ${ox - 10} ${oy - 3.4} Q ${ox - 12.5} ${oy + 14} ${ox} ${oy + 14} Q ${ox + 12.5} ${oy + 14} ${ox + 10} ${oy - 3.4} Q ${ox} ${oy + 1.6} ${ox - 10} ${oy - 3.4} Z`,
+        ) +
         `<rect x="${ox - 7.6}" y="${oy - 2}" width="15.2" height="4.4" rx="1.5" fill="${T}"/>` +
-        `<ellipse cx="${ox}" cy="${oy + 7.4}" rx="6.4" ry="3.6" fill="${TG}"/>`;
+        `<ellipse cx="${ox}" cy="${oy + 7.4}" rx="6.4" ry="3.6" fill="${TG}"/>`
+      );
 
     case 'E':
-      return filled(`M ${ox - 13} ${oy - 1.8} Q ${ox} ${oy + 8.6} ${ox + 13} ${oy - 1.8} Q ${ox} ${oy + 2} ${ox - 13} ${oy - 1.8} Z`) +
+      return (
+        filled(
+          `M ${ox - 13} ${oy - 1.8} Q ${ox} ${oy + 8.6} ${ox + 13} ${oy - 1.8} Q ${ox} ${oy + 2} ${ox - 13} ${oy - 1.8} Z`,
+        ) +
         `<rect x="${ox - 8.6}" y="${oy - 0.4}" width="17.2" height="4.6" rx="1.6" fill="${T}"/>` +
-        `<path d="M ${ox - 4.3} ${oy} L ${ox - 4.3} ${oy + 4} M ${ox + 4.3} ${oy} L ${ox + 4.3} ${oy + 4}" stroke="${L}" stroke-width="1"/>`;
+        `<path d="M ${ox - 4.3} ${oy} L ${ox - 4.3} ${oy + 4} M ${ox + 4.3} ${oy} L ${ox + 4.3} ${oy + 4}" stroke="${L}" stroke-width="1"/>`
+      );
 
     case 'I':
-      return filled(`M ${ox - 10} ${oy - 0.8} Q ${ox} ${oy + 7.4} ${ox + 10} ${oy - 0.8} Q ${ox} ${oy + 2} ${ox - 10} ${oy - 0.8} Z`) +
+      return (
+        filled(
+          `M ${ox - 10} ${oy - 0.8} Q ${ox} ${oy + 7.4} ${ox + 10} ${oy - 0.8} Q ${ox} ${oy + 2} ${ox - 10} ${oy - 0.8} Z`,
+        ) +
         `<rect x="${ox - 7.2}" y="${oy + 0.4}" width="14.4" height="4.2" rx="1.5" fill="${T}"/>` +
-        `<path d="M ${ox - 3.6} ${oy + 0.6} L ${ox - 3.6} ${oy + 4.4} M ${ox} ${oy + 0.6} L ${ox} ${oy + 4.4} M ${ox + 3.6} ${oy + 0.6} L ${ox + 3.6} ${oy + 4.4}" stroke="${L}" stroke-width="0.9"/>`;
+        `<path d="M ${ox - 3.6} ${oy + 0.6} L ${ox - 3.6} ${oy + 4.4} M ${ox} ${oy + 0.6} L ${ox} ${oy + 4.4} M ${ox + 3.6} ${oy + 0.6} L ${ox + 3.6} ${oy + 4.4}" stroke="${L}" stroke-width="0.9"/>`
+      );
 
     case 'O':
-      return filled(`M ${ox} ${oy - 2.6} Q ${ox - 8.4} ${oy - 2.6} ${ox - 8.4} ${oy + 5.6} Q ${ox - 8.4} ${oy + 13.6} ${ox} ${oy + 13.6} Q ${ox + 8.4} ${oy + 13.6} ${ox + 8.4} ${oy + 5.6} Q ${ox + 8.4} ${oy - 2.6} ${ox} ${oy - 2.6} Z`) +
-        `<ellipse cx="${ox}" cy="${oy + 8.8}" rx="4.4" ry="2.7" fill="${TG}"/>`;
+      return (
+        filled(
+          `M ${ox} ${oy - 2.6} Q ${ox - 8.4} ${oy - 2.6} ${ox - 8.4} ${oy + 5.6} Q ${ox - 8.4} ${oy + 13.6} ${ox} ${oy + 13.6} Q ${ox + 8.4} ${oy + 13.6} ${ox + 8.4} ${oy + 5.6} Q ${ox + 8.4} ${oy - 2.6} ${ox} ${oy - 2.6} Z`,
+        ) + `<ellipse cx="${ox}" cy="${oy + 8.8}" rx="4.4" ry="2.7" fill="${TG}"/>`
+      );
 
     case 'U':
-      return filled(`M ${ox} ${oy + 0.6} Q ${ox - 5.8} ${oy + 0.6} ${ox - 5.8} ${oy + 6.4} Q ${ox - 5.8} ${oy + 11.8} ${ox} ${oy + 11.8} Q ${ox + 5.8} ${oy + 11.8} ${ox + 5.8} ${oy + 6.4} Q ${ox + 5.8} ${oy + 0.6} ${ox} ${oy + 0.6} Z`) +
-        `<ellipse cx="${ox}" cy="${oy + 7.8}" rx="3" ry="2" fill="${TG}"/>`;
+      return (
+        filled(
+          `M ${ox} ${oy + 0.6} Q ${ox - 5.8} ${oy + 0.6} ${ox - 5.8} ${oy + 6.4} Q ${ox - 5.8} ${oy + 11.8} ${ox} ${oy + 11.8} Q ${ox + 5.8} ${oy + 11.8} ${ox + 5.8} ${oy + 6.4} Q ${ox + 5.8} ${oy + 0.6} ${ox} ${oy + 0.6} Z`,
+        ) + `<ellipse cx="${ox}" cy="${oy + 7.8}" rx="3" ry="2" fill="${TG}"/>`
+      );
 
     case 'WQ':
-      return filled(`M ${ox} ${oy + 0.2} Q ${ox - 6.4} ${oy + 1.2} ${ox - 6.4} ${oy + 6.6} Q ${ox - 6.4} ${oy + 11.6} ${ox} ${oy + 11.6} Q ${ox + 6.4} ${oy + 11.6} ${ox + 6.4} ${oy + 6.6} Q ${ox + 6.4} ${oy + 1.2} ${ox} ${oy + 0.2} Z`) +
-        `<ellipse cx="${ox}" cy="${oy + 8.2}" rx="3.4" ry="2.2" fill="${TG}"/>`;
+      return (
+        filled(
+          `M ${ox} ${oy + 0.2} Q ${ox - 6.4} ${oy + 1.2} ${ox - 6.4} ${oy + 6.6} Q ${ox - 6.4} ${oy + 11.6} ${ox} ${oy + 11.6} Q ${ox + 6.4} ${oy + 11.6} ${ox + 6.4} ${oy + 6.6} Q ${ox + 6.4} ${oy + 1.2} ${ox} ${oy + 0.2} Z`,
+        ) + `<ellipse cx="${ox}" cy="${oy + 8.2}" rx="3.4" ry="2.2" fill="${TG}"/>`
+      );
 
     case 'MBP':
-      return `<path d="M ${ox - 10} ${oy + 2.6} Q ${ox} ${oy - 3} ${ox + 10} ${oy + 2.6} Q ${ox} ${oy + 7.6} ${ox - 10} ${oy + 2.6} Z" fill="${M}" stroke="${L}" stroke-width="1.9" stroke-linejoin="round"/>` +
-        `<path d="M ${ox - 7.8} ${oy + 2.8} Q ${ox} ${oy + 0.4} ${ox + 7.8} ${oy + 2.8}" fill="none" stroke="${PAL.creamLo}" stroke-width="1.1" opacity="0.8"/>`;
+      return (
+        `<path d="M ${ox - 10} ${oy + 2.6} Q ${ox} ${oy - 3} ${ox + 10} ${oy + 2.6} Q ${ox} ${oy + 7.6} ${ox - 10} ${oy + 2.6} Z" fill="${M}" stroke="${L}" stroke-width="1.9" stroke-linejoin="round"/>` +
+        `<path d="M ${ox - 7.8} ${oy + 2.8} Q ${ox} ${oy + 0.4} ${ox + 7.8} ${oy + 2.8}" fill="none" stroke="${PAL.creamLo}" stroke-width="1.1" opacity="0.8"/>`
+      );
 
     case 'FV':
-      return filled(`M ${ox - 9} ${oy + 0.8} Q ${ox} ${oy + 6} ${ox + 9} ${oy + 0.8} Q ${ox} ${oy + 3.4} ${ox - 9} ${oy + 0.8} Z`) +
+      return (
+        filled(
+          `M ${ox - 9} ${oy + 0.8} Q ${ox} ${oy + 6} ${ox + 9} ${oy + 0.8} Q ${ox} ${oy + 3.4} ${ox - 9} ${oy + 0.8} Z`,
+        ) +
         `<rect x="${ox - 6.8}" y="${oy - 3}" width="13.6" height="4.4" rx="1.2" fill="${T}" stroke="${L}" stroke-width="1.1"/>` +
-        `<path d="M ${ox} ${oy - 2.8} L ${ox} ${oy + 1.2}" stroke="${L}" stroke-width="1"/>`;
+        `<path d="M ${ox} ${oy - 2.8} L ${ox} ${oy + 1.2}" stroke="${L}" stroke-width="1"/>`
+      );
 
     case 'L':
-      return filled(`M ${ox - 10} ${oy - 1.6} Q ${ox} ${oy + 8.4} ${ox + 10} ${oy - 1.6} Q ${ox} ${oy + 2} ${ox - 10} ${oy - 1.6} Z`) +
-        `<ellipse cx="${ox + 1}" cy="${oy + 2.6}" rx="4" ry="4.4" fill="${TG}"/>`;
+      return (
+        filled(
+          `M ${ox - 10} ${oy - 1.6} Q ${ox} ${oy + 8.4} ${ox + 10} ${oy - 1.6} Q ${ox} ${oy + 2} ${ox - 10} ${oy - 1.6} Z`,
+        ) + `<ellipse cx="${ox + 1}" cy="${oy + 2.6}" rx="4" ry="4.4" fill="${TG}"/>`
+      );
 
     case 'sad':
       return line(`M ${ox - 9} ${oy + 4.4} Q ${ox} ${oy - 1.4} ${ox + 9} ${oy + 4.4}`);
 
     case 'yawn':
-      return filled(`M ${ox - 12.5} ${oy - 3.4} Q ${ox - 15.5} ${oy + 16} ${ox} ${oy + 18} Q ${ox + 15.5} ${oy + 16} ${ox + 12.5} ${oy - 3.4} Q ${ox} ${oy + 2.2} ${ox - 12.5} ${oy - 3.4} Z`) +
-        `<ellipse cx="${ox}" cy="${oy + 10}" rx="7.2" ry="4.6" fill="${TG}"/>`;
+      return (
+        filled(
+          `M ${ox - 12.5} ${oy - 3.4} Q ${ox - 15.5} ${oy + 16} ${ox} ${oy + 18} Q ${ox + 15.5} ${oy + 16} ${ox + 12.5} ${oy - 3.4} Q ${ox} ${oy + 2.2} ${ox - 12.5} ${oy - 3.4} Z`,
+        ) + `<ellipse cx="${ox}" cy="${oy + 10}" rx="7.2" ry="4.6" fill="${TG}"/>`
+      );
   }
   return '';
 }
@@ -354,10 +415,10 @@ function faceSvg(
   /* THE MASK — big, but stopping short of the face edge so cream rims it */
   p.push(
     `<g fill="${PAL.mask}">` +
-    `<ellipse cx="80" cy="101" rx="23" ry="19"/>` +
-    `<ellipse cx="120" cy="101" rx="23" ry="19"/>` +
-    `<rect x="91" y="94" width="18" height="16" rx="5"/>` +
-    `</g>`,
+      `<ellipse cx="80" cy="101" rx="23" ry="19"/>` +
+      `<ellipse cx="120" cy="101" rx="23" ry="19"/>` +
+      `<rect x="91" y="94" width="18" height="16" rx="5"/>` +
+      `</g>`,
   );
   // cream wedge
   p.push(
@@ -366,15 +427,15 @@ function faceSvg(
   );
   p.push(
     `<g fill="${PAL.maskHi}" opacity="0.4">` +
-    `<ellipse cx="72" cy="91" rx="10" ry="5" transform="rotate(-20 72 91)"/>` +
-    `<ellipse cx="128" cy="91" rx="10" ry="5" transform="rotate(20 128 91)"/>` +
-    `</g>`,
+      `<ellipse cx="72" cy="91" rx="10" ry="5" transform="rotate(-20 72 91)"/>` +
+      `<ellipse cx="128" cy="91" rx="10" ry="5" transform="rotate(20 128 91)"/>` +
+      `</g>`,
   );
   p.push(
     `<g fill="${PAL.maskHi}" opacity="0.15">` +
-    `<circle cx="72" cy="108" r="1.4"/><circle cx="82" cy="112" r="1.1"/>` +
-    `<circle cx="118" cy="112" r="1.1"/><circle cx="128" cy="108" r="1.4"/>` +
-    `</g>`,
+      `<circle cx="72" cy="108" r="1.4"/><circle cx="82" cy="112" r="1.1"/>` +
+      `<circle cx="118" cy="112" r="1.1"/><circle cx="128" cy="108" r="1.4"/>` +
+      `</g>`,
   );
 
   p.push(browPaths(brows, 84));
@@ -396,8 +457,8 @@ function faceSvg(
   if (blush) {
     p.push(
       `<ellipse cx="100" cy="128" rx="14" ry="7" fill="${PAL.creamHi}" opacity="0.4"/>` +
-      `<ellipse cx="68" cy="114" rx="6" ry="2.8" fill="${PAL.creamLo}" opacity="0.35"/>` +
-      `<ellipse cx="132" cy="114" rx="6" ry="2.8" fill="${PAL.creamLo}" opacity="0.35"/>`,
+        `<ellipse cx="68" cy="114" rx="6" ry="2.8" fill="${PAL.creamLo}" opacity="0.35"/>` +
+        `<ellipse cx="132" cy="114" rx="6" ry="2.8" fill="${PAL.creamLo}" opacity="0.35"/>`,
     );
   }
 
@@ -415,14 +476,32 @@ function tailSvg(ns: string): string {
    * do that. One silhouette stroke, then fills. Nothing else.
    */
   const pts: Array<[number, number, number]> = [
-    [126, 272, 10], [139, 266, 12], [151, 258, 13.5], [161, 247, 14],
-    [169, 234, 14], [174, 220, 13.5], [176, 206, 12.5], [175, 192, 11],
-    [171, 180, 9.5], [165, 170, 8], [157, 162, 6], [149, 157, 4.2],
+    [126, 272, 10],
+    [139, 266, 12],
+    [151, 258, 13.5],
+    [161, 247, 14],
+    [169, 234, 14],
+    [174, 220, 13.5],
+    [176, 206, 12.5],
+    [175, 192, 11],
+    [171, 180, 9.5],
+    [165, 170, 8],
+    [157, 162, 6],
+    [149, 157, 4.2],
   ];
   const bands = [
-    PAL.furLo, PAL.cream, PAL.fur, PAL.cream,
-    PAL.furLo, PAL.cream, PAL.fur, PAL.cream,
-    PAL.furLo, PAL.cream, PAL.furLo, PAL.mask,
+    PAL.furLo,
+    PAL.cream,
+    PAL.fur,
+    PAL.cream,
+    PAL.furLo,
+    PAL.cream,
+    PAL.fur,
+    PAL.cream,
+    PAL.furLo,
+    PAL.cream,
+    PAL.furLo,
+    PAL.mask,
   ];
 
   const silhouette = pts.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}"/>`).join('');
@@ -631,7 +710,13 @@ export const EXPRESSIONS: Record<string, DoveRig> = {
   grin: { eyes: 'open', brows: 'up', mouth: 'grin' },
   laugh: { eyes: 'happy', brows: 'up', mouth: 'grin', arms: ['up', 'up'], happy: true },
   curious: { eyes: 'wide', brows: 'up', mouth: 'O', look: [0.7, -0.3] },
-  thinking: { eyes: 'half', brows: 'down', mouth: 'rest', arms: ['chin', 'idle'], look: [-0.8, -0.5] },
+  thinking: {
+    eyes: 'half',
+    brows: 'down',
+    mouth: 'rest',
+    arms: ['chin', 'idle'],
+    look: [-0.8, -0.5],
+  },
   concerned: { eyes: 'open', brows: 'sad', mouth: 'sad' },
   surprised: { eyes: 'wide', brows: 'up', mouth: 'AA', arms: ['out', 'out'] },
   sleepy: { eyes: 'closed', brows: 'neutral', mouth: 'rest' },

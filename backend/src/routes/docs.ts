@@ -17,7 +17,9 @@ const ASSETS: Record<string, string> = {
 };
 
 function renderDocsHtml(localAssetsAvailable: boolean) {
-  const prefix = localAssetsAvailable ? '/docs/assets' : 'https://unpkg.com/swagger-ui-dist@5.17.14';
+  const prefix = localAssetsAvailable
+    ? '/docs/assets'
+    : 'https://unpkg.com/swagger-ui-dist@5.17.14';
   return `<!doctype html>
 <html lang="en">
   <head>

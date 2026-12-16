@@ -57,7 +57,10 @@ const MAX_SUBJECT = 78;
 
 /** Subjects are single-line by definition; strip anything that could inject headers. */
 function cleanSubject(s: string): string {
-  return s.replace(/[\r\n]+/g, ' ').trim().slice(0, MAX_SUBJECT);
+  return s
+    .replace(/[\r\n]+/g, ' ')
+    .trim()
+    .slice(0, MAX_SUBJECT);
 }
 
 function esc(s: string): string {
@@ -139,16 +142,23 @@ export function draftDoveEmail(kind: EmailKind, ctx: EmailUserContext): EmailDra
           : `${ctx.openToday.length} habits still open today`,
       );
       const body = [
-        para(`${name}, you are ${ctx.completedToday.length} of ${
-          ctx.completedToday.length + ctx.openToday.length
-        } through today's list.`),
+        para(
+          `${name}, you are ${ctx.completedToday.length} of ${
+            ctx.completedToday.length + ctx.openToday.length
+          } through today's list.`,
+        ),
         list(ctx.openToday.slice(0, 6)),
         ctx.topStreak
-          ? para(`Your longest live streak is ${ctx.topStreak.name}, ${ctx.topStreak.streak} days. Worth protecting.`)
+          ? para(
+              `Your longest live streak is ${ctx.topStreak.name}, ${ctx.topStreak.streak} days. Worth protecting.`,
+            )
           : '',
       ].join('');
       return {
-        kind, to: ctx.email, subject, headers,
+        kind,
+        to: ctx.email,
+        subject,
+        headers,
         html: shell({
           title: 'A few things left today',
           bodyHtml: body,
@@ -168,12 +178,19 @@ export function draftDoveEmail(kind: EmailKind, ctx: EmailUserContext): EmailDra
       if (!s || s.streak < 3 || ctx.openToday.length === 0) return null;
       const subject = cleanSubject(`${s.streak} days of ${s.name} — don't drop it now`);
       return {
-        kind, to: ctx.email, subject, headers,
+        kind,
+        to: ctx.email,
+        subject,
+        headers,
         html: shell({
           title: `${s.streak} days and counting`,
           bodyHtml: [
             para(`${name}, you have kept ${s.name} going for ${s.streak} straight days.`),
-            para('It is not done yet today. That is the only thing standing between you and day ' + (s.streak + 1) + '.'),
+            para(
+              'It is not done yet today. That is the only thing standing between you and day ' +
+                (s.streak + 1) +
+                '.',
+            ),
           ].join(''),
           cta: { label: `Check off ${s.name}`, url: appUrl('/today') },
           unsubscribeUrl: unsub,
@@ -192,7 +209,10 @@ export function draftDoveEmail(kind: EmailKind, ctx: EmailUserContext): EmailDra
         clean ? `Clean sheet: all ${total} done today` : `${done} of ${total} done today`,
       );
       return {
-        kind, to: ctx.email, subject, headers,
+        kind,
+        to: ctx.email,
+        subject,
+        headers,
         html: shell({
           title: clean ? 'Nothing left on the list' : 'Where today landed',
           bodyHtml: [
@@ -201,8 +221,12 @@ export function draftDoveEmail(kind: EmailKind, ctx: EmailUserContext): EmailDra
                 ? `${name}, all ${total} habits are checked off. That is the whole list.`
                 : `${name}, ${done} done and ${ctx.openToday.length} still open.`,
             ),
-            ctx.completedToday.length ? list(ctx.completedToday.slice(0, 8).map((h) => `✓ ${h}`)) : '',
-            ctx.openToday.length ? para(`Still open: ${ctx.openToday.slice(0, 6).join(', ')}.`) : '',
+            ctx.completedToday.length
+              ? list(ctx.completedToday.slice(0, 8).map((h) => `✓ ${h}`))
+              : '',
+            ctx.openToday.length
+              ? para(`Still open: ${ctx.openToday.slice(0, 6).join(', ')}.`)
+              : '',
             ctx.consistency7d != null ? para(`7-day consistency: ${ctx.consistency7d}%.`) : '',
           ].join(''),
           cta: { label: 'Open Dove', url: appUrl('/today') },
@@ -225,10 +249,14 @@ export function draftDoveEmail(kind: EmailKind, ctx: EmailUserContext): EmailDra
       );
       const rows: string[] = [];
       if (ctx.consistency7d != null) rows.push(`7-day consistency ${ctx.consistency7d}%`);
-      if (ctx.topStreak) rows.push(`Longest live streak: ${ctx.topStreak.name} (${ctx.topStreak.streak} days)`);
+      if (ctx.topStreak)
+        rows.push(`Longest live streak: ${ctx.topStreak.name} (${ctx.topStreak.streak} days)`);
       if (ctx.habitNames.length) rows.push(`Tracking ${ctx.habitNames.length} habits`);
       return {
-        kind, to: ctx.email, subject, headers,
+        kind,
+        to: ctx.email,
+        subject,
+        headers,
         html: shell({
           title: 'The week behind you',
           bodyHtml: [para(`${name}, here is the honest version.`), list(rows)].join(''),
@@ -246,7 +274,10 @@ export function draftDoveEmail(kind: EmailKind, ctx: EmailUserContext): EmailDra
       if (d == null || d < 3) return null; // never guilt someone after a day off
       const subject = cleanSubject(`${name}, it has been ${d} days`);
       return {
-        kind, to: ctx.email, subject, headers,
+        kind,
+        to: ctx.email,
+        subject,
+        headers,
         html: shell({
           title: 'Still here',
           bodyHtml: [

@@ -60,25 +60,18 @@ export const chatRequestSchema = z
       .trim()
       .transform(sanitizeText)
       .pipe(z.string().min(1, 'Type a message').max(2000)),
-    history: z
-      .array(chatTurnSchema)
-      .max(20)
-      .default([])
-      .openapi({
-        description:
-          'Earlier messages, oldest first. Send back the `history` from the previous reply, keeping only the most recent 20 turns.',
-      }),
+    history: z.array(chatTurnSchema).max(20).default([]).openapi({
+      description:
+        'Earlier messages, oldest first. Send back the `history` from the previous reply, keeping only the most recent 20 turns.',
+    }),
     intent: z
       .enum(['chat', 'check_in'])
       .default('chat')
       .openapi({ description: "`check_in` asks Dove to review the user's recent progress." }),
-    thinkingMode: z
-      .enum(THINKING_MODES)
-      .default('auto')
-      .openapi({
-        description:
-          "`auto` dynamically picks cheap/fast vs strong models; `fast` forces low-cost fast models; `deep` unlocks stronger reasoning models.",
-      }),
+    thinkingMode: z.enum(THINKING_MODES).default('auto').openapi({
+      description:
+        '`auto` dynamically picks cheap/fast vs strong models; `fast` forces low-cost fast models; `deep` unlocks stronger reasoning models.',
+    }),
   })
   .openapi('ChatRequest');
 
@@ -174,21 +167,34 @@ export const aiRoutingSchema = z
   })
   .openapi('AiRoutingInfo');
 
-
 export const responsePlanSchema = z.object({
-  version: z.literal(1), characterVersion: z.string(),
-  mode: z.enum(['conversational', 'focused']), expression: z.enum(DOVE_EXPRESSIONS), restingExpression: z.enum(DOVE_EXPRESSIONS),
-  voice: z.object({ style: z.enum(['gentle', 'bright', 'amused', 'firm', 'warm']), laugh: z.enum(['none', 'amused']) }),
-  utterances: z.array(z.object({ id: z.string(), text: z.string(), expression: z.enum(DOVE_EXPRESSIONS), voiceStyle: z.enum(['gentle', 'bright', 'amused', 'firm', 'warm']), laugh: z.enum(['none', 'amused']) })),
+  version: z.literal(1),
+  characterVersion: z.string(),
+  mode: z.enum(['conversational', 'focused']),
+  expression: z.enum(DOVE_EXPRESSIONS),
+  restingExpression: z.enum(DOVE_EXPRESSIONS),
+  voice: z.object({
+    style: z.enum(['gentle', 'bright', 'amused', 'firm', 'warm']),
+    laugh: z.enum(['none', 'amused']),
+  }),
+  utterances: z.array(
+    z.object({
+      id: z.string(),
+      text: z.string(),
+      expression: z.enum(DOVE_EXPRESSIONS),
+      voiceStyle: z.enum(['gentle', 'bright', 'amused', 'firm', 'warm']),
+      laugh: z.enum(['none', 'amused']),
+    }),
+  ),
   timing: z.literal('awaiting_audio_alignment'),
 });
 
 export const chatResponseSchema = doveReplySchema
   .extend({
     response_plan: responsePlanSchema,
-    actions: z
-      .array(z.object({ tool: z.string(), summary: z.string() }))
-      .openapi({ description: "What Dove changed in the user's habits, in the order it happened." }),
+    actions: z.array(z.object({ tool: z.string(), summary: z.string() })).openapi({
+      description: "What Dove changed in the user's habits, in the order it happened.",
+    }),
     history: z.array(chatTurnSchema),
     marketTest: marketTestReportSchema.optional(),
     routing: aiRoutingSchema.optional(),
@@ -277,7 +283,9 @@ export const customerTestRequestSchema = z
       .transform(sanitizeText)
       .pipe(z.string().max(6000))
       .optional()
-      .openapi({ description: 'Optional product list (for example rows from a CSV), as plain text.' }),
+      .openapi({
+        description: 'Optional product list (for example rows from a CSV), as plain text.',
+      }),
     targetMarket: z
       .string()
       .trim()
@@ -307,12 +315,7 @@ export const customerTestResponseSchema = doveReplySchema
 
 export const customerInterviewRequestSchema = z
   .object({
-    pitch: z
-      .string()
-      .trim()
-      .transform(sanitizeText)
-      .pipe(z.string().min(3).max(4000))
-      .optional(),
+    pitch: z.string().trim().transform(sanitizeText).pipe(z.string().min(3).max(4000)).optional(),
     question: z
       .string()
       .trim()
@@ -357,7 +360,9 @@ export const aiStatusSchema = z
   .object({
     configured: z.boolean(),
     model: z.string().nullable(),
-    videoSearch: z.boolean().openapi({ description: 'True when video cards can show real videos.' }),
+    videoSearch: z
+      .boolean()
+      .openapi({ description: 'True when video cards can show real videos.' }),
   })
   .openapi('AiStatus');
 

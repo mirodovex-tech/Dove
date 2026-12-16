@@ -16,36 +16,95 @@ export type TurnGuide = {
 type Turn = { role: 'user' | 'assistant'; content: string };
 export function buildTurnGuide(message: string, history: Turn[] = []): TurnGuide {
   const current = message.toLowerCase().replace(/[’‘]/g, "'");
-  const contextualFollowup = history.some(t => t.role === 'assistant') &&
-    /^(?:yes|yeah|yep|yup|no|nope|nah|okay|ok|sure|go ahead|do it|that one|the first|the second|why|how|stop|not that)[.!?\s]*$/.test(current.trim());
+  const contextualFollowup =
+    history.some((t) => t.role === 'assistant') &&
+    /^(?:yes|yeah|yep|yup|no|nope|nah|okay|ok|sure|go ahead|do it|that one|the first|the second|why|how|stop|not that)[.!?\s]*$/.test(
+      current.trim(),
+    );
   // Carry listening/seriousness preferences only across a short contextual follow-up.
   // This is untrusted conversation context, never evidence of permission to write.
-  const priorUser = contextualFollowup ? [...history].reverse().find(t => t.role === 'user')?.content.toLowerCase().replace(/[’‘]/g, "'") : '';
+  const priorUser = contextualFollowup
+    ? [...history]
+        .reverse()
+        .find((t) => t.role === 'user')
+        ?.content.toLowerCase()
+        .replace(/[’‘]/g, "'")
+    : '';
   const text = priorUser ? priorUser + '\n' + current : current;
-  const questions = /\b(?:no (?:more |follow[ -]?up )?questions|stop asking|don'?t ask|without (?:any )?questions|too many questions)\b/.test(text) ? 'avoid' : 'normal';
-  const repair = /\b(?:too many questions|stop asking|you already asked)\b/.test(current) ? 'too_many_questions'
-    : /\b(?:not what i (?:asked|meant)|you (?:misunderstood|missed (?:the point|my point))|that'?s (?:wrong|not right)|i already (?:said|told you))\b/.test(current) ? 'misunderstood' : 'none';
-  const solve = /\b(?:help me (?:fix|solve|plan|decide|start)|(?:make|give me|build) (?:me )?a plan|what (?:should|can) i do|let'?s (?:fix|solve)|don'?t just listen)\b/.test(text);
-  const listen = /\b(?:just listen|(?:need|want) to vent|let me vent|no advice|don'?t (?:give (?:me )?advice|try to fix)|not looking for (?:advice|solutions))\b/.test(text);
+  const questions =
+    /\b(?:no (?:more |follow[ -]?up )?questions|stop asking|don'?t ask|without (?:any )?questions|too many questions)\b/.test(
+      text,
+    )
+      ? 'avoid'
+      : 'normal';
+  const repair = /\b(?:too many questions|stop asking|you already asked)\b/.test(current)
+    ? 'too_many_questions'
+    : /\b(?:not what i (?:asked|meant)|you (?:misunderstood|missed (?:the point|my point))|that'?s (?:wrong|not right)|i already (?:said|told you))\b/.test(
+          current,
+        )
+      ? 'misunderstood'
+      : 'none';
+  const solve =
+    /\b(?:help me (?:fix|solve|plan|decide|start)|(?:make|give me|build) (?:me )?a plan|what (?:should|can) i do|let'?s (?:fix|solve)|don'?t just listen)\b/.test(
+      text,
+    );
+  const listen =
+    /\b(?:just listen|(?:need|want) to vent|let me vent|no advice|don'?t (?:give (?:me )?advice|try to fix)|not looking for (?:advice|solutions))\b/.test(
+      text,
+    );
   const explain = /\b(?:explain|teach me|walk me through|how does|why does|compare)\b/.test(text);
-  const play = /\b(?:tell me a joke|make me laugh|just chatting|let'?s joke|silly story)\b/.test(text);
-  const compact = /\b(?:keep (?:it|this) (?:short|brief)|short answer|briefly|one sentence|quick answer|too (?:long|much)|less detail)\b/.test(text);
-  const expanded = /\b(?:in detail|detailed|step by step|deep dive|thorough|long version|full explanation)\b/.test(text);
+  const play = /\b(?:tell me a joke|make me laugh|just chatting|let'?s joke|silly story)\b/.test(
+    text,
+  );
+  const compact =
+    /\b(?:keep (?:it|this) (?:short|brief)|short answer|briefly|one sentence|quick answer|too (?:long|much)|less detail)\b/.test(
+      text,
+    );
+  const expanded =
+    /\b(?:in detail|detailed|step by step|deep dive|thorough|long version|full explanation)\b/.test(
+      text,
+    );
   // A reason to exercise care, never evidence of a diagnosis or a safety verdict.
-  const care = /\b(?:overwhelmed|grief|grieving|died|passed away|in pain|depressed|panic|ashamed|worthless|hurt myself|kill myself|suicid\w*|terrible day|awful day|lost my job|failed|missed|struggling|lonely|scared)\b/.test(text);
+  const care =
+    /\b(?:overwhelmed|grief|grieving|died|passed away|in pain|depressed|panic|ashamed|worthless|hurt myself|kill myself|suicid\w*|terrible day|awful day|lost my job|failed|missed|struggling|lonely|scared)\b/.test(
+      text,
+    );
   const noHumor = /\b(?:no jokes|don'?t (?:joke|tease)|be serious|stop joking)\b/.test(text);
-  const compound = /\b(?:but|because|also|except|instead|however|although)\b|[;\n]|[.!?]\s+\S|\b(?:and|then)\b/.test(text);
-  const approach = listen && !solve ? 'listen' : solve ? 'solve' : explain ? 'explain' : play ? 'play' : 'auto';
-  return { approach, depth: expanded && !compact ? 'expanded' : 'compact', care,
-    humor: care || noHumor || listen || repair !== 'none' ? 'off' : 'optional', contextualFollowup, repair, questions,
-    preferModel: repair !== 'none' || questions === 'avoid' || approach !== 'auto' || care || noHumor || compact || expanded || contextualFollowup || compound };
+  const compound =
+    /\b(?:but|because|also|except|instead|however|although)\b|[;\n]|[.!?]\s+\S|\b(?:and|then)\b/.test(
+      text,
+    );
+  const approach =
+    listen && !solve ? 'listen' : solve ? 'solve' : explain ? 'explain' : play ? 'play' : 'auto';
+  return {
+    approach,
+    depth: expanded && !compact ? 'expanded' : 'compact',
+    care,
+    humor: care || noHumor || listen || repair !== 'none' ? 'off' : 'optional',
+    contextualFollowup,
+    repair,
+    questions,
+    preferModel:
+      repair !== 'none' ||
+      questions === 'avoid' ||
+      approach !== 'auto' ||
+      care ||
+      noHumor ||
+      compact ||
+      expanded ||
+      contextualFollowup ||
+      compound,
+  };
 }
 export function turnGuidePrompt(guide: TurnGuide): string {
   const approaches = {
     auto: 'Infer whether this turn needs listening, an answer, practical help or playful chat. If the need is genuinely ambiguous, offer one low-pressure choice; do not ask by reflex.',
-    listen: 'Possible explicit listening request: acknowledge the actual situation, make room, do not prescribe a plan unless requested. Do not ask the listen-or-fix question when they already answered it.',
-    solve: 'Possible practical-help request: give a manageable first step or the requested plan. Ask only for a missing detail that would materially change the answer; do not force an emotional intake.',
-    explain: 'Possible explanation request: answer the actual question first, with concrete reasoning or an example. Offer depth rather than withholding the answer behind questions.',
+    listen:
+      'Possible explicit listening request: acknowledge the actual situation, make room, do not prescribe a plan unless requested. Do not ask the listen-or-fix question when they already answered it.',
+    solve:
+      'Possible practical-help request: give a manageable first step or the requested plan. Ask only for a missing detail that would materially change the answer; do not force an emotional intake.',
+    explain:
+      'Possible explanation request: answer the actual question first, with concrete reasoning or an example. Offer depth rather than withholding the answer behind questions.',
     play: 'Possible casual/play request: let chat be chat. A situational joke is optional, not an obligation. No unsolicited productivity lesson.',
   };
   return `TURN GUIDE ${BRAIN_VERSION} — provisional hints, not facts about the user's feelings and never permission to act.

@@ -72,7 +72,12 @@ export const onboardingRequestSchema = z
       .transform(sanitizeText)
       .pipe(z.string().min(1, 'Please select or enter your gender').max(60))
       .optional(),
-    age: z.coerce.number().int().min(10, 'Age must be at least 10').max(120, 'Age must be at most 120').optional(),
+    age: z.coerce
+      .number()
+      .int()
+      .min(10, 'Age must be at least 10')
+      .max(120, 'Age must be at most 120')
+      .optional(),
     educationLevel: z
       .string()
       .trim()

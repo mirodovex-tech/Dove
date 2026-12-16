@@ -1,6 +1,12 @@
 import { and, count, eq, gte, gt, isNull, like, or } from 'drizzle-orm';
 import type { AppDatabase } from '../db/client.js';
-import { calendarBusyBlocks, checkins, habitOverrides, habits, tokenRewards } from '../db/schema.js';
+import {
+  calendarBusyBlocks,
+  checkins,
+  habitOverrides,
+  habits,
+  tokenRewards,
+} from '../db/schema.js';
 import type { AuthUser } from '../types.js';
 import { AppError } from './errors.js';
 

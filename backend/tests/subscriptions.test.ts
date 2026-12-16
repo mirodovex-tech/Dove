@@ -82,7 +82,9 @@ describe('subscriptions and tier enforcement', () => {
     const res = await request(app, '/api/v1/subscriptions/plans');
 
     expect(res.status).toBe(200);
-    expect(res.body.plans.map((p: { id: string; priceMonthly: number }) => [p.id, p.priceMonthly])).toEqual([
+    expect(
+      res.body.plans.map((p: { id: string; priceMonthly: number }) => [p.id, p.priceMonthly]),
+    ).toEqual([
       ['free', 0],
       ['mid', 10],
       ['plus', 15],
@@ -612,7 +614,9 @@ describe('subscriptions and tier enforcement', () => {
                 {
                   type: 'dove_message',
                   title: 'Checked',
-                  body: String(options.messages.findLast((m) => m.role === 'tool')?.content ?? 'Done'),
+                  body: String(
+                    options.messages.findLast((m) => m.role === 'tool')?.content ?? 'Done',
+                  ),
                   items: null,
                   video_query: null,
                   action_label: null,
@@ -665,8 +669,12 @@ describe('subscriptions and tier enforcement', () => {
     expect((habitAfter.body as { archivedAt: string | null }).archivedAt).not.toBeNull();
 
     // 3) Free allows 2 reschedules/week; 3rd via AI reschedule_habit tool must be blocked
-    const firstHabit = (await request(app, '/api/v1/habits', { token })).body.habits[0] as { id: string };
-    const secondHabit = (await request(app, '/api/v1/habits', { token })).body.habits[1] as { id: string };
+    const firstHabit = (await request(app, '/api/v1/habits', { token })).body.habits[0] as {
+      id: string;
+    };
+    const secondHabit = (await request(app, '/api/v1/habits', { token })).body.habits[1] as {
+      id: string;
+    };
     targetHabitId = firstHabit.id;
     const resched1 = await request(app, '/api/v1/today/reschedule', {
       method: 'POST',
@@ -698,9 +706,9 @@ describe('subscriptions and tier enforcement', () => {
       body: { message: 'Test selling artisanal peanut butter jars in Copperbelt' },
     });
     expect(mt1.status).toBe(200);
-    expect((mt1.body.actions as Array<{ tool: string }>).some((a) => a.tool === 'run_market_test')).toBe(
-      true,
-    );
+    expect(
+      (mt1.body.actions as Array<{ tool: string }>).some((a) => a.tool === 'run_market_test'),
+    ).toBe(true);
 
     const mt2 = await request(app, '/api/v1/ai/chat', {
       method: 'POST',
@@ -708,8 +716,8 @@ describe('subscriptions and tier enforcement', () => {
       body: { message: 'Test selling roasted cashews too' },
     });
     expect(mt2.status).toBe(200);
-    expect((mt2.body.actions as Array<{ tool: string }>).some((a) => a.tool === 'run_market_test')).toBe(
-      false,
-    );
+    expect(
+      (mt2.body.actions as Array<{ tool: string }>).some((a) => a.tool === 'run_market_test'),
+    ).toBe(false);
   });
 });

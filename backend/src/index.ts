@@ -1,5 +1,5 @@
 import type { Server } from 'node:http';
-import {purgeExpiredWhatsAppInbox} from './integrations/whatsapp/inbox.js';
+import { purgeExpiredWhatsAppInbox } from './integrations/whatsapp/inbox.js';
 import { cleanupConnectorData } from './integrations/connectors/cleanup.js';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
@@ -21,7 +21,11 @@ let connectorCleanupRunning = false;
 const connectorCleanup = setInterval(() => {
   if (connectorCleanupRunning) return;
   connectorCleanupRunning = true;
-  void cleanupConnectorData(db).catch(() => console.warn('Connector cleanup will retry.')).finally(() => { connectorCleanupRunning = false; });
+  void cleanupConnectorData(db)
+    .catch(() => console.warn('Connector cleanup will retry.'))
+    .finally(() => {
+      connectorCleanupRunning = false;
+    });
 }, 300_000);
 connectorCleanup.unref();
 
@@ -36,7 +40,9 @@ if (process.env.WHATSAPP_INBOX_RETENTION_ENABLED === 'true') {
     running = true;
     void purgeExpiredWhatsAppInbox(db)
       .catch(() => console.warn('WhatsApp retention cleanup will retry.'))
-      .finally(() => {running = false;});
+      .finally(() => {
+        running = false;
+      });
   }, 300_000);
   whatsAppCleanup.unref();
 }
@@ -52,7 +58,12 @@ const apiApp = createApp({ db });
 const entryApp = new Hono();
 let draining = false;
 entryApp.use('*', async (c, next) => {
-  if (draining) return c.json({ error: { code: 'SERVER_DRAINING', message: 'Dove is restarting. Please retry shortly.' } }, 503, { 'Retry-After': '5' });
+  if (draining)
+    return c.json(
+      { error: { code: 'SERVER_DRAINING', message: 'Dove is restarting. Please retry shortly.' } },
+      503,
+      { 'Retry-After': '5' },
+    );
   await next();
 });
 
@@ -82,10 +93,13 @@ if (resolvedStaticDir) {
 // Mount the full API, health, OpenAPI, and interactive docs.
 entryApp.route('/', apiApp);
 
-const server = serve({ fetch: entryApp.fetch, port: config.port, hostname: config.host }, (info) => {
-  console.log(`Dove listening on http://${config.host}:${info.port}`);
-  console.log(`Interactive docs: http://localhost:${info.port}/docs`);
-}) as Server;
+const server = serve(
+  { fetch: entryApp.fetch, port: config.port, hostname: config.host },
+  (info) => {
+    console.log(`Dove listening on http://${config.host}:${info.port}`);
+    console.log(`Interactive docs: http://localhost:${info.port}/docs`);
+  },
+) as Server;
 
 // Bound slow request headers/bodies and idle keep-alive sockets. requestTimeout
 // limits receiving a request, not the time allowed for an already-running action.
@@ -104,15 +118,24 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     clearInterval(connectorCleanup);
     if (whatsAppCleanup) clearInterval(whatsAppCleanup);
     const hardStop = setTimeout(() => {
-      console.warn('Shutdown deadline reached; incomplete action outcomes must be checked before retry.');
+      console.warn(
+        'Shutdown deadline reached; incomplete action outcomes must be checked before retry.',
+      );
       server.closeAllConnections();
       process.exit(1);
     }, 30_000);
     hardStop.unref();
     server.close(() => {
-      void Promise.resolve(db.close?.()).then(() => {
-        clearTimeout(hardStop); process.exit(0);
-      }, () => { clearTimeout(hardStop); process.exit(1); });
+      void Promise.resolve(db.close?.()).then(
+        () => {
+          clearTimeout(hardStop);
+          process.exit(0);
+        },
+        () => {
+          clearTimeout(hardStop);
+          process.exit(1);
+        },
+      );
     });
     server.closeIdleConnections();
   });

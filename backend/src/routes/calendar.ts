@@ -15,18 +15,12 @@ import { verifyAccessToken, verifyCalendarFeedToken } from '../lib/tokens.js';
 import { ACCESS_TOKEN_COOKIE, createRequireAuth } from '../middleware/auth.js';
 import { commonErrors, jsonContent } from '../openapi.js';
 import { busyBlockSchema } from '../schemas/overview.js';
-import {
-  generateUserIcsFeed,
-  getBusyBlocksInRange,
-  parseIcsEvents,
-} from '../services/schedule.js';
+import { generateUserIcsFeed, getBusyBlocksInRange, parseIcsEvents } from '../services/schedule.js';
 import type { AppBindings } from '../types.js';
 
 const TAGS = ['Calendar'];
 
-const timeSchema = z
-  .string()
-  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use 24-hour time such as 09:00');
+const timeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use 24-hour time such as 09:00');
 
 const dateSchema = z
   .string()
@@ -47,7 +41,10 @@ function isPrivateOrReservedIpv4(ip: string): boolean {
 }
 
 function isPrivateOrReservedIp(rawHost: string): boolean {
-  const host = rawHost.replace(/^\[|\]$/g, '').split('%')[0].toLowerCase();
+  const host = rawHost
+    .replace(/^\[|\]$/g, '')
+    .split('%')[0]
+    .toLowerCase();
   const family = isIP(host);
   if (family === 4) return isPrivateOrReservedIpv4(host);
   if (family === 6) {
@@ -120,7 +117,9 @@ export async function assertSafeIcsUrlWithDns(rawUrl: string): Promise<URL> {
       throw new AppError(
         502,
         'ICS_FETCH_FAILED',
-        err instanceof Error ? `Could not resolve calendar host: ${err.message}` : 'Could not resolve calendar host',
+        err instanceof Error
+          ? `Could not resolve calendar host: ${err.message}`
+          : 'Could not resolve calendar host',
       );
     }
     if (!records || records.length === 0) {
@@ -128,7 +127,10 @@ export async function assertSafeIcsUrlWithDns(rawUrl: string): Promise<URL> {
     }
     for (const rec of records) {
       if (isPrivateOrReservedIp(rec.address)) {
-        throw badRequest('Calendar URL resolves to a private or local network address', 'INVALID_ICS_URL');
+        throw badRequest(
+          'Calendar URL resolves to a private or local network address',
+          'INVALID_ICS_URL',
+        );
       }
     }
   }
@@ -410,15 +412,13 @@ export function createCalendarRoutes(db: AppDatabase) {
         throw new AppError(
           502,
           'ICS_FETCH_FAILED',
-          err instanceof Error ? `Could not fetch calendar feed: ${err.message}` : 'Could not fetch calendar feed',
+          err instanceof Error
+            ? `Could not fetch calendar feed: ${err.message}`
+            : 'Could not fetch calendar feed',
         );
       }
       if (!res.ok) {
-        throw new AppError(
-          502,
-          'ICS_FETCH_FAILED',
-          `Calendar server returned HTTP ${res.status}`,
-        );
+        throw new AppError(502, 'ICS_FETCH_FAILED', `Calendar server returned HTTP ${res.status}`);
       }
       const contentLength = Number(res.headers.get('content-length') ?? 0);
       if (contentLength > 512 * 1024) {

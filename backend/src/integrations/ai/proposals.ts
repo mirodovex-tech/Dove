@@ -58,7 +58,10 @@ export const modelScheduleSchema = z
         path: ['targetPerWeek'],
       });
     }
-    if (value.type === 'every_n_days' && (value.intervalDays === null || value.intervalDays === undefined)) {
+    if (
+      value.type === 'every_n_days' &&
+      (value.intervalDays === null || value.intervalDays === undefined)
+    ) {
       ctx.addIssue({
         code: 'custom',
         message: 'every_n_days needs intervalDays',
@@ -133,7 +136,9 @@ export const parsedHabitsSchema = z.object({
     .string()
     .max(500)
     .nullable()
-    .describe('A short remark for the user, for example why nothing could be created. Null if none.'),
+    .describe(
+      'A short remark for the user, for example why nothing could be created. Null if none.',
+    ),
   habits: z.array(modelHabitSchema).max(10),
 });
 

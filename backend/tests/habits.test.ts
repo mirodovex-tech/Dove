@@ -2,7 +2,13 @@ import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { AppDatabase } from '../src/db/client.js';
 import { checkins } from '../src/db/schema.js';
-import { createTestApp, createTestHabit, registerTestUser, request, type TestApp } from './helpers.js';
+import {
+  createTestApp,
+  createTestHabit,
+  registerTestUser,
+  request,
+  type TestApp,
+} from './helpers.js';
 
 describe('habits', () => {
   let app: TestApp;
@@ -99,7 +105,7 @@ describe('habits', () => {
   });
 
   describe('GET /api/v1/habits', () => {
-    it('lists only the signed-in user\'s habits, oldest first', async () => {
+    it("lists only the signed-in user's habits, oldest first", async () => {
       const alice = await registerTestUser(app, { email: 'alice@example.com' });
       const bob = await registerTestUser(app, { email: 'bob@example.com' });
       await createTestHabit(app, alice.token, { name: 'Alice 1' });
@@ -149,7 +155,7 @@ describe('habits', () => {
       expect(result.body.stats.range.scheduled).toBe(7);
     });
 
-    it('does not reveal another user\'s habit', async () => {
+    it("does not reveal another user's habit", async () => {
       const alice = await registerTestUser(app, { email: 'alice@example.com' });
       const bob = await registerTestUser(app, { email: 'bob@example.com' });
       const habit = await createTestHabit(app, alice.token);
@@ -187,7 +193,10 @@ describe('habits', () => {
 
     it('clears nullable fields when set to null', async () => {
       const { token } = await registerTestUser(app);
-      const habit = await createTestHabit(app, token, { description: 'Before bed', color: '#4F46E5' });
+      const habit = await createTestHabit(app, token, {
+        description: 'Before bed',
+        color: '#4F46E5',
+      });
 
       const result = await request(app, `/api/v1/habits/${habit.id}`, {
         method: 'PATCH',

@@ -71,7 +71,12 @@ export default function LandingPage() {
         </section>
 
         <section className="mx-auto -mt-4 flex max-w-2xl flex-col items-center pb-20 text-center">
-          <DoveFace size={132} mood="encouraging" speech="Small things, handled." loadFonts={false} />
+          <DoveFace
+            size={132}
+            mood="encouraging"
+            speech="Small things, handled."
+            loadFonts={false}
+          />
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
             <Link
               to={signedIn ? '/today' : '/register'}
@@ -86,9 +91,7 @@ export default function LandingPage() {
               Sign in
             </Link>
           </div>
-          <p className="mt-4 text-xs text-muted">
-            Demo account: demo@example.com · Demo1234!
-          </p>
+          <p className="mt-4 text-xs text-muted">Demo account: demo@example.com · Demo1234!</p>
         </section>
       </main>
     </div>

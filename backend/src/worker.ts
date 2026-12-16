@@ -4,7 +4,11 @@ import { createNeonDatabase } from './db/neon.js';
 import type { WorkerBindings } from './types.js';
 
 export default {
-  async fetch(request: Request, env: WorkerBindings, ctx: { waitUntil(p: Promise<unknown>): void }) {
+  async fetch(
+    request: Request,
+    env: WorkerBindings,
+    ctx: { waitUntil(p: Promise<unknown>): void },
+  ) {
     syncRuntimeConfig(env);
 
     const databaseUrl = env.DATABASE_URL;

@@ -3,11 +3,13 @@ import type { SpeechTimeline, SpeechViseme, VisemeCue } from './doveSpeech';
 
 const visemes: VisemeCue[] = [];
 function word(startMs: number, endMs: number, shapes: SpeechViseme[]) {
-  shapes.forEach((shape, i) => visemes.push({
-    startMs: startMs + (endMs - startMs) * i / shapes.length,
-    endMs: startMs + (endMs - startMs) * (i + 1) / shapes.length,
-    shape,
-  }));
+  shapes.forEach((shape, i) =>
+    visemes.push({
+      startMs: startMs + ((endMs - startMs) * i) / shapes.length,
+      endMs: startMs + ((endMs - startMs) * (i + 1)) / shapes.length,
+      shape,
+    }),
+  );
 }
 word(200, 600, ['WQ', 'AA', 'L']);
 word(650, 1300, ['I', 'E', 'MBP']);
@@ -34,13 +36,23 @@ export const TIMING_FIXTURE: SpeechTimeline = {
 /** A real media clock with NO sound, voice, or network request. */
 export function createSilentWav(durationMs = 7000): Blob {
   const rate = 8000;
-  const count = Math.ceil(rate * durationMs / 1000);
+  const count = Math.ceil((rate * durationMs) / 1000);
   const buffer = new ArrayBuffer(44 + count * 2);
   const view = new DataView(buffer);
-  const text = (at: number, value: string) => [...value].forEach((c, i) => view.setUint8(at + i, c.charCodeAt(0)));
-  text(0, 'RIFF'); view.setUint32(4, buffer.byteLength - 8, true); text(8, 'WAVE');
-  text(12, 'fmt '); view.setUint32(16, 16, true); view.setUint16(20, 1, true);
-  view.setUint16(22, 1, true); view.setUint32(24, rate, true); view.setUint32(28, rate * 2, true);
-  view.setUint16(32, 2, true); view.setUint16(34, 16, true); text(36, 'data'); view.setUint32(40, count * 2, true);
+  const text = (at: number, value: string) =>
+    [...value].forEach((c, i) => view.setUint8(at + i, c.charCodeAt(0)));
+  text(0, 'RIFF');
+  view.setUint32(4, buffer.byteLength - 8, true);
+  text(8, 'WAVE');
+  text(12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, rate, true);
+  view.setUint32(28, rate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  text(36, 'data');
+  view.setUint32(40, count * 2, true);
   return new Blob([buffer], { type: 'audio/wav' });
 }

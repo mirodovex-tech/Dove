@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { createAssistantTools } from '../src/integrations/ai/tools.js';
-import type { AiClient, ChatOptions, ChatResult, GenerateObjectOptions } from '../src/integrations/ai/types.js';
+import type {
+  AiClient,
+  ChatOptions,
+  ChatResult,
+  GenerateObjectOptions,
+} from '../src/integrations/ai/types.js';
 import { todayInTimezone } from '../src/lib/dates.js';
 import { createTestApp, createTestHabit, registerTestUser, request } from './helpers.js';
 

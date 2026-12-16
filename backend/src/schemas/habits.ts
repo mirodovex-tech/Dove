@@ -2,15 +2,11 @@ import { z } from '@hono/zod-openapi';
 import { isValidDateString } from '../lib/dates.js';
 import { sanitizeText } from '../lib/sanitize.js';
 
-const colorSchema = z
-  .string()
-  .regex(/^#[0-9a-fA-F]{6}$/, 'Use a hex colour such as #4F46E5');
+const colorSchema = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Use a hex colour such as #4F46E5');
 
 const iconSchema = z.string().trim().min(1).max(16);
 
-const timeSchema = z
-  .string()
-  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use 24-hour time such as 07:30');
+const timeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use 24-hour time such as 07:30');
 
 const dateSchema = z
   .string()
@@ -53,7 +49,11 @@ export const scheduleSchema = z
 
 export const createHabitSchema = z
   .object({
-    name: z.string().trim().transform(sanitizeText).pipe(z.string().min(1, 'Name is required').max(80)),
+    name: z
+      .string()
+      .trim()
+      .transform(sanitizeText)
+      .pipe(z.string().min(1, 'Name is required').max(80)),
     description: z.string().trim().transform(sanitizeText).pipe(z.string().max(1200)).optional(),
     color: colorSchema.optional(),
     icon: iconSchema.optional(),
@@ -66,8 +66,18 @@ export const createHabitSchema = z
     energyLevel: z.enum(ENERGY_LEVEL_VALUES).optional(),
     stackedAfterHabitId: z.string().min(1).optional(),
     targetValue: z.number().int().min(1).max(100_000).optional(),
-    targetUnit: z.string().trim().transform(sanitizeText).pipe(z.string().min(1).max(24)).optional(),
-    minimumLabel: z.string().trim().transform(sanitizeText).pipe(z.string().min(1).max(80)).optional(),
+    targetUnit: z
+      .string()
+      .trim()
+      .transform(sanitizeText)
+      .pipe(z.string().min(1).max(24))
+      .optional(),
+    minimumLabel: z
+      .string()
+      .trim()
+      .transform(sanitizeText)
+      .pipe(z.string().min(1).max(80))
+      .optional(),
     reminderTime: timeSchema.optional(),
   })
   .openapi('CreateHabitRequest');
@@ -78,7 +88,12 @@ export const createHabitSchema = z
  */
 export const updateHabitSchema = z
   .object({
-    name: z.string().trim().transform(sanitizeText).pipe(z.string().min(1, 'Name is required').max(80)).optional(),
+    name: z
+      .string()
+      .trim()
+      .transform(sanitizeText)
+      .pipe(z.string().min(1, 'Name is required').max(80))
+      .optional(),
     description: z
       .union([z.string().trim().transform(sanitizeText).pipe(z.string().max(1200)), z.null()])
       .optional(),

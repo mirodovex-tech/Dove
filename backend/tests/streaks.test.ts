@@ -33,7 +33,11 @@ describe('calculateStreaks for daily habits', () => {
 
   it('remembers a longer streak from the past', () => {
     const dates = [
-      '2026-11-01', '2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05',
+      '2026-11-01',
+      '2026-11-02',
+      '2026-11-03',
+      '2026-11-04',
+      '2026-11-05',
       '2026-12-02',
     ];
     expect(calculateStreaks(daily, dates, today)).toEqual({
@@ -99,9 +103,12 @@ describe('calculateStreaks for times-per-week habits', () => {
 
   it('counts consecutive weeks that met the target', () => {
     const dates = [
-      '2026-11-17', '2026-11-19', // week of 11-16: 2 (met)
-      '2026-11-24', '2026-11-26', // week of 11-23: 2 (met)
-      '2026-11-30', '2026-12-02', // week of 11-30: 2 (met)
+      '2026-11-17',
+      '2026-11-19', // week of 11-16: 2 (met)
+      '2026-11-24',
+      '2026-11-26', // week of 11-23: 2 (met)
+      '2026-11-30',
+      '2026-12-02', // week of 11-30: 2 (met)
     ];
     expect(calculateStreaks(twiceAWeek, dates, today, 1)).toEqual({
       currentStreak: 3,
@@ -112,8 +119,10 @@ describe('calculateStreaks for times-per-week habits', () => {
 
   it('gives the current week until it ends to reach the target', () => {
     const dates = [
-      '2026-11-17', '2026-11-19',
-      '2026-11-24', '2026-11-26',
+      '2026-11-17',
+      '2026-11-19',
+      '2026-11-24',
+      '2026-11-26',
       '2026-11-30', // only 1 so far this week
     ];
     expect(calculateStreaks(twiceAWeek, dates, today, 1).currentStreak).toBe(2);
@@ -121,9 +130,11 @@ describe('calculateStreaks for times-per-week habits', () => {
 
   it('breaks on a past week that missed the target', () => {
     const dates = [
-      '2026-11-17', '2026-11-19',
+      '2026-11-17',
+      '2026-11-19',
       '2026-11-24', // week of 11-23: only 1 (missed)
-      '2026-11-30', '2026-12-02',
+      '2026-11-30',
+      '2026-12-02',
     ];
     expect(calculateStreaks(twiceAWeek, dates, today, 1)).toEqual({
       currentStreak: 1,

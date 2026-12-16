@@ -32,7 +32,8 @@ function WorkspaceFrame() {
     location = useLocation();
   const fullscreen = location.pathname === '/talk';
   const [menuOpen, setMenuOpen] = useState(false);
-  const [signingOut,setSigningOut] = useState(false), [signOutError,setSignOutError] = useState('');
+  const [signingOut, setSigningOut] = useState(false),
+    [signOutError, setSignOutError] = useState('');
   const signOutLock = useRef(false);
   const drawer = useRef<HTMLElement>(null),
     trigger = useRef<HTMLButtonElement>(null);
@@ -40,7 +41,6 @@ function WorkspaceFrame() {
   const active = NAV.find((item) => item.to === location.pathname) ?? NAV[0];
   useEffect(() => {
     setMenuOpen(false);
-
   }, [location.pathname, location.hash]);
   useEffect(() => {
     if (!menuOpen) return;
@@ -59,16 +59,45 @@ function WorkspaceFrame() {
     };
   }, [menuOpen]);
   async function signOut() {
-    if(signOutLock.current)return;
-    signOutLock.current=true;setSigningOut(true);setSignOutError('');
+    if (signOutLock.current) return;
+    signOutLock.current = true;
+    setSigningOut(true);
+    setSignOutError('');
     conversation.stopMic();
-    try { await endSession();navigate('/'); }
-    catch {setSignOutError('Sign-out could not be confirmed. You are still signed in. Please try again.');}
-    finally {signOutLock.current=false;setSigningOut(false);}
+    try {
+      await endSession();
+      navigate('/');
+    } catch {
+      setSignOutError(
+        'Sign-out could not be confirmed. You are still signed in. Please try again.',
+      );
+    } finally {
+      signOutLock.current = false;
+      setSigningOut(false);
+    }
   }
   return (
     <div className={`workspace${fullscreen ? ' workspace-immersive' : ''}`}>
-      {signOutError&&<div role="alert" style={{position:'fixed',top:12,left:'50%',transform:'translateX(-50%)',zIndex:100,maxWidth:'90vw',padding:16,background:'#fff5ee',color:'#743c32',border:'1px solid #d7a99d',borderRadius:12}}>{signOutError}</div>}
+      {signOutError && (
+        <div
+          role="alert"
+          style={{
+            position: 'fixed',
+            top: 12,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 100,
+            maxWidth: '90vw',
+            padding: 16,
+            background: '#fff5ee',
+            color: '#743c32',
+            border: '1px solid #d7a99d',
+            borderRadius: 12,
+          }}
+        >
+          {signOutError}
+        </div>
+      )}
       <a href="#main" className="skip-link">
         Skip to content
       </a>
@@ -194,7 +223,13 @@ function WorkspaceFrame() {
                   {user?.name || 'Your account'}
                   <small>Your personal workspace</small>
                 </span>
-                <button type="button" onClick={()=>void signOut()} disabled={signingOut} aria-label="Sign out" title="Sign out of Dove on all devices">
+                <button
+                  type="button"
+                  onClick={() => void signOut()}
+                  disabled={signingOut}
+                  aria-label="Sign out"
+                  title="Sign out of Dove on all devices"
+                >
                   <WorkspaceIcon name="logout" size={18} />
                 </button>
               </div>
@@ -273,7 +308,7 @@ function WorkspaceFrame() {
           <Outlet context={{ firstName }} />
         </main>
       )}
-      {!['/today','/habits'].includes(location.pathname) && (
+      {!['/today', '/habits'].includes(location.pathname) && (
         <div inert={menuOpen ? true : undefined}>
           <FloatingDove />
         </div>

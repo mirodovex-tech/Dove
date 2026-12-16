@@ -15,19 +15,44 @@ for (const width of [390, 1280]) {
   let requiresSignup = true;
   let failure = false;
   let completed: unknown = null;
-  const user = { id: 'google-user', name: 'Google User', email: 'google@example.com', timezone: 'UTC' };
+  const user = {
+    id: 'google-user',
+    name: 'Google User',
+    email: 'google@example.com',
+    timezone: 'UTC',
+  };
   await page.route('**/api/v1/**', (route) => {
     const path = new URL(route.request().url()).pathname;
-    if (path.endsWith('/google/start')) return route.fulfill({ contentType: 'text/html', body: '<h1>Google authorization redirect reached</h1>' });
+    if (path.endsWith('/google/start'))
+      return route.fulfill({
+        contentType: 'text/html',
+        body: '<h1>Google authorization redirect reached</h1>',
+      });
     if (path.endsWith('/google/pending')) return route.fulfill({ json: { requiresSignup } });
     if (path.endsWith('/google/complete')) {
       completed = route.request().postDataJSON();
       return failure
-        ? route.fulfill({ status: 409, json: { error: { message: 'An account with this email already exists. Sign in with your original method.' } } })
+        ? route.fulfill({
+            status: 409,
+            json: {
+              error: {
+                message:
+                  'An account with this email already exists. Sign in with your original method.',
+              },
+            },
+          })
         : route.fulfill({ json: { user, accessToken: 'native-google-session-token' } });
     }
     if (path.endsWith('/auth/me')) return route.fulfill({ json: { user } });
-    if (path.endsWith('/today')) return route.fulfill({ json: { date: '2026-12-03', timezone: 'UTC', habits: [], summary: { total: 0, completed: 0, remaining: 0 } } });
+    if (path.endsWith('/today'))
+      return route.fulfill({
+        json: {
+          date: '2026-12-03',
+          timezone: 'UTC',
+          habits: [],
+          summary: { total: 0, completed: 0, remaining: 0 },
+        },
+      });
     return route.fulfill({ json: {} });
   });
   await page.goto('http://127.0.0.1:5173/login?google_error=cancelled');
@@ -47,7 +72,10 @@ for (const width of [390, 1280]) {
   await create.click();
   await page.waitForURL('**/today');
   assert.deepEqual(completed, { isAtLeast13: true, acceptedTerms: true });
-  assert.equal(await page.evaluate(() => localStorage.getItem('dove.token')), 'native-google-session-token');
+  assert.equal(
+    await page.evaluate(() => localStorage.getItem('dove.token')),
+    'native-google-session-token',
+  );
   await page.reload();
   await page.getByTestId('floating-dove').waitFor();
   await page.evaluate(() => localStorage.removeItem('dove.token'));
@@ -66,10 +94,21 @@ for (const width of [390, 1280]) {
   await page.getByRole('button', { name: 'Create my Dove account' }).click();
   await page.getByRole('alert').filter({ hasText: 'original method' }).waitFor();
   assert.equal(await page.evaluate(() => localStorage.getItem('dove.token')), null);
-  results.push({ width, redirectButton: true, ageTermsGate: true, adoptsNativeSession: true, survivesReload: true, existingGoogleLogin: true, conflictVisible: true });
+  results.push({
+    width,
+    redirectButton: true,
+    ageTermsGate: true,
+    adoptsNativeSession: true,
+    survivesReload: true,
+    existingGoogleLogin: true,
+    conflictVisible: true,
+  });
   await context.close();
 }
 assert.deepEqual(errors, []);
-await writeFile('/home/user/dove-check/google-auth-browser-report.json', JSON.stringify({ results, errors, mockedGoogleProvider: true }, null, 2));
+await writeFile(
+  '/home/user/dove-check/google-auth-browser-report.json',
+  JSON.stringify({ results, errors, mockedGoogleProvider: true }, null, 2),
+);
 console.log(JSON.stringify({ results, errors, mockedGoogleProvider: true }, null, 2));
 await browser.close();

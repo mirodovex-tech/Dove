@@ -37,11 +37,14 @@ type Line = { text: string; mood: DoveMood };
 
 /** Act 1. Each line carries the expression it is said in. */
 const INTRO_LINES: Line[] = [
-  { text: "Right. This screen is mine now.", mood: 'focused' },
-  { text: "Same yellow, same face, every time you open the app.", mood: 'idle' },
-  { text: "I take what you keep meaning to do and put it in front of you at the right hour.", mood: 'encouraging' },
-  { text: "No guilt. No streak-shaming. Just what is next.", mood: 'empathetic' },
-  { text: "Watch.", mood: 'celebratory' },
+  { text: 'Right. This screen is mine now.', mood: 'focused' },
+  { text: 'Same yellow, same face, every time you open the app.', mood: 'idle' },
+  {
+    text: 'I take what you keep meaning to do and put it in front of you at the right hour.',
+    mood: 'encouraging',
+  },
+  { text: 'No guilt. No streak-shaming. Just what is next.', mood: 'empathetic' },
+  { text: 'Watch.', mood: 'celebratory' },
 ];
 
 /** The explainer's copy, shared by the wide scene and the portrait fallback. */
@@ -230,7 +233,9 @@ export function DoveWelcome({ onDone }: { onDone: () => void }) {
                 <li
                   key={step.title}
                   className="rounded-2xl bg-white/85 px-4 py-3"
-                  style={{ animation: `dove-line-in 360ms ${i * 140}ms cubic-bezier(0.2,0.9,0.3,1) both` }}
+                  style={{
+                    animation: `dove-line-in 360ms ${i * 140}ms cubic-bezier(0.2,0.9,0.3,1) both`,
+                  }}
                 >
                   <p className="text-[15px] font-extrabold">{step.title}</p>
                   <p className="mt-0.5 text-[13px] font-medium text-ink/65">{step.body}</p>

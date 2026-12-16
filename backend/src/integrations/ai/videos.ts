@@ -75,9 +75,7 @@ export function createVideoLookup(youtubeApiKey?: string): VideoLookup {
         channel: first.snippet?.channelTitle ? decodeHtml(first.snippet.channelTitle) : null,
         url: `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`,
         thumbnailUrl:
-          first.snippet?.thumbnails?.medium?.url ??
-          first.snippet?.thumbnails?.default?.url ??
-          null,
+          first.snippet?.thumbnails?.medium?.url ?? first.snippet?.thumbnails?.default?.url ?? null,
         isDirectVideo: true,
       };
     } catch {
