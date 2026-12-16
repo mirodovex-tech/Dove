@@ -45,7 +45,7 @@ try {
   assert.equal(await page.evaluate(()=>(window as any).__mic.starts),0,'No mic before greeting ends');
   await page.getByRole('button',{name:'Open Dove menu',exact:true}).waitFor();
   const face=await page.getByTestId('fullscreen-dove-face').boundingBox();assert.ok(face&&face.width===width&&face.height===height&&face.x===0&&face.y===0);
-  assert.equal(await page.locator('button:visible').count(),3,'Visible Home and Menu controls supplement the existing floating menu');
+  assert.equal(await page.locator('button:visible').count(),6,'Home, Menu and three persistent session controls supplement the existing floating menu');
   assert.equal(aiCalls,0);assert.equal(providerCalls,0);
   await page.screenshot({path:`${output}/face-${width}-${height}${reduced?'-reduced':''}.png`});
   await page.evaluate(()=>(window as any).__endOpening());

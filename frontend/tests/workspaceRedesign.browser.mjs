@@ -181,7 +181,7 @@ try {
       if (width === 1440) await page.screenshot({ path: out + '/desktop-first-screen.png' });
       todayMode = 'empty';
       await page.reload();
-      await page.getByRole('link', { name: 'Add your first habit' }).waitFor();
+      await page.getByText('Nothing scheduled for today. Adjust your routine, or enjoy a little breathing room.', {exact:true}).waitFor();
       assert.equal(
         await page.evaluate(() => document.documentElement.scrollWidth > innerWidth),
         false,

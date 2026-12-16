@@ -407,9 +407,7 @@ export default function TalkPage() {
             aria-live="polite"
           >
             {!c.messages.length && (
-              <p className="dove-empty">
-                An idea, a problem, or a gloriously unproductive thought. Start anywhere.
-              </p>
+              <div className="dove-chat-welcome"><span className="ws-empty-icon"><WorkspaceIcon name="spark" size={25}/></span><h2>A little room for your thoughts.</h2><p>An idea, a problem, or a gloriously unproductive thought. Start anywhere.</p>{c.mode==='text'&&<><div className="dove-starter-prompts">{['Help me untangle an idea.','Let’s make a manageable plan.','I just need to talk.'].map(prompt=><button key={prompt} type="button" onClick={()=>{c.setDraft(prompt);textarea.current?.focus()}}>{prompt}<WorkspaceIcon name="arrow" size={14}/></button>)}</div><small>These fill your draft. Nothing sends until you press Send.</small></>}</div>
             )}
             {c.messages.map((message, i) => (
               <article key={i} className={`dove-message ${message.role}`}>
@@ -454,6 +452,7 @@ export default function TalkPage() {
           )}
         </div>
       )}
+      {!overlay&&<div className="dove-session-controls" inert={menu?true:undefined} aria-label="Conversation controls"><p className={listening?'is-listening':''}><span/>{opening?'Greeting you · microphone off':listening?'Listening. Tap Done when you’re finished.':requesting?'Opening microphone…':transcribing?'Turning speech into words…':c.busy?'Thinking · microphone off':dove.playing?'Dove is speaking · microphone off':'Here with you · microphone off'}</p><div className="dove-session-buttons"><button type="button" className="is-primary" disabled={opening||requesting||transcribing||c.busy} onClick={()=>{if(listening)c.finish();else microphone()}}><WorkspaceIcon name="mic" size={17}/>{opening?'Greeting…':listening?'Done speaking':'Speak'}</button><button type="button" onClick={text}><WorkspaceIcon name="keyboard" size={17}/> Type</button><button type="button" onClick={showTranscript}><WorkspaceIcon name="talk" size={17}/> History</button></div>{!!c.reply?.actions.length&&<button type="button" className="dove-review-shortcut" onClick={()=>{c.stopMic();setSection(2);changeMenu(true)}}>Review prepared actions <WorkspaceIcon name="arrow" size={13}/></button>}</div>}
       <DoveActionMenu
         open={menu}
         onOpenChange={changeMenu}

@@ -7,6 +7,7 @@ import FloatingDove from '@/components/dove/FloatingDove';
 import { DoveConversationProvider, useDoveConversation } from '@/context/DoveConversationContext';
 import { WorkspaceIcon, type WorkspaceIconName } from './WorkspaceIcon';
 import '@/styles/workspace.css';
+import '@/styles/workspace-polish.css';
 const NAV: { to: string; label: string; icon: WorkspaceIconName; description: string }[] = [
   { to: '/today', label: 'Home', icon: 'home', description: 'Your day, at a glance' },
   { to: '/talk', label: 'Talk to Dove', icon: 'talk', description: 'A little clarity, on demand' },
@@ -37,12 +38,7 @@ function WorkspaceFrame() {
   const active = NAV.find((item) => item.to === location.pathname) ?? NAV[0];
   useEffect(() => {
     setMenuOpen(false);
-    if (location.hash === '#connected-apps') {
-      const id = requestAnimationFrame(() =>
-        document.getElementById('connected-apps')?.scrollIntoView({ block: 'start' }),
-      );
-      return () => cancelAnimationFrame(id);
-    }
+
   }, [location.pathname, location.hash]);
   useEffect(() => {
     if (!menuOpen) return;
@@ -270,7 +266,7 @@ function WorkspaceFrame() {
           <Outlet context={{ firstName }} />
         </main>
       )}
-      {location.pathname !== '/today' && (
+      {!['/today','/habits'].includes(location.pathname) && (
         <div inert={menuOpen ? true : undefined}>
           <FloatingDove />
         </div>

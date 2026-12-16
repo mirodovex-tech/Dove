@@ -1,236 +1,46 @@
-/**
- * Add or change one habit.
- *
- * A bottom sheet rather than a page, because building a habit is a small job
- * that should not cost a navigation. Dove asks the questions in the order you
- * would actually answer them: what is it, when, how long.
- */
-import { useState, type FormEvent } from 'react';
-import { Alert } from '@/components/ui/Alert';
-import { ApiError, api } from '@/lib/api';
-import type { Habit } from '@/pages/HabitsPage';
-
-const FIELD =
-  'w-full rounded-xl border border-line bg-cream/60 px-4 py-2.5 text-[15px] outline-none transition focus:border-sage focus:bg-white';
-
-const ICONS = ['🧘', '🏃', '📖', '💻', '💧', '🛏️', '📵', '🎯', '✍️', '🧠'];
-const SECTIONS = [
-  { value: 'morning', label: 'Morning' },
-  { value: 'afternoon', label: 'Afternoon' },
-  { value: 'evening', label: 'Evening' },
-  { value: 'anytime', label: 'Any time' },
-] as const;
-
-export function HabitEditor({
-  habit,
-  onClose,
-  onSaved,
-}: {
-  habit: Habit | null;
-  onClose: () => void;
-  onSaved: () => void;
-}) {
-  const isNew = habit === null;
-
-  const [name, setName] = useState(habit?.name ?? '');
-  const [description, setDescription] = useState(habit?.description ?? '');
-  const [icon, setIcon] = useState(habit?.icon ?? ICONS[0]);
-  const [startTime, setStartTime] = useState(habit?.startTime ?? '');
-  const [duration, setDuration] = useState(String(habit?.durationMinutes ?? 15));
-  const [section, setSection] = useState(habit?.timeOfDay ?? 'morning');
-  const [daily, setDaily] = useState(habit?.schedule.type !== 'specific_days');
-  const [days, setDays] = useState<number[]>(habit?.schedule.daysOfWeek ?? [1, 2, 3, 4, 5]);
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    setError(null);
-
-    if (!name.trim()) {
-      setError('It needs a name.');
-      return;
-    }
-    if (!daily && days.length === 0) {
-      setError('Pick at least one day.');
-      return;
-    }
-
-    const body: Record<string, unknown> = {
-      name: name.trim(),
-      description: description.trim() || undefined,
-      icon,
-      startTime: startTime || undefined,
-      durationMinutes: Number(duration) || 15,
-      timeOfDay: section,
-      schedule: daily ? { type: 'daily' } : { type: 'specific_days', daysOfWeek: days },
-    };
-
-    setBusy(true);
-    try {
-      if (isNew) await api('/habits', { method: 'POST', body });
-      else await api(`/habits/${habit.id}`, { method: 'PATCH', body });
-      onSaved();
-    } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : 'That did not save.');
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center bg-ink/40 p-0 sm:items-center sm:p-6">
-      <div className="max-h-[92vh] w-full max-w-[480px] overflow-y-auto rounded-t-3xl bg-paper p-6 shadow-2xl sm:rounded-3xl">
-        <div className="flex items-start justify-between gap-4">
-          <h2 className="text-xl font-extrabold tracking-tight">
-            {isNew ? 'New habit' : 'Edit habit'}
-          </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            className="-mr-1 rounded-lg px-2.5 py-1 text-sm font-semibold text-muted hover:bg-sage-pale"
-          >
-            Close
-          </button>
-        </div>
-
-        <form onSubmit={submit} className="mt-5 space-y-4">
-          <label className="block">
-            <span className="text-[13px] font-bold">What is it?</span>
-            <input
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              placeholder="Meditate 10 minutes"
-              maxLength={80}
-              className={`mt-1.5 ${FIELD}`}
-            />
-          </label>
-
-          <label className="block">
-            <span className="text-[13px] font-bold">Why, in one line? (optional)</span>
-            <input
-              value={description}
-              onChange={(event) => setDescription(event.target.value)}
-              placeholder="Right after waking up."
-              maxLength={120}
-              className={`mt-1.5 ${FIELD}`}
-            />
-          </label>
-
-          <div>
-            <span className="text-[13px] font-bold">Icon</span>
-            <div className="mt-1.5 flex flex-wrap gap-1.5">
-              {ICONS.map((option) => (
-                <button
-                  key={option}
-                  type="button"
-                  onClick={() => setIcon(option)}
-                  aria-pressed={icon === option}
-                  className={`grid h-10 w-10 place-items-center rounded-xl border-2 text-lg transition ${
-                    icon === option ? 'border-sage bg-sage-pale' : 'border-line bg-white hover:border-sage-soft'
-                  }`}
-                >
-                  {option}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <label className="block">
-              <span className="text-[13px] font-bold">Start time</span>
-              <input
-                type="time"
-                value={startTime}
-                onChange={(event) => setStartTime(event.target.value)}
-                className={`mt-1.5 ${FIELD}`}
-              />
-            </label>
-            <label className="block">
-              <span className="text-[13px] font-bold">Minutes</span>
-              <input
-                type="number"
-                min={5}
-                max={480}
-                step={5}
-                value={duration}
-                onChange={(event) => setDuration(event.target.value)}
-                className={`mt-1.5 ${FIELD}`}
-              />
-            </label>
-          </div>
-
-          <div>
-            <span className="text-[13px] font-bold">When in the day</span>
-            <div className="mt-1.5 grid grid-cols-4 gap-1.5">
-              {SECTIONS.map((option) => (
-                <button
-                  key={option.value}
-                  type="button"
-                  onClick={() => setSection(option.value)}
-                  aria-pressed={section === option.value}
-                  className={`rounded-xl border-2 px-1 py-2 text-[12px] font-bold transition ${
-                    section === option.value
-                      ? 'border-sage bg-sage-pale text-sage'
-                      : 'border-line bg-white text-ink/60 hover:border-sage-soft'
-                  }`}
-                >
-                  {option.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div>
-            <div className="flex items-center justify-between">
-              <span className="text-[13px] font-bold">How often</span>
-              <button
-                type="button"
-                onClick={() => setDaily((value) => !value)}
-                className="rounded-lg px-2 py-1 text-[12px] font-semibold text-sage hover:bg-sage-pale"
-              >
-                {daily ? 'Pick days instead' : 'Every day'}
-              </button>
-            </div>
-            {daily ? (
-              <p className="mt-1.5 text-sm text-muted">Every day.</p>
-            ) : (
-              <div className="mt-1.5 grid grid-cols-7 gap-1">
-                {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((label, index) => {
-                  const on = days.includes(index);
-                  return (
-                    <button
-                      key={index}
-                      type="button"
-                      onClick={() =>
-                        setDays((current) =>
-                          current.includes(index) ? current.filter((d) => d !== index) : [...current, index],
-                        )
-                      }
-                      aria-pressed={on}
-                      className={`rounded-lg border-2 py-2 text-[12px] font-bold transition ${
-                        on ? 'border-sage bg-sage text-white' : 'border-line bg-white text-ink/50'
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          {error && <Alert tone="error">{error}</Alert>}
-
-          <button
-            type="submit"
-            disabled={busy}
-            className="w-full rounded-xl bg-sage px-4 py-3.5 text-[15px] font-bold text-white transition hover:bg-[#255043] disabled:opacity-60"
-          >
-            {busy ? 'Saving…' : isNew ? 'Add habit' : 'Save changes'}
-          </button>
-        </form>
-      </div>
-    </div>
-  );
+import {useEffect,useState,type FormEvent} from 'react';
+import {Alert} from '@/components/ui/Alert';
+import {WorkspaceDialog} from './WorkspaceDialog';
+import {WorkspaceIcon} from './WorkspaceIcon';
+import {ApiError,api} from '@/lib/api';
+import {createHabitSchedule,describeHabitSchedule,WEEK_DAYS,type HabitSchedule} from '@/lib/habitPresentation';
+import type {Habit} from '@/pages/HabitsPage';
+const ICONS=['🧘','🏃','📖','💻','💧','🛏️','📵','🎯','✍️','🧠'];
+const SECTIONS=[['morning','Morning'],['afternoon','Afternoon'],['evening','Evening'],['anytime','Any time']]as const;
+export function HabitEditor({habit,onClose,onSaved}:{habit:Habit|null;onClose:()=>void;onSaved:()=>void}){
+ const isNew=habit===null;
+ const [name,setName]=useState(habit?.name??''),[description,setDescription]=useState(habit?.description??''),[icon,setIcon]=useState(habit?.icon??ICONS[0]);
+ const [startTime,setStartTime]=useState(habit?.startTime??''),[duration,setDuration]=useState(String(habit?.durationMinutes??15)),[section,setSection]=useState(habit?.timeOfDay??'morning');
+ const [frequency,setFrequency]=useState<HabitSchedule['type']>(habit?.schedule.type??'daily');
+ const [days,setDays]=useState(habit?.schedule.type==='specific_days'?habit.schedule.daysOfWeek:[1,2,3,4,5]);
+ const initialAmount=habit?.schedule.type==='times_per_week'?habit.schedule.targetPerWeek:habit?.schedule.type==='every_n_days'?habit.schedule.intervalDays:habit?.schedule.type==='monthly'?habit.schedule.dayOfMonth:3;
+ const [amount,setAmount]=useState(String(initialAmount)),[error,setError]=useState<string|null>(null),[busy,setBusy]=useState(false),[dirty,setDirty]=useState(false),[discard,setDiscard]=useState(false);
+ useEffect(()=>{document.querySelector<HTMLElement>(discard?'.ws-discard [data-autofocus]':'.habit-form [data-autofocus]')?.focus()},[discard]);
+ function close(){if(busy)return;if(dirty)setDiscard(true);else onClose()}
+ let schedulePreview='Choose your rhythm';try{schedulePreview=describeHabitSchedule(createHabitSchedule(frequency,days,amount))}catch{/* Inline validation on submit. */}
+ async function submit(event:FormEvent){
+  event.preventDefault();if(busy)return;setError(null);
+  if(!name.trim()){setError('Give your habit a name.');return;}
+  const minutes=Number(duration);if(!Number.isInteger(minutes)||minutes<5||minutes>480){setError('Duration must be a whole number from 5 to 480 minutes.');return;}
+  let schedule:HabitSchedule;try{schedule=createHabitSchedule(frequency,days,amount)}catch(e){setError(e instanceof Error?e.message:'Choose a valid schedule.');return;}
+  const body={name:name.trim(),description:description.trim()||(isNew?undefined:null),icon,startTime:startTime||(isNew?undefined:null),durationMinutes:minutes,timeOfDay:section,schedule};
+  setBusy(true);
+  try{await api(isNew?'/habits':`/habits/${habit.id}`,{method:isNew?'POST':'PATCH',body});onSaved()}
+  catch(e){setError(e instanceof ApiError?e.message:'Your habit could not be saved. Your changes are still here.');}
+  finally{setBusy(false)}
+ }
+ return <WorkspaceDialog title={isNew?'Make a little space for a good habit.':'Fine-tune your habit.'} description="Keep it small. Give it a rhythm. Make it yours." onClose={close} busy={busy}>
+ {discard?<div className="ws-discard"><h3>Leave these changes behind?</h3><p>Your unsaved edits will be lost. Your saved habit won’t change.</p><div className="ws-button-row"><button type="button" className="ws-button" data-autofocus onClick={()=>setDiscard(false)}>Keep editing</button><button type="button" className="ws-button is-danger" onClick={onClose}>Discard changes</button></div></div>:<form onSubmit={submit} className="habit-form" onChange={()=>setDirty(true)}>
+ <fieldset disabled={busy}><div className="habit-form-preview"><span>{icon}</span><div><strong>{name.trim()||'Your next small win'}</strong><small>{schedulePreview}{startTime?` · ${startTime}`:''}</small></div></div>
+ <label className="ws-field"><span>Habit name</span><input data-autofocus value={name} onChange={e=>setName(e.target.value)} placeholder="A walk before the world gets loud" maxLength={80} required autoComplete="off"/></label>
+ <label className="ws-field"><span>A little context <small>optional</small></span><textarea value={description} onChange={e=>setDescription(e.target.value)} placeholder="What will help you show up?" maxLength={1200} rows={2}/></label>
+ <fieldset className="habit-icon-field"><legend>Pick a little personality</legend><div className="habit-icon-picker">{ICONS.map((option,index)=><button key={option} type="button" aria-label={['Meditation','Movement','Reading','Work','Water','Sleep','Screen break','Focus','Writing','Learning'][index]} aria-pressed={icon===option} onClick={()=>{setIcon(option);setDirty(true)}}>{option}</button>)}</div></fieldset>
+ <div className="ws-field-pair"><label className="ws-field"><span>Start time <small>optional</small></span><input type="time" value={startTime} onChange={e=>setStartTime(e.target.value)}/></label><label className="ws-field"><span>Duration · minutes</span><input type="number" min={5} max={480} step={1} required value={duration} onChange={e=>setDuration(e.target.value)}/></label></div>
+ <label className="ws-field"><span>Time of day</span><select value={section} onChange={e=>setSection(e.target.value)}>{SECTIONS.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
+ <label className="ws-field"><span>Your rhythm</span><select value={frequency} onChange={e=>{const value=e.target.value as HabitSchedule['type'];setFrequency(value);setAmount(value==='every_n_days'?'2':value==='monthly'?'1':'3')}}><option value="daily">Every day</option><option value="specific_days">On certain weekdays</option><option value="times_per_week">A number of times each week</option><option value="every_n_days">Every few days</option><option value="monthly">Once a month</option></select></label>
+ {frequency==='specific_days'&&<fieldset className="habit-days-field"><legend>Choose your days</legend><div className="habit-days">{WEEK_DAYS.map((day,index)=><button type="button" key={day} aria-label={day} aria-pressed={days.includes(index)} onClick={()=>{setDirty(true);setDays(old=>old.includes(index)?old.filter(d=>d!==index):[...old,index])}}>{day.slice(0,2)}</button>)}</div></fieldset>}
+ {['times_per_week','every_n_days','monthly'].includes(frequency)&&<label className="ws-field"><span>{frequency==='times_per_week'?'Times per week':frequency==='every_n_days'?'Days between sessions':'Day of the month'}</span><input type="number" min={frequency==='every_n_days'?2:1} max={frequency==='times_per_week'?7:frequency==='monthly'?31:365} step={1} required value={amount} onChange={e=>setAmount(e.target.value)}/></label>}
+ {error&&<Alert tone="error">{error}</Alert>}
+ <div className="ws-dialog-actions"><button type="button" className="ws-button" onClick={close}>Cancel</button><button type="submit" className="ws-button is-primary">{busy?'Saving…':isNew?'Create habit':'Save changes'}<WorkspaceIcon name="check" size={16}/></button></div></fieldset></form>}
+ </WorkspaceDialog>;
 }
