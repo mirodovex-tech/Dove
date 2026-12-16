@@ -3,22 +3,22 @@
   "files": [
     {
       "path": "backend/src/app.ts",
-      "bytes": 19476,
-      "lines": 542,
-      "sha256": "1bca3fc4c16e997c7f7abd54c2751208f3968725b198f8c2d2fd487723e0cd07",
+      "bytes": 19782,
+      "lines": 575,
+      "sha256": "f34ea0103999271dda43d691a85f1c3f257aed17f82478e6ece2a16fa82c2292",
       "automatedPatternScreen": {
         "redirect": [
-          191,
-          295
+          197,
+          326
         ]
       },
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "backend/src/config.ts",
-      "bytes": 22154,
-      "lines": 658,
-      "sha256": "10a4a67ffb046b795e97c8b05bcf1563bce80ff191a9dc80715ab1bf599389c0",
+      "bytes": 22216,
+      "lines": 673,
+      "sha256": "b1bb2ac9d1a538b8111dd864a27e11829d3bfa55dbde3dd4c2064535063a4221",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
@@ -56,81 +56,81 @@
     },
     {
       "path": "backend/src/db/schema.ts",
-      "bytes": 24955,
-      "lines": 624,
-      "sha256": "1f6cbfacad44e1811b6d7e92f0b44c1cd2974ad5c9e5bdbcd067b4409519b0b4",
+      "bytes": 25342,
+      "lines": 673,
+      "sha256": "7721b91d29e04b421a01ee72b181b542c25f95dd0ddb95cdc6601bbf032436bc",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "backend/src/db/seed.ts",
-      "bytes": 7700,
-      "lines": 248,
-      "sha256": "e3f08f992729525164b7a897c4601dab74225f9512c2fb80e124004a695b874b",
+      "bytes": 7643,
+      "lines": 247,
+      "sha256": "76fc805febbe3654426e3f4ea0ae7bfc87d0a37d2c3031deb19e5c4b625137c3",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "backend/src/index.ts",
-      "bytes": 4679,
-      "lines": 119,
-      "sha256": "80efe5f4cfcd95e75aa58b50f4a91ffde56210c66c6847287442f03752f8e108",
+      "bytes": 4843,
+      "lines": 142,
+      "sha256": "84f2d11d3c004195c6dfb0bc3390e8ea82ed6db5f66f1b9b3a989fdd39e027b7",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "backend/src/integrations/ai/action-status.ts",
-      "bytes": 2954,
-      "lines": 38,
-      "sha256": "13f8ac0269d9efcc4ddc8469e926fd63d4732345ff1814691554c178b0640beb",
+      "bytes": 3231,
+      "lines": 73,
+      "sha256": "08c0b21e514b004c48f04ba6faab6007f83e9cbd9e3b903430cf5138e28bcb37",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "backend/src/integrations/ai/admission.ts",
-      "bytes": 1180,
-      "lines": 20,
-      "sha256": "5897f6b4987d41b3d6e444e31f80813270de215a51c11898741df7313bdcd19e",
+      "bytes": 1380,
+      "lines": 43,
+      "sha256": "3d7dee74e6cb7c295d0dadd46c22c5bb27a3ff13e0fd6477bcb4893b0f2ba471",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "backend/src/integrations/ai/anthropic.ts",
-      "bytes": 9170,
-      "lines": 292,
-      "sha256": "627a5b8d130f800709b01cb96eb88bb5eda637231991e8f7d51187572aefd03d",
+      "bytes": 9292,
+      "lines": 314,
+      "sha256": "6a320cc18020817942403e8072ff8699ecbea96c1e9a1dafe2b5508f3343f963",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "backend/src/integrations/ai/assistant.ts",
-      "bytes": 36231,
-      "lines": 982,
-      "sha256": "772d485ee5e45b48b091a986bd771c4a115129dc388addb3d2313807ec21383b",
+      "bytes": 37285,
+      "lines": 1102,
+      "sha256": "d5960689071fcdc2788d155feda7f4fc02072bea7f786f9ae41969c1e37b9e9d",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "backend/src/integrations/ai/attitude.ts",
-      "bytes": 5770,
+      "bytes": 5740,
       "lines": 154,
-      "sha256": "8e160b91bc21f1b1a7d6397854c8b7b8de862ab398e4fa451d4617b4b0b09c47",
+      "sha256": "0a3f4ba9e571b909365b6e45f0cf38ee8ca79d257b24372895e222c750ca73c5",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "backend/src/integrations/ai/canned-replies.ts",
-      "bytes": 8689,
-      "lines": 254,
-      "sha256": "a9d2d492d61dc1e0fa06c330e839b5f1c09a4bca992007491218eb2207b42527",
+      "bytes": 8835,
+      "lines": 290,
+      "sha256": "d5d4e0fea000700ca6cdf75e23c1ff1bc8a70a59e634fdddeada804765f3133a",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "backend/src/integrations/ai/client.ts",
-      "bytes": 18587,
-      "lines": 521,
-      "sha256": "64614393891c2eb3c19f46768a97608319c41e5b37c80b39a14b9c0e59bc519b",
+      "bytes": 18869,
+      "lines": 564,
+      "sha256": "4c81db2b058bb85ba10f457bf7af6178cab8724533e5cd7bb3cf481bae8ec097",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
@@ -144,49 +144,49 @@
     },
     {
       "path": "backend/src/integrations/ai/conversation-context.ts",
-      "bytes": 6404,
-      "lines": 90,
-      "sha256": "264eb7eb5489f98130b62c8c87530a6a7c40bd4d568cb29056426f43ee1889fd",
+      "bytes": 6812,
+      "lines": 169,
+      "sha256": "a22408a2d468e30d558dbe592ffc488d03511a1b5b88a32af6eca8dfac69d411",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "backend/src/integrations/ai/cost-control.ts",
-      "bytes": 29499,
-      "lines": 834,
-      "sha256": "b6bf932bfc0b21a3b6a4ae679d20a54df07752330ddb0e797d7ef0fbca0942ee",
+      "bytes": 29623,
+      "lines": 863,
+      "sha256": "12d57a7357bb96631c5c621f3840eb0950888745bca718b3694b367e39f9da9a",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "backend/src/integrations/ai/dove.ts",
-      "bytes": 16075,
-      "lines": 223,
-      "sha256": "7e983c9a459e5d2d9b1dd13f167d7aa28bbdd3b67aea98f02bc639a0e0390927",
+      "bytes": 16137,
+      "lines": 229,
+      "sha256": "5c4ecaf6a1fb2c53b0bad8dc90c7911c33633cb5ab4200dbdac5a2497f6c1a3f",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "backend/src/integrations/ai/fast-intent.ts",
-      "bytes": 8007,
-      "lines": 245,
-      "sha256": "38df09f60794190f69cd8b1a3868eece8c08e7b11d85f10491f8da426f0b7922",
+      "bytes": 7999,
+      "lines": 246,
+      "sha256": "490f7b4477d86af6cb7c0b26960f060c599c727d1fdd25c57f7dbfb0c1a9d4bd",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "backend/src/integrations/ai/fleet.ts",
-      "bytes": 16862,
-      "lines": 624,
-      "sha256": "e84f5d7bee0a45266f87034d2e1dd174a3ec5de5eff2791acf7719a5343ece11",
+      "bytes": 16876,
+      "lines": 629,
+      "sha256": "c9a37bf6fed1a95fd55ec5485ca9ef86f906e77b27d2c4a239a5da487c0e4db4",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "backend/src/integrations/ai/index.ts",
-      "bytes": 2964,
-      "lines": 87,
-      "sha256": "25044607dfc4d172821efaf45e66332226941689633236d37bb98b439b6e1d5b",
+      "bytes": 2987,
+      "lines": 88,
+      "sha256": "1cda88e10ff5c568e485b2da3d6f606b251d8e721056c23a483259ff32eacb07",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
@@ -200,33 +200,33 @@
     },
     {
       "path": "backend/src/integrations/ai/live-data.ts",
-      "bytes": 17015,
-      "lines": 519,
-      "sha256": "ced42c32e4953654dfb6c955e535dbcbb9090c4f85523864f8d5cb497ba86423",
+      "bytes": 17174,
+      "lines": 536,
+      "sha256": "c957068211af95b2b19f54f5d9cd5ad6a62b6a228cab0d11613ad4ebd09d6381",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "backend/src/integrations/ai/onboarding.ts",
-      "bytes": 26483,
-      "lines": 659,
-      "sha256": "39d756e978d510e63f3bf5c482ce87e17157029dcbf189799db565b03dad819b",
+      "bytes": 26524,
+      "lines": 665,
+      "sha256": "0f71397559a32a3631ea381f4c47a3c59a7ba96b051ef429ed851bbe7c8d1a1f",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "backend/src/integrations/ai/persona.ts",
-      "bytes": 9013,
-      "lines": 76,
-      "sha256": "c8fd19cbafeb1a0b9b616a4a5fd5d591f12bdaf701a05ae9f6c5fca4a162abb9",
+      "bytes": 9351,
+      "lines": 148,
+      "sha256": "f9e810204cb760d23ed9b2d4ffdf06ca5265d77f8a0bc2387ee2df6ad2425c2d",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "backend/src/integrations/ai/power-policy.ts",
-      "bytes": 1975,
-      "lines": 28,
-      "sha256": "b97312eabdf0c780475e04c17abc1486dcc700576a38e0c1f966d9c6acf559c6",
+      "bytes": 2195,
+      "lines": 72,
+      "sha256": "0aed2101a5c816489b532712ccf4cda41d6001bf7ae251fa85447e947bffe55c",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
@@ -240,105 +240,105 @@
     },
     {
       "path": "backend/src/integrations/ai/proposals.ts",
-      "bytes": 7449,
-      "lines": 228,
-      "sha256": "c17af37a1e6d4f85cbb6d178e3d2c460f327bb08f26962b1d6f40363735381a1",
+      "bytes": 7480,
+      "lines": 233,
+      "sha256": "7b9a0ee64137b74a9a8f721b9385a5e23a60a3093f9ebff07730f5225701c7a6",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "backend/src/integrations/ai/rate-limit.ts",
-      "bytes": 3256,
-      "lines": 83,
-      "sha256": "1360cbd50539bf28f2605bc02b329bcf9fddc9bad270573f5160b8f8e444aacc",
+      "bytes": 3408,
+      "lines": 108,
+      "sha256": "00dbefed630c5b2882eb94ca796007b3cfb3b39808122e81f0a913f2b51e745a",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "backend/src/integrations/ai/reply-envelope.ts",
-      "bytes": 3995,
-      "lines": 65,
-      "sha256": "540dea8edac77b52d394456c1df7cb807e465cb4b45a1e120888531ca948c029",
+      "bytes": 4167,
+      "lines": 91,
+      "sha256": "b9c07c970f694f462f445873fb5bdcde2d04ddf35bd6ce3bb5c2cb29f0a29b3a",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "backend/src/integrations/ai/response-judgment.ts",
-      "bytes": 1816,
-      "lines": 30,
-      "sha256": "9f34f66bcd070806594b27727f67f7ea64de72735526be120daeee7c49889b6d",
+      "bytes": 1927,
+      "lines": 45,
+      "sha256": "4f34f6dbb8887ccc0bf33ffab49cabcf8f31a41b3ae9f363201116417058575c",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "backend/src/integrations/ai/router.ts",
-      "bytes": 17686,
-      "lines": 486,
-      "sha256": "c25af3090824daa8cb68fe0614bef7977d02c8f1f0173c2a72671dc80344db14",
+      "bytes": 17786,
+      "lines": 500,
+      "sha256": "295fc0382b82ef318866bebbc1779ae047260f4dc5341c8381326a3e8d2cc1dc",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "backend/src/integrations/ai/simulation.ts",
-      "bytes": 34243,
-      "lines": 1053,
-      "sha256": "486ccb0a603b28924df87b69b463a033ae36b9023c0d881f3fad3f44dc370107",
+      "bytes": 34438,
+      "lines": 1135,
+      "sha256": "7b82e1647e1f860fa7d8c3a52bffe5e9a9dc574998ea85c9501717b67f446b66",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "backend/src/integrations/ai/speech.ts",
-      "bytes": 6859,
-      "lines": 207,
-      "sha256": "9549c16327d0152ef111f905709756255f9339938b2a5d553e5c4ff07af4ebfe",
+      "bytes": 6880,
+      "lines": 209,
+      "sha256": "89d99bcb6d3f0cdad6f3887b2239d528f4411bb597e80b905008a4bdcf7cc5a3",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "backend/src/integrations/ai/sse-parse.ts",
-      "bytes": 5184,
-      "lines": 175,
-      "sha256": "686d6ee4b8a2140c020c9ced4983e1752ddae621000f8955e91be49ec94dc9b4",
+      "bytes": 5211,
+      "lines": 172,
+      "sha256": "42079aae9d0176a14b11ff2790d41691aad4509741dda76eac2e7fa49432b662",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "backend/src/integrations/ai/story-seed.ts",
-      "bytes": 1866,
-      "lines": 7,
-      "sha256": "8adc50daf2d2038c0da7490a1afced5572e9be537b794b0488acc707539f5186",
+      "bytes": 1868,
+      "lines": 8,
+      "sha256": "46e92c887d2aa74efb8fdaef03b1afb0206d61146cd2313c560af1b545b3a07b",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "backend/src/integrations/ai/time-verification.ts",
-      "bytes": 5492,
-      "lines": 63,
-      "sha256": "e6fad9b7b6c61fdeea9d8a83c966f3ec948e1eb3ab59b66e9722f416a5f05c97",
+      "bytes": 5915,
+      "lines": 136,
+      "sha256": "c19ed9b4717db77414710ca6be7fd7f8a156678d73e0bb34d5771dc3a1b6e69b",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "backend/src/integrations/ai/tool-profile.ts",
-      "bytes": 2013,
-      "lines": 21,
-      "sha256": "d5a949e57147da032194350eb06f3c37aedf1277d906f356316676cf833af811",
+      "bytes": 2179,
+      "lines": 64,
+      "sha256": "0f076499149849e777f7d435695b40fc8c31ce30fd6444a7804e98111eb203eb",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "backend/src/integrations/ai/tools.ts",
-      "bytes": 29191,
-      "lines": 731,
-      "sha256": "3fd6edcdb7541c05be100fe5ca894eacad69cfdc4a4377b47128425deb8a5681",
+      "bytes": 29728,
+      "lines": 797,
+      "sha256": "e8c08c875ccd84e393522575626ed27d01f6657cc82801660b4bd7d3b41826dc",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "backend/src/integrations/ai/turn-guide.ts",
-      "bytes": 10524,
-      "lines": 72,
-      "sha256": "634ed208e27b8d4d40342c90ec0368dcb81b27d0e9b36426fea7e77dc06f3e64",
+      "bytes": 10869,
+      "lines": 131,
+      "sha256": "48fde32af975ed8a2c53c942d29ed233cf1ebeb8f15ef71d0a2ed5d46ad2db75",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
@@ -352,25 +352,25 @@
     },
     {
       "path": "backend/src/integrations/ai/upstream-circuit.ts",
-      "bytes": 5673,
-      "lines": 139,
-      "sha256": "1199fdb793e60813b17ccf42ab9b577125ad22a0aa330f933df73a955e48c60a",
+      "bytes": 6127,
+      "lines": 198,
+      "sha256": "e7d8583440363c92360a9f69eec8f962d460e255f91c79250972dbd16bddc7e8",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "backend/src/integrations/ai/videos.ts",
-      "bytes": 2989,
-      "lines": 104,
-      "sha256": "83074931b94abe6a3561c0051b7b76a860d266c579b4392e54f783e8b3bb1bc7",
+      "bytes": 2969,
+      "lines": 102,
+      "sha256": "8a72e3dc707d64b68f226109b8257424ae6abed1feb35cad6a7dd3b35fe6d647",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "backend/src/integrations/ai/workouts.ts",
-      "bytes": 56179,
-      "lines": 1416,
-      "sha256": "87e79b35ddbf9ca9282e65769b6c31ccc25f033bf819ca4f8e784f3eb5e3f443",
+      "bytes": 56206,
+      "lines": 1420,
+      "sha256": "ee7a953df3426bccd74ece4a43179180cdaf55f170f7dad2ad7afd8d0bbcc35a",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
@@ -384,33 +384,33 @@
     },
     {
       "path": "backend/src/integrations/connectors/cleanup.ts",
-      "bytes": 1193,
-      "lines": 13,
-      "sha256": "e48a50bd1dce3916e80b6db012c1146bae2228d340dfb5e704499762d5b06da0",
+      "bytes": 1309,
+      "lines": 31,
+      "sha256": "da0b9965ab3f2c81402d0271165ab16fd7c0c3888a3692524a34e07ecc9ee196",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "backend/src/integrations/connectors/google.ts",
-      "bytes": 22960,
-      "lines": 273,
-      "sha256": "c72d313bca27f46453ffd338d3c81b8b8140a6a439384ea8ef89dc7080c62e79",
+      "bytes": 26621,
+      "lines": 733,
+      "sha256": "c771ee9080d0ac491fdd4e23cc4e88ad2aadedbce27083b6dc04c3dd8db425f2",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "backend/src/integrations/connectors/tools.ts",
-      "bytes": 5291,
-      "lines": 27,
-      "sha256": "21fa9dda3696de20e8b61fc020669d46f0942f4c15492dc6d1d2d5496112a6c0",
+      "bytes": 5978,
+      "lines": 112,
+      "sha256": "81f63a72d496b78bd5f84a755aa6dbe88a17190cb32674bc775d5fa30c958aac",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "backend/src/integrations/email/dove-email.ts",
-      "bytes": 11596,
-      "lines": 283,
-      "sha256": "30d7a5f4bc5b6c781d529c1641a29e72cf081092b6510c75dfb2580d6f05b824",
+      "bytes": 11910,
+      "lines": 314,
+      "sha256": "4b1dc4e3e93f0d04d099a5d7b79a4703c35d1cb9ce332d66ce56c7ab942eb45e",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
@@ -424,9 +424,9 @@
     },
     {
       "path": "backend/src/integrations/payments/flutterwave.ts",
-      "bytes": 4194,
+      "bytes": 4190,
       "lines": 139,
-      "sha256": "42881da457a88b82f32ff5d468bd3d20102824eca7582a7494abc132b08b1651",
+      "sha256": "274a255396c221d9148a8e9e984187faa2ea3165aef6c27a8afa8e14379d4065",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
@@ -440,65 +440,65 @@
     },
     {
       "path": "backend/src/integrations/voice/tts.ts",
-      "bytes": 46112,
-      "lines": 1381,
-      "sha256": "92be858bd47837c7dd927944190d433637e01313efbddb56be1bad6e4f1ff113",
+      "bytes": 46575,
+      "lines": 1455,
+      "sha256": "4315a957c0c6b08fa57a5ebfc18b713cfd4a19aaacdc89a4d416d7a9e2282b3d",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "backend/src/integrations/whatsapp/entitlements.ts",
-      "bytes": 2897,
-      "lines": 49,
-      "sha256": "b12c4e69978d47214176a4f0f5e502245103f13710b1d22e5ef134f703f35154",
+      "bytes": 3195,
+      "lines": 81,
+      "sha256": "6b200ae5a14b46eebc70e1f5864a2865849cdcb252c089025611c31829f4506c",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "backend/src/integrations/whatsapp/inbox.ts",
-      "bytes": 5115,
-      "lines": 74,
-      "sha256": "746758a9dfd3008d379c6e13b7ae0a7f763f5b62338b89ef0d7e67550c5dbd70",
+      "bytes": 6144,
+      "lines": 165,
+      "sha256": "456e403c81bcbc201b0525e278bbfb850a69683cdd9377f055a8cda47e91a934",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "backend/src/integrations/whatsapp/test-provider.ts",
-      "bytes": 4723,
-      "lines": 57,
-      "sha256": "54dfbe54f838965c401b2fb47380568a0abb1d20373674159805ab9d4e0209af",
+      "bytes": 5556,
+      "lines": 147,
+      "sha256": "cfa86cc20eff44b15d6a409153763fc496995f1ce546d55ad0399db35329351f",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "backend/src/integrations/whatsapp/trusted-rules.ts",
-      "bytes": 3260,
-      "lines": 44,
-      "sha256": "8082086a867594d16dff5c66df3abc2e2a3cbfb9cde82046ae7c5c660b0a3f18",
+      "bytes": 3763,
+      "lines": 106,
+      "sha256": "80e68129090f625b898394cd58573c6f53906a7f886285b39f5676d34c019f2a",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "backend/src/integrations/whatsapp/webhook-auth.ts",
-      "bytes": 577,
-      "lines": 9,
-      "sha256": "d2ad9b2fda67f7b509e835b9926a4d7143cca569b1948dce78fdb5caf50df1c5",
+      "bytes": 588,
+      "lines": 13,
+      "sha256": "09d53ee7dc2109231eb536fb689dc44c8da4d087607a3951b7d8b3a991242659",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "backend/src/lib/bounded-sse.ts",
-      "bytes": 1794,
-      "lines": 35,
-      "sha256": "ce665291e8c66463542c5ed19003ec0dac4ea80b959ccbc2bc3ddccbafae516e",
+      "bytes": 2028,
+      "lines": 71,
+      "sha256": "20be14ea58b3480530658ea850a5dd7c35139e9bb1c981600c1ec9e52e11285a",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "backend/src/lib/crypto.ts",
-      "bytes": 2886,
-      "lines": 76,
-      "sha256": "eb91f1cc350b976b2e0ef82fd1efd4958af96cfcf29f398a60f3430ae3fddabb",
+      "bytes": 2875,
+      "lines": 70,
+      "sha256": "af25abd8abc811cc572fa3b26c9a3a12728a98c984df69a8399113e635578c65",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
@@ -512,25 +512,25 @@
     },
     {
       "path": "backend/src/lib/dove-tokens.ts",
-      "bytes": 34174,
-      "lines": 1104,
-      "sha256": "50241feeb6c7b1ea8c8fecffed713e47e0aaec2baed03fc43e4ba090475cabfa",
+      "bytes": 34310,
+      "lines": 1128,
+      "sha256": "00a0690280e9b87fa5fbce363db6afe89c2348384612665022dbaf3a2d4ca83a",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "backend/src/lib/errors.ts",
-      "bytes": 1556,
-      "lines": 48,
-      "sha256": "75bcfd598c74bde6d0d1f466e88a377e515a416402436c2338b4dab15570cb61",
+      "bytes": 1561,
+      "lines": 50,
+      "sha256": "4fd97c0ede9438af8c3f6146f445321b14b8c80ae13e30d3b102e6bd13634ba9",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "backend/src/lib/limited-response.ts",
-      "bytes": 1063,
-      "lines": 24,
-      "sha256": "a57ab5d1a70f48ccc8cc74c2ba7e6aa3398ffdb0df4d8be6303305bcf7d355bc",
+      "bytes": 1108,
+      "lines": 35,
+      "sha256": "bc8e2530e081ffcde9473baceca1bc35c67231d43c749e71b789fcaea4fdfecd",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
@@ -544,9 +544,9 @@
     },
     {
       "path": "backend/src/lib/period-counter.ts",
-      "bytes": 1278,
-      "lines": 25,
-      "sha256": "bb0ee23462acb1ee682478f936023da87471379440f567f09d8afcf9eebac4bc",
+      "bytes": 1380,
+      "lines": 37,
+      "sha256": "685acced1caf20bc57324dd489099b0ea2b429ccb279a99c677f470da9e5a122",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
@@ -576,9 +576,9 @@
     },
     {
       "path": "backend/src/lib/subscriptions.ts",
-      "bytes": 19737,
-      "lines": 610,
-      "sha256": "51fe49f0c8dc7775491e97c6442fb159d849eb1a3fd7c7ecebd913543db64448",
+      "bytes": 19748,
+      "lines": 616,
+      "sha256": "44af443706c7634687e80369de8b11474718cd6a356f010fcec76cb3325fc230",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
@@ -592,25 +592,25 @@
     },
     {
       "path": "backend/src/lib/work-limits.ts",
-      "bytes": 3240,
-      "lines": 69,
-      "sha256": "1658c1739b11b825853221c4b2484ae50bb5d40123626613b5331fdc44ec2772",
+      "bytes": 3688,
+      "lines": 135,
+      "sha256": "4130adf8292c741390d563cd70858d170155705eeea321b0915357619fe00c22",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "backend/src/middleware/auth.ts",
-      "bytes": 10562,
-      "lines": 288,
-      "sha256": "188e62773e97dab081582d9bef1cfd6a22c6eb6f7b831a85c03f86d200240cc2",
+      "bytes": 10565,
+      "lines": 289,
+      "sha256": "5e15fc3842507a58678ca8f51e63e140b97a32129f2f9f1008856d13a5502065",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "backend/src/middleware/error.ts",
-      "bytes": 3504,
-      "lines": 115,
-      "sha256": "cbc43733ad15183273cc293a65cdd4c2416c9c1098905f58024c055b77b32950",
+      "bytes": 3666,
+      "lines": 136,
+      "sha256": "4383ce2ed3dc55fa4bed866c8bc8eb68ec7a87ec1d18ea120aa0dfc193d03116",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
@@ -624,97 +624,97 @@
     },
     {
       "path": "backend/src/routes/ai.ts",
-      "bytes": 28532,
-      "lines": 810,
-      "sha256": "c80bbbd4efca77d6244bdd5272a4f21c666719c3321d084fa4edefbf51d728a6",
+      "bytes": 28789,
+      "lines": 837,
+      "sha256": "573f8ec2697bb09a50efdaa17c475f8c564d1336623c3b9b603ac8b963dff980",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "backend/src/routes/auth.ts",
-      "bytes": 37533,
-      "lines": 1037,
-      "sha256": "54515fdfeb21ffa8e0f682f98001f5298e9f161c4a2350b0a6ecd7797f1be460",
+      "bytes": 37964,
+      "lines": 1082,
+      "sha256": "678c29effe09c217f5b415d7e7dfce1ce018e25ea1ce8af29af4008748c994e7",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "backend/src/routes/calendar.ts",
-      "bytes": 15434,
+      "bytes": 15470,
       "lines": 488,
-      "sha256": "199fc6d047bf12514ecb58582a6c0aa68887e2ee701ec0c833f2472e06172fd3",
+      "sha256": "b080988142edeb9bef43e19df4a805df8f7d64dc11497439ea3d026fee34a43e",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "backend/src/routes/checkins.ts",
-      "bytes": 7530,
-      "lines": 234,
-      "sha256": "3c8c94b4f96ee3edc48853bde825194b7bdf0f1cbe9bfd25d39b0473e564a8ce",
+      "bytes": 7573,
+      "lines": 241,
+      "sha256": "dfb3dd500c9e1041d6ac82d3513ab14d2630c04809360a6b337df4cbeced6203",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "backend/src/routes/connectors.ts",
-      "bytes": 14158,
-      "lines": 166,
-      "sha256": "f4f811568d2bea50a32f178c7ccb9b63e0b59f2fc99b46abf4af4693ed7bda9d",
+      "bytes": 15948,
+      "lines": 408,
+      "sha256": "4feac41bcbdbe82b706302f6fa93db37e81530a0c7b98243237bdf4b68b58121",
       "automatedPatternScreen": {
         "redirect": [
-          55,
-          80
+          96,
+          175
         ]
       },
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "backend/src/routes/docs.ts",
-      "bytes": 2997,
-      "lines": 105,
-      "sha256": "ca67c2a49c74cf7a887a6d396954c4914b7cef46b72a6eb8fbaa0fd34123068b",
+      "bytes": 3005,
+      "lines": 107,
+      "sha256": "e7410515ec6602f24083a341b3d1a2ae5290695b703428c52704e414c9b063dd",
       "automatedPatternScreen": {
         "redirect": [
-          85
+          87
         ]
       },
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "backend/src/routes/google-auth.ts",
-      "bytes": 19489,
-      "lines": 279,
-      "sha256": "c4fe5f5ab84fe331a6a096ddd8973ba9a38fc90e3020591928da789f94c4f2f8",
+      "bytes": 21723,
+      "lines": 555,
+      "sha256": "fbfc84e36ba4f665933fe33eda1f32c29b3a7ace5e3871bafb50ac6c43acbd30",
       "automatedPatternScreen": {
         "redirect": [
-          93,
-          100,
-          125,
-          128
+          147,
+          155,
+          213,
+          216
         ]
       },
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "backend/src/routes/habits.ts",
-      "bytes": 10401,
-      "lines": 319,
-      "sha256": "b254491891ded5be913e4561842536a886b53432aec01b53346b604fec2c3d95",
+      "bytes": 10408,
+      "lines": 321,
+      "sha256": "3f17b350954db5ea12b74a20459b1d990c4b169e1c8840634e0ff9419c649e7d",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "backend/src/routes/memory.ts",
-      "bytes": 2588,
-      "lines": 34,
-      "sha256": "78622a25dbd49582919fac4f074d10ac3fa91d97768bd99898980127da43dcce",
+      "bytes": 3040,
+      "lines": 104,
+      "sha256": "b47a0103f62f2161750d48a9e239164e2c4db5a04c933644c446594109830d18",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "backend/src/routes/onboarding.ts",
-      "bytes": 11398,
-      "lines": 321,
-      "sha256": "a5cad46cafba62422c4ed51c0e385b401e5e5ba604e9907f812072140652a6b1",
+      "bytes": 11474,
+      "lines": 327,
+      "sha256": "a2fa3c28cd02c7ef40e350452bd91e40155c087f97a8e2d4b1f0bc77913883d8",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
@@ -722,15 +722,15 @@
       "path": "backend/src/routes/overview.ts",
       "bytes": 6214,
       "lines": 194,
-      "sha256": "10f7a1fa787e89e088f086275fbd18869c341e6d2e9d081a48c3156d9c2a8092",
+      "sha256": "490a4bdd73d2bb39fd07c11f93511d9bc6acc476b8ddd6cea59e7db5b6373b2f",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "backend/src/routes/safety.ts",
-      "bytes": 11026,
-      "lines": 366,
-      "sha256": "743625a347125e1b0a8fbd1a6230f6ee09f8c937d5b2ae4ae0e8bf6616245d13",
+      "bytes": 11095,
+      "lines": 377,
+      "sha256": "4d87a715be65c3e20dea51f0a9eca2ddddbf4276416afb9402790c876e51ecac",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
@@ -744,65 +744,65 @@
     },
     {
       "path": "backend/src/routes/subscriptions.ts",
-      "bytes": 43724,
-      "lines": 1348,
-      "sha256": "f01b98ffbd571dfa65896a2db5fe3bb4c1e5141479628d9aaa717548a518689f",
+      "bytes": 43781,
+      "lines": 1359,
+      "sha256": "581b456f8273f674d139e1ed77a820a0e6b055b84d8f7404aff0bb3db1d28bbc",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "backend/src/routes/tokens.ts",
-      "bytes": 13118,
-      "lines": 451,
-      "sha256": "8973f4c1128a40c15a211942ce78542f22a1fd54fdcfdd73865ee99be1ac8926",
+      "bytes": 13201,
+      "lines": 462,
+      "sha256": "35a68652307f6b3b1037505e5bff6b41029428ae047652577cb4263cec49d50e",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "backend/src/routes/voice.ts",
-      "bytes": 21989,
-      "lines": 683,
-      "sha256": "9ee7ac680c95e3261af230e1a20fef94aad37478a8d6da1b76bf829c802efdd7",
+      "bytes": 22278,
+      "lines": 732,
+      "sha256": "212cbbf14fcca8c141625fa3fdcc80abb4b4d9f53d7447e7279bdd8c655be206",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "backend/src/routes/whatsapp-webhook.ts",
-      "bytes": 3856,
-      "lines": 76,
-      "sha256": "8670455fa1b230b924dff795af0cfde17f7eada79697547dd60001c4a34872b1",
+      "bytes": 4022,
+      "lines": 95,
+      "sha256": "42392c6fe8ff58f8b788a6797946925465640365ebbe7d602bc578e0e5abfef3",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "backend/src/routes/whatsapp.ts",
-      "bytes": 9790,
-      "lines": 99,
-      "sha256": "3080fe38ce2c708071b99320b9d141c50d507f0c95097e12898585e71d9b464e",
+      "bytes": 12615,
+      "lines": 334,
+      "sha256": "1c2dc123a9d11d81394c394ff7ffaa78649bae54dc72033287dedaa72e249ed5",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "backend/src/routes/workouts.ts",
-      "bytes": 9621,
-      "lines": 303,
-      "sha256": "2f9ac3f5dd662fd50484cbe735c5bfc2234f5013de7cd8303bc96434332a53bc",
+      "bytes": 9706,
+      "lines": 318,
+      "sha256": "f83c5e86981b937855db7ca23a2679073a6ae9a98acd78acdb6cfa44f5a95c8d",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "backend/src/schemas/ai.ts",
-      "bytes": 13014,
-      "lines": 410,
-      "sha256": "55efea47e5a53fa403631577f1921d68961fc972fba6f842912fb5911a68bb5d",
+      "bytes": 13004,
+      "lines": 415,
+      "sha256": "e2549bc3a05f692a98abe0e8727c5a7d9ebb5acbd709af0ecf1ee851859aa51e",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "backend/src/schemas/auth.ts",
-      "bytes": 7657,
-      "lines": 234,
-      "sha256": "02929b8dbde0de583f03118b148e8c4566d2eb668cdc2bea5718b3e1f8917f3c",
+      "bytes": 7666,
+      "lines": 235,
+      "sha256": "ad45d2f151ed5dff140a99f78cc8b25641d08443b20c916e2234bbd25eb4ab73",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
@@ -816,33 +816,33 @@
     },
     {
       "path": "backend/src/schemas/common.ts",
-      "bytes": 1000,
-      "lines": 28,
-      "sha256": "28ae109f0354c31da09a3f775bcf9ccc8568591d556efc2695badf7adf2d2f68",
+      "bytes": 994,
+      "lines": 26,
+      "sha256": "63b037e2ddf381c691fb06478a54bbd188c591d0e08ea164d628b966cd6c3780",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "backend/src/schemas/habits.ts",
-      "bytes": 5796,
-      "lines": 154,
-      "sha256": "c078ffac0f69fd19c15f869597f9be008834fc7cd3d9bec31b7299030c84ebda",
+      "bytes": 5917,
+      "lines": 169,
+      "sha256": "52acbd87222d4afa3126d47ce9380e2ac8d35919222af1f1db268ecf56946de2",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "backend/src/schemas/onboarding.ts",
-      "bytes": 4723,
-      "lines": 127,
-      "sha256": "8a5e6a1a04afcb09ba5b8c0d987e2f0d61893b4a4de1d7057241420db3671f7c",
+      "bytes": 4758,
+      "lines": 132,
+      "sha256": "93776f1d9e7434e9b6c0942c2221b43dfb91348519d79f109ee2340e697bd4b8",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "backend/src/schemas/overview.ts",
-      "bytes": 3520,
-      "lines": 112,
-      "sha256": "aa75421a7921f49a585d062cb09b93a9e480f738148df201c0033652ce7a7a76",
+      "bytes": 3514,
+      "lines": 110,
+      "sha256": "887e1352c0249014457a516427a8735e281651c6c204f93cd737c8c2b9171f39",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
@@ -864,9 +864,9 @@
     },
     {
       "path": "backend/src/services/dove-memory.ts",
-      "bytes": 4558,
-      "lines": 65,
-      "sha256": "0a27f4260728bc442073a483de0e4f27bc553909c2d2e5ce306309965cc6b778",
+      "bytes": 4965,
+      "lines": 109,
+      "sha256": "33a45d652f3fcb86ded420cda0e9012e0e73e196ccf15cac0a6f91017611313b",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
@@ -880,17 +880,17 @@
     },
     {
       "path": "backend/src/services/schedule.ts",
-      "bytes": 26545,
-      "lines": 811,
-      "sha256": "fe8f41570ccb57557cdb67fce77e713907c06cbbfbf9bee9923daee4bcbc0388",
+      "bytes": 26626,
+      "lines": 821,
+      "sha256": "1c5ea64bacd601b04d364cc5557ca60bc12320d9a2a71587ff4be2064492e1c2",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "backend/src/services/sessions.ts",
-      "bytes": 3375,
-      "lines": 97,
-      "sha256": "36b493708a54610668a5cedcea98849af4c1156c5dcf22331cd79566becbd3b8",
+      "bytes": 3433,
+      "lines": 103,
+      "sha256": "ce5a955b6d45ff4f6441c0410a5a305aa0d1efdfc58fc2cd6b5e9b0a8b8be727",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
@@ -904,56 +904,56 @@
     },
     {
       "path": "backend/src/worker.ts",
-      "bytes": 978,
-      "lines": 33,
-      "sha256": "5c2bcca426c2792766313981d5353bb59a53a1e504a128c9b83ca4821a880bfb",
+      "bytes": 995,
+      "lines": 37,
+      "sha256": "001b874637bd55f757967c9a9ad87e10b55c8d4596b18274d34f7942c4e1a5d4",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "frontend/src/App.tsx",
-      "bytes": 3799,
-      "lines": 95,
-      "sha256": "29cf7f20ed02509bf115eaa36f430f67e5365a470be50c2cd9e266d47260e3aa",
+      "bytes": 4029,
+      "lines": 118,
+      "sha256": "6ae548b538ad50699c51ee4f27e576cc4afe6937b63dcb80a6824732bcbcef72",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "frontend/src/components/AppLayout.tsx",
-      "bytes": 11612,
-      "lines": 283,
-      "sha256": "6af9ebd323b4fc62e1d9924ec74484ccde18aca0b10d39b0b2fde5391b92b9f8",
+      "bytes": 12035,
+      "lines": 318,
+      "sha256": "942bbb87423753a6148b57fad047ff77fee5c5f97c8f1a6d2d1ec4dca447b215",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "frontend/src/components/AuthCard.tsx",
-      "bytes": 4496,
-      "lines": 134,
-      "sha256": "3592ec003d5ff51f6ee19c5206827442e7491ca3b97779cdf3ff906be46e215d",
+      "bytes": 4556,
+      "lines": 140,
+      "sha256": "c207395784234b48332343ca46fdc8f5f780bca85e3b49892edd37e26d4b4a2d",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "frontend/src/components/AuthForm.tsx",
-      "bytes": 8399,
-      "lines": 245,
-      "sha256": "e84ce105da15b2cfdbb95d4297ba6ced432a66797071199a45534596905f2a77",
+      "bytes": 8503,
+      "lines": 257,
+      "sha256": "eae6a284785b95c93a9f00583f84a1ff79c2a7e1d1f89ff563a3d4d276bce30a",
       "automatedPatternScreen": {
         "redirect": [
-          226
+          237
         ]
       },
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "frontend/src/components/ConnectedAppsPanel.tsx",
-      "bytes": 11895,
-      "lines": 118,
-      "sha256": "01b0002c464a2221f0fb52c1d0c95ec752febaafc0e6c47b9a10def83f34b692",
+      "bytes": 16109,
+      "lines": 433,
+      "sha256": "c86636f65fa5503cfb8516bedd5a5551d4e1c8f139572c8cf5dd5b269d2c7129",
       "automatedPatternScreen": {
         "redirect": [
-          65
+          213
         ]
       },
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
@@ -968,77 +968,77 @@
     },
     {
       "path": "frontend/src/components/GoogleAccountPanel.tsx",
-      "bytes": 6598,
-      "lines": 90,
-      "sha256": "01d94ab2b10dc6a260902b3b29896605a4aa858d44e9be87d53c94942972ea05",
+      "bytes": 7886,
+      "lines": 207,
+      "sha256": "9739dc5d2d011eb5c87d272606a1dea3fa7907fa0c2cf46189e356a8b018a40f",
       "automatedPatternScreen": {
         "redirect": [
-          49
+          66
         ]
       },
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "frontend/src/components/HabitEditor.tsx",
-      "bytes": 7129,
-      "lines": 46,
-      "sha256": "dd540d140587336998b36b9a0970eaa5033363a9c563cf78f8ba06e761973332",
+      "bytes": 11323,
+      "lines": 322,
+      "sha256": "d78f839b85dad8b916dcb93f7bf4794c3a110bd6db0d0dd818a12c7595934813",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "frontend/src/components/WhatsAppSetupPanel.tsx",
-      "bytes": 8301,
-      "lines": 37,
-      "sha256": "cf0f67092e5ab133b7d9c208377518809b0ca1caba8c365767045629c8ef91e6",
+      "bytes": 11105,
+      "lines": 295,
+      "sha256": "ba4f9e11eeb9c4e81199979a8ff6e2bb560f8b02a7107160715fbee0ecc59357",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "frontend/src/components/WorkspaceDialog.tsx",
-      "bytes": 2866,
-      "lines": 28,
-      "sha256": "4fd66a34d9f48dc2a4d6859cb926897bd60e1d52a2e6385dd10d8bc94d0e7098",
+      "bytes": 3936,
+      "lines": 119,
+      "sha256": "ac111fc84d5445a4057f43cb0be797073df7f871fd4d5ba6bdb83e35a4bc4683",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "frontend/src/components/WorkspaceIcon.tsx",
-      "bytes": 3084,
-      "lines": 113,
-      "sha256": "daae63f16aa36da4d15045b5c0e30b4fc5f34927a466fd14a7863862560d9219",
+      "bytes": 3284,
+      "lines": 147,
+      "sha256": "2d4e6a4746c88b3b7128fa55284cb013836ec8b6265dce77cc828f6beaa871b1",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "frontend/src/components/dove/DoveActionMenu.tsx",
-      "bytes": 6733,
-      "lines": 95,
-      "sha256": "89fb6b3c820f9834dc07080445dfaa705609c5fdd8f8af0963565c6be0788343",
+      "bytes": 8843,
+      "lines": 248,
+      "sha256": "5d861606568c91914b7ba8e379d651af398154ce475c08ad3e68a458984cb991",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "frontend/src/components/dove/DoveChatComposer.tsx",
-      "bytes": 4706,
-      "lines": 78,
-      "sha256": "4c2c63d80656a1c308c5f80edc6f83c7929444abad515f170ff8f7d1bea38b74",
+      "bytes": 5858,
+      "lines": 182,
+      "sha256": "18e995166fe40de33b94708f570facd943cffcf8e0c01e6aa7811db17c84f60b",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "frontend/src/components/dove/DoveFace.tsx",
-      "bytes": 12298,
-      "lines": 318,
-      "sha256": "da5164af5d87644f38ee35c2a0c14ee70e96053ba532cdaae126a1477c959915",
+      "bytes": 12395,
+      "lines": 337,
+      "sha256": "327d2b25b6505992eb923427acbfc04ca972e66ba5d21dfd47eb5d41ac232486",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "frontend/src/components/dove/DoveMemoryPanel.tsx",
-      "bytes": 5233,
-      "lines": 41,
-      "sha256": "128e0ee23de9ea6ba4157bb734c1631935ce5a6923c50a7085bb24647fe0c6de",
+      "bytes": 7976,
+      "lines": 209,
+      "sha256": "c16eb9c4fa1c1331e38c1b8ddd2a3a6128a502335363cea58b83c1d82f237298",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
@@ -1052,25 +1052,25 @@
     },
     {
       "path": "frontend/src/components/dove/DoveReactionFace.tsx",
-      "bytes": 6320,
-      "lines": 51,
-      "sha256": "44a5094b3bdaa57f3eb6611e851a163972ace44b70d3c6850bec3bded547ebcd",
+      "bytes": 9043,
+      "lines": 256,
+      "sha256": "74c1b47f57481399d9e94eec0f5f886b7ac03a68ebed09dc50505d9c9e6f1a75",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "frontend/src/components/dove/DoveWelcome.tsx",
-      "bytes": 10425,
-      "lines": 289,
-      "sha256": "62b917cb664ded30e4da7c0ebba37d0eac48d4a2662153fbec01ae5e45cebc63",
+      "bytes": 10475,
+      "lines": 294,
+      "sha256": "d2f9168c564b83433a55a29fc91d3cb0334bd5a9207d2e4a29dc7f8538e17045",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "frontend/src/components/dove/FloatingDove.tsx",
-      "bytes": 6186,
-      "lines": 160,
-      "sha256": "2bbb24af7156296f6ffdf848f764d5467a076aa3011a0cc8992da85a2172f9f7",
+      "bytes": 6236,
+      "lines": 166,
+      "sha256": "ca67f7fa0337611226e3ed17334e932ec49f3883fa2c3a026b03027898e03d93",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
@@ -1084,17 +1084,17 @@
     },
     {
       "path": "frontend/src/components/dove/rig.ts",
-      "bytes": 27937,
-      "lines": 641,
-      "sha256": "9258ded3b3c8a8944decba838051f314953a1c5aa1792556e6185fb5ee067989",
+      "bytes": 28522,
+      "lines": 726,
+      "sha256": "1d0584a036961a9c6a61b09f556fcbcd2a8002b14b9158ce85c77513111edfd9",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "frontend/src/components/dove/visemes.ts",
-      "bytes": 3655,
-      "lines": 144,
-      "sha256": "e66927ea6ab09c6c807ef1314709b99396ad4b0048e3379f07d5d30fa46b8852",
+      "bytes": 3697,
+      "lines": 165,
+      "sha256": "ddfd187c746aa5cf10a698475b8e44602d0ba5c4d3ce89376d605a70e2121907",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
@@ -1244,33 +1244,33 @@
     },
     {
       "path": "frontend/src/components/ui/Alert.tsx",
-      "bytes": 514,
-      "lines": 18,
-      "sha256": "03ae1e09255caaf729fde7df2002e61cadf940ad6c623d5b559af8bad0b83988",
+      "bytes": 524,
+      "lines": 24,
+      "sha256": "c07016e18c231e569cc11321265a5e771157675a29189d289ed52e0eb651d061",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "frontend/src/context/AuthContext.tsx",
-      "bytes": 4293,
-      "lines": 137,
-      "sha256": "6bd5708f18aa6fe8798818970044e6a73c32a589361c99b1a9164f687b2d9a83",
+      "bytes": 4389,
+      "lines": 155,
+      "sha256": "cd15bb57d9280b17a4dbe972ced310c4e2918a02e65520fbe18655ed3a6ceaa2",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "frontend/src/context/DoveCompanionContext.tsx",
-      "bytes": 11674,
-      "lines": 172,
-      "sha256": "7ed81d011a5728dc28598bdcaf80fed319facd320f89d6e377a9e4b238a5cd5b",
+      "bytes": 12887,
+      "lines": 373,
+      "sha256": "1f64670e954d1f5f8be6dce45d7b57425e0496edaa082a279981dafdad1a9cce",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "frontend/src/context/DoveConversationContext.tsx",
-      "bytes": 10793,
-      "lines": 168,
-      "sha256": "fa637ea1a9e0e4e4c27ff48ba4a59b9c9c4a3c6e76d869373357b07b3c010bbe",
+      "bytes": 12510,
+      "lines": 410,
+      "sha256": "d950d005a5b02e067a68e6c3cd59c9a3ea84f77ad393f830befff7f328441ef6",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
@@ -1324,153 +1324,153 @@
     },
     {
       "path": "frontend/src/lib/api.ts",
-      "bytes": 3281,
-      "lines": 99,
-      "sha256": "76bee9fc08c1d8eab3f714d0356fdc57f851df8ea1b5f1091d53f591f38571bb",
+      "bytes": 3471,
+      "lines": 120,
+      "sha256": "19f71f8befd665e062a788d60ecaca394c4f94f43623ddd028099202336a80b1",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "frontend/src/lib/doveActionMenu.ts",
-      "bytes": 532,
-      "lines": 9,
-      "sha256": "7edb6d22792e81746a1bbfe9720e3467c62d00e4bb52f4f5f9448405012e4c88",
+      "bytes": 592,
+      "lines": 23,
+      "sha256": "3c6650d63a8b8aa5207b03572e3ae8b4373740ae69a67bfbbb2a836b7a2f3ef5",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "frontend/src/lib/doveBlink.ts",
-      "bytes": 4297,
-      "lines": 130,
-      "sha256": "f4bc8fde17a87e8281bef7474182807b00039f371ffdaa60d4c62a6d90b1d3b6",
+      "bytes": 4310,
+      "lines": 132,
+      "sha256": "796beff9a0581c04a75885b2d81a895d48d3dc9001958f9b9d8da968037de116",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "frontend/src/lib/doveClipQueue.ts",
-      "bytes": 1357,
-      "lines": 30,
-      "sha256": "8e18af24cec0ae2dbc4beb288720c587f986c330e0ae130dac7fc80b3a0ceadc",
+      "bytes": 1466,
+      "lines": 47,
+      "sha256": "435d3a5ea11ba927e79827ac1b1702191bd5a89e8c3bdb508e4870d29b76504a",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "frontend/src/lib/doveExpressions.ts",
-      "bytes": 5704,
-      "lines": 106,
-      "sha256": "6397e9234e1e18cab493b216d6bb275ddbe78e76ef66ed0d785b5c8be729bd03",
+      "bytes": 6545,
+      "lines": 328,
+      "sha256": "97149afd0b2005d22e7f1afaa79454d85b67996a557267cf27f10e6deea9ad12",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "frontend/src/lib/doveFaceState.ts",
-      "bytes": 1921,
-      "lines": 73,
-      "sha256": "eeb535e163169ed254587fd976b0df2306e2ed8a235b657045b68fc6e70e44ca",
+      "bytes": 1925,
+      "lines": 74,
+      "sha256": "6152a710a74ff4877e97c20c3433f52612bc22d4eacc8126c27181b82f5479ae",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "frontend/src/lib/doveIdleThoughts.ts",
-      "bytes": 1544,
-      "lines": 22,
-      "sha256": "93c89ed98aff1c874ded8135751bcd9372305d349f7fec52e363d9e472ae1834",
+      "bytes": 1577,
+      "lines": 33,
+      "sha256": "a3331aa1f82adca2333493d6ddc520562fba8232176690a777a8d92909396667",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "frontend/src/lib/doveLiveAudio.ts",
-      "bytes": 3642,
-      "lines": 68,
-      "sha256": "5772a23d0b95f86e0ef857b2475812bc5406480131a75c473689eee837a0ec15",
+      "bytes": 3912,
+      "lines": 112,
+      "sha256": "147039ce0e297056b4577b6b89dcbdf770ad4b7b7e6d8bc6f7cccde6ba373c26",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "frontend/src/lib/doveMicrophone.ts",
-      "bytes": 7691,
-      "lines": 112,
-      "sha256": "a8b9514c40227aa23390b8160d6a7767fa279678a9813ee3985a5043dee4a718",
+      "bytes": 8417,
+      "lines": 260,
+      "sha256": "f45d4aa5abaf94a87009ba8c23a41aa1eb9a47fa25177d2fa138a71e5bcf5a2b",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "frontend/src/lib/doveMomentAudio.ts",
-      "bytes": 487,
-      "lines": 8,
-      "sha256": "74d30c248011f148a40979dfdab0c69a8c115207c826ff4329559b80f3d5bd6a",
+      "bytes": 506,
+      "lines": 14,
+      "sha256": "25519e02feff3cee63b7685934fe37277f9c62ed36a3071ca715c7dbb59cbbb3",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "frontend/src/lib/doveOpeningGreeting.ts",
-      "bytes": 2264,
-      "lines": 48,
-      "sha256": "9118a4ae863fe6e0f8df64ecfb86096e357af4ac084d943f79bb41f180fae163",
+      "bytes": 2496,
+      "lines": 87,
+      "sha256": "fef03a692f36725effd927a46e3602dd6c6f8bfdbdc2cc8a8b4bea45bda234aa",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "frontend/src/lib/dovePerformance.ts",
-      "bytes": 3887,
-      "lines": 56,
-      "sha256": "58d99bf929fa44dab775770a7879c619abee932f1c24502c0e7ee3c010908db3",
+      "bytes": 4122,
+      "lines": 108,
+      "sha256": "ba446edbe88e648290545f4aa86fcec5f0395c5178414c8e50ac09c83efb1e0b",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "frontend/src/lib/doveQuestions.ts",
-      "bytes": 4852,
-      "lines": 121,
-      "sha256": "3d6cfe324428bd8071090e76db4550dbc8306fbdef3f0db90706038b0ecf46b9",
+      "bytes": 4882,
+      "lines": 126,
+      "sha256": "af02bc8ce6700775f9522d5628af28328249199accf50a81d371c89cf6840928",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "frontend/src/lib/doveReactions.ts",
-      "bytes": 3209,
-      "lines": 44,
-      "sha256": "d63344f4baa389ab32b816a0d0a8a6af09535c24b9f923c3db096c4ab72d5e02",
+      "bytes": 3546,
+      "lines": 96,
+      "sha256": "4eff25cea65076c1ea0c5c49f17e120c21cf9d33300291e89034c145f8e72b04",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "frontend/src/lib/doveRig.tsx",
-      "bytes": 12509,
-      "lines": 368,
-      "sha256": "6e19aeaf6cb5272d96f99005e23ad148d37369f418def2ccf9bc46d02be23707",
+      "bytes": 12864,
+      "lines": 441,
+      "sha256": "3eab19f16e3812e7da4acda00a9ed046760a01602f6bfba87be6dafd8123d29d",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "frontend/src/lib/doveSpeech.ts",
-      "bytes": 8522,
-      "lines": 156,
-      "sha256": "fcaa099f3851f3441be32763c7bd0a27e4fa59c99e8a18590172122f3a591e30",
+      "bytes": 8870,
+      "lines": 218,
+      "sha256": "d144b34ea34143c2887c2d0fef12092577ad8293432d0bec939cf52778d2cc2a",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "frontend/src/lib/doveSpeechFixture.ts",
-      "bytes": 1944,
-      "lines": 46,
-      "sha256": "2a28dcd038281716055e75c91c797240e8e5379ab3a10c0f33579e4fce0de285",
+      "bytes": 1988,
+      "lines": 58,
+      "sha256": "517c883df8a67ffaf33619acb41922e768ba58685ee12c8b98eaf62bb1a0ece7",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "frontend/src/lib/doveStoryDraft.ts",
-      "bytes": 940,
-      "lines": 15,
-      "sha256": "c159eaa5c30483fbde95897539f9b7d9584d325196a9e752cba310b5db3cc65d",
+      "bytes": 982,
+      "lines": 21,
+      "sha256": "d0d1f86440cd7131636c71fd26bd3b4de6fdfabcb8f51618d293b381e7dd5cee",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "frontend/src/lib/habitPresentation.ts",
-      "bytes": 1600,
-      "lines": 29,
-      "sha256": "bad8850e5b2f9fbf0cd8c9169587919e7221d6ab128314cf49dcd2bd3f28eb75",
+      "bytes": 1944,
+      "lines": 55,
+      "sha256": "c49db6bc7a1f3581de5e4238aae144ce3db18d4ea96cade3153cce368b1d7594",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
@@ -2125,25 +2125,25 @@
     },
     {
       "path": "frontend/src/lib/useDoveAudio.ts",
-      "bytes": 6078,
-      "lines": 137,
-      "sha256": "18765aac4b14b74b4bcc97a94a0e6b04272b656738cae0bfa7bd5c4bea39a133",
+      "bytes": 6787,
+      "lines": 240,
+      "sha256": "528ddaa2d698743d9145b721a9f9de0a2d2b5287f348e1b682de7c9bc0fcc510",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "frontend/src/lib/useDoveIdleThoughts.ts",
-      "bytes": 2049,
-      "lines": 31,
-      "sha256": "266e85adc2f0bec212d75a318532989eb21bfa4f9118c7b45c579dd37069bf28",
+      "bytes": 2302,
+      "lines": 63,
+      "sha256": "cdf04e62c566596082da8163c95d143fc5a675577a24e31e20ade379d98a8162",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "frontend/src/main.tsx",
-      "bytes": 1124,
-      "lines": 28,
-      "sha256": "eefa4cd0a0385e5000ec5a67caebc0802f3d646bb437ec89879fd019c4fd193d",
+      "bytes": 1147,
+      "lines": 35,
+      "sha256": "454d87bb7a89f21a17f0edb8d4918723a5f15674fb57f9a03dce23cdff9eaac7",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
@@ -2157,153 +2157,153 @@
     },
     {
       "path": "frontend/src/pages/BrainLab.tsx",
-      "bytes": 9714,
-      "lines": 61,
-      "sha256": "eecb713bea3d11f789d1eb42a9259cba0db5c5b27fcf488ea9722c9a043896eb",
+      "bytes": 13525,
+      "lines": 297,
+      "sha256": "816dafdbddd0e5e809165b9bf4504240cbe4e930594316c1a26e035f8a1006e4",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "frontend/src/pages/ExpressionLab.tsx",
-      "bytes": 6261,
-      "lines": 92,
-      "sha256": "64192e9e881b50659cdda477a39bf95c715cad44ce7d9878fa6f3a31b3871f90",
+      "bytes": 7369,
+      "lines": 171,
+      "sha256": "c401e71afecba5bb153dd59430eefc47cfc035cbf39f86adcff54d9813ef4761",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "frontend/src/pages/GoogleCompletePage.tsx",
-      "bytes": 3010,
-      "lines": 52,
-      "sha256": "204efa4f6adfab32cd0d7ca9856aa93922e5f86065f83f1788b85315ad23fe3a",
+      "bytes": 3676,
+      "lines": 101,
+      "sha256": "aa3b1e140943814b4adef40aaad2063a33785ea50fe165fbad6caadb613d709b",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "frontend/src/pages/HabitsPage.tsx",
-      "bytes": 9196,
-      "lines": 47,
-      "sha256": "aa62e28c7f381ba3f870fd4d7bf9e6c64131ec68810cd5d86c9e89e3180eb97c",
+      "bytes": 13730,
+      "lines": 385,
+      "sha256": "648462718b75fbddd08deaf56ffb3a500523a87e6e3edd5c8f859165748ea1c9",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "frontend/src/pages/LandingPage.tsx",
-      "bytes": 3572,
-      "lines": 96,
-      "sha256": "598180159392c1aca10a1840d4d6c2b50a6f4dc9162b50f3ebdc5388dd7a0dde",
+      "bytes": 3606,
+      "lines": 99,
+      "sha256": "1625207a555d5a3bc05e33dfbb91390c6af00bcb6411c9e033d0571f4e90ab73",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "frontend/src/pages/MomentsLab.tsx",
-      "bytes": 17857,
-      "lines": 87,
-      "sha256": "54bb52e9d805b469e3a1af341815187f72c0acd9d8efa374edec3a466ca50c2d",
+      "bytes": 24422,
+      "lines": 595,
+      "sha256": "626b750e1e5f3aac0b46cbb0f7d2b8bc1c1117a646bd105d4a1af7e35d35fcf8",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "frontend/src/pages/PasswordRecoveryPage.tsx",
-      "bytes": 5814,
-      "lines": 68,
-      "sha256": "4fb50941355e607897d7489370f87226769caf1b1ffb0f1be2df24ae901b0bb9",
+      "bytes": 7911,
+      "lines": 218,
+      "sha256": "9d57cc8f71d59ff412662a1e8aab8c46e8b591e838ba8db0599255f442ebcd23",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "frontend/src/pages/PlaceholderPages.tsx",
-      "bytes": 766,
-      "lines": 20,
-      "sha256": "fb3f60df30499d64344930b988cb1926c50082e8b5c82a1193aa3677ef7e9926",
+      "bytes": 816,
+      "lines": 25,
+      "sha256": "435bf2073db94d7c1932b0975160dfb29773105e0526bc39accb226dae69ce4e",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "frontend/src/pages/ReactionLab.tsx",
-      "bytes": 10813,
-      "lines": 60,
-      "sha256": "5b8238c14e6ce65c4652f9b39aed8dca0f670c9cdc55388ec010a2c79ef771d8",
+      "bytes": 15198,
+      "lines": 408,
+      "sha256": "9ca8a046025ce31a9ead315c793280ea5e8c1ac200508080da3cc71e5fa5f2fd",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "frontend/src/pages/RigLab.tsx",
-      "bytes": 5378,
-      "lines": 137,
-      "sha256": "ba137a85c73ac61913e119c5c001edd276b65d024aa6e8d3116edd39333026a9",
+      "bytes": 5691,
+      "lines": 155,
+      "sha256": "9571cec7528c6f98a41b23d3f85f02b2edb162099a2ef8114ee9ee2f1dba99a0",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "frontend/src/pages/SettingsPage.tsx",
-      "bytes": 7680,
-      "lines": 37,
-      "sha256": "b91724f8e79ad3a441a44bdca419c1f9523af36419d5a298344ee70bf948a901",
+      "bytes": 11976,
+      "lines": 306,
+      "sha256": "59cdc6c2ea72a2f5dbf667c53c2ceed19cbb79896d7b6c754b2b6db752343d9e",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "frontend/src/pages/SpeechLab.tsx",
-      "bytes": 10804,
-      "lines": 132,
-      "sha256": "0c689a4f4f10d170eb962047ca54f6b25841773ba42fa7ac03799f33b883e389",
+      "bytes": 13711,
+      "lines": 335,
+      "sha256": "f250ed3a582bd5a8a623d4529beaea38c5eedc4133dca3ab3a0954b16bb45e42",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "frontend/src/pages/StoryDraft.tsx",
-      "bytes": 9943,
-      "lines": 30,
-      "sha256": "17e17f1a217dcd3332f200e08987f992fdcdf40a658202593f8784fb5276f557",
+      "bytes": 14181,
+      "lines": 306,
+      "sha256": "0af8bfabde31759c020657547d66b326f138ded2258657159473a2f8ec609b2a",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "frontend/src/pages/TalkPage.tsx",
-      "bytes": 17423,
-      "lines": 473,
-      "sha256": "727baae5949da180b341134a670c69ba9f7b2b3c475d74d954998ed91a827299",
+      "bytes": 18983,
+      "lines": 559,
+      "sha256": "ebfcabca226899b318956244d4bbcc6a4dd316208f6742dbb786d12dc3805053",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "frontend/src/pages/TodayPage.tsx",
-      "bytes": 17058,
-      "lines": 423,
-      "sha256": "1fc3215a0279e797e071371106c84fc476c1bcba02ad35752e232295265a8482",
+      "bytes": 18668,
+      "lines": 523,
+      "sha256": "300af6d75b3d7b0a5e4ec74e57a1103f25f7278c52088e987c1e0880923400f5",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "frontend/src/styles/dove-chat-composer.css",
-      "bytes": 3784,
-      "lines": 103,
-      "sha256": "7dbc222e1ebc6a631e20e87a8d985761573a0b3e2d282f05ed6cb824f96e5485",
+      "bytes": 4000,
+      "lines": 194,
+      "sha256": "615e3a1403be9ae75bbbae196ae9ef548f857d1c1f8173893203a68c9eed83c3",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "frontend/src/styles/dove-conversation.css",
-      "bytes": 9615,
-      "lines": 5,
-      "sha256": "7bd3e6b8ba12ed743b72f7d331cf0cff34c4aad3d2a24a3bab6c1cbc2ec191c9",
+      "bytes": 11780,
+      "lines": 601,
+      "sha256": "639d85bae4c81c7e1651d5a812979a863d32d75b103e5a11ae95c36a7b42724d",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "frontend/src/styles/dove-immersive.css",
-      "bytes": 4982,
-      "lines": 38,
-      "sha256": "588b40eda49c84e0ab1deddac77b05b3e06615caba489e57ab82e4d87a64a295",
+      "bytes": 5459,
+      "lines": 280,
+      "sha256": "809d6ecb22ff095d53b354499129bed845200238c2323fe80bdbe36d92a3b17e",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
     {
       "path": "frontend/src/styles/dove-reactions.css",
-      "bytes": 5639,
-      "lines": 1,
-      "sha256": "9ae31bc3ece7d8d9561773768ae6c1c00579ac2a9c68b79a0a13cdf44b052095",
+      "bytes": 7023,
+      "lines": 373,
+      "sha256": "1354d6915994bb3f959048d87b5d98b28ab58c2ff47a4c7dc3b6c31791733369",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
@@ -2325,9 +2325,9 @@
     },
     {
       "path": "frontend/src/styles/workspace-polish.css",
-      "bytes": 21721,
-      "lines": 6,
-      "sha256": "c57693d6481615cc1cc5c4dbdcf5c5e0c3903b86b1ffd82e34377c94750e4764",
+      "bytes": 27450,
+      "lines": 1482,
+      "sha256": "186a5b2dc52f5f64ddfd6f3e4ca000392ad7121f13a6179e86798cc612c75327",
       "automatedPatternScreen": {},
       "humanReview": "Not certified: inventory/automated screening is not a line-by-line audit."
     },
@@ -2357,6 +2357,6 @@
     }
   ],
   "totalFiles": 289,
-  "totalLines": 65065,
+  "totalLines": 77226,
   "warning": "Pattern absence is not evidence of security; pattern matches are not proof of a vulnerability."
 }

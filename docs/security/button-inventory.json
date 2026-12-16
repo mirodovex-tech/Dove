@@ -1,0 +1,1436 @@
+{
+  "scope": "Static first-party JSX button declarations; dynamic/generated scene controls not covered.",
+  "totalDeclarations": 143,
+  "buttons": [
+    {
+      "file": "frontend/src/components/AppLayout.tsx",
+      "line": 157,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": "Close main menu",
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/components/AppLayout.tsx",
+      "line": 226,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": "Sign out",
+      "hasClickHandler": true,
+      "hasDisabledControl": true,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/components/AppLayout.tsx",
+      "line": 241,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/components/AuthForm.tsx",
+      "line": 186,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/components/AuthForm.tsx",
+      "line": 226,
+      "tag": "button",
+      "type": "submit",
+      "ariaLabel": null,
+      "hasClickHandler": false,
+      "hasDisabledControl": true,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/components/AuthForm.tsx",
+      "line": 234,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": true,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/components/ConnectedAppsPanel.tsx",
+      "line": 115,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": true,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/components/ConnectedAppsPanel.tsx",
+      "line": 153,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": true,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/components/ConnectedAppsPanel.tsx",
+      "line": 168,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": true,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/components/ConnectedAppsPanel.tsx",
+      "line": 200,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": true,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/components/ConnectedAppsPanel.tsx",
+      "line": 222,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": true,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/components/ConnectedAppsPanel.tsx",
+      "line": 352,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": true,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/components/ConnectedAppsPanel.tsx",
+      "line": 405,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": true,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/components/ConnectedAppsPanel.tsx",
+      "line": 417,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": true,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/components/GoogleAccountPanel.tsx",
+      "line": 145,
+      "tag": "button",
+      "type": "dynamic or implicit",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": true,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/components/GoogleAccountPanel.tsx",
+      "line": 152,
+      "tag": "button",
+      "type": "dynamic or implicit",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": true,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/components/GoogleAccountPanel.tsx",
+      "line": 178,
+      "tag": "button",
+      "type": "submit",
+      "ariaLabel": null,
+      "hasClickHandler": false,
+      "hasDisabledControl": true,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/components/GoogleAccountPanel.tsx",
+      "line": 195,
+      "tag": "button",
+      "type": "dynamic or implicit",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": true,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/components/GoogleAccountPanel.tsx",
+      "line": 199,
+      "tag": "button",
+      "type": "dynamic or implicit",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": true,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/components/HabitEditor.tsx",
+      "line": 131,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/components/HabitEditor.tsx",
+      "line": 139,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/components/HabitEditor.tsx",
+      "line": 185,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/components/HabitEditor.tsx",
+      "line": 269,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/components/HabitEditor.tsx",
+      "line": 309,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/components/HabitEditor.tsx",
+      "line": 312,
+      "tag": "button",
+      "type": "submit",
+      "ariaLabel": null,
+      "hasClickHandler": false,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/components/WhatsAppSetupPanel.tsx",
+      "line": 99,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": true,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/components/WhatsAppSetupPanel.tsx",
+      "line": 134,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": true,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/components/WhatsAppSetupPanel.tsx",
+      "line": 258,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": true,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/components/WhatsAppSetupPanel.tsx",
+      "line": 270,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": true,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/components/WhatsAppSetupPanel.tsx",
+      "line": 280,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": true,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/components/WorkspaceDialog.tsx",
+      "line": 104,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": "Close dialog",
+      "hasClickHandler": true,
+      "hasDisabledControl": true,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/components/dove/DoveActionMenu.tsx",
+      "line": 132,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/components/dove/DoveActionMenu.tsx",
+      "line": 162,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/components/dove/DoveActionMenu.tsx",
+      "line": 201,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/components/dove/DoveChatComposer.tsx",
+      "line": 138,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": "Stop reply",
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/components/dove/DoveChatComposer.tsx",
+      "line": 147,
+      "tag": "button",
+      "type": "submit",
+      "ariaLabel": "Send message",
+      "hasClickHandler": false,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/components/dove/DoveChatComposer.tsx",
+      "line": 161,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": "Use microphone",
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/components/dove/DoveMemoryPanel.tsx",
+      "line": 69,
+      "tag": "button",
+      "type": "dynamic or implicit",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": true,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/components/dove/DoveMemoryPanel.tsx",
+      "line": 81,
+      "tag": "button",
+      "type": "dynamic or implicit",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": true,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/components/dove/DoveMemoryPanel.tsx",
+      "line": 98,
+      "tag": "button",
+      "type": "dynamic or implicit",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": true,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/components/dove/DoveMemoryPanel.tsx",
+      "line": 109,
+      "tag": "button",
+      "type": "dynamic or implicit",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": true,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/components/dove/DoveMemoryPanel.tsx",
+      "line": 125,
+      "tag": "button",
+      "type": "dynamic or implicit",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": true,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/components/dove/DoveMemoryPanel.tsx",
+      "line": 135,
+      "tag": "button",
+      "type": "dynamic or implicit",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": true,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/components/dove/DoveMemoryPanel.tsx",
+      "line": 177,
+      "tag": "button",
+      "type": "dynamic or implicit",
+      "ariaLabel": null,
+      "hasClickHandler": false,
+      "hasDisabledControl": true,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/components/dove/DoveMemoryPanel.tsx",
+      "line": 186,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": true,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/components/dove/DoveQuestions.tsx",
+      "line": 144,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": true,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/components/dove/DoveQuestions.tsx",
+      "line": 172,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/components/dove/DoveWelcome.tsx",
+      "line": 169,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/components/dove/DoveWelcome.tsx",
+      "line": 281,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/components/dove/FloatingDove.tsx",
+      "line": 91,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": "Dismiss Dove’s thought",
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/components/dove/FloatingDove.tsx",
+      "line": 101,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": "Open Dove",
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/components/dove/FloatingDove.tsx",
+      "line": 120,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": "Move Dove. Drag or use arrow keys.",
+      "hasClickHandler": false,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/BrainLab.tsx",
+      "line": 88,
+      "tag": "button",
+      "type": "dynamic or implicit",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/BrainLab.tsx",
+      "line": 123,
+      "tag": "button",
+      "type": "dynamic or implicit",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/BrainLab.tsx",
+      "line": 173,
+      "tag": "button",
+      "type": "dynamic or implicit",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": true,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/BrainLab.tsx",
+      "line": 185,
+      "tag": "button",
+      "type": "dynamic or implicit",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": true,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/BrainLab.tsx",
+      "line": 192,
+      "tag": "button",
+      "type": "dynamic or implicit",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/ExpressionLab.tsx",
+      "line": 102,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/ExpressionLab.tsx",
+      "line": 109,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/ExpressionLab.tsx",
+      "line": 116,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/ExpressionLab.tsx",
+      "line": 138,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/GoogleCompletePage.tsx",
+      "line": 82,
+      "tag": "button",
+      "type": "submit",
+      "ariaLabel": null,
+      "hasClickHandler": false,
+      "hasDisabledControl": true,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/HabitsPage.tsx",
+      "line": 129,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/HabitsPage.tsx",
+      "line": 156,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/HabitsPage.tsx",
+      "line": 169,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/HabitsPage.tsx",
+      "line": 191,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": true,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/HabitsPage.tsx",
+      "line": 236,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/HabitsPage.tsx",
+      "line": 249,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/HabitsPage.tsx",
+      "line": 297,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/HabitsPage.tsx",
+      "line": 305,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/HabitsPage.tsx",
+      "line": 363,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": true,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/HabitsPage.tsx",
+      "line": 372,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": true,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/MomentsLab.tsx",
+      "line": 118,
+      "tag": "button",
+      "type": "dynamic or implicit",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": true,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/MomentsLab.tsx",
+      "line": 130,
+      "tag": "button",
+      "type": "dynamic or implicit",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": true,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/MomentsLab.tsx",
+      "line": 137,
+      "tag": "button",
+      "type": "dynamic or implicit",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/MomentsLab.tsx",
+      "line": 140,
+      "tag": "button",
+      "type": "dynamic or implicit",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/MomentsLab.tsx",
+      "line": 202,
+      "tag": "button",
+      "type": "dynamic or implicit",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/MomentsLab.tsx",
+      "line": 233,
+      "tag": "button",
+      "type": "dynamic or implicit",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/MomentsLab.tsx",
+      "line": 236,
+      "tag": "button",
+      "type": "dynamic or implicit",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/MomentsLab.tsx",
+      "line": 239,
+      "tag": "button",
+      "type": "dynamic or implicit",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/MomentsLab.tsx",
+      "line": 288,
+      "tag": "button",
+      "type": "dynamic or implicit",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/MomentsLab.tsx",
+      "line": 395,
+      "tag": "button",
+      "type": "dynamic or implicit",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/MomentsLab.tsx",
+      "line": 484,
+      "tag": "button",
+      "type": "dynamic or implicit",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/MomentsLab.tsx",
+      "line": 508,
+      "tag": "button",
+      "type": "dynamic or implicit",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/MomentsLab.tsx",
+      "line": 575,
+      "tag": "button",
+      "type": "dynamic or implicit",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/MomentsLab.tsx",
+      "line": 578,
+      "tag": "button",
+      "type": "dynamic or implicit",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/PasswordRecoveryPage.tsx",
+      "line": 113,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/PasswordRecoveryPage.tsx",
+      "line": 193,
+      "tag": "button",
+      "type": "submit",
+      "ariaLabel": null,
+      "hasClickHandler": false,
+      "hasDisabledControl": true,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/ReactionLab.tsx",
+      "line": 217,
+      "tag": "button",
+      "type": "dynamic or implicit",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/ReactionLab.tsx",
+      "line": 262,
+      "tag": "button",
+      "type": "dynamic or implicit",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": true,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/ReactionLab.tsx",
+      "line": 273,
+      "tag": "button",
+      "type": "dynamic or implicit",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": true,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/ReactionLab.tsx",
+      "line": 276,
+      "tag": "button",
+      "type": "dynamic or implicit",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/RigLab.tsx",
+      "line": 84,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/RigLab.tsx",
+      "line": 101,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/RigLab.tsx",
+      "line": 108,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/RigLab.tsx",
+      "line": 118,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/RigLab.tsx",
+      "line": 135,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/SettingsPage.tsx",
+      "line": 81,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/SettingsPage.tsx",
+      "line": 199,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/SettingsPage.tsx",
+      "line": 218,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": "Spoken replies",
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/SettingsPage.tsx",
+      "line": 239,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": "Passing thoughts",
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/SpeechLab.tsx",
+      "line": 158,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": true,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/SpeechLab.tsx",
+      "line": 166,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": true,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/SpeechLab.tsx",
+      "line": 169,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": true,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/SpeechLab.tsx",
+      "line": 172,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": true,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/SpeechLab.tsx",
+      "line": 209,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/SpeechLab.tsx",
+      "line": 258,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/StoryDraft.tsx",
+      "line": 142,
+      "tag": "button",
+      "type": "dynamic or implicit",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/StoryDraft.tsx",
+      "line": 213,
+      "tag": "button",
+      "type": "dynamic or implicit",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": true,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/StoryDraft.tsx",
+      "line": 220,
+      "tag": "button",
+      "type": "dynamic or implicit",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": true,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/TalkPage.tsx",
+      "line": 161,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/TalkPage.tsx",
+      "line": 190,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": "Speak to Dove",
+      "hasClickHandler": true,
+      "hasDisabledControl": true,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/TalkPage.tsx",
+      "line": 200,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": true,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/TalkPage.tsx",
+      "line": 204,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/TalkPage.tsx",
+      "line": 207,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/TalkPage.tsx",
+      "line": 210,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/TalkPage.tsx",
+      "line": 227,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/TalkPage.tsx",
+      "line": 230,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/TalkPage.tsx",
+      "line": 233,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/TalkPage.tsx",
+      "line": 245,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/TalkPage.tsx",
+      "line": 248,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": true,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/TalkPage.tsx",
+      "line": 280,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/TalkPage.tsx",
+      "line": 293,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/TalkPage.tsx",
+      "line": 304,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/TalkPage.tsx",
+      "line": 313,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/TalkPage.tsx",
+      "line": 316,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/TalkPage.tsx",
+      "line": 346,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/TalkPage.tsx",
+      "line": 350,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": "Open main menu",
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/TalkPage.tsx",
+      "line": 394,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/TalkPage.tsx",
+      "line": 424,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/TalkPage.tsx",
+      "line": 461,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": true,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/TalkPage.tsx",
+      "line": 508,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": true,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/TalkPage.tsx",
+      "line": 520,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/TalkPage.tsx",
+      "line": 523,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/TalkPage.tsx",
+      "line": 528,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/TodayPage.tsx",
+      "line": 240,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/TodayPage.tsx",
+      "line": 260,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/TodayPage.tsx",
+      "line": 280,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/TodayPage.tsx",
+      "line": 342,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/TodayPage.tsx",
+      "line": 398,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/TodayPage.tsx",
+      "line": 420,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/TodayPage.tsx",
+      "line": 435,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": null,
+      "hasClickHandler": true,
+      "hasDisabledControl": true,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    },
+    {
+      "file": "frontend/src/pages/TodayPage.tsx",
+      "line": 490,
+      "tag": "button",
+      "type": "button",
+      "ariaLabel": "Dismiss Dove’s thought",
+      "hasClickHandler": true,
+      "hasDisabledControl": false,
+      "testCoverage": "Inventory only: flow coverage requires browser/regression evidence; not every individual button has been exercised."
+    }
+  ]
+}

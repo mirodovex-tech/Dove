@@ -2,8 +2,8 @@
   "name": "dove-code-quality",
   "private": true,
   "scripts": {
-    "format": "prettier --write ../../backend/src ../../frontend/src ../../backend/tests ../../frontend/tests",
-    "format:check": "prettier --check ../../backend/src ../../frontend/src ../../backend/tests ../../frontend/tests"
+    "format": "prettier --ignore-path ../../.prettierignore --config ../../.prettierrc.json --write ../../backend/src ../../frontend/src ../../backend/tests ../../frontend/tests",
+    "format:check": "prettier --ignore-path ../../.prettierignore --config ../../.prettierrc.json --check ../../backend/src ../../frontend/src ../../backend/tests ../../frontend/tests"
   },
   "devDependencies": {
     "prettier": "3.6.2"
