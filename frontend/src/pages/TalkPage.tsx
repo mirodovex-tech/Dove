@@ -1,3 +1,4 @@
+import { ConversationDayPlan } from '@/components/ConversationDayPlan';
 import { WorkspaceIcon } from '@/components/WorkspaceIcon';
 import { ConnectorActionReview } from '@/components/ConnectedAppsPanel';
 import { useEffect, useRef, useState } from 'react';
@@ -418,7 +419,7 @@ export default function TalkPage() {
                     <div className="dove-starter-prompts">
                       {[
                         'Help me untangle an idea.',
-                        'Let’s make a manageable plan.',
+                        'Dove, help me plan my day.',
                         'I just need to talk.',
                       ].map((prompt) => (
                         <button
@@ -450,6 +451,8 @@ export default function TalkPage() {
                 Dove is thinking…
               </p>
             )}
+            {c.planning && <ConversationDayPlan key={c.planning.today.date} session={c.planning}
+              onCancel={c.cancelPlanning} onSaved={() => close('/today')} />}
             <div ref={bottom} />
           </section>
           {notices}

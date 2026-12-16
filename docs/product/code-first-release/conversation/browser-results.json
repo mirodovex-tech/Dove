@@ -1,0 +1,19 @@
+{
+  "status": "PASS",
+  "checks": [
+    "Hi, hello, thanks and planning instructions work with browser network offline and zero HTTP requests",
+    "Failed context read never falls through to legacy chat or saves",
+    "Unavailable focus-plan read blocks guided start without AI fallback",
+    "Cancel exits the guided lane with no mutation and can start fresh",
+    "Conversation asks explicit budget/new steps, refuses ambiguous budget and duplicate existing habit",
+    "A conversational yes cannot save or invoke tools",
+    "Fresh read gate retries GET only; exact unsaved proposal opens shared editable editor",
+    "Editor discard writes nothing; original conversation proposal can reopen for review",
+    "Edited proposal is reviewed without writes and fits mobile/desktop",
+    "Only explicit modal confirmation posts once; owned saved plan is visible in Today",
+    "Existing saved daily plan is not overwritten, duplicated or handed to AI tools"
+  ],
+  "writes": 1,
+  "providerCalls": 0,
+  "errors": []
+}

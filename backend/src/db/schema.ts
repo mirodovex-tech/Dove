@@ -671,3 +671,25 @@ export const whatsAppWebhookInbox = pgTable(
     index('whatsapp_inbox_expiry_idx').on(table.expiresAt),
   ],
 );
+
+/** One reviewed focus plan per account-local date. The encrypted payload holds
+ * one-off task state and immutable save intent; recurring items link to habits.
+ * A durable request receipt prevents replay from recreating removed habits.
+ */
+export const dayPlans = pgTable(
+  'day_plans',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    date: text('date').notNull(),
+    requestId: text('request_id').notNull(),
+    payload: encryptedText('payload').notNull(),
+    version: integer('version').notNull().default(1),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('day_plans_user_date_idx').on(table.userId, table.date),
+    uniqueIndex('day_plans_user_request_idx').on(table.userId, table.requestId),
+  ],
+);

@@ -1,3 +1,5 @@
+import { codeReply } from '../lib/codeReplies.js';
+import { buildLocalReply } from '../integrations/ai/cost-control.js';
 import { createPeriodCounter } from '../lib/period-counter.js';
 import { createBoundedSse } from '../lib/bounded-sse.js';
 import { createAiAdmission } from '../integrations/ai/admission.js';
@@ -329,6 +331,35 @@ export function createAiRoutes({
       },
       200,
     );
+  });
+
+  // Pure social/help turns work without AI credentials, admission, paid quota,
+  // token budget checks, or provider voice prewarm. Auth + schema validation
+  // still apply. Never reuse the broader legacy local mutation handlers here.
+  app.use('*', async (c, next) => {
+    const chatPath = c.req.path.endsWith('/chat'), ssePath = c.req.path.endsWith('/chat/stream');
+    if (c.req.method === 'POST' && (chatPath || ssePath)) {
+      const parsed = chatRequestSchema.safeParse(await c.req.raw.clone().json().catch(() => null));
+      if (parsed.success && parsed.data.intent === 'chat') {
+        const local = codeReply(parsed.data.message);
+        if (local) {
+          const reply = buildLocalReply({
+            bubble_mood: 'encouraging',
+            cards: [{ type: 'dove_message', title: 'Dove', body: local.text, items: null, video_query: null, action_label: null }],
+            quick_replies: [],
+          }, [], parsed.data.history.slice(-18), parsed.data.message);
+          reply.routing = { thinkingMode: parsed.data.thinkingMode, complexity: 'low', model: 'local', slotName: 'local-zero-cost', lane: 'low', localZeroCost: true };
+          c.header('Cache-Control', 'no-store');
+          c.header('X-Dove-Response-Source', 'code');
+          // Deliberately no onChatReply: that callback can prewarm provider TTS.
+          if (ssePath) return streamSSE(c, async (stream) => {
+            await stream.writeSSE({ event: 'result', data: JSON.stringify(reply) });
+          });
+          return c.json(reply, 200);
+        }
+      }
+    }
+    await next();
   });
 
   // Every route below spends money when it calls the AI, so each user gets a

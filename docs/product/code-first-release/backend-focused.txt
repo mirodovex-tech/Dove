@@ -1,0 +1,12 @@
+
+ RUN  v4.1.12 /home/user/dove-production-release/backend
+
+ ✓ tests/code-replies.test.ts (5 tests) 3506ms
+     ✓ answers authenticated greetings without any configured AI  2818ms
+ ✓ tests/day-plan-upgrade.test.ts (1 test) 3066ms
+   ✓ upgrades populated production public baseline 12→13 once, retaining historical receipts and existing data  3063ms
+
+ Test Files  2 passed (2)
+      Tests  6 passed (6)
+   Start at  12:38:29
+   Duration  9.96s (transform 997ms, setup 0ms, import 3.08s, tests 6.57s, environment 0ms)

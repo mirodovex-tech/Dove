@@ -151,7 +151,7 @@ describe('when no AI service is configured', () => {
     ['/api/v1/ai/habits/from-text', { text: 'run daily' }],
     ['/api/v1/ai/habits/suggestions', { goal: 'sleep better' }],
     ['/api/v1/ai/habits/from-checklist', { items: ['Read 10 pages'] }],
-    ['/api/v1/ai/chat', { message: 'Hello' }],
+    ['/api/v1/ai/chat', { message: 'Explain light scattering' }],
     ['/api/v1/ai/customer-test', { pitch: 'Fresh roasted coffee delivered every Monday.' }],
   ])('POST %s answers 503', async (path, body) => {
     const { app } = await createTestApp();

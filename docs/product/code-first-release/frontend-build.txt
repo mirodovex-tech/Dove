@@ -1,0 +1,20 @@
+vite v7.3.8 building client environment for production...
+transforming...
+✓ 200 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                              0.53 kB │ gzip:   0.33 kB
+dist/assets/ReactionLab-4INqsx8J.css         5.64 kB │ gzip:   1.70 kB
+dist/assets/index-CWDKCHIO.css             294.64 kB │ gzip:  43.58 kB
+dist/assets/doveMomentAudio-BytYR7Aj.js      0.18 kB │ gzip:   0.18 kB
+dist/assets/ReactionLab-5QgspDei.js          9.94 kB │ gzip:   3.98 kB
+dist/assets/MomentsLab-BGpAQpe7.js          16.37 kB │ gzip:   5.46 kB
+dist/assets/BrainLab-rAIiP57-.js           162.01 kB │ gzip:  23.64 kB
+dist/assets/index-T0RLWc4H.js              734.06 kB │ gzip: 242.66 kB
+dist/assets/doveMoments-rap0ri7d.js      1,689.26 kB │ gzip: 205.94 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 3.77s

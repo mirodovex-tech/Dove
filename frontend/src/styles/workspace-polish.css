@@ -1480,3 +1480,34 @@
     transition: none;
   }
 }
+
+
+/* Reviewed focus plans: one-off work stays distinct from recurring habits. */
+.daily-plan-panel { margin: 24px 0; }
+.daily-plan-panel .home-section-title { flex-wrap: wrap; gap: 14px; }
+.day-plan-context { font-size: 13px; line-height: 1.7; color: #637260; }
+.day-plan-step { border: 1px solid #dce3d3; border-radius: 14px; padding: 18px; display: grid; gap: 14px; min-width: 0; }
+.day-plan-step legend { padding: 0 8px; font-size: 12px; font-weight: 700; color: #45623e; }
+.day-plan-editor { display: grid; gap: 18px; }
+.day-plan-editor > fieldset { display: grid; gap: 18px; }
+.day-plan-editor .habit-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; min-width: 0; }
+.day-plan-editor input, .day-plan-editor select { min-width: 0; width: 100%; }
+.day-plan-review-heading { font-size: 14px; }
+.day-plan-review-list { padding-left: 22px; display: grid; gap: 16px; }
+.day-plan-review-list li { padding: 12px; border-radius: 10px; background: #f2f5eb; overflow-wrap: anywhere; }
+.day-plan-review-list strong, .day-plan-review-list span, .day-plan-review-list small { display: block; }
+.day-plan-review-list span, .day-plan-review-list small { margin-top: 5px; font-size: 12px; color: #5c705a; }
+.day-plan-history { display: flex; flex-wrap: wrap; align-items: end; gap: 14px; margin: 10px 0 18px; }
+.day-plan-history .ws-field { max-width: 220px; }
+.day-plan-saved-list { padding: 0; list-style: none; }
+.day-plan-saved-list > li { border-bottom: 1px solid #e9ede2; }
+.day-plan-routine { padding: 16px 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
+.day-plan-routine > div { min-width: 0; flex: 1 1 160px; overflow-wrap: anywhere; }
+.day-plan-routine strong, .day-plan-routine small { display: block; }
+.day-plan-routine small { color: #6d7d66; margin-top: 5px; font-size: 12px; }
+@media (max-width: 420px) { .day-plan-editor .habit-form-grid { grid-template-columns: 1fr; } .day-plan-step { padding: 12px; } }
+
+/* Guided conversation stays text-first and uses the existing review modal. */
+.day-plan-conversation { margin: 12px 0; padding: 16px; border: 1px solid #ccd8c2; border-radius: 16px; background: #f6f8ef; color: #244c3c; overflow-wrap: anywhere; }
+.day-plan-conversation p { margin: 0 0 12px; }
+.day-plan-conversation button, .day-plan-conversation a { margin: 4px 12px 4px 0; }

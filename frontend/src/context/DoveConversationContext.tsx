@@ -11,6 +11,10 @@ import {
   startBrowserRecognition,
 } from '@/lib/doveMicrophone';
 
+import { beginPlanning, planningTurn, startsDayPlanning, type PlanningSession } from '@/lib/dayPlanConversation';
+import { codeReply } from '@/lib/codeReplies';
+import { dayPlanRequest, parseSavedDayPlan } from '@/lib/dayPlans';
+
 type Turn = { role: 'user' | 'assistant'; content: string };
 type Reply = {
   response_plan: DoveResponsePlan;
@@ -31,6 +35,9 @@ function useConversationState() {
   const [partial, setPartial] = useState('');
   const [messages, setMessages] = useState<Turn[]>([]);
   const [reply, setReply] = useState<Reply | null>(null);
+  const [planning, setPlanning] = useState<PlanningSession | null>(null);
+  const planningRef = useRef<PlanningSession | null>(null);
+  function updatePlanning(value: PlanningSession | null) { planningRef.current = value; setPlanning(value); }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [interruption, setInterruption] = useState('');
@@ -96,7 +103,40 @@ function useConversationState() {
       abort = new AbortController();
     controller.current = abort;
     setMessages((m) => [...m, { role: 'user', content: text }]);
+    const guided = !!planningRef.current || startsDayPlanning(text);
     try {
+      const local = !planningRef.current ? codeReply(text) : null;
+      if (local) {
+        setInterruption('Answered on this device. No AI or speech-provider request was made.');
+        // Offline means no HTTP request AND no provider speech/prewarm.
+        modeRef.current = 'text'; setMode('text');
+        setMessages((messages) => [...messages, { role: 'assistant', content: local.text }]);
+        live.current.setMood('curious');
+        return;
+      }
+      if (guided) {
+        // This lane must never reach legacy AI tools, including when a context
+        // read fails. Text responses avoid any provider/TTS spend or invented speech.
+        modeRef.current = 'text'; setMode('text');
+        let result;
+        if (planningRef.current) result = planningTurn(planningRef.current, text);
+        else {
+          const today = await dayPlanRequest('/today');
+          if (id !== chatSerial.current || !active.current) return;
+          const start = beginPlanning(today);
+          const view = await dayPlanRequest(`/day-plans?date=${encodeURIComponent(start.session.today.date)}`) as { date?: string; plan?: unknown };
+          if (!view || view.date !== start.session.today.date || !('plan' in view)) throw Error('Could not verify the current focus plan. Check Today before trying again.');
+          if (view.plan !== null) {
+            if (parseSavedDayPlan(view.plan).date !== view.date) throw Error('The saved focus plan date could not be verified.');
+            result = { session: null, message: 'You already have a saved focus plan for today. Open Today to follow it through. I have not changed it or made another one.' };
+          } else result = start;
+        }
+        if (id !== chatSerial.current || !active.current) return;
+        updatePlanning(result.session);
+        setMessages((messages) => [...messages, { role: 'assistant', content: result.message }]);
+        live.current.setMood('curious');
+        return;
+      }
       const value = await api<Reply>('/ai/chat', {
         method: 'POST',
         body: {
@@ -130,7 +170,7 @@ function useConversationState() {
       );
       setDraft((current) => current || text);
       setInterruption(
-        'Your message is saved for editing in text mode. If it requested an action, check its status before retrying; a lost reply does not prove the action failed.',
+        guided ? 'Could not verify the planning context. This step only reads Today; no plan save or AI request was attempted. Your message is available to edit or retry.' : 'Your message is saved for editing in text mode. If it requested an action, check its status before retrying; a lost reply does not prove the action failed.',
       );
       live.current.setMood('apologetic');
     } finally {
@@ -311,6 +351,7 @@ function useConversationState() {
     beginOpening();
   }
   function exit() {
+    updatePlanning(null);
     active.current = false;
     stopMic();
     stopChat();
@@ -352,6 +393,11 @@ function useConversationState() {
     };
   }, []);
   return {
+    planning,
+    cancelPlanning: () => {
+      updatePlanning(null);
+      setMessages((messages) => [...messages, { role: 'assistant', content: 'Planning draft closed. Check Today for any save already confirmed or still in flight.' }]);
+    },
     pauseOpening,
     opening,
     mode,
@@ -385,6 +431,7 @@ function useConversationState() {
     },
     finish: () => capture.current?.finish(),
     clear: () => {
+      updatePlanning(null);
       stopMic();
       stopChat();
       live.current.clear();

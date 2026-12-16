@@ -1,0 +1,43 @@
+{
+  "status": "PASS",
+  "checks": [
+    "Editing and review create no server records; one-off versus repeating behaviour is explicit",
+    "Review can be edited before any save",
+    "Review fits 390px and 1280px viewports",
+    "Double-click-safe mixed save commits once; a lost POST reply is verified through GET without resending",
+    "Today-only work is not a recurring habit; the chosen routine uses the existing habits system",
+    "Committed task change with unavailable readback pauses controls; read-only refresh recovers real state",
+    "One-off task completion and undo persist without habit check-ins",
+    "Reload restores the saved plan and does not offer a second plan for the same day",
+    "Saved plan fits mobile and desktop without horizontal overflow",
+    "Missing receipt is treated as unknown; status checks are GET-only and explicit retry preserves exact reviewed request",
+    "A different signed-in account gets its own plan without exposing or modifying the first account",
+    "Zero AI/voice requests and no uncaught browser exceptions"
+  ],
+  "browserErrors": [],
+  "browserWrites": [
+    {
+      "method": "POST",
+      "path": "/api/v1/day-plans"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/day-plans/e81f6300-5b27-43b6-a843-834468a221cc/tasks/698112af-0894-44e8-90c7-d07e9b89b4e8"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/day-plans/e81f6300-5b27-43b6-a843-834468a221cc/tasks/698112af-0894-44e8-90c7-d07e9b89b4e8"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/day-plans"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/day-plans"
+    }
+  ],
+  "providerCalls": 0,
+  "externalAttemptsBlocked": 0,
+  "scope": "Local Chromium with actual Hono handlers and disposable in-memory PGlite PostgreSQL. Network/provider requests blocked; no hosted staging/production traffic."
+}

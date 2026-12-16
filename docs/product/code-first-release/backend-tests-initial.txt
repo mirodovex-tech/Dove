@@ -1,0 +1,354 @@
+
+ RUN  v4.1.12 /home/user/dove-production-release/backend
+
+ ✓ tests/connectors.test.ts (39 tests) 7678ms
+     ✓ denies unauthenticated access and disables unconfigured services honestly  2757ms
+ ✓ tests/google-linking.test.ts (21 tests) 7907ms
+     ✓ requires authentication on every linking endpoint  3165ms
+     ✓ rejects cross-account and same-account different-session completion  375ms
+     ✓ never assigns one Google subject to two users in competing completions  336ms
+     ✓ invalidates the old ticket when a new link attempt starts  348ms
+     ✓ rate-limits password confirmation by user, even if IP changes  377ms
+stderr | tests/security.test.ts > Backend Security & Breach Penetration Tests > locks down production CORS default and blocks cross-origin cookie CSRF mutations
+[config] DATA_ENCRYPTION_KEY is not set; deriving at-rest field encryption key via HKDF from JWT_SECRET.
+
+ ✓ tests/security.test.ts (22 tests) 7324ms
+     ✓ sets hardened security headers and omits stale Agent OpenAPI tag  2988ms
+     ✓ rate-limits brute-force login attempts with 429 and Retry-After  829ms
+     ✓ prevents X-Forwarded-For spoofing from bypassing per-email login brute-force throttling  834ms
+ ✓ tests/ai.test.ts (31 tests) 7202ms
+     ✓ reports the model when AI is configured  2935ms
+     ✓ scales Market Simulation depth across Free (1d/1x), Mid (1d/2x), Plus (3d/3x), and Ultra (3d/5x)  384ms
+ ✓ tests/day-plans.test.ts (21 tests) 5993ms
+     ✓ requires authentication and has no mutation while just reading a draft day  3145ms
+ ✓ tests/whatsapp-inbox.test.ts (17 tests) 5938ms
+     ✓ derives ownership from exact server assets and encrypts only the individual event  3250ms
+ ✓ tests/whatsapp-connect.test.ts (15 tests) 5785ms
+     ✓ requires signed-in auth and exact pinned server ID  3084ms
+     ✓ requires exact explicit approval and never accepts client tokens or owner IDs  486ms
+ ✓ tests/auth.test.ts (20 tests) 5131ms
+       ✓ creates an account and returns a session  2942ms
+ ✓ tests/habits.test.ts (17 tests) 5140ms
+       ✓ creates a habit with empty stats  3086ms
+ ✓ tests/tokens.test.ts (5 tests) 5330ms
+     ✓ assigns Wood (free), Bronze (mid), Silver (plus), and Gold (ultra) metals with 1x/2x/3x/5x power  3591ms
+     ✓ redeems a 24h Mid Trial Pass to unlock unlimited habits and applies a 10% discount coupon at checkout  1045ms
+ ✓ tests/checkins.test.ts (11 tests) 4911ms
+       ✓ creates a check-in, then updates it when repeated  3079ms
+ ✓ tests/subscriptions.test.ts (8 tests) 5273ms
+     ✓ lists all 4 Dove subscription plans publicly  3142ms
+     ✓ enforces the Free tier 10/day Dove AI chat limit  454ms
+     ✓ allocates voice limits, streak freezes, vacation mode, reschedules, and calendar sync across tiers  425ms
+     ✓ blocks AI quota bypasses (from-checklist, unarchive tool, reschedule tool, and chat run_market_test)  349ms
+ ✓ tests/fast-intent.test.ts (40 tests) 4766ms
+     ✓ still resolves check-offs locally after the matcher returns null  4581ms
+ ✓ tests/compliance.test.ts (7 tests) 5230ms
+     ✓ sets CSP, HSTS, nosniff, and referrer-policy security headers  3712ms
+     ✓ exports personal data (JSON & CSV) and permanently deletes all records on account deletion  399ms
+     ✓ logs automated email confirmations on password, email, and billing changes + PCI rejection  446ms
+stdout | tests/ai-e2e.test.ts > end to end against a local AI stand-in > turns a sentence into habits over real HTTP
+[ai] stub-model: 10 prompt + 5 completion tokens
+
+stdout | tests/ai-e2e.test.ts > end to end against a local AI stand-in > runs a tool call from Dove and returns structured cards
+[ai] stub-model: 10 prompt + 5 completion tokens
+
+stdout | tests/ai-e2e.test.ts > end to end against a local AI stand-in > runs a tool call from Dove and returns structured cards
+[ai] stub-model: 10 prompt + 5 completion tokens
+
+stderr | tests/ai-e2e.test.ts > end to end against a local AI stand-in > hides a rejected key behind a 502
+[ai] provider returned 401: Incorrect API key provided: ***
+
+stderr | tests/ai-e2e.test.ts > end to end against a local AI stand-in > gives up when the service does not answer in time
+[ai] request failed: The operation was aborted due to timeout
+
+ ✓ tests/ai-e2e.test.ts (4 tests) 5464ms
+     ✓ gives up when the service does not answer in time  305ms
+ ✓ tests/voice.test.ts (11 tests) 4761ms
+     ✓ reports unconfigured status and returns 503 when no TTS key is set  3609ms
+stderr | tests/audit-regressions.test.ts > local adversarial regressions (no real identity/email providers) > never sends a deletion success notification when the deletion transaction fails
+[expected synthetic SQL error details omitted]
+
+stderr | tests/audit-regressions.test.ts > local adversarial regressions (no real identity/email providers) > does not report deletion as failed after commit if notification delivery throws
+[account-deletion] Post-commit notification could not be delivered.
+
+ ✓ tests/audit-regressions.test.ts (9 tests) 4289ms
+     ✓ never auto-links a new Clerk identity to an existing Dove account by email  3242ms
+ ✓ tests/dove-working-set.test.ts (32 tests) 4047ms
+     ✓ sends the older relevant source constraint to the model without promoting it into trusted system text  3180ms
+ ✓ tests/google-auth.test.ts (15 tests) 4190ms
+     ✓ redirects only to Google with state, nonce, S256 PKCE, exact callback and minimal scopes  3006ms
+stderr | tests/scale-reliability.test.ts > Scale, Load & Live Reliability Suite > paginates habits cleanly and records sanitized client crash reports
+[crash-report] {"level":"error","type":"client_crash","message":"TypeError: Cannot read properties of undefined","source":"AppErrorBoundary","route":"/plans","clientVersion":"1.1.1","requestId":"0dfcfcbd-4094-4306-84c2-c648f98c46e7","timestamp":"2026-12-16T12:42:15.958Z"}
+
+ ✓ tests/scale-reliability.test.ts (4 tests) 3678ms
+     ✓ verifies scale indexes exist and readiness + version headers work  3050ms
+     ✓ handles 120 concurrent mixed API requests with zero 5xx errors  425ms
+ ✓ tests/scheduling.test.ts (6 tests) 3762ms
+     ✓ supports every_n_days, monthly (with month-end clamping), and start/end sprint bounds  2978ms
+ ✓ tests/code-replies.test.ts (5 tests) 3755ms
+     ✓ answers authenticated greetings without any configured AI  3280ms
+ ✓ tests/stress-hardening.test.ts (21 tests) 3566ms
+     ✓ allows two same-user voice requests but rejects a third before provider work  2916ms
+ ✓ tests/dove-brain.test.ts (7 tests) 3532ms
+     ✓ requires authentication and explicit consent; supports edit/review/forget with isolation and encryption  3045ms
+stderr | tests/cost-control.test.ts > AI Cost-Control Suite > locks Free tier away from flagship models and auto-downgrades on monthly budget cap
+[ai-router] slot #5 failed with AI_RATE_LIMITED; considering eligible fallback
+
+ ❯ tests/cost-control.test.ts (6 tests | 2 failed) 3661ms
+     × handles simple greetings, habit lists, and check-offs locally at $0 AI cost 2969ms
+     ✓ caches habit parsing, goal suggestions, and check-in digests in SQLite 245ms
+     ✓ caches identical 100-customer Market Test pitches for 24h 155ms
+     ✓ locks Free tier away from flagship models and auto-downgrades on monthly budget cap 5ms
+     ✓ tracks token usage, enforces daily token caps, and switches onboarding to templates at monthly USD cap 172ms
+     × reports live savings, local $0 hits, and thinkingMode routing on GET /api/v1/ai/usage 112ms
+ ✓ tests/dove-conversation.test.ts (49 tests) 3483ms
+     ✓ routes compound gratitude/corrections to contextual reasoning, not canned thanks  2939ms
+ ✓ tests/system.test.ts (7 tests) 3369ms
+     ✓ reports its health  2878ms
+ ✓ tests/dove-reliability.test.ts (42 tests) 3465ms
+     ✓ handles the captured unknown-send question without letting model prose invent a receipt or advise retry  2750ms
+ ✓ tests/overview.test.ts (6 tests) 3309ms
+     ✓ lists active habits with their status for the day  2787ms
+ ✓ tests/ai-potency.test.ts (3 tests) 3137ms
+     ✓ resolves "consistency score" and "complete all today" locally at $0 AI cost  2838ms
+ ✓ tests/onboarding.test.ts (4 tests) 3332ms
+     ✓ marks newly registered users as onboardingCompleted: false and saves profile + AI schedule  2890ms
+stderr | tests/ai-speed-boundaries.test.ts > bounded provider and process work, not a load test > bounds fast outage fallback even with a 38-slot fleet
+[ai-router] slot #1 failed with AI_UNAVAILABLE; considering eligible fallback
+
+stderr | tests/ai-speed-boundaries.test.ts > bounded provider and process work, not a load test > bounds fast outage fallback even with a 38-slot fleet
+[ai-router] slot #2 failed with AI_UNAVAILABLE; considering eligible fallback
+
+stderr | tests/ai-speed-boundaries.test.ts > bounded provider and process work, not a load test > bounds auto outage fallback even with a 38-slot fleet
+[ai-router] slot #1 failed with AI_UNAVAILABLE; considering eligible fallback
+
+stderr | tests/ai-speed-boundaries.test.ts > bounded provider and process work, not a load test > bounds auto outage fallback even with a 38-slot fleet
+[ai-router] slot #2 failed with AI_UNAVAILABLE; considering eligible fallback
+
+stderr | tests/ai-speed-boundaries.test.ts > bounded provider and process work, not a load test > bounds auto outage fallback even with a 38-slot fleet
+[ai-router] slot #3 failed with AI_UNAVAILABLE; considering eligible fallback
+
+stderr | tests/ai-speed-boundaries.test.ts > bounded provider and process work, not a load test > bounds deep outage fallback even with a 38-slot fleet
+[ai-router] slot #1 failed with AI_UNAVAILABLE; considering eligible fallback
+
+stderr | tests/ai-speed-boundaries.test.ts > bounded provider and process work, not a load test > bounds deep outage fallback even with a 38-slot fleet
+[ai-router] slot #2 failed with AI_UNAVAILABLE; considering eligible fallback
+
+stderr | tests/ai-speed-boundaries.test.ts > bounded provider and process work, not a load test > bounds deep outage fallback even with a 38-slot fleet
+[ai-router] slot #3 failed with AI_UNAVAILABLE; considering eligible fallback
+
+ ✓ tests/ai-speed-boundaries.test.ts (8 tests) 3147ms
+     ✓ holds the ordinary HTTP user lease while the actual model work is pending  2825ms
+ ✓ tests/mode-onboarding.test.ts (4 tests) 2934ms
+     ✓ persists primaryMode and 10-option useCases on register and allocates tier on onboarding  2808ms
+ ✓ tests/ai-fleet.test.ts (5 tests) 2930ms
+     ✓ exposes tier pool counts and unlocked models via GET /api/v1/ai/fleet  2768ms
+ ✓ tests/cloud-stack.test.ts (3 tests) 3165ms
+     ✓ reports live stack capabilities on GET /api/v1/system/stack and /api/v1/auth/config  2935ms
+ ✓ tests/payments.test.ts (3 tests) 3229ms
+     ✓ reports gateway configuration and blocks unpaid self-upgrades in strict production mode  2880ms
+ ✓ tests/day-plan-upgrade.test.ts (1 test) 2804ms
+   ✓ upgrades populated production public baseline 12→13 once, retaining historical receipts and existing data  2802ms
+ ✓ tests/whatsapp-setup.test.ts (2 tests) 2828ms
+     ✓ does not expose a setup contract or connect endpoint without auth  2635ms
+ ✓ tests/dove-judgment.test.ts (19 tests) 3174ms
+     ✓ uses the guard in the real assistant composition path with a scripted model  3156ms
+ ✓ tests/workouts.test.ts (2 tests) 2876ms
+     ✓ serves the anatomical body-part guide and exercise encyclopedia  2682ms
+ ✓ tests/live-data.test.ts (3 tests) 2944ms
+     ✓ fetches live weather data for a requested city and caches it  2753ms
+ ✓ tests/whatsapp-webhook.test.ts (11 tests) 2830ms
+     ✓ mounts a public fail-closed webhook without weakening authenticated setup  2801ms
+stdout | tests/audit-route-boundaries.test.ts > rejects anonymous and forged-token requests across the selected private route inventory
+Local private route probes: 74; no external requests
+
+ ✓ tests/audit-route-boundaries.test.ts (1 test) 2899ms
+   ✓ rejects anonymous and forged-token requests across the selected private route inventory  2898ms
+stdout | tests/ai-client.test.ts > AiClient.chat > posts to the chat-completions endpoint with the key and token cap
+[ai] test-model: 12 prompt + 7 completion tokens
+
+stdout | tests/ai-client.test.ts > AiClient.chat > passes tools through and reads tool calls back
+[ai] test-model: 12 prompt + 7 completion tokens
+
+stdout | tests/ai-client.test.ts > AiClient.chat > retries once on transient 503 when maxRetries is enabled
+[ai] test-model: 12 prompt + 7 completion tokens
+
+stdout | tests/ai-client.test.ts > AiClient.chat > switches to max_tokens when a provider rejects max_completion_tokens
+[ai] test-model: 12 prompt + 7 completion tokens
+
+stdout | tests/ai-client.test.ts > AiClient.chat > switches to max_tokens when a provider rejects max_completion_tokens
+[ai] test-model: 12 prompt + 7 completion tokens
+
+stdout | tests/ai-client.test.ts > AiClient.generateObject > asks for a strict JSON schema and returns the validated answer
+[ai] test-model: 12 prompt + 7 completion tokens
+
+stdout | tests/ai-client.test.ts > AiClient.generateObject > retries once when the first answer does not fit the schema
+[ai] test-model: 12 prompt + 7 completion tokens
+
+stdout | tests/ai-client.test.ts > AiClient.generateObject > retries once when the first answer does not fit the schema
+[ai] test-model: 12 prompt + 7 completion tokens
+
+stdout | tests/ai-client.test.ts > AiClient.generateObject > gives up after a second bad answer
+[ai] test-model: 12 prompt + 7 completion tokens
+
+stdout | tests/ai-client.test.ts > AiClient.generateObject > gives up after a second bad answer
+[ai] test-model: 12 prompt + 7 completion tokens
+
+stdout | tests/ai-client.test.ts > AiClient.generateObject > falls back to JSON mode when the provider rejects a strict schema
+[ai] test-model: 12 prompt + 7 completion tokens
+
+stdout | tests/ai-client.test.ts > AiClient.generateObject > falls back to JSON mode when the provider rejects a strict schema
+[ai] test-model: 12 prompt + 7 completion tokens
+
+ ✓ tests/ai-client.test.ts (19 tests) 534ms
+     ✓ retries once on transient 503 when maxRetries is enabled  468ms
+stderr | tests/upstream-circuit.test.ts > same-domain fallback and hard tier/capability boundaries > skips six sibling aliases and still reaches an eligible independent provider within the Fast two-attempt budget
+[ai-router] slot #1 failed with AI_UNAVAILABLE; considering eligible fallback
+
+stderr | tests/upstream-circuit.test.ts > same-domain fallback and hard tier/capability boundaries > fast-fails after a group rate limit without new calls, with a Retry-After header
+[ai-router] slot #1 failed with AI_RATE_LIMITED; considering eligible fallback
+
+stderr | tests/upstream-circuit.test.ts > same-domain fallback and hard tier/capability boundaries > shares the single half-open probe across router aliases and permits no hidden duplicate
+[ai-router] slot #1 failed with AI_RATE_LIMITED; considering eligible fallback
+
+stderr | tests/upstream-circuit.test.ts > same-domain fallback and hard tier/capability boundaries > never uses an out-of-tier or tool-incompatible peer when a permitted group is open
+[ai-router] slot #1 failed with AI_RATE_LIMITED; considering eligible fallback
+
+stderr | tests/upstream-circuit.test.ts > same-domain fallback and hard tier/capability boundaries > allows a peer model for a model-specific error without opening its credential group
+[ai-router] slot #1 failed with AI_PROVIDER_ERROR; considering eligible fallback
+
+stderr | tests/upstream-circuit.test.ts > same-domain fallback and hard tier/capability boundaries > protects generateObject as well as chat
+[ai-router] slot #1 failed with AI_RATE_LIMITED; considering eligible fallback
+
+stderr | tests/upstream-circuit.test.ts > configured transport integration, no live network > groups same-origin credentials across models and paths, without leaking keys in metadata
+[ai] provider returned 429: synthetic
+
+stderr | tests/upstream-circuit.test.ts > configured transport integration, no live network > groups same-origin credentials across models and paths, without leaking keys in metadata
+[ai-router] slot #1 failed with AI_RATE_LIMITED; considering eligible fallback
+
+stderr | tests/upstream-circuit.test.ts > configured transport integration, no live network > configured fallback bypasses sibling aliases and reaches an independent origin
+[ai] provider returned 429: {"error":{}}
+
+stderr | tests/upstream-circuit.test.ts > configured transport integration, no live network > configured fallback bypasses sibling aliases and reaches an independent origin
+[ai-router] slot #1 failed with AI_RATE_LIMITED; considering eligible fallback
+
+stderr | tests/upstream-circuit.test.ts > configured transport integration, no live network > does not hide a second retry inside a single configured client
+[ai] provider returned 503: {"error":{}}
+
+stderr | tests/upstream-circuit.test.ts > configured transport integration, no live network > does not hide a second retry inside a single configured client
+[ai-router] slot #1 failed with AI_UNAVAILABLE; considering eligible fallback
+
+stderr | tests/upstream-circuit.test.ts > configured transport integration, no live network > does not retry streaming status 401 through buffered chat
+[ai] provider returned 401: synthetic
+
+stderr | tests/upstream-circuit.test.ts > configured transport integration, no live network > does not retry streaming status 402 through buffered chat
+[ai] provider returned 402: synthetic
+
+stderr | tests/upstream-circuit.test.ts > configured transport integration, no live network > does not retry streaming status 429 through buffered chat
+[ai] provider returned 429: synthetic
+
+stderr | tests/upstream-circuit.test.ts > configured transport integration, no live network > does not retry streaming status 500 through buffered chat
+[ai] provider returned 500: synthetic
+
+stderr | tests/upstream-circuit.test.ts > configured transport integration, no live network > does not retry streaming status 503 through buffered chat
+[ai] provider returned 503: synthetic
+
+stderr | tests/upstream-circuit.test.ts > configured transport integration, no live network > does not retry a streaming transport failure through buffered chat
+[ai] stream request failed: Synthetic disconnected socket
+
+stderr | tests/upstream-circuit.test.ts > configured transport integration, no live network > retains explicit unsupported-stream compatibility fallback
+[ai] stream unsupported (400); falling back to buffered chat
+
+stderr | tests/upstream-circuit.test.ts > configured transport integration, no live network > normalizes Retry-After for openai errors
+[ai] provider returned 429: {"error":{}}
+
+stderr | tests/upstream-circuit.test.ts > configured transport integration, no live network > normalizes Retry-After for anthropic errors
+[ai:anthropic] provider returned 429: {"error":{}}
+
+ ✓ tests/upstream-circuit.test.ts (31 tests) 114ms
+ ✓ tests/capacity-harness.test.ts (8 tests) 72ms
+stderr | tests/ai-router.test.ts > Multi-API AI router (10 slots) > falls back across healthy slots on error and cools down failing slots for 60s
+[ai-router] slot #1 failed with AI_RATE_LIMITED; considering eligible fallback
+
+stderr | tests/ai-router.test.ts > Multi-API AI router (10 slots) > smoothly escalates from cheap low-thinking models to stronger models on weak output and respects fast/deep modes
+[ai-router] slot #1 (low-fast) returned low-confidence output; smoothly escalating to #5 (med-balanced/llama-3.3-70b)
+
+stderr | tests/ai-router.test.ts > Multi-API AI router (10 slots) > soft-throttles at 80% budget and gracefully strips unsupported reasoning_effort
+[ai] provider does not accept reasoning_effort; omitting it
+
+ ✓ tests/ai-router.test.ts (8 tests) 48ms
+stderr | tests/streaming.test.ts > streaming chat client > falls back to buffered when the provider rejects streaming
+[ai] stream unsupported (400); falling back to buffered chat
+
+stderr | tests/streaming.test.ts > streaming chat client > recovers from a stream that dies mid-reply
+[ai] stream interrupted: connection reset
+
+stdout | tests/streaming.test.ts > streaming chat client > does not stream when onDelta is not supplied
+[ai] test-model: 1 prompt + 2 completion tokens
+
+ ✓ tests/streaming.test.ts (26 tests) 44ms
+ ✓ tests/ai-power-policy.test.ts (12 tests) 38ms
+ ✓ tests/password-recovery-email.test.ts (1 test) 24ms
+ ✓ tests/dates.test.ts (9 tests) 24ms
+ ✓ tests/whatsapp-trusted-rules.test.ts (20 tests) 17ms
+stderr | tests/router-capability-boundary.test.ts > fail closed on declared router capability/access boundaries > does not fall back to an incompatible slot after the only compatible one fails
+[ai-router] slot #1 failed with AI_RATE_LIMITED; considering eligible fallback
+
+stderr | tests/router-capability-boundary.test.ts > fail closed on declared router capability/access boundaries > still falls back once to an eligible compatible peer without invoking an out-of-tier slot
+[ai-router] slot #1 failed with AI_RATE_LIMITED; considering eligible fallback
+
+ ✓ tests/router-capability-boundary.test.ts (10 tests) 19ms
+ ✓ tests/dove-reactions.test.ts (7 tests) 15ms
+ ✓ tests/streaks.test.ts (18 tests) 10ms
+ ✓ tests/reply-reflow.test.ts (6 tests) 13ms
+ ✓ tests/dove-email.test.ts (11 tests) 11ms
+ ✓ tests/whatsapp-entitlements.test.ts (13 tests) 8ms
+ ✓ tests/speech.test.ts (13 tests) 9ms
+ ✓ tests/dove-origin.test.ts (2 tests) 8ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/cost-control.test.ts > AI Cost-Control Suite > handles simple greetings, habit lists, and check-offs locally at $0 AI cost
+AssertionError: expected 'Hi. I’m here with you. What would you…' to contain 'What is on your mind?'
+
+Expected: "What is on your mind?"
+Received: "Hi. I’m here with you. What would you like to work on?"
+
+ ❯ tests/cost-control.test.ts:112:40
+    110|       });
+    111|       expect(greet.status).toBe(200);
+    112|       expect(greet.body.cards[0].body).toContain('What is on your mind…
+       |                                        ^
+    113|       expect(greet.body.actions).toEqual([]);
+    114|       expect(greet.body.response_plan.mode).toBe('conversational');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tests/cost-control.test.ts > AI Cost-Control Suite > reports live savings, local $0 hits, and thinkingMode routing on GET /api/v1/ai/usage
+AssertionError: expected undefined to match object { thinkingMode: 'auto', …(2) }
+
+- Expected:
+{
+  "localZeroCost": true,
+  "model": "local",
+  "thinkingMode": "auto",
+}
+
++ Received:
+undefined
+
+ ❯ tests/cost-control.test.ts:446:36
+    444|     });
+    445|     expect(localTurn.status).toBe(200);
+    446|     expect(localTurn.body.routing).toMatchObject({
+       |                                    ^
+    447|       thinkingMode: 'auto',
+    448|       localZeroCost: true,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed | 59 passed (60)
+      Tests  2 failed | 779 passed (781)
+   Start at  12:39:59
+   Duration  245.33s (transform 2.06s, setup 0ms, import 51.83s, tests 185.17s, environment 7ms)

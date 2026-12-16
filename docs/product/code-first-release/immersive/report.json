@@ -1,0 +1,91 @@
+{
+  "origin": "http://127.0.0.1:5174",
+  "allApiRequestsMocked": true,
+  "realProviderCalls": 0,
+  "results": [
+    {
+      "width": 320,
+      "height": 850,
+      "reducedMotion": false,
+      "openingQuestion": "fixed browser speech",
+      "faceFillsViewport": true,
+      "visibleHomeAndMenuControls": true,
+      "keyboardAndFocusTrap": true,
+      "greetingCancelAndErrorRecovery": true,
+      "aiCallsMocked": 1,
+      "providerCalls": 0,
+      "nonApiWritesBlocked": 0,
+      "errors": []
+    },
+    {
+      "width": 374,
+      "height": 850,
+      "reducedMotion": false,
+      "openingQuestion": "fixed browser speech",
+      "faceFillsViewport": true,
+      "visibleHomeAndMenuControls": true,
+      "keyboardAndFocusTrap": true,
+      "greetingCancelAndErrorRecovery": true,
+      "aiCallsMocked": 1,
+      "providerCalls": 0,
+      "nonApiWritesBlocked": 0,
+      "errors": []
+    },
+    {
+      "width": 390,
+      "height": 480,
+      "reducedMotion": false,
+      "openingQuestion": "fixed browser speech",
+      "faceFillsViewport": true,
+      "visibleHomeAndMenuControls": true,
+      "keyboardAndFocusTrap": true,
+      "greetingCancelAndErrorRecovery": true,
+      "aiCallsMocked": 1,
+      "providerCalls": 0,
+      "nonApiWritesBlocked": 0,
+      "errors": []
+    },
+    {
+      "width": 768,
+      "height": 850,
+      "reducedMotion": false,
+      "openingQuestion": "fixed browser speech",
+      "faceFillsViewport": true,
+      "visibleHomeAndMenuControls": true,
+      "keyboardAndFocusTrap": true,
+      "greetingCancelAndErrorRecovery": true,
+      "aiCallsMocked": 1,
+      "providerCalls": 0,
+      "nonApiWritesBlocked": 0,
+      "errors": []
+    },
+    {
+      "width": 1280,
+      "height": 850,
+      "reducedMotion": false,
+      "openingQuestion": "fixed browser speech",
+      "faceFillsViewport": true,
+      "visibleHomeAndMenuControls": true,
+      "keyboardAndFocusTrap": true,
+      "greetingCancelAndErrorRecovery": true,
+      "aiCallsMocked": 1,
+      "providerCalls": 0,
+      "nonApiWritesBlocked": 0,
+      "errors": []
+    },
+    {
+      "width": 390,
+      "height": 850,
+      "reducedMotion": true,
+      "openingQuestion": "fixed browser speech",
+      "faceFillsViewport": true,
+      "visibleHomeAndMenuControls": true,
+      "keyboardAndFocusTrap": true,
+      "greetingCancelAndErrorRecovery": true,
+      "aiCallsMocked": 1,
+      "providerCalls": 0,
+      "nonApiWritesBlocked": 0,
+      "errors": []
+    }
+  ]
+}

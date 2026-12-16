@@ -1,0 +1,814 @@
+TAP version 13
+# Subtest: malformed validation detail entries cannot crash error handling
+ok 1 - malformed validation detail entries cannot crash error handling
+  ---
+  duration_ms: 20.1964
+  type: 'test'
+  ...
+# Subtest: a successful HTML fallback is not mistaken for successful JSON API data
+ok 2 - a successful HTML fallback is not mistaken for successful JSON API data
+  ---
+  duration_ms: 0.73963
+  type: 'test'
+  ...
+# Subtest: an empty successful delete response remains valid
+ok 3 - an empty successful delete response remains valid
+  ---
+  duration_ms: 0.352818
+  type: 'test'
+  ...
+# Subtest: API preserves nested overload codes and Retry-After without retrying requests
+ok 4 - API preserves nested overload codes and Retry-After without retrying requests
+  ---
+  duration_ms: 21.573626
+  type: 'test'
+  ...
+# Subtest: API accepts legacy error codes and does not retain invalid retry headers
+ok 5 - API accepts legacy error codes and does not retain invalid retry headers
+  ---
+  duration_ms: 0.528462
+  type: 'test'
+  ...
+# Subtest: API bounds numeric retry hints
+ok 6 - API bounds numeric retry hints
+  ---
+  duration_ms: 0.606598
+  type: 'test'
+  ...
+# Subtest: standalone greetings, thanks and guidance are pure local replies
+ok 7 - standalone greetings, thanks and guidance are pure local replies
+  ---
+  duration_ms: 1.31397
+  type: 'test'
+  ...
+# Subtest: attached actions, sensitive statements, quotes, answers and questions are never swallowed
+ok 8 - attached actions, sensitive statements, quotes, answers and questions are never swallowed
+  ---
+  duration_ms: 0.352318
+  type: 'test'
+  ...
+# Subtest: code replies never claim a save, action execution, booking or reminder
+ok 9 - code replies never claim a save, action execution, booking or reminder
+  ---
+  duration_ms: 0.338673
+  type: 'test'
+  ...
+# Subtest: browser and server allowlists remain byte-identical
+ok 10 - browser and server allowlists remain byte-identical
+  ---
+  duration_ms: 0.239487
+  type: 'test'
+  ...
+# Subtest: explicit planning commands enter the guided lane, including spoken punctuation
+ok 11 - explicit planning commands enter the guided lane, including spoken punctuation
+  ---
+  duration_ms: 1.759591
+  type: 'test'
+  ...
+# Subtest: negated, quoted, descriptive and mixed-action chat is not commandeered
+ok 12 - negated, quoted, descriptive and mixed-action chat is not commandeered
+  ---
+  duration_ms: 0.282823
+  type: 'test'
+  ...
+# Subtest: owned Today context counts only unfinished, non-frozen habits; no calendar availability claim
+ok 13 - owned Today context counts only unfinished, non-frozen habits; no calendar availability claim
+  ---
+  duration_ms: 15.093611
+  type: 'test'
+  ...
+# Subtest: invalid or stale Today reads fail closed
+ok 14 - invalid or stale Today reads fail closed
+  ---
+  duration_ms: 1.057704
+  type: 'test'
+  ...
+# Subtest: ambiguous budget, actions and out-of-bounds numbers do not advance
+ok 15 - ambiguous budget, actions and out-of-bounds numbers do not advance
+  ---
+  duration_ms: 2.372508
+  type: 'test'
+  ...
+# Subtest: explicit budget produces a question, not any saved tasks
+ok 16 - explicit budget produces a question, not any saved tasks
+  ---
+  duration_ms: 0.558686
+  type: 'test'
+  ...
+# Subtest: proposal preserves user step names, leaves breathing room, has no repeat or scheduled start
+ok 17 - proposal preserves user step names, leaves breathing room, has no repeat or scheduled start
+  ---
+  duration_ms: 1.788783
+  type: 'test'
+  ...
+# Subtest: duplicates, markup, empty steps, too many steps and too-small slices never become proposals
+ok 18 - duplicates, markup, empty steps, too many steps and too-small slices never become proposals
+  ---
+  duration_ms: 1.677431
+  type: 'test'
+  ...
+# Subtest: existing Today habits are not duplicated as new work
+ok 19 - existing Today habits are not duplicated as new work
+  ---
+  duration_ms: 0.602871
+  type: 'test'
+  ...
+# Subtest: yes never confirms or saves a ready draft and cannot rewrite it
+ok 20 - yes never confirms or saves a ready draft and cannot rewrite it
+  ---
+  duration_ms: 0.803732
+  type: 'test'
+  ...
+# Subtest: cancel works at every guided stage without a save attempt
+ok 21 - cancel works at every guided stage without a save attempt
+  ---
+  duration_ms: 1.098206
+  type: 'test'
+  ...
+# Subtest: source inputs are not mutated by drafting
+ok 22 - source inputs are not mutated by drafting
+  ---
+  duration_ms: 0.440489
+  type: 'test'
+  ...
+# Subtest: code parses explicit everyday minute/hour phrases without a model
+ok 23 - code parses explicit everyday minute/hour phrases without a model
+  ---
+  duration_ms: 0.177144
+  type: 'test'
+  ...
+# Subtest: phone-friendly newline and numbered priorities are code-parsed as editable names
+ok 24 - phone-friendly newline and numbered priorities are code-parsed as editable names
+  ---
+  duration_ms: 0.531325
+  type: 'test'
+  ...
+# Subtest: a today-only review never gains a recurring schedule
+ok 25 - a today-only review never gains a recurring schedule
+  ---
+  duration_ms: 2.332133
+  type: 'test'
+  ...
+# Subtest: recurring review retains the chosen frequency instead of flattening it to daily
+ok 26 - recurring review retains the chosen frequency instead of flattening it to daily
+  ---
+  duration_ms: 0.331675
+  type: 'test'
+  ...
+# Subtest: validation never mutates the editable source draft
+ok 27 - validation never mutates the editable source draft
+  ---
+  duration_ms: 0.199075
+  type: 'test'
+  ...
+# Subtest: invalid dates, markup, controls, unknown kinds and invalid durations never reach confirmation
+ok 28 - invalid dates, markup, controls, unknown kinds and invalid durations never reach confirmation
+  ---
+  duration_ms: 0.595349
+  type: 'test'
+  ...
+# Subtest: overlap, overnight times and duplicated step names require an edit
+ok 29 - overlap, overnight times and duplicated step names require an edit
+  ---
+  duration_ms: 0.45235
+  type: 'test'
+  ...
+# Subtest: POST alone is not treated as verified success; a matching owned receipt is read back
+ok 30 - POST alone is not treated as verified success; a matching owned receipt is read back
+  ---
+  duration_ms: 1.074348
+  type: 'test'
+  ...
+# Subtest: a lost POST response is reconciled with GET, never automatically resent
+ok 31 - a lost POST response is reconciled with GET, never automatically resent
+  ---
+  duration_ms: 0.423736
+  type: 'test'
+  ...
+# Subtest: a missing receipt is unconfirmed, not a failed or cancelled save
+ok 32 - a missing receipt is unconfirmed, not a failed or cancelled save
+  ---
+  duration_ms: 0.387061
+  type: 'test'
+  ...
+# Subtest: status recovery performs GET only
+ok 33 - status recovery performs GET only
+  ---
+  duration_ms: 0.448247
+  type: 'test'
+  ...
+# Subtest: a quota rejection is surfaced without pretending a partial plan was saved
+ok 34 - a quota rejection is surfaced without pretending a partial plan was saved
+  ---
+  duration_ms: 0.552362
+  type: 'test'
+  ...
+# Subtest: a receipt for different content or request is never accepted
+ok 35 - a receipt for different content or request is never accepted
+  ---
+  duration_ms: 0.687405
+  type: 'test'
+  ...
+# Subtest: malformed receipts and invented links are rejected before rendering
+ok 36 - malformed receipts and invented links are rejected before rendering
+  ---
+  duration_ms: 0.286236
+  type: 'test'
+  ...
+# Subtest: a hung request is aborted and bounded without a retry
+ok 37 - a hung request is aborted and bounded without a retry
+  ---
+  duration_ms: 10.151539
+  type: 'test'
+  ...
+# Subtest: an explicit replay sends the exact same reviewed reference and payload
+ok 38 - an explicit replay sends the exact same reviewed reference and payload
+  ---
+  duration_ms: 0.567125
+  type: 'test'
+  ...
+# Subtest: first checked speech packet is small and every word remains ordered
+ok 39 - first checked speech packet is small and every word remains ordered
+  ---
+  duration_ms: 1.978424
+  type: 'test'
+  ...
+# Subtest: voice conversational turns use Fast without downgrading explicit depth or planning
+ok 40 - voice conversational turns use Fast without downgrading explicit depth or planning
+  ---
+  duration_ms: 0.622688
+  type: 'test'
+  ...
+# Subtest: lookahead starts the next clip before current playback ends; never fans out
+ok 41 - lookahead starts the next clip before current playback ends; never fans out
+  ---
+  duration_ms: 0.630646
+  type: 'test'
+  ...
+# Subtest: stop aborts lookahead and late preparation can never be handed to playback
+ok 42 - stop aborts lookahead and late preparation can never be handed to playback
+  ---
+  duration_ms: 0.702698
+  type: 'test'
+  ...
+# Subtest: a failed prefetch is observed and surfaced only when taken, not retried
+ok 43 - a failed prefetch is observed and surfaced only when taken, not retried
+  ---
+  duration_ms: 0.358672
+  type: 'test'
+  ...
+# Subtest: a passing thought requires a full idle minute and a visible, unblocked app
+ok 44 - a passing thought requires a full idle minute and a visible, unblocked app
+  ---
+  duration_ms: 1.371754
+  type: 'test'
+  ...
+# Subtest: passing thoughts are infrequent and capped per session
+ok 45 - passing thoughts are infrequent and capped per session
+  ---
+  duration_ms: 0.244025
+  type: 'test'
+  ...
+# Subtest: authored thoughts have unique short lines and supported expressions
+ok 46 - authored thoughts have unique short lines and supported expressions
+  ---
+  duration_ms: 0.810678
+  type: 'test'
+  ...
+# Subtest: live mouth follows decoded sound, closes through silence, and never claims phonemes
+ok 47 - live mouth follows decoded sound, closes through silence, and never claims phonemes
+  ---
+  duration_ms: 7.53858
+  type: 'test'
+  ...
+# Subtest: silent audio stays closed and invalid input is rejected
+ok 48 - silent audio stays closed and invalid input is rejected
+  ---
+  duration_ms: 0.826379
+  type: 'test'
+  ...
+# Subtest: long replies split without word loss, missing the ending, or over-limit requests
+ok 49 - long replies split without word loss, missing the ending, or over-limit requests
+  ---
+  duration_ms: 1.530327
+  type: 'test'
+  ...
+# Subtest: drag bounds fit phone and resized keyboard viewports
+ok 50 - drag bounds fit phone and resized keyboard viewports
+  ---
+  duration_ms: 0.350219
+  type: 'test'
+  ...
+# Subtest: native microphone commits final text immediately, without waiting for onend
+ok 51 - native microphone commits final text immediately, without waiting for onend
+  ---
+  duration_ms: 2.054225
+  type: 'test'
+  ...
+# Subtest: cancel aborts capture and late callbacks cannot send or update text
+ok 52 - cancel aborts capture and late callbacks cannot send or update text
+  ---
+  duration_ms: 0.226923
+  type: 'test'
+  ...
+# Subtest: denied permission is actionable and never falls into a prompt loop
+ok 53 - denied permission is actionable and never falls into a prompt loop
+  ---
+  duration_ms: 0.365701
+  type: 'test'
+  ...
+# Subtest: unsupported native recognition does not start capture
+ok 54 - unsupported native recognition does not start capture
+  ---
+  duration_ms: 0.167932
+  type: 'test'
+  ...
+# Subtest: recording fallback releases all tracks before handing any audio to transcription
+ok 55 - recording fallback releases all tracks before handing any audio to transcription
+  ---
+  duration_ms: 1.904002
+  type: 'test'
+  ...
+# Subtest: late microphone permission after closing stops tracks and cannot upload
+ok 56 - late microphone permission after closing stops tracks and cannot upload
+  ---
+  duration_ms: 0.908016
+  type: 'test'
+  ...
+# Subtest: cancelling an active recording does not upload its final data event
+ok 57 - cancelling an active recording does not upload its final data event
+  ---
+  duration_ms: 0.714444
+  type: 'test'
+  ...
+# Subtest: final prefix plus unfinished trailing speech waits and never sends interim text
+ok 58 - final prefix plus unfinished trailing speech waits and never sends interim text
+  ---
+  duration_ms: 0.46286
+  type: 'test'
+  ...
+# Subtest: 60 distinct moments cover ten territories and all sixteen reactions
+ok 59 - 60 distinct moments cover ten territories and all sixteen reactions
+  ---
+  duration_ms: 1.038769
+  type: 'test'
+  ...
+# Subtest: all 120 native-speed takes validate with real audio, phrase boundaries and strength
+ok 60 - all 120 native-speed takes validate with real audio, phrase boundaries and strength
+  ---
+  duration_ms: 184.003829
+  type: 'test'
+  ...
+# Subtest: measured mouth strength changes openness, not expression, and rejects invalid strengths
+ok 61 - measured mouth strength changes openness, not expression, and rejects invalid strengths
+  ---
+  duration_ms: 1.184894
+  type: 'test'
+  ...
+# Subtest: expression lead is bounded by the previous phrase, deterministic, and cannot move lips
+ok 62 - expression lead is bounded by the previous phrase, deterministic, and cannot move lips
+  ---
+  duration_ms: 3.22077
+  type: 'test'
+  ...
+# Subtest: care and sensitive scenes never request laughter; humor keeps the approved amused direction
+ok 63 - care and sensitive scenes never request laughter; humor keeps the approved amused direction
+  ---
+  duration_ms: 0.251395
+  type: 'test'
+  ...
+# Subtest: fallbacks stay explicit, and two incomplete word alignments never masquerade as phonemes
+ok 64 - fallbacks stay explicit, and two incomplete word alignments never masquerade as phonemes
+  ---
+  duration_ms: 0.238698
+  type: 'test'
+  ...
+# Subtest: all sixteen expressions face the user without losing their emotional geometry
+ok 65 - all sixteen expressions face the user without losing their emotional geometry
+  ---
+  duration_ms: 0.461626
+  type: 'test'
+  ...
+# Subtest: the gaze policy also covers legacy poses and audio pauses, not just open-mouth speech
+ok 66 - the gaze policy also covers legacy poses and audio pauses, not just open-mouth speech
+  ---
+  duration_ms: 22.019393
+  type: 'test'
+  ...
+# Subtest: opening is a fixed question and listening waits for the real end event
+ok 67 - opening is a fixed question and listening waits for the real end event
+  ---
+  duration_ms: 1.715639
+  type: 'test'
+  ...
+# Subtest: cancelling opening blocks late completion and never starts the microphone
+ok 68 - cancelling opening blocks late completion and never starts the microphone
+  ---
+  duration_ms: 0.215267
+  type: 'test'
+  ...
+# Subtest: blocked/error speech does not start listening and cleans up only once
+ok 69 - blocked/error speech does not start listening and cleans up only once
+  ---
+  duration_ms: 0.233101
+  type: 'test'
+  ...
+# Subtest: a browser with no speech events fails boundedly without opening the microphone
+ok 70 - a browser with no speech events fails boundedly without opening the microphone
+  ---
+  duration_ms: 20.306267
+  type: 'test'
+  ...
+# Subtest: an exception from speech setup safely falls back rather than leaving a stuck greeting
+ok 71 - an exception from speech setup safely falls back rather than leaving a stuck greeting
+  ---
+  duration_ms: 0.414872
+  type: 'test'
+  ...
+# Subtest: a completed greeting cannot complete again via a stale callback
+ok 72 - a completed greeting cannot complete again via a stale callback
+  ---
+  duration_ms: 0.2311
+  type: 'test'
+  ...
+# Subtest: floating menu hit targets stay in bounds and do not overlap on supported widths
+ok 73 - floating menu hit targets stay in bounds and do not overlap on supported widths
+  ---
+  duration_ms: 0.368091
+  type: 'test'
+  ...
+# Subtest: a spurious end without a speech start is not permission to listen
+ok 74 - a spurious end without a speech start is not permission to listen
+  ---
+  duration_ms: 0.188738
+  type: 'test'
+  ...
+# Subtest: all 12 rehearsal takes bind the same semantic plans to their own aligned audio
+ok 75 - all 12 rehearsal takes bind the same semantic plans to their own aligned audio
+  ---
+  duration_ms: 9.340495
+  type: 'test'
+  ...
+# Subtest: the amused scene reuses a nonverbal lead-in and cannot invent its timing from text
+ok 76 - the amused scene reuses a nonverbal lead-in and cannot invent its timing from text
+  ---
+  duration_ms: 0.252663
+  type: 'test'
+  ...
+# Subtest: rejects bad identities, expressions, repeated IDs, words, phrase times and order
+ok 77 - rejects bad identities, expressions, repeated IDs, words, phrase times and order
+  ---
+  duration_ms: 0.815499
+  type: 'test'
+  ...
+# Subtest: aligner moods cannot override semantic expression choices
+ok 78 - aligner moods cannot override semantic expression choices
+  ---
+  duration_ms: 0.298014
+  type: 'test'
+  ...
+# Subtest: the current backend semantic plan is accepted without weakening schema checks
+ok 79 - the current backend semantic plan is accepted without weakening schema checks
+  ---
+  duration_ms: 163.265134
+  type: 'test'
+  ...
+# Subtest: reaction cues accept only the explicit vocabulary and missing cues remain backward compatible
+ok 80 - reaction cues accept only the explicit vocabulary and missing cues remain backward compatible
+  ---
+  duration_ms: 1.107487
+  type: 'test'
+  ...
+# Subtest: one media clock produces deterministic entrance, hold and exit without floating transforms
+ok 81 - one media clock produces deterministic entrance, hold and exit without floating transforms
+  ---
+  duration_ms: 1.479714
+  type: 'test'
+  ...
+# Subtest: accessory transform exactly matches scene geometry across viewport, tilt and head scale
+ok 82 - accessory transform exactly matches scene geometry across viewport, tilt and head scale
+  ---
+  duration_ms: 0.35903
+  type: 'test'
+  ...
+# Subtest: banter changes acting dials but never invents mouth or speech timing
+ok 83 - banter changes acting dials but never invents mouth or speech timing
+  ---
+  duration_ms: 0.806819
+  type: 'test'
+  ...
+# Subtest: frontend and backend reaction vocabularies cannot silently drift
+ok 84 - frontend and backend reaction vocabularies cannot silently drift
+  ---
+  duration_ms: 144.740736
+  type: 'test'
+  ...
+# Subtest: parses fixture and fills empty expression track with neutral
+ok 85 - parses fixture and fills empty expression track with neutral
+  ---
+  duration_ms: 1.414561
+  type: 'test'
+  ...
+# Subtest: unknown expressions, including prototype keys, fall back to neutral
+ok 86 - unknown expressions, including prototype keys, fall back to neutral
+  ---
+  duration_ms: 0.506453
+  type: 'test'
+  ...
+# Subtest: rejects unsupported versions, malformed input, nonfinite and out-of-range times
+ok 87 - rejects unsupported versions, malformed input, nonfinite and out-of-range times
+  ---
+  duration_ms: 0.507805
+  type: 'test'
+  ...
+# Subtest: rejects overlapping, reversed, zero-length, and out-of-bounds visemes
+ok 88 - rejects overlapping, reversed, zero-length, and out-of-bounds visemes
+  ---
+  duration_ms: 0.343635
+  type: 'test'
+  ...
+# Subtest: rejects unsupported visemes and unsorted expression cues
+ok 89 - rejects unsupported visemes and unsorted expression cues
+  ---
+  duration_ms: 0.22421
+  type: 'test'
+  ...
+# Subtest: limits externally supplied cue counts and text size
+ok 90 - limits externally supplied cue counts and text size
+  ---
+  duration_ms: 0.513724
+  type: 'test'
+  ...
+# Subtest: alignment gaps close the lips for comma and full-stop pauses
+ok 91 - alignment gaps close the lips for comma and full-stop pauses
+  ---
+  duration_ms: 1.098672
+  type: 'test'
+  ...
+# Subtest: MBP closes completely and open vowels have distinct widths and roundness
+ok 92 - MBP closes completely and open vowels have distinct widths and roundness
+  ---
+  duration_ms: 0.345268
+  type: 'test'
+  ...
+# Subtest: paused or reduced-motion playback keeps mouth still while preserving expression
+ok 93 - paused or reduced-motion playback keeps mouth still while preserving expression
+  ---
+  duration_ms: 0.484865
+  type: 'test'
+  ...
+# Subtest: seeking and repeated sampling cannot change the result for a timestamp
+ok 94 - seeking and repeated sampling cannot change the result for a timestamp
+  ---
+  duration_ms: 0.855921
+  type: 'test'
+  ...
+# Subtest: expression blends start from the current face, even when a transition is interrupted
+ok 95 - expression blends start from the current face, even when a transition is interrupted
+  ---
+  duration_ms: 0.311383
+  type: 'test'
+  ...
+# Subtest: all sixteen expressions can speak and rest without changing their brows
+ok 96 - all sixteen expressions can speak and rest without changing their brows
+  ---
+  duration_ms: 2.7447
+  type: 'test'
+  ...
+# Subtest: no alignment is explicitly warned about, not replaced with fabricated timings
+ok 97 - no alignment is explicitly warned about, not replaced with fabricated timings
+  ---
+  duration_ms: 0.247173
+  type: 'test'
+  ...
+# Subtest: silent fixture is a valid PCM WAV of the stated duration, not synthesized speech
+ok 98 - silent fixture is a valid PCM WAV of the stated duration, not synthesized speech
+  ---
+  duration_ms: 2.883823
+  type: 'test'
+  ...
+# Subtest: the main archive has a free beginning, twelve ordered chapters and a complete ending
+ok 99 - the main archive has a free beginning, twelve ordered chapters and a complete ending
+  ---
+  duration_ms: 1.001271
+  type: 'test'
+  ...
+# Subtest: each threshold unlocks the intended chapter without a spendable balance or paid rank
+ok 100 - each threshold unlocks the intended chapter without a spendable balance or paid rank
+  ---
+  duration_ms: 0.330942
+  type: 'test'
+  ...
+# Subtest: community revelations need both the shared milestone and personal spoiler floor
+ok 101 - community revelations need both the shared milestone and personal spoiler floor
+  ---
+  duration_ms: 0.195257
+  type: 'test'
+  ...
+# Subtest: story ranks are permanent token thresholds, and malformed preview input cannot unlock content
+ok 102 - story ranks are permanent token thresholds, and malformed preview input cannot unlock content
+  ---
+  duration_ms: 0.159709
+  type: 'test'
+  ...
+# Subtest: all five existing schedule types retain their actual meaning
+ok 103 - all five existing schedule types retain their actual meaning
+  ---
+  duration_ms: 1.002321
+  type: 'test'
+  ...
+# Subtest: weekday formatting does not reorder the stored source array
+ok 104 - weekday formatting does not reorder the stored source array
+  ---
+  duration_ms: 0.725179
+  type: 'test'
+  ...
+# Subtest: all seven weekdays are described as every day
+ok 105 - all seven weekdays are described as every day
+  ---
+  duration_ms: 0.123249
+  type: 'test'
+  ...
+# Subtest: specific days are canonical and unique
+ok 106 - specific days are canonical and unique
+  ---
+  duration_ms: 0.208633
+  type: 'test'
+  ...
+# Subtest: empty or invalid weekdays are rejected
+ok 107 - empty or invalid weekdays are rejected
+  ---
+  duration_ms: 0.270432
+  type: 'test'
+  ...
+# Subtest: daily schedule has no irrelevant fields
+ok 108 - daily schedule has no irrelevant fields
+  ---
+  duration_ms: 0.160308
+  type: 'test'
+  ...
+# Subtest: weekly targets are preserved rather than converted to daily
+ok 109 - weekly targets are preserved rather than converted to daily
+  ---
+  duration_ms: 0.107383
+  type: 'test'
+  ...
+# Subtest: interval and monthly payloads match existing API
+ok 110 - interval and monthly payloads match existing API
+  ---
+  duration_ms: 0.184216
+  type: 'test'
+  ...
+# Subtest: invalid numeric frequency values never silently fall back
+ok 111 - invalid numeric frequency values never silently fall back
+  ---
+  duration_ms: 0.54409
+  type: 'test'
+  ...
+# Subtest: all 18 installed Swishy chat-input files remain byte-identical to the vendor lock
+ok 112 - all 18 installed Swishy chat-input files remain byte-identical to the vendor lock
+  ---
+  duration_ms: 18.658528
+  type: 'test'
+  ...
+# Subtest: React and React DOM meet Swishy React 19 requirements without adding Remotion
+ok 113 - React and React DOM meet Swishy React 19 requirements without adding Remotion
+  ---
+  duration_ms: 2.011665
+  type: 'test'
+  ...
+# Subtest: all 18 floating-menu vendor files retain their installer hashes
+ok 114 - all 18 floating-menu vendor files retain their installer hashes
+  ---
+  duration_ms: 8.109225
+  type: 'test'
+  ...
+# Subtest: does not mark a habit complete until a server read confirms it
+ok 115 - does not mark a habit complete until a server read confirms it
+  ---
+  duration_ms: 16.944841
+  type: 'test'
+  ...
+# Subtest: synchronous lock prevents double clicks and focus reads during a write
+ok 116 - synchronous lock prevents double clicks and focus reads during a write
+  ---
+  duration_ms: 0.833352
+  type: 'test'
+  ...
+# Subtest: lost write response reconciles committed state without resending or promising rewards
+ok 117 - lost write response reconciles committed state without resending or promising rewards
+  ---
+  duration_ms: 1.158414
+  type: 'test'
+  ...
+# Subtest: write failure plus old server state never claims completion
+ok 118 - write failure plus old server state never claims completion
+  ---
+  duration_ms: 0.829808
+  type: 'test'
+  ...
+# Subtest: unknown write and failed reconciliation lock controls; refresh only reads
+ok 119 - unknown write and failed reconciliation lock controls; refresh only reads
+  ---
+  duration_ms: 0.78012
+  type: 'test'
+  ...
+# Subtest: undo uses DELETE, not a missed check-in, and reconciles server totals
+ok 120 - undo uses DELETE, not a missed check-in, and reconciles server totals
+  ---
+  duration_ms: 1.388218
+  type: 'test'
+  ...
+# Subtest: an HTTP success with mismatched readback is not completion evidence
+ok 121 - an HTTP success with mismatched readback is not completion evidence
+  ---
+  duration_ms: 0.70575
+  type: 'test'
+  ...
+# Subtest: malformed or unrelated PUT receipt still requires actual state verification
+ok 122 - malformed or unrelated PUT receipt still requires actual state verification
+  ---
+  duration_ms: 0.749534
+  type: 'test'
+  ...
+# Subtest: latest read wins when refresh responses arrive out of order
+ok 123 - latest read wins when refresh responses arrive out of order
+  ---
+  duration_ms: 0.796676
+  type: 'test'
+  ...
+# Subtest: a stale read failure cannot erase a newer successful refresh
+ok 124 - a stale read failure cannot erase a newer successful refresh
+  ---
+  duration_ms: 0.702113
+  type: 'test'
+  ...
+# Subtest: date rollover before clicking only refreshes, never writes to yesterday
+ok 125 - date rollover before clicking only refreshes, never writes to yesterday
+  ---
+  duration_ms: 0.766082
+  type: 'test'
+  ...
+# Subtest: rollover while saving does not verify yesterday using today’s state
+ok 126 - rollover while saving does not verify yesterday using today’s state
+  ---
+  duration_ms: 0.690339
+  type: 'test'
+  ...
+# Subtest: invalid totals and duplicate IDs are rejected rather than celebrated
+ok 127 - invalid totals and duplicate IDs are rejected rather than celebrated
+  ---
+  duration_ms: 0.680728
+  type: 'test'
+  ...
+# Subtest: initial read failure leaves no actionable or invented empty day
+ok 128 - initial read failure leaves no actionable or invented empty day
+  ---
+  duration_ms: 0.27645
+  type: 'test'
+  ...
+# Subtest: date computation uses the account timezone, not the driver/browser timezone
+ok 129 - date computation uses the account timezone, not the driver/browser timezone
+  ---
+  duration_ms: 1.682803
+  type: 'test'
+  ...
+# Subtest: subscriptions can detach without losing or duplicating a pending mutation
+ok 130 - subscriptions can detach without losing or duplicating a pending mutation
+  ---
+  duration_ms: 0.757187
+  type: 'test'
+  ...
+# Subtest: a hung write is bounded, then reconciled; it is never automatically retried
+ok 131 - a hung write is bounded, then reconciled; it is never automatically retried
+  ---
+  duration_ms: 12.843042
+  type: 'test'
+  ...
+# Subtest: a hung read releases the loading state but keeps completion locked
+ok 132 - a hung read releases the loading state but keeps completion locked
+  ---
+  duration_ms: 9.918632
+  type: 'test'
+  ...
+# Subtest: frozen and partial states retain actual backend meaning and totals
+ok 133 - frozen and partial states retain actual backend meaning and totals
+  ---
+  duration_ms: 0.919899
+  type: 'test'
+  ...
+# Subtest: invalid dates and invalid render fields are rejected before rendering
+ok 134 - invalid dates and invalid render fields are rejected before rendering
+  ---
+  duration_ms: 0.289191
+  type: 'test'
+  ...
+1..134
+# tests 134
+# suites 0
+# pass 134
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3539.156318

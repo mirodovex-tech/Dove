@@ -1,0 +1,15 @@
+
+ RUN  v4.1.12 /home/user/dove-production-release/backend
+
+stderr | tests/cost-control.test.ts > AI Cost-Control Suite > locks Free tier away from flagship models and auto-downgrades on monthly budget cap
+[ai-router] slot #5 failed with AI_RATE_LIMITED; considering eligible fallback
+
+ ✓ tests/cost-control.test.ts (6 tests) 3530ms
+     ✓ handles simple greetings, habit lists, and check-offs locally at $0 AI cost  2894ms
+ ✓ tests/code-replies.test.ts (5 tests) 3285ms
+     ✓ answers authenticated greetings without any configured AI  2800ms
+
+ Test Files  2 passed (2)
+      Tests  11 passed (11)
+   Start at  12:44:34
+   Duration  10.00s (transform 911ms, setup 0ms, import 2.94s, tests 6.81s, environment 0ms)

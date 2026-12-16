@@ -1,0 +1,56 @@
+{
+  "releaseBase": "9816f7a2709ce74bf8d752d43ad79f38f6b43228",
+  "releaseBranch": "release/day-planner-code-first",
+  "backend": {
+    "passed": 781,
+    "failed": 0,
+    "files": 60
+  },
+  "frontend": {
+    "passed": 134,
+    "failed": 0
+  },
+  "browser": {
+    "guidedAndOfflineChecks": 11,
+    "reviewedPlanChecks": 12,
+    "todayChecks": 11,
+    "fullscreenCases": 6,
+    "realProviderCalls": 0
+  },
+  "typecheck": {
+    "frontend": "PASS",
+    "backend": "PASS"
+  },
+  "build": {
+    "frontend": "PASS_WITH_EXISTING_CHUNK_WARNING",
+    "backend": "PASS"
+  },
+  "migrationUpgrade": "LOCAL_POPULATED_PUBLIC_12_TO_13_PASS",
+  "historicalMigrationHashes": "UNCHANGED",
+  "deploymentConfigAndEntrypoint": "UNCHANGED_FROM_PRODUCTION",
+  "hostedMigrationExecuted": false,
+  "hostedDeploymentVerified": false,
+  "sourceSha256": {
+    "backend/drizzle-pg/0012_reviewed_day_plans.sql": "677d4df616acaff8b539817f54c8a4dc070bc093c744e60da3d1fe1044f7d44e",
+    "backend/drizzle-pg/meta/_journal.json": "ed0e107b56d042fb04f01681db1b9f10448a14baab10c5a342487d5c95c4fb5b",
+    "backend/src/app.ts": "3c749111fa4ea932dde4f5af882ffaee326f1e5cd4be27203706c01b344e959a",
+    "backend/src/db/schema.ts": "16fcee724ad2ee1bae669de42052f6c140ac5a3713503210a6c07a81cbfd05fb",
+    "backend/src/lib/codeReplies.ts": "e5ec11eb006dfb09809a754489f1bd04d533f00f75f11927165c16700934a436",
+    "backend/src/routes/ai.ts": "c166ef1e91747c7002a6f923892ebaeebe769071f562ed1f19f580b0d5dbb68c",
+    "backend/src/routes/auth.ts": "e4ed05d855701acc1d4914c2c4b8528d93833b65c8338c831a51d07c4ced1e78",
+    "backend/src/routes/day-plans.ts": "310e8c13bbc3df525802372fd14ec4e57be18b7fa038b2a46ee3cb278f814088",
+    "backend/src/schemas/day-plans.ts": "567998e704be8006bef7e2ec10a4abcdc4d269dfc905ff7a8a6be21126998f13",
+    "backend/src/services/day-plans.ts": "812a8ef9923788478bfbac431163ee38dd6cf8c829cddf806f35154b2a2ef0bd",
+    "frontend/src/components/ConversationDayPlan.tsx": "c3e32b679f2d213eba6f2d50a43ac2418411882573422e9b37a81a66c3f94ce6",
+    "frontend/src/components/DailyPlanPanel.tsx": "c133dae3c7d018f5380cd566721f1dd8b0910bd20634befad5aec0a1edc06f67",
+    "frontend/src/components/DayPlanEditor.tsx": "f966ab37930f96436636ca9bdc58d6e99840197180d221fb72fc22eaacbcbded",
+    "frontend/src/context/DoveConversationContext.tsx": "d536636f4ff950f347e5accc06af65bbf6ef8c435b6cc999d1ea20dd2cea724e",
+    "frontend/src/lib/codeReplies.ts": "e5ec11eb006dfb09809a754489f1bd04d533f00f75f11927165c16700934a436",
+    "frontend/src/lib/dayPlanConversation.ts": "97e052a51d91f2721bb36a248d26ad7dfc06c2e41866b42df50f8df5a8bdd1f6",
+    "frontend/src/lib/dayPlans.ts": "15852f76f48bb794ecad29ff6b11ca9e6f7ea0fe839511673e829c78e65d89a3",
+    "frontend/src/lib/todayProgress.ts": "35cb93a5dff7773b4d6e90195f87fb28b6fbb18dd5192231a11921f78b3bd9bc",
+    "frontend/src/pages/TalkPage.tsx": "f6e7e74891f6586b6ec772331ca25c49a48caddd0fc40133c76b2c26dba90a5f",
+    "frontend/src/pages/TodayPage.tsx": "108463320664bdb3e57367e9fa59938e250a21cd1d59501f3785a6b51ad6e906",
+    "frontend/src/styles/workspace-polish.css": "7ca9fc25181722d369331944ec1e7913c3e4ac7490d6ccf4573c5a6c20e3b0df"
+  }
+}

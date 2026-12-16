@@ -5,33 +5,16 @@
  * checkbox that actually writes to the backend. Dove reacts to how much is
  * left rather than pretending the number is not there.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
 import { DoveFace, type DoveMood } from '@/components/dove/DoveFace';
-import { ApiError, api } from '@/lib/api';
+import { api } from '@/lib/api';
+import { createTodayProgress, localDate, type TodayHabit } from '@/lib/todayProgress';
 import { useDoveCompanion } from '@/context/DoveCompanionContext';
 import { useDoveIdleThoughts } from '@/lib/useDoveIdleThoughts';
 import { useDoveConversation } from '@/context/DoveConversationContext';
+import { DailyPlanPanel } from '@/components/DailyPlanPanel';
 import { WorkspaceIcon } from '@/components/WorkspaceIcon';
-
-type Habit = {
-  id: string;
-  name: string;
-  description: string | null;
-  icon: string | null;
-  startTime: string | null;
-  durationMinutes: number | null;
-  effectiveSection: string | null;
-  completed: boolean;
-  status: string;
-};
-
-type TodayResponse = {
-  date: string;
-  timezone: string;
-  habits: Habit[];
-  summary: { total: number; completed: number; remaining: number };
-};
 
 const SECTION_ORDER = ['morning', 'afternoon', 'evening', 'anytime'] as const;
 
@@ -56,83 +39,37 @@ export default function TodayPage() {
   );
   const { firstName } = useOutletContext<{ firstName: string }>();
   const [dayFilter, setDayFilter] = useState<'all' | 'remaining' | 'complete'>('all');
-  const [data, setData] = useState<TodayResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState<Set<string>>(new Set());
-
-  const load = useCallback(async () => {
-    try {
-      const today = await api<TodayResponse>('/today');
-      setData(today);
-      setError(null);
-    } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : 'Could not load today.');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  const toggle = useCallback(
-    async (habit: Habit) => {
-      if (!data) return;
-      const nextCompleted = !habit.completed;
-
-      // Optimistic: the checkbox should not wait on the network.
-      setData((current) =>
-        current
-          ? {
-              ...current,
-              habits: current.habits.map((item) =>
-                item.id === habit.id
-                  ? {
-                      ...item,
-                      completed: nextCompleted,
-                      status: nextCompleted ? 'completed' : 'pending',
-                    }
-                  : item,
-              ),
-              summary: {
-                ...current.summary,
-                completed: current.summary.completed + (nextCompleted ? 1 : -1),
-                remaining: current.summary.remaining - (nextCompleted ? 1 : -1),
-              },
-            }
-          : current,
-      );
-      setPending((current) => new Set(current).add(habit.id));
-
-      try {
-        // A check-in is an upsert on PUT; un-ticking removes it rather than
-        // writing a "missed" row, which would go on the record as a failure.
-        const path = `/habits/${habit.id}/checkins/${data.date}`;
-        if (nextCompleted) await api(path, { method: 'PUT', body: { status: 'completed' } });
-        else await api(path, { method: 'DELETE' });
-      } catch (caught) {
-        // Put it back exactly as the server last told us.
-        await load();
-        setError(caught instanceof ApiError ? caught.message : 'That did not save.');
-      } finally {
-        setPending((current) => {
-          const next = new Set(current);
-          next.delete(habit.id);
-          return next;
-        });
-      }
-    },
-    [data, load],
+  const progressStore = useMemo(() => createTodayProgress(api), []);
+  const { data, loading, pendingId, verified, error, notice } = useSyncExternalStore(
+    progressStore.subscribe, progressStore.getSnapshot,
   );
 
+  useEffect(() => {
+    void progressStore.refresh();
+    const refresh = () => {
+      if (!document.hidden) void progressStore.refresh();
+    };
+    const rollover = window.setInterval(() => {
+      const current = progressStore.getSnapshot();
+      if (!document.hidden && current.data &&
+          localDate(current.data.timezone) !== current.data.date && !current.loading)
+        void progressStore.refresh();
+    }, 60_000);
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      window.clearInterval(rollover);
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [progressStore]);
+
   const grouped = useMemo(() => {
-    if (!data) return [] as { section: string; habits: Habit[] }[];
-    const bySection = new Map<string, Habit[]>();
+    if (!data) return [] as { section: string; habits: TodayHabit[] }[];
+    const bySection = new Map<string, TodayHabit[]>();
     for (const habit of data.habits) {
       if (
-        (dayFilter === 'remaining' && habit.completed) ||
+        (dayFilter === 'remaining' && habit.status !== 'pending' && habit.status !== 'partial') ||
         (dayFilter === 'complete' && !habit.completed)
       )
         continue;
@@ -150,11 +87,13 @@ export default function TodayPage() {
     }));
   }, [data, dayFilter]);
 
-  const mood: DoveMood = !data
+  const mood: DoveMood = !verified
+    ? 'focused'
+    : !data
     ? 'idle'
     : data.summary.total === 0
       ? 'happy'
-      : data.summary.remaining === 0
+      : data.summary.completed === data.summary.total
         ? 'celebratory'
         : data.summary.completed > 0
           ? 'encouraging'
@@ -236,6 +175,8 @@ export default function TodayPage() {
           </span>
         </div>
       </section>
+      {data && <DailyPlanPanel date={data.date} remainingHabits={data.summary.remaining}
+        onSaved={() => void progressStore.refresh()} />}
       <section className="home-at-a-glance" aria-label="Today at a glance">
         <button
           type="button"
@@ -252,7 +193,7 @@ export default function TodayPage() {
           <span>
             <small>On your horizon</small>
             <strong>
-              {data ? data.summary.total : '—'} <span>planned today</span>
+              {data ? data.summary.total : '—'} <span>habits planned</span>
             </strong>
           </span>
           <WorkspaceIcon name="chevron" size={13} />
@@ -272,7 +213,7 @@ export default function TodayPage() {
           <span>
             <small>Room for a small win</small>
             <strong>
-              {data ? data.summary.remaining : '—'} <span>still to do</span>
+              {data ? data.summary.remaining : '—'} <span>habits still to do</span>
             </strong>
           </span>
           <WorkspaceIcon name="chevron" size={13} />
@@ -292,7 +233,7 @@ export default function TodayPage() {
           <span>
             <small>Give yourself credit</small>
             <strong>
-              {data ? data.summary.completed : '—'} <span>complete</span>
+              {data ? data.summary.completed : '—'} <span>habits complete</span>
             </strong>
           </span>
           <WorkspaceIcon name="chevron" size={13} />
@@ -339,15 +280,16 @@ export default function TodayPage() {
       {error && (
         <p role="alert" className="home-error">
           {error}{' '}
-          <button type="button" className="underline" onClick={() => void load()}>
-            Try again
+          <button type="button" className="underline" disabled={loading || !!pendingId} onClick={() => void progressStore.refresh()}>
+            Refresh status
           </button>
         </p>
       )}
+      {notice && <p className="home-day-note" role="status" aria-live="polite">{notice}</p>}
       <div className="home-day-grid">
         <section className="home-day-card" aria-labelledby="home-today-heading">
           <div className="home-section-title">
-            <h2 id="home-today-heading">Your day, gently organised.</h2>
+            <h2 id="home-today-heading">Your habits, gently organised.</h2>
             <Link className="home-small-link" to="/habits">
               Your habits <WorkspaceIcon name="arrow" size={12} />
             </Link>
@@ -357,14 +299,14 @@ export default function TodayPage() {
               Getting your day together…
             </p>
           )}
-          {!loading && data && (
+          {data && (
             <>
               <div className="home-progress">
                 <p>
                   <strong>
                     {data.summary.completed} of {data.summary.total}
                   </strong>{' '}
-                  habits complete
+                  habits complete{!verified ? ' · last loaded view' : ''}
                 </p>
                 <div
                   className="home-progress-track"
@@ -414,7 +356,9 @@ export default function TodayPage() {
                 <div className="home-empty">
                   <p>
                     {dayFilter === 'remaining'
-                      ? 'All done for today. That deserves a little pause.'
+                      ? data.summary.completed === data.summary.total
+                        ? 'All done for today. That deserves a little pause.'
+                        : 'Nothing left in Still to do. Protected habits are not counted as completed.'
                       : 'Nothing in this view yet. Small wins count when you’re ready.'}
                   </p>
                   <button
@@ -434,8 +378,9 @@ export default function TodayPage() {
                       <li key={habit.id}>
                         <button
                           type="button"
-                          onClick={() => void toggle(habit)}
-                          disabled={pending.has(habit.id)}
+                          onClick={() => void progressStore.toggle(habit.id)}
+                          disabled={!verified || loading || !!pendingId}
+                          aria-busy={pendingId === habit.id}
                           aria-pressed={habit.completed}
                           className={`home-habit-row${habit.completed ? ' is-complete' : ''}`}
                         >
@@ -447,7 +392,13 @@ export default function TodayPage() {
                               {habit.icon ? `${habit.icon} ` : ''}
                               {habit.name}
                             </strong>
-                            {habit.description && <small>{habit.description}</small>}
+                            {pendingId === habit.id
+                              ? <small>Saving and checking…</small>
+                              : <>
+                                  {habit.status === 'frozen' && <small>Streak protected · not completed</small>}
+                                  {habit.status === 'partial' && <small>Partly done · keep going at your pace</small>}
+                                  {habit.description && <small>{habit.description}</small>}
+                                </>}
                           </span>
                           {habit.startTime && (
                             <span className="home-habit-time">
@@ -463,8 +414,12 @@ export default function TodayPage() {
               ))}
               {data.habits.length > 0 && (
                 <p className="home-day-note">
-                  {data.summary.remaining === 0
-                    ? 'Everything you planned is done. Leave a little room for yourself.'
+                  {!verified
+                    ? 'Checking the current state. Completion controls are paused until Today is verified.'
+                    : data.summary.remaining === 0
+                    ? data.summary.completed === data.summary.total
+                      ? 'Everything you planned is done. Leave a little room for yourself.'
+                      : 'Nothing else is pending. Protected habits keep your streak, but are not counted as completed.'
                     : 'Progress doesn’t have to be loud. One small thing at a time.'}
                 </p>
               )}

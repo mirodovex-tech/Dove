@@ -16,6 +16,7 @@ import {
   contentReports,
   habitOverrides,
   habits,
+  dayPlans,
   oauthAccounts,
   passwordResetTokens,
   paymentTransactions,
@@ -900,6 +901,7 @@ export function createAuthRoutes(db: AppDatabase, options: { maxAttemptsPerMinut
         userAiUsage,
         userReports,
         userBlocks,
+        userDayPlans,
       ] = await Promise.all([
         tx.select().from(users).where(eq(users.id, user.id)).limit(1),
         tx.select().from(habits).where(eq(habits.userId, user.id)),
@@ -911,6 +913,7 @@ export function createAuthRoutes(db: AppDatabase, options: { maxAttemptsPerMinut
         tx.select().from(aiUsageLogs).where(eq(aiUsageLogs.userId, user.id)),
         tx.select().from(contentReports).where(eq(contentReports.reporterUserId, user.id)),
         tx.select().from(blockedUsers).where(eq(blockedUsers.userId, user.id)),
+        tx.select().from(dayPlans).where(eq(dayPlans.userId, user.id)),
       ]);
 
       return {
@@ -935,6 +938,7 @@ export function createAuthRoutes(db: AppDatabase, options: { maxAttemptsPerMinut
         aiUsageLogs: userAiUsage,
         contentReports: userReports,
         blockedUsers: userBlocks,
+        dayPlans: userDayPlans.map((row) => ({ ...row, payload: JSON.parse(row.payload) })),
       };
     });
 
@@ -985,6 +989,9 @@ export function createAuthRoutes(db: AppDatabase, options: { maxAttemptsPerMinut
             .map(csvCell)
             .join(','),
         );
+      }
+      for (const plan of payload.dayPlans) {
+        lines.push(['day_plan', plan.id, 'Reviewed focus plan', plan.date, JSON.stringify(plan.payload)].map(csvCell).join(','));
       }
       for (const w of payload.workoutLogs) {
         lines.push(

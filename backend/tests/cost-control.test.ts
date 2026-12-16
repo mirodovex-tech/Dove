@@ -449,6 +449,13 @@ describe('AI Cost-Control Suite', () => {
       model: 'local',
     });
 
+    // Pure code social replies intentionally write no AI usage rows. Keep the
+    // existing local-tool usage accounting covered separately, without claiming
+    // that offline browser replies can be measured by server usage logs.
+    const beforeTool = await request(app, '/api/v1/ai/usage', { token });
+    expect(beforeTool.body.localZeroCostHits).toBe(0);
+    const toolTurn = await request(app, '/api/v1/ai/chat', { method: 'POST', token, body: { message: 'List my habits' } });
+    expect(toolTurn.status).toBe(200);
     const usage = await request(app, '/api/v1/ai/usage', { token });
     expect(usage.status).toBe(200);
     expect(usage.body).toMatchObject({

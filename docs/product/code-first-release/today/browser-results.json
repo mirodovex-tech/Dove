@@ -1,0 +1,50 @@
+{
+  "status": "PASS",
+  "checks": [
+    "Initial Today matches isolated PostgreSQL state",
+    "Pending is visible without optimistic completion; duplicate clicks emit only one PUT; server read confirms completion",
+    "Undo persists with DELETE and refreshed actual totals",
+    "Lost write response after real commit reconciles by GET; no automatic write retry",
+    "Uncertain save locks controls and labels last loaded view; Refresh status reads committed state without resending",
+    "Rejected PUT never celebrates or increments completion",
+    "Returning focus refreshes changes made outside this Today view",
+    "Partial completion stays in Still to do instead of becoming a false completed task",
+    "Frozen streak retains correct backend totals and is not shown as completed or still pending",
+    "390px and 1280px views have no horizontal overflow",
+    "No uncaught browser exceptions or AI/voice requests"
+  ],
+  "browserWrites": [
+    {
+      "method": "PUT",
+      "path": "/api/v1/habits/fb562084-03d5-4f1f-aff7-964a8b156c67/checkins/2026-12-16"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/habits/fb562084-03d5-4f1f-aff7-964a8b156c67/checkins/2026-12-16"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/habits/fb562084-03d5-4f1f-aff7-964a8b156c67/checkins/2026-12-16"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/habits/fb562084-03d5-4f1f-aff7-964a8b156c67/checkins/2026-12-16"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/habits/fb562084-03d5-4f1f-aff7-964a8b156c67/checkins/2026-12-16"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/habits/fb562084-03d5-4f1f-aff7-964a8b156c67/checkins/2026-12-16"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/habits/fb562084-03d5-4f1f-aff7-964a8b156c67/checkins/2026-12-16"
+    }
+  ],
+  "providerCalls": 0,
+  "externalAttemptsBlocked": 0,
+  "browserErrors": [],
+  "scope": "Local Chromium + intercepted requests to real Hono handlers and isolated in-memory PGlite PostgreSQL. No hosted staging or production traffic; no real provider calls."
+}
