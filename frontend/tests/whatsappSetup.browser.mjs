@@ -13,10 +13,15 @@ try{for(const width of[390,1280]){
  await page.route('**/*',async route=>{const req=route.request(),url=new URL(req.url());if(url.origin!=='http://127.0.0.1:5173')return route.abort();if(!url.pathname.startsWith('/api/'))return route.continue();if(req.method()!=='GET')throw Error('Unexpected write from read-only setup UI');const response=await app.request('http://dove.test'+url.pathname+url.search,{headers:req.headers()});await route.fulfill({status:response.status,contentType:response.headers.get('content-type')??'application/json',body:await response.text()})});
  await page.addInitScript(token=>{localStorage.setItem('dove.token',token);localStorage.setItem('dove.questions.v1','1');localStorage.setItem('dove.welcome.v2','1')},session.token);
  for(const[tier,numbers,ops]of[['free',0,0],['mid',1,25],['plus',1,75],['ultra',3,250]]){
-  await db.update(users).set({subscriptionTier:tier}).where(eq(users.id,session.user.id));await page.goto('http://127.0.0.1:5173/settings');
-  const panel=page.getByTestId('whatsapp-setup');await panel.getByText(new RegExp('allocation: '+numbers+' business number')).waitFor();
-  assert.ok((await panel.innerText()).includes('up to '+ops+' AI-assisted'));assert.equal(await panel.getByRole('button',{name:'Connect WhatsApp Business — awaiting setup'}).isDisabled(),true);
-  await panel.getByText('How setup will work',{exact:true}).click();await panel.getByText('Create the Dove Meta developer app and business portfolio.',{exact:true}).waitFor();
+  await db.update(users).set({subscriptionTier:tier}).where(eq(users.id,session.user.id));await page.goto('http://127.0.0.1:5173/settings#whatsapp');
+  const panel=page.getByTestId('whatsapp-setup');await panel.getByText('Not available yet',{exact:true}).waitFor();
+  assert.equal(await panel.getByRole('button',{name:'Check availability',exact:true}).isEnabled(),true);
+  assert.equal(await panel.getByTestId('whatsapp-user-id').count(),0,'No raw IDs in the customer view');
+  assert.equal(await panel.locator('code').count(),0,'No webhook URLs or asset IDs');
+  assert.equal(await panel.locator('details').count(),0,'No operator instructions for a customer');
+  assert.equal(await panel.getByText(/allocation:/).count(),0,'No inactive feature quotas');
+  assert.equal(await panel.getByRole('button',{name:/Connect WhatsApp/}).count(),0,'No unusable connect button');
+  await panel.getByRole('button',{name:'Check availability',exact:true}).click();await panel.getByRole('button',{name:'Check availability',exact:true}).waitFor();
   assert.equal(await panel.locator('input,textarea').count(),0,'Never solicit access tokens in a browser field');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   if(tier==='ultra'){await panel.scrollIntoViewIfNeeded();await page.screenshot({path:`${out}/setup-${width}.png`,fullPage:true})}

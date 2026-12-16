@@ -15,7 +15,7 @@ try{for(const width of [390,1280]){
  const page=await browser.newPage({viewport:{width,height:900}});page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/*',async route=>{const req=route.request(),url=new URL(req.url());if(url.origin!=='http://127.0.0.1:5173')return route.abort();if(!url.pathname.startsWith('/api/'))return route.continue();if(req.method()!=='GET')assert.ok(['/api/v1/whatsapp/connect','/api/v1/whatsapp/disconnect'].includes(url.pathname));const response=await setup.app.request('http://dove.test'+url.pathname+url.search,{method:req.method(),headers:req.headers(),...(req.postData()?{body:req.postData()}: {})});await route.fulfill({status:response.status,contentType:response.headers.get('content-type')??'application/json',body:await response.text()});});
  await page.addInitScript(token=>{localStorage.setItem('dove.token',token);localStorage.setItem('dove.questions.v1','1');localStorage.setItem('dove.welcome.v2','1');},session.token);
- await page.goto('http://127.0.0.1:5173/settings');const panel=page.getByTestId('whatsapp-setup');
+ await page.goto('http://127.0.0.1:5173/settings#whatsapp');const panel=page.getByTestId('whatsapp-setup');
  const connect=panel.getByRole('button',{name:'Verify and connect receive-only test'});await connect.waitFor();assert.equal(await connect.isDisabled(),true);
  assert.equal(await panel.getByTestId('whatsapp-user-id').innerText(),session.user.id);
  await panel.getByRole('checkbox').check();assert.equal(await connect.isEnabled(),true);await connect.click();

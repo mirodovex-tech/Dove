@@ -1,12 +1,13 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '@/lib/api';
 
 type LinkStatus = { linked: boolean; canLink: boolean; passwordRequired: boolean };
 type Pending = { googleEmail: string; accountEmail: string };
 const button = 'rounded-xl border border-line px-4 py-2.5 text-sm font-bold disabled:opacity-50';
 export function GoogleAccountPanel() {
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
+  const location = useLocation(), navigate = useNavigate();
   const [status, setStatus] = useState<LinkStatus | null>(null);
   const [pending, setPending] = useState<Pending | null>(null);
   const [password, setPassword] = useState('');
@@ -35,7 +36,7 @@ export function GoogleAccountPanel() {
     next.delete('google_link_error');
     next.delete('google_link');
     if (value) next.set('google_link', value);
-    setParams(next, { replace: true });
+    navigate({pathname:location.pathname, search:next.toString()?'?'+next.toString():'', hash:location.hash}, { replace: true });
   }
   async function start(event: FormEvent) {
     event.preventDefault();

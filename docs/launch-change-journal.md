@@ -32,3 +32,32 @@ Rollback: planning/audit documentation only, no runtime effect.
 
 ## Journal continuity
 Original v25 content retained above unchanged. This v26 is a successor copy, preserving the original for recovery. Use the journal folder and latest numbered version; log each meaningful implementation batch with reason, touched files/commit, tests, deployment status and rollback. Credentials/private messages must never be logged.
+
+
+---
+# Journal v27 — simpler connection Settings, callback repair and selected symbol
+
+## Prompt and reason
+Owner asked to remove irrelevant/technical Settings information, make account connections easy, and create a new Dove symbol. Symbol option 2 was selected in the visual chooser. This batch is local and NOT pushed or deployed; keep the owner-reviewed 87ea143 release distinct.
+
+## Change 27.1 — customer versus operator WhatsApp presentation
+Files: frontend/src/components/WhatsAppSetupPanel.tsx, frontend/tests/whatsappSetup.browser.mjs, frontend/tests/whatsappConnect.browser.mjs, frontend/tests/workspacePolish.browser.mjs.
+Ordinary unpinned accounts without a connection now see simple availability and a refresh button, not raw user IDs, asset IDs, webhook URLs, operator setup steps, inactive quotas or an unusable connect button. Actual restricted operator/owned-connection UI and disconnect path remain. Loading/failure is not described as a successful availability check. This is presentation, not a backend access-control substitute. No outgoing WhatsApp capability enabled.
+Tests: eight current-tier/viewport customer cases with real isolated API/database pass; two operator approval/connect/disconnect cases pass with synthetic Meta provider checks only; no live providers. Backend entitlements and owner-pin rules unchanged.
+
+## Change 27.2 — connection onboarding clarity and a discovered callback defect
+Files: frontend/src/components/ConnectedAppsPanel.tsx and GoogleAccountPanel.tsx; frontend/tests/connectors.browser.ts.
+Shortened onboarding text; retained explicit AI-content disclosure, separate Google sign-in, limited file access and final-action approval. Detailed service limits are expandable. Added honest loading and retry on status fetch errors; connection controls blocked while status loads.
+A focused browser regression found that useSearchParams cleanup after confirmation discarded the settings hash, returned the customer to Account and hid the successful connection notice. Both Google-account and app-connector callback cleanup now preserve the current hash and unrelated query parameters. This is a functional bug fix, not merely visual polish.
+Tests: connector two-width tests pass, including wrong-action prevention before review, exact details as inert text, explicit approval/cancel, uncertain outcome with no automatic resend, disconnect, unavailable service, new failure/retry and retained-tab assertion. Google linking two-width password/account-review/cancel/success/session/conflict/expiry checks pass with mocked Google/API. Five-width workspace suite passes against isolated API/database. 79 frontend unit tests, TypeScript and build pass.
+Regression suites adapted to explicit Settings tabs; the earlier single-page selectors did not correctly target tabbed settings.
+
+## Change 27.3 — selected symbol and review assets
+Owner selected image option 2. Master: /home/user/dove-concepts/dove-new-symbol.png. PNG exports at 512/192/48/32 pixels and README: /home/user/dove-concepts/dove-symbol-assets.zip. AI-generated raster asset; no trademark clearance, adaptive-icon completion or Play certification claimed. Not installed into app; existing animated face unchanged.
+New self-contained preview: /home/user/dove-concepts/dove-launch-polish-review.html. Verified 20 screen/size combinations with zero HTTP requests and zero page errors. Screenshots from synthetic local account, plus chosen symbol. Provider unavailable in synthetic screenshots is not a production outage diagnosis.
+
+## Security observation requiring follow-up before account-deletion UI
+Initial source review of backend/src/routes/auth.ts performAccountDeletion shows an account-deleted success email is attempted BEFORE the deletion transaction. A database failure could therefore send a false success notice; email failure semantics also require review. Provisional integrity/reliability finding (not evidence of exploitation). No fix claimed yet. Verify transaction/cascade behavior for memory, connector tokens/actions and WhatsApp data, then move success notification after durable deletion with an appropriate delivery strategy. Do not expose new deletion UI until failure cases are covered. No personal data deleted during review.
+
+## Rollback and deployment
+27.1/27.2 touch frontend presentation/routing/tests only. No migration, flags, account operation, billing or provider configuration change. Record final local patch commit below; normal git revert can restore it after checking later commits. 87ea143 remains latest pushed reviewed runtime candidate at this point. Sevalla dashboard deployment still needed; old rejected token not reused. Entire-product line-by-line/security/device audit remains unfinished, explicitly tracked in docs/play-launch-readiness.md.
