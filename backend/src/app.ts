@@ -36,7 +36,7 @@ import type { AppBindings } from './types.js';
 import { prewarmEdgeConnection, type EdgeSynthesizeFn, type TtsConfig, type TtsFetch } from './integrations/voice/tts.js';
 import { getAwsConnectionStatus } from './integrations/aws/status.js';
 import { sendWelcomeEmail } from './integrations/email/resend.js';
-import { createRequireAuth } from './middleware/auth.js';
+import { createRequireAuth, readExplicitAccessToken } from './middleware/auth.js';
 import { sql } from 'drizzle-orm';
 
 export const API_VERSION = '0.1.0';
@@ -256,10 +256,13 @@ export function createApp({
   app.use('/api/*', async (c, next) => {
     const method = c.req.method.toUpperCase();
     if (method === 'POST' || method === 'PUT' || method === 'PATCH' || method === 'DELETE') {
-      const hasBearer = Boolean(c.req.header('Authorization') || c.req.header('X-Access-Token'));
+      const hasBearer = Boolean(readExplicitAccessToken(c.req.header('Authorization'),c.req.header('X-Access-Token')));
       const cookieHeader = c.req.header('Cookie') ?? '';
       const usesAuthCookie = !hasBearer && cookieHeader.includes('dove_access_token=');
       const origin = c.req.header('Origin');
+      if (usesAuthCookie && c.req.header('Sec-Fetch-Site') === 'cross-site' && !origin) {
+        return c.json({error:{code:'CSRF_ORIGIN_REJECTED',message:'Cross-site cookie mutation rejected.'}},403);
+      }
       if (usesAuthCookie && origin) {
         const reqHost = c.req.header('host');
         const allowed =

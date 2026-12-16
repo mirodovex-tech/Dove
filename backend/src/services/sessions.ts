@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, gt, isNull } from 'drizzle-orm';
 import { config } from '../config.js';
+import { unauthorized } from '../lib/errors.js';
 import type { AppDatabase } from '../db/client.js';
 import { refreshTokens, type RefreshTokenRow } from '../db/schema.js';
 import { generateRefreshToken, hashRefreshToken, signAccessToken } from '../lib/tokens.js';
@@ -67,10 +68,13 @@ export async function rotateSession(
   const next = newRefreshTokenRow(session.userId, hash, userAgent);
 
   await db.transaction(async (tx) => {
-    await tx
+    const now = new Date().toISOString();
+    const [consumed] = await tx
       .update(refreshTokens)
-      .set({ revokedAt: new Date().toISOString(), replacedById: next.id })
-      .where(eq(refreshTokens.id, session.id));
+      .set({ revokedAt: now, replacedById: next.id })
+      .where(and(eq(refreshTokens.id, session.id), isNull(refreshTokens.revokedAt), gt(refreshTokens.expiresAt, now)))
+      .returning({ id: refreshTokens.id });
+    if (!consumed) throw unauthorized('Refresh token is no longer valid', 'INVALID_REFRESH_TOKEN');
     await tx.insert(refreshTokens).values(next);
   });
 

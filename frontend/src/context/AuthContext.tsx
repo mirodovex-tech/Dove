@@ -33,6 +33,7 @@ type AuthContextValue = {
   }) => Promise<void>;
   completeGoogle: (input: { isAtLeast13?: boolean; acceptedTerms?: boolean }) => Promise<void>;
   logout: () => void;
+  signOut: () => Promise<void>;
   refresh: () => Promise<void>;
 };
 
@@ -113,9 +114,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStatus('signedOut');
   }, []);
 
+  // Security sign-out is not merely clearing the visible React state: the
+  // server must clear its auth cookie and invalidate existing Dove sessions.
+  const signOut = useCallback(async () => {
+    try {await api('/auth/logout-current', {method:'POST'});}
+    catch(error){if(!(error instanceof ApiError)||error.status!==401)throw error;}
+    logout();
+  }, [logout]);
+
   const value = useMemo(
-    () => ({ status, user, login, register, completeGoogle, logout, refresh }),
-    [status, user, login, register, completeGoogle, logout, refresh],
+    () => ({ status, user, login, register, completeGoogle, logout, signOut, refresh }),
+    [status, user, login, register, completeGoogle, logout, signOut, refresh],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

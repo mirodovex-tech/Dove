@@ -14,6 +14,12 @@ import type { AppBindings } from '../types.js';
 
 export const ACCESS_TOKEN_COOKIE = 'dove_access_token';
 
+/** Shared by authentication and CSRF checks: header presence is not a token. */
+export function readExplicitAccessToken(authorization?: string, custom?: string): string {
+  const bearer = authorization?.match(/^bearer\s+(\S+)$/i)?.[1] ?? '';
+  return bearer || custom?.trim() || '';
+}
+
 const USER_SELECT = {
   id: users.id,
   email: users.email,
@@ -49,7 +55,6 @@ async function findOrProvisionClerkUser(
   db: AppDatabase,
   clerkUserId: string,
   secretKey: string,
-  claims: Record<string, unknown>,
 ) {
   // 1. Check oauth_accounts ('clerk' -> providerAccountId)
   const [linked] = await db
@@ -69,49 +74,24 @@ async function findOrProvisionClerkUser(
     if (existing) return existing;
   }
 
-  // 2. Fetch profile from Clerk API (or fall back to JWT claims if unavailable)
-  let email = typeof claims.email === 'string' ? claims.email.trim().toLowerCase() : '';
-  let name = typeof claims.name === 'string' ? claims.name.trim() : '';
-
-  if (!email) {
-    try {
-      const clerk = createClerkClient({ secretKey });
-      const clerkUser = await clerk.users.getUser(clerkUserId);
-      const primary =
-        clerkUser.emailAddresses.find((e) => e.id === clerkUser.primaryEmailAddressId) ??
-        clerkUser.emailAddresses[0];
-      email = primary?.emailAddress?.trim().toLowerCase() ?? '';
-      const full = [clerkUser.firstName, clerkUser.lastName].filter(Boolean).join(' ').trim();
-      name = name || full || clerkUser.username || '';
-    } catch {
-      // Fallback below if Clerk user lookup fails
-    }
+  // Claims can be customized by an identity provider. A signed email claim is
+  // not an account-link approval or proof that this address was verified.
+  const clerk = createClerkClient({ secretKey });
+  const profile = await clerk.users.getUser(clerkUserId);
+  const primary = profile.emailAddresses.find(e => e.id === profile.primaryEmailAddressId);
+  if (!primary || primary.verification?.status !== 'verified') {
+    throw unauthorized('A verified primary email is required for sign-in.');
   }
-
-  if (!email) {
-    email = `${clerkUserId}@clerk.dove.local`;
-  }
-  if (!name) {
-    name = email.split('@')[0] || 'Dove Member';
-  }
-
-  // 3. Match existing account by email or create a brand-new user row
-  const [byEmail] = await db.select(USER_SELECT).from(users).where(eq(users.email, email)).limit(1);
-  const now = new Date().toISOString();
-
+  const email = primary.emailAddress.trim().toLowerCase();
+  if (!email || !email.includes('@')) throw unauthorized('A verified email is required.');
+  const name = [profile.firstName, profile.lastName].filter(Boolean).join(' ').trim() || profile.username || email.split('@')[0] || 'Dove Member';
+  const [byEmail] = await db.select({id:users.id}).from(users).where(eq(users.email, email)).limit(1);
   if (byEmail) {
-    await db
-      .insert(oauthAccounts)
-      .values({
-        id: randomUUID(),
-        userId: byEmail.id,
-        provider: 'clerk',
-        providerAccountId: clerkUserId,
-        createdAt: now,
-      })
-      .onConflictDoNothing();
-    return byEmail;
+    // Only an already-stored (provider, subject) binding above can select an
+    // existing account. Email equality alone must never grant account access.
+    throw unauthorized('Sign in with your existing Dove sign-in method.');
   }
+  const now = new Date().toISOString();
 
   const newUserId = randomUUID();
   await db.transaction(async (tx) => {
@@ -165,10 +145,9 @@ async function findOrProvisionClerkUser(
 export function createRequireAuth(db: AppDatabase) {
   return createMiddleware<AppBindings>(async (c, next) => {
     const header = c.req.header('Authorization');
-    const bearer = header?.toLowerCase().startsWith('bearer ') ? header.slice(7).trim() : '';
-    const customHeader = c.req.header('X-Access-Token')?.trim() ?? '';
+    const explicitToken = readExplicitAccessToken(header, c.req.header('X-Access-Token'));
     const cookieToken = getCookie(c, ACCESS_TOKEN_COOKIE)?.trim() ?? '';
-    const token = bearer || customHeader || cookieToken;
+    const token = explicitToken || cookieToken;
     if (!token) {
       throw unauthorized('Missing bearer token');
     }
@@ -234,8 +213,11 @@ export function createRequireAuth(db: AppDatabase) {
           db,
           clerkUserId,
           clerkSecret,
-          verified as unknown as Record<string, unknown>,
         );
+        if (row?.tokenValidAfter) {
+          const issuedAtMs = typeof verified.iat === 'number' ? verified.iat * 1000 : 0;
+          if (issuedAtMs < Date.parse(row.tokenValidAfter)) throw unauthorized('Session has been invalidated. Please sign in again.');
+        }
       } catch {
         throw unauthorized('Invalid or expired access token');
       }

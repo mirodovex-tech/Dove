@@ -128,6 +128,12 @@ const logoutRoute = createRoute({
   },
 });
 
+const logoutCurrentRoute = createRoute({
+  method:'post',path:'/logout-current',tags:TAGS,
+  summary:'Sign out of Dove on all devices',security:[{bearerAuth:[]}],
+  responses:{204:{description:'Existing Dove sessions invalidated and auth cookie cleared'},...commonErrors},
+});
+
 const meRoute = createRoute({
   method: 'get',
   path: '/me',
@@ -579,6 +585,26 @@ export function createAuthRoutes(
     return c.body(null, 204);
   });
 
+  // The web client does not retain refresh credentials. Clearing localStorage
+  // alone leaves the HttpOnly auth cookie alive, so sign-out must reach server.
+  app.use('/logout-current', async(c,next)=>{
+    // Expired bearer credentials must not prevent clearing a browser cookie.
+    if(c.req.method==='POST')deleteCookie(c,ACCESS_TOKEN_COOKIE,{path:'/'});
+    await next();
+  });
+  app.use('/logout-current', requireAuth);
+  app.openapi(logoutCurrentRoute, async c => {
+    const user = c.get('user');
+    consumeAuthLimit(`logout:${clientIpFor(c)}:${user.id}`);
+    const now = new Date().toISOString();
+    await db.transaction(async tx => {
+      await tx.update(users).set({tokenValidAfter:now, updatedAt:now}).where(eq(users.id,user.id));
+      await revokeAllSessions(tx as unknown as AppDatabase,user.id);
+    });
+    deleteCookie(c, ACCESS_TOKEN_COOKIE, {path:'/'});
+    return c.body(null,204);
+  });
+
   app.use('/me', requireAuth);
   app.use('/change-password', requireAuth);
   app.use('/change-email', requireAuth);
@@ -943,13 +969,7 @@ export function createAuthRoutes(
       throw unauthorized('Account no longer exists');
     }
 
-    await sendAccountSecurityEmail(db, {
-      userId: null,
-      to: row.email,
-      name: row.name,
-      event: 'account_deleted',
-      summary: 'Your Dove account and all associated personal data have been permanently deleted.',
-    });
+
 
     await withRlsContext(db, userId, async (tx) => {
       await tx.delete(paymentTransactions).where(eq(paymentTransactions.userId, userId));
@@ -967,6 +987,19 @@ export function createAuthRoutes(
       await tx.delete(refreshTokens).where(eq(refreshTokens.userId, userId));
       await tx.delete(users).where(eq(users.id, userId));
     });
+    // Notify only after the database has durably committed deletion. A mail
+    // outage must not turn a completed deletion into a misleading API failure.
+    try {
+    await sendAccountSecurityEmail(db, {
+      userId: null,
+      to: row.email,
+      name: row.name,
+      event: 'account_deleted',
+      summary: 'Your Dove account and all associated personal data have been permanently deleted.',
+    });
+    } catch {
+      console.warn('[account-deletion] Post-commit notification could not be delivered.');
+    }
   };
 
   app.openapi(deleteAccountRoute, async (c) => {

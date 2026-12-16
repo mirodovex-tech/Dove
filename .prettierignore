@@ -1,0 +1,13 @@
+**/node_modules/**
+**/dist/**
+**/coverage/**
+**/data/**
+**/package-lock.json
+# Imported/generated scene and media/player code: preserve installer ownership.
+frontend/src/lib/swishyui/**
+frontend/src/lib/swishy-motion/**
+frontend/src/components/swishy/**
+frontend/src/styles/swishyui.css
+# Data snapshots and generated declarations are not hand-maintained.
+**/*.tsbuildinfo
+**/core

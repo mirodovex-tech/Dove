@@ -27,11 +27,13 @@ export default function AppLayout() {
 }
 function WorkspaceFrame() {
   const conversation = useDoveConversation();
-  const { user, logout } = useAuth(),
+  const { user, signOut: endSession } = useAuth(),
     navigate = useNavigate(),
     location = useLocation();
   const fullscreen = location.pathname === '/talk';
   const [menuOpen, setMenuOpen] = useState(false);
+  const [signingOut,setSigningOut] = useState(false), [signOutError,setSignOutError] = useState('');
+  const signOutLock = useRef(false);
   const drawer = useRef<HTMLElement>(null),
     trigger = useRef<HTMLButtonElement>(null);
   const firstName = user?.name?.trim().split(/\s+/)[0] || 'there';
@@ -56,12 +58,17 @@ function WorkspaceFrame() {
       trigger.current?.focus();
     };
   }, [menuOpen]);
-  function signOut() {
-    logout();
-    navigate('/');
+  async function signOut() {
+    if(signOutLock.current)return;
+    signOutLock.current=true;setSigningOut(true);setSignOutError('');
+    conversation.stopMic();
+    try { await endSession();navigate('/'); }
+    catch {setSignOutError('Sign-out could not be confirmed. You are still signed in. Please try again.');}
+    finally {signOutLock.current=false;setSigningOut(false);}
   }
   return (
     <div className={`workspace${fullscreen ? ' workspace-immersive' : ''}`}>
+      {signOutError&&<div role="alert" style={{position:'fixed',top:12,left:'50%',transform:'translateX(-50%)',zIndex:100,maxWidth:'90vw',padding:16,background:'#fff5ee',color:'#743c32',border:'1px solid #d7a99d',borderRadius:12}}>{signOutError}</div>}
       <a href="#main" className="skip-link">
         Skip to content
       </a>
@@ -187,7 +194,7 @@ function WorkspaceFrame() {
                   {user?.name || 'Your account'}
                   <small>Your personal workspace</small>
                 </span>
-                <button type="button" onClick={signOut} aria-label="Sign out" title="Sign out">
+                <button type="button" onClick={()=>void signOut()} disabled={signingOut} aria-label="Sign out" title="Sign out of Dove on all devices">
                   <WorkspaceIcon name="logout" size={18} />
                 </button>
               </div>
