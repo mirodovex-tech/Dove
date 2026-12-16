@@ -1,0 +1,1049 @@
+{
+  "kind": "isolated-core-api",
+  "status": "CHECKS_PASSED_NOT_CAPACITY_CERTIFIED",
+  "syntheticOnly": true,
+  "externalCalls": 0,
+  "productionRequests": 0,
+  "actors": 64,
+  "habitsPerActor": 5,
+  "historyDays": 30,
+  "phases": [
+    {
+      "name": "read-c1",
+      "concurrency": 1,
+      "count": 512,
+      "kinds": [
+        "auth/me",
+        "habits",
+        "today",
+        "checkins"
+      ],
+      "durationMs": 2927.488152,
+      "validPerSecond": 174.89396144958334,
+      "attempted": 512,
+      "valid": 512,
+      "expectedRateLimits": 0,
+      "statuses": {
+        "200": 512
+      },
+      "successLatency": {
+        "count": 512,
+        "p50Ms": 6.18,
+        "p95Ms": 8.94,
+        "p99Ms": 11.71,
+        "maxMs": 22.38
+      },
+      "failures": [],
+      "byEndpoint": {
+        "auth/me": {
+          "attempted": 128,
+          "valid": 128,
+          "expectedRateLimits": 0,
+          "statuses": {
+            "200": 128
+          },
+          "successLatency": {
+            "count": 128,
+            "p50Ms": 2.29,
+            "p95Ms": 3.3,
+            "p99Ms": 6.13,
+            "maxMs": 8.2
+          },
+          "failures": []
+        },
+        "habits": {
+          "attempted": 128,
+          "valid": 128,
+          "expectedRateLimits": 0,
+          "statuses": {
+            "200": 128
+          },
+          "successLatency": {
+            "count": 128,
+            "p50Ms": 5.28,
+            "p95Ms": 7.97,
+            "p99Ms": 11.71,
+            "maxMs": 12.25
+          },
+          "failures": []
+        },
+        "today": {
+          "attempted": 128,
+          "valid": 128,
+          "expectedRateLimits": 0,
+          "statuses": {
+            "200": 128
+          },
+          "successLatency": {
+            "count": 128,
+            "p50Ms": 7.04,
+            "p95Ms": 9.78,
+            "p99Ms": 15.5,
+            "maxMs": 22.38
+          },
+          "failures": []
+        },
+        "checkins": {
+          "attempted": 128,
+          "valid": 128,
+          "expectedRateLimits": 0,
+          "statuses": {
+            "200": 128
+          },
+          "successLatency": {
+            "count": 128,
+            "p50Ms": 6.44,
+            "p95Ms": 9.02,
+            "p99Ms": 11.9,
+            "maxMs": 13.73
+          },
+          "failures": []
+        }
+      },
+      "rssBytes": 592986112
+    },
+    {
+      "name": "read-c4",
+      "concurrency": 4,
+      "count": 512,
+      "kinds": [
+        "auth/me",
+        "habits",
+        "today",
+        "checkins"
+      ],
+      "durationMs": 2730.9403839999995,
+      "validPerSecond": 187.48120720602302,
+      "attempted": 512,
+      "valid": 512,
+      "expectedRateLimits": 0,
+      "statuses": {
+        "200": 512
+      },
+      "successLatency": {
+        "count": 512,
+        "p50Ms": 20.5,
+        "p95Ms": 29.09,
+        "p99Ms": 36.27,
+        "maxMs": 65.43
+      },
+      "failures": [],
+      "byEndpoint": {
+        "auth/me": {
+          "attempted": 128,
+          "valid": 128,
+          "expectedRateLimits": 0,
+          "statuses": {
+            "200": 128
+          },
+          "successLatency": {
+            "count": 128,
+            "p50Ms": 18.28,
+            "p95Ms": 24.91,
+            "p99Ms": 32.82,
+            "maxMs": 58.08
+          },
+          "failures": []
+        },
+        "habits": {
+          "attempted": 128,
+          "valid": 128,
+          "expectedRateLimits": 0,
+          "statuses": {
+            "200": 128
+          },
+          "successLatency": {
+            "count": 128,
+            "p50Ms": 20.21,
+            "p95Ms": 27.61,
+            "p99Ms": 34.74,
+            "maxMs": 57.57
+          },
+          "failures": []
+        },
+        "today": {
+          "attempted": 128,
+          "valid": 128,
+          "expectedRateLimits": 0,
+          "statuses": {
+            "200": 128
+          },
+          "successLatency": {
+            "count": 128,
+            "p50Ms": 20.48,
+            "p95Ms": 28.47,
+            "p99Ms": 35.57,
+            "maxMs": 49.28
+          },
+          "failures": []
+        },
+        "checkins": {
+          "attempted": 128,
+          "valid": 128,
+          "expectedRateLimits": 0,
+          "statuses": {
+            "200": 128
+          },
+          "successLatency": {
+            "count": 128,
+            "p50Ms": 25.95,
+            "p95Ms": 33.65,
+            "p99Ms": 39.79,
+            "maxMs": 65.43
+          },
+          "failures": []
+        }
+      },
+      "rssBytes": 598880256
+    },
+    {
+      "name": "read-c8",
+      "concurrency": 8,
+      "count": 512,
+      "kinds": [
+        "auth/me",
+        "habits",
+        "today",
+        "checkins"
+      ],
+      "durationMs": 2671.561739999999,
+      "validPerSecond": 191.64820050162874,
+      "attempted": 512,
+      "valid": 512,
+      "expectedRateLimits": 0,
+      "statuses": {
+        "200": 512
+      },
+      "successLatency": {
+        "count": 512,
+        "p50Ms": 38.21,
+        "p95Ms": 62.18,
+        "p99Ms": 80.43,
+        "maxMs": 92.1
+      },
+      "failures": [],
+      "byEndpoint": {
+        "auth/me": {
+          "attempted": 128,
+          "valid": 128,
+          "expectedRateLimits": 0,
+          "statuses": {
+            "200": 128
+          },
+          "successLatency": {
+            "count": 128,
+            "p50Ms": 36.93,
+            "p95Ms": 56.91,
+            "p99Ms": 75.25,
+            "maxMs": 79.9
+          },
+          "failures": []
+        },
+        "habits": {
+          "attempted": 128,
+          "valid": 128,
+          "expectedRateLimits": 0,
+          "statuses": {
+            "200": 128
+          },
+          "successLatency": {
+            "count": 128,
+            "p50Ms": 36.06,
+            "p95Ms": 55.66,
+            "p99Ms": 82.81,
+            "maxMs": 86.76
+          },
+          "failures": []
+        },
+        "today": {
+          "attempted": 128,
+          "valid": 128,
+          "expectedRateLimits": 0,
+          "statuses": {
+            "200": 128
+          },
+          "successLatency": {
+            "count": 128,
+            "p50Ms": 36.16,
+            "p95Ms": 56.89,
+            "p99Ms": 80.43,
+            "maxMs": 85.1
+          },
+          "failures": []
+        },
+        "checkins": {
+          "attempted": 128,
+          "valid": 128,
+          "expectedRateLimits": 0,
+          "statuses": {
+            "200": 128
+          },
+          "successLatency": {
+            "count": 128,
+            "p50Ms": 49.63,
+            "p95Ms": 67.25,
+            "p99Ms": 88.1,
+            "maxMs": 92.1
+          },
+          "failures": []
+        }
+      },
+      "rssBytes": 599924736
+    },
+    {
+      "name": "read-c16",
+      "concurrency": 16,
+      "count": 512,
+      "kinds": [
+        "auth/me",
+        "habits",
+        "today",
+        "checkins"
+      ],
+      "durationMs": 2792.4416199999996,
+      "validPerSecond": 183.35208741087308,
+      "attempted": 512,
+      "valid": 512,
+      "expectedRateLimits": 0,
+      "statuses": {
+        "200": 512
+      },
+      "successLatency": {
+        "count": 512,
+        "p50Ms": 80.37,
+        "p95Ms": 133.09,
+        "p99Ms": 174.13,
+        "maxMs": 268.27
+      },
+      "failures": [],
+      "byEndpoint": {
+        "auth/me": {
+          "attempted": 128,
+          "valid": 128,
+          "expectedRateLimits": 0,
+          "statuses": {
+            "200": 128
+          },
+          "successLatency": {
+            "count": 128,
+            "p50Ms": 75.9,
+            "p95Ms": 124.09,
+            "p99Ms": 149.73,
+            "maxMs": 166.95
+          },
+          "failures": []
+        },
+        "habits": {
+          "attempted": 128,
+          "valid": 128,
+          "expectedRateLimits": 0,
+          "statuses": {
+            "200": 128
+          },
+          "successLatency": {
+            "count": 128,
+            "p50Ms": 76.1,
+            "p95Ms": 124.08,
+            "p99Ms": 149.83,
+            "maxMs": 192.83
+          },
+          "failures": []
+        },
+        "today": {
+          "attempted": 128,
+          "valid": 128,
+          "expectedRateLimits": 0,
+          "statuses": {
+            "200": 128
+          },
+          "successLatency": {
+            "count": 128,
+            "p50Ms": 76.32,
+            "p95Ms": 124.46,
+            "p99Ms": 149.64,
+            "maxMs": 211.04
+          },
+          "failures": []
+        },
+        "checkins": {
+          "attempted": 128,
+          "valid": 128,
+          "expectedRateLimits": 0,
+          "statuses": {
+            "200": 128
+          },
+          "successLatency": {
+            "count": 128,
+            "p50Ms": 99.27,
+            "p95Ms": 161.59,
+            "p99Ms": 181.39,
+            "maxMs": 268.27
+          },
+          "failures": []
+        }
+      },
+      "rssBytes": 602365952
+    },
+    {
+      "name": "read-c32",
+      "concurrency": 32,
+      "count": 512,
+      "kinds": [
+        "auth/me",
+        "habits",
+        "today",
+        "checkins"
+      ],
+      "durationMs": 2490.9616480000022,
+      "validPerSecond": 205.5431083859062,
+      "attempted": 512,
+      "valid": 512,
+      "expectedRateLimits": 0,
+      "statuses": {
+        "200": 512
+      },
+      "successLatency": {
+        "count": 512,
+        "p50Ms": 140.8,
+        "p95Ms": 199.09,
+        "p99Ms": 590.73,
+        "maxMs": 810.42
+      },
+      "failures": [],
+      "byEndpoint": {
+        "auth/me": {
+          "attempted": 128,
+          "valid": 128,
+          "expectedRateLimits": 0,
+          "statuses": {
+            "200": 128
+          },
+          "successLatency": {
+            "count": 128,
+            "p50Ms": 137.1,
+            "p95Ms": 183.93,
+            "p99Ms": 590.73,
+            "maxMs": 767.88
+          },
+          "failures": []
+        },
+        "habits": {
+          "attempted": 128,
+          "valid": 128,
+          "expectedRateLimits": 0,
+          "statuses": {
+            "200": 128
+          },
+          "successLatency": {
+            "count": 128,
+            "p50Ms": 136.4,
+            "p95Ms": 185.53,
+            "p99Ms": 632.98,
+            "maxMs": 810.42
+          },
+          "failures": []
+        },
+        "today": {
+          "attempted": 128,
+          "valid": 128,
+          "expectedRateLimits": 0,
+          "statuses": {
+            "200": 128
+          },
+          "successLatency": {
+            "count": 128,
+            "p50Ms": 136.52,
+            "p95Ms": 185.65,
+            "p99Ms": 506.68,
+            "maxMs": 681.17
+          },
+          "failures": []
+        },
+        "checkins": {
+          "attempted": 128,
+          "valid": 128,
+          "expectedRateLimits": 0,
+          "statuses": {
+            "200": 128
+          },
+          "successLatency": {
+            "count": 128,
+            "p50Ms": 177.75,
+            "p95Ms": 213.28,
+            "p99Ms": 589.25,
+            "maxMs": 766.36
+          },
+          "failures": []
+        }
+      },
+      "rssBytes": 602722304
+    },
+    {
+      "name": "read-c64",
+      "concurrency": 64,
+      "count": 512,
+      "kinds": [
+        "auth/me",
+        "habits",
+        "today",
+        "checkins"
+      ],
+      "durationMs": 2897.0091600000014,
+      "validPerSecond": 176.7339941721136,
+      "attempted": 512,
+      "valid": 512,
+      "expectedRateLimits": 0,
+      "statuses": {
+        "200": 512
+      },
+      "successLatency": {
+        "count": 512,
+        "p50Ms": 212.97,
+        "p95Ms": 1393.98,
+        "p99Ms": 2581.9,
+        "maxMs": 2613.07
+      },
+      "failures": [],
+      "byEndpoint": {
+        "auth/me": {
+          "attempted": 128,
+          "valid": 128,
+          "expectedRateLimits": 0,
+          "statuses": {
+            "200": 128
+          },
+          "successLatency": {
+            "count": 128,
+            "p50Ms": 203.43,
+            "p95Ms": 1393.98,
+            "p99Ms": 2581.9,
+            "maxMs": 2603.12
+          },
+          "failures": []
+        },
+        "habits": {
+          "attempted": 128,
+          "valid": 128,
+          "expectedRateLimits": 0,
+          "statuses": {
+            "200": 128
+          },
+          "successLatency": {
+            "count": 128,
+            "p50Ms": 203.32,
+            "p95Ms": 1395.91,
+            "p99Ms": 2591.58,
+            "maxMs": 2612.83
+          },
+          "failures": []
+        },
+        "today": {
+          "attempted": 128,
+          "valid": 128,
+          "expectedRateLimits": 0,
+          "statuses": {
+            "200": 128
+          },
+          "successLatency": {
+            "count": 128,
+            "p50Ms": 203.59,
+            "p95Ms": 1193.4,
+            "p99Ms": 2576.37,
+            "maxMs": 2591.4
+          },
+          "failures": []
+        },
+        "checkins": {
+          "attempted": 128,
+          "valid": 128,
+          "expectedRateLimits": 0,
+          "statuses": {
+            "200": 128
+          },
+          "successLatency": {
+            "count": 128,
+            "p50Ms": 268.09,
+            "p95Ms": 1322.59,
+            "p99Ms": 2581.9,
+            "maxMs": 2613.07
+          },
+          "failures": []
+        }
+      },
+      "rssBytes": 607584256
+    },
+    {
+      "name": "mixed-c1",
+      "concurrency": 1,
+      "count": 512,
+      "kinds": [
+        "habits",
+        "today",
+        "checkins",
+        "write"
+      ],
+      "durationMs": 3119.5095059999985,
+      "validPerSecond": 164.1283666599605,
+      "attempted": 512,
+      "valid": 512,
+      "expectedRateLimits": 0,
+      "statuses": {
+        "200": 449,
+        "201": 63
+      },
+      "successLatency": {
+        "count": 512,
+        "p50Ms": 5.87,
+        "p95Ms": 7.88,
+        "p99Ms": 10.92,
+        "maxMs": 25.93
+      },
+      "failures": [],
+      "byEndpoint": {
+        "habits": {
+          "attempted": 128,
+          "valid": 128,
+          "expectedRateLimits": 0,
+          "statuses": {
+            "200": 128
+          },
+          "successLatency": {
+            "count": 128,
+            "p50Ms": 4.64,
+            "p95Ms": 6.55,
+            "p99Ms": 11.14,
+            "maxMs": 25.93
+          },
+          "failures": []
+        },
+        "today": {
+          "attempted": 128,
+          "valid": 128,
+          "expectedRateLimits": 0,
+          "statuses": {
+            "200": 128
+          },
+          "successLatency": {
+            "count": 128,
+            "p50Ms": 6.11,
+            "p95Ms": 7.86,
+            "p99Ms": 10.78,
+            "maxMs": 11.1
+          },
+          "failures": []
+        },
+        "checkins": {
+          "attempted": 128,
+          "valid": 128,
+          "expectedRateLimits": 0,
+          "statuses": {
+            "200": 128
+          },
+          "successLatency": {
+            "count": 128,
+            "p50Ms": 5.86,
+            "p95Ms": 8,
+            "p99Ms": 10.17,
+            "maxMs": 10.35
+          },
+          "failures": []
+        },
+        "write": {
+          "attempted": 128,
+          "valid": 128,
+          "expectedRateLimits": 0,
+          "statuses": {
+            "200": 65,
+            "201": 63
+          },
+          "successLatency": {
+            "count": 128,
+            "p50Ms": 5.98,
+            "p95Ms": 8.12,
+            "p99Ms": 11,
+            "maxMs": 11.38
+          },
+          "failures": []
+        }
+      },
+      "rssBytes": 608403456
+    },
+    {
+      "name": "mixed-c8",
+      "concurrency": 8,
+      "count": 512,
+      "kinds": [
+        "habits",
+        "today",
+        "checkins",
+        "write"
+      ],
+      "durationMs": 3039.1360410000016,
+      "validPerSecond": 168.4689310030132,
+      "attempted": 512,
+      "valid": 512,
+      "expectedRateLimits": 0,
+      "statuses": {
+        "200": 512
+      },
+      "successLatency": {
+        "count": 512,
+        "p50Ms": 47.58,
+        "p95Ms": 65.19,
+        "p99Ms": 97.87,
+        "maxMs": 131.36
+      },
+      "failures": [],
+      "byEndpoint": {
+        "habits": {
+          "attempted": 128,
+          "valid": 128,
+          "expectedRateLimits": 0,
+          "statuses": {
+            "200": 128
+          },
+          "successLatency": {
+            "count": 128,
+            "p50Ms": 37.68,
+            "p95Ms": 56.62,
+            "p99Ms": 96.74,
+            "maxMs": 97.69
+          },
+          "failures": []
+        },
+        "today": {
+          "attempted": 128,
+          "valid": 128,
+          "expectedRateLimits": 0,
+          "statuses": {
+            "200": 128
+          },
+          "successLatency": {
+            "count": 128,
+            "p50Ms": 36.71,
+            "p95Ms": 57.45,
+            "p99Ms": 98.84,
+            "maxMs": 108.38
+          },
+          "failures": []
+        },
+        "checkins": {
+          "attempted": 128,
+          "valid": 128,
+          "expectedRateLimits": 0,
+          "statuses": {
+            "200": 128
+          },
+          "successLatency": {
+            "count": 128,
+            "p50Ms": 51.11,
+            "p95Ms": 72.24,
+            "p99Ms": 89.24,
+            "maxMs": 97.91
+          },
+          "failures": []
+        },
+        "write": {
+          "attempted": 128,
+          "valid": 128,
+          "expectedRateLimits": 0,
+          "statuses": {
+            "200": 128
+          },
+          "successLatency": {
+            "count": 128,
+            "p50Ms": 53.35,
+            "p95Ms": 76.62,
+            "p99Ms": 105.14,
+            "maxMs": 131.36
+          },
+          "failures": []
+        }
+      },
+      "rssBytes": 608792576
+    },
+    {
+      "name": "mixed-c32",
+      "concurrency": 32,
+      "count": 512,
+      "kinds": [
+        "habits",
+        "today",
+        "checkins",
+        "write"
+      ],
+      "durationMs": 3022.596271999999,
+      "validPerSecond": 169.3907998044405,
+      "attempted": 512,
+      "valid": 512,
+      "expectedRateLimits": 0,
+      "statuses": {
+        "200": 512
+      },
+      "successLatency": {
+        "count": 512,
+        "p50Ms": 173.41,
+        "p95Ms": 247.01,
+        "p99Ms": 693.06,
+        "maxMs": 935.79
+      },
+      "failures": [],
+      "byEndpoint": {
+        "habits": {
+          "attempted": 128,
+          "valid": 128,
+          "expectedRateLimits": 0,
+          "statuses": {
+            "200": 128
+          },
+          "successLatency": {
+            "count": 128,
+            "p50Ms": 155,
+            "p95Ms": 233.03,
+            "p99Ms": 561.59,
+            "maxMs": 733.26
+          },
+          "failures": []
+        },
+        "today": {
+          "attempted": 128,
+          "valid": 128,
+          "expectedRateLimits": 0,
+          "statuses": {
+            "200": 128
+          },
+          "successLatency": {
+            "count": 128,
+            "p50Ms": 155.57,
+            "p95Ms": 233.92,
+            "p99Ms": 599.28,
+            "maxMs": 777.36
+          },
+          "failures": []
+        },
+        "checkins": {
+          "attempted": 128,
+          "valid": 128,
+          "expectedRateLimits": 0,
+          "statuses": {
+            "200": 128
+          },
+          "successLatency": {
+            "count": 128,
+            "p50Ms": 202.2,
+            "p95Ms": 259.91,
+            "p99Ms": 693.06,
+            "maxMs": 886.27
+          },
+          "failures": []
+        },
+        "write": {
+          "attempted": 128,
+          "valid": 128,
+          "expectedRateLimits": 0,
+          "statuses": {
+            "200": 128
+          },
+          "successLatency": {
+            "count": 128,
+            "p50Ms": 202.97,
+            "p95Ms": 454.52,
+            "p99Ms": 732.54,
+            "maxMs": 935.79
+          },
+          "failures": []
+        }
+      },
+      "rssBytes": 610680832
+    },
+    {
+      "name": "login-c4",
+      "concurrency": 4,
+      "count": 16,
+      "kinds": [
+        "login"
+      ],
+      "durationMs": 327.0145709999997,
+      "validPerSecond": 42.81154799062459,
+      "attempted": 16,
+      "valid": 14,
+      "expectedRateLimits": 2,
+      "statuses": {
+        "200": 14,
+        "429": 2
+      },
+      "successLatency": {
+        "count": 14,
+        "p50Ms": 64.03,
+        "p95Ms": 143.97,
+        "p99Ms": 143.97,
+        "maxMs": 143.97
+      },
+      "failures": [
+        {
+          "kind": "login",
+          "status": 429,
+          "code": "RATE_LIMITED"
+        },
+        {
+          "kind": "login",
+          "status": 429,
+          "code": "RATE_LIMITED"
+        }
+      ],
+      "byEndpoint": {
+        "login": {
+          "attempted": 16,
+          "valid": 14,
+          "expectedRateLimits": 2,
+          "statuses": {
+            "200": 14,
+            "429": 2
+          },
+          "successLatency": {
+            "count": 14,
+            "p50Ms": 64.03,
+            "p95Ms": 143.97,
+            "p99Ms": 143.97,
+            "maxMs": 143.97
+          },
+          "failures": [
+            {
+              "kind": "login",
+              "status": 429,
+              "code": "RATE_LIMITED"
+            },
+            {
+              "kind": "login",
+              "status": 429,
+              "code": "RATE_LIMITED"
+            }
+          ]
+        }
+      },
+      "rssBytes": 660983808
+    },
+    {
+      "name": "recovery",
+      "concurrency": 4,
+      "count": 256,
+      "kinds": [
+        "auth/me",
+        "habits",
+        "today",
+        "checkins"
+      ],
+      "durationMs": 1258.1420780000008,
+      "validPerSecond": 203.47463492116017,
+      "attempted": 256,
+      "valid": 256,
+      "expectedRateLimits": 0,
+      "statuses": {
+        "200": 256
+      },
+      "successLatency": {
+        "count": 256,
+        "p50Ms": 19.06,
+        "p95Ms": 27.33,
+        "p99Ms": 42,
+        "maxMs": 49.65
+      },
+      "failures": [],
+      "byEndpoint": {
+        "auth/me": {
+          "attempted": 64,
+          "valid": 64,
+          "expectedRateLimits": 0,
+          "statuses": {
+            "200": 64
+          },
+          "successLatency": {
+            "count": 64,
+            "p50Ms": 16.69,
+            "p95Ms": 23.23,
+            "p99Ms": 30.67,
+            "maxMs": 30.67
+          },
+          "failures": []
+        },
+        "habits": {
+          "attempted": 64,
+          "valid": 64,
+          "expectedRateLimits": 0,
+          "statuses": {
+            "200": 64
+          },
+          "successLatency": {
+            "count": 64,
+            "p50Ms": 18.19,
+            "p95Ms": 26.6,
+            "p99Ms": 42,
+            "maxMs": 42
+          },
+          "failures": []
+        },
+        "today": {
+          "attempted": 64,
+          "valid": 64,
+          "expectedRateLimits": 0,
+          "statuses": {
+            "200": 64
+          },
+          "successLatency": {
+            "count": 64,
+            "p50Ms": 18.77,
+            "p95Ms": 25.84,
+            "p99Ms": 49.65,
+            "maxMs": 49.65
+          },
+          "failures": []
+        },
+        "checkins": {
+          "attempted": 64,
+          "valid": 64,
+          "expectedRateLimits": 0,
+          "statuses": {
+            "200": 64
+          },
+          "successLatency": {
+            "count": 64,
+            "p50Ms": 23.97,
+            "p95Ms": 29.6,
+            "p99Ms": 43.31,
+            "maxMs": 43.31
+          },
+          "failures": []
+        }
+      },
+      "rssBytes": 660983808
+    }
+  ],
+  "limits": {
+    "maxRequests": 5000,
+    "maxClientInFlight": 64,
+    "timeoutMs": 5000,
+    "parentWallMs": 180000
+  },
+  "limitations": [
+    "Single process API, driver and in-memory PGlite; not deployed PostgreSQL or replica capacity.",
+    "Bearer tokens are pre-minted; login is measured separately with actual password verification.",
+    "No real speech or paid providers.",
+    "Closed-loop concurrency sweep reports throughput for this workload, not an arrival-rate SLO or maximum users.",
+    "Phase p95s pool multiple endpoints; per-endpoint metrics also reported.",
+    "Host run timestamps are identifiers, not the conversation calendar date."
+  ],
+  "counts": {
+    "users": 64,
+    "habits": 320,
+    "checkins": 9664
+  },
+  "networkDenied": [],
+  "checks": {
+    "allPhasesRan": true,
+    "allResponsesValidatedOrExplicitLoginRateLimit": true,
+    "loginRateLimitObserved": true,
+    "noExternalNetwork": true,
+    "actorCount": true,
+    "habitCount": true
+  }
+}
