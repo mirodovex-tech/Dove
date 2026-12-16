@@ -1,0 +1,55 @@
+{
+  "kind": "local-current-staging-entrypoint-with-hosted-restricted-database",
+  "checks": [
+    {
+      "name": "public isolated health",
+      "pass": true
+    },
+    {
+      "name": "build metadata gated",
+      "pass": true
+    },
+    {
+      "name": "gate login",
+      "pass": true
+    },
+    {
+      "name": "current staging revision",
+      "pass": true
+    },
+    {
+      "name": "hosted database readiness",
+      "pass": true
+    },
+    {
+      "name": "new signout contract",
+      "pass": true
+    },
+    {
+      "name": "side effect blocked /api/v1/whatsapp/status",
+      "pass": true
+    },
+    {
+      "name": "side effect blocked /api/v1/connectors/google/start",
+      "pass": true
+    },
+    {
+      "name": "side effect blocked /api/v1/storage/test",
+      "pass": true
+    },
+    {
+      "name": "side effect blocked /api/v1/system/aws",
+      "pass": true
+    },
+    {
+      "name": "gate logout",
+      "pass": true
+    },
+    {
+      "name": "old gate session revoked",
+      "pass": true
+    }
+  ],
+  "customerDataRead": false,
+  "providerCalls": 0
+}

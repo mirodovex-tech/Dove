@@ -1,0 +1,11 @@
+{
+  "project": "yyueancjykiyorfmwuch",
+  "verification": {
+    "restrictedLogin": true,
+    "migrationHashes": 12,
+    "privateTables": 28,
+    "startupDDL": false
+  },
+  "productionChanged": false,
+  "providerCalls": 0
+}

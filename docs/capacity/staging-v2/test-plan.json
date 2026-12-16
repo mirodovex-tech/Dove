@@ -1,0 +1,42 @@
+{
+  "status": "PLANNED_NOT_EXECUTED",
+  "target": "https://dove-supabase-staging-29x6y.sevalla.app",
+  "productionAllowed": false,
+  "paidProviderBudgetUsd": 0,
+  "preconditions": [
+    "Updated staging branch deployed with Dockerfile.staging, no environment key changes",
+    "Gate-protected /__staging/build reports capacity-v2 and application base 9816f7a2709ce74bf8d752d43ad79f38f6b43228",
+    "Restricted staging runtime verifies all 12 source migration hashes and 28 private RLS tables",
+    "Readiness db:ok, no competing tests, current resource size and replica count confirmed",
+    "Run-scoped synthetic fixtures only; manifest-backed cleanup tested; no live provider keys"
+  ],
+  "generator": "Independent open-loop HTTPS generator outside the hosted app; explicit driver drops and dispatch lag",
+  "maxInFlight": 8,
+  "requestTimeoutMs": 5000,
+  "requestBudgetIncludingSetupAndProbes": 5000,
+  "maxWallSecondsIncludingSetupAndCleanup": 1200,
+  "measuredTrafficSeconds": 900,
+  "phases": [
+    { "name": "ramp-1", "seconds": 60, "requestsPerSecond": 1 },
+    { "name": "ramp-2", "seconds": 60, "requestsPerSecond": 2 },
+    { "name": "ramp-5", "seconds": 60, "requestsPerSecond": 5 },
+    { "name": "ramp-10", "seconds": 60, "requestsPerSecond": 10 },
+    { "name": "soak-5", "seconds": 600, "requestsPerSecond": 5 },
+    { "name": "recovery-1", "seconds": 60, "requestsPerSecond": 1 }
+  ],
+  "coreMix": ["GET auth/me", "GET habits", "GET today", "GET owned habit checkins"],
+  "firstHostedSoakWrites": false,
+  "fixturePolicy": "New run-prefixed synthetic accounts seeded with the restricted staging role, never production credentials. No existing account reads. Explicit IDs recorded in a private fixture manifest; cleanup deletes only those exact synthetic user IDs and verifies absence. No truncate, broad delete or reset.",
+  "stop": [
+    "First readiness failure, transport timeout or HTTP 5xx stops new arrivals",
+    "Any unexpected auth/ownership/response-contract failure stops immediately",
+    "Any provider request or destination outside the pinned staging origin stops immediately",
+    "More than 1 percent unexpected errors in 200 attempted requests",
+    "Successful-core p95 over 2000ms for three consecutive 30-second windows",
+    "Request, in-flight, wall-clock or zero-paid-budget ceiling reached",
+    "SIGINT stops arrivals and runs bounded manifest-only cleanup"
+  ],
+  "proposedSuccessTargetsNotMeasured": { "coreP95Ms": 500, "coreP99Ms": 1000, "unexpectedErrorFractionLessThan": 0.01 },
+  "requiredReport": ["source/build identity", "resource/replica/pool details and unknowns", "per-route successes and statuses", "success-only p50/p95/p99", "offered/attempted/completed traffic", "driver drops/lag", "readiness", "recovery", "cleanup receipt"],
+  "limitations": ["Initial low-rate staging baseline, not an automatic breaking-point search", "No real AI, STT or TTS capacity", "No production capacity extrapolation from a different hosting size/pool", "No hosted result exists until the run actually executes"]
+}
