@@ -42,8 +42,48 @@ Pinned isolated Prettier tooling and root configuration. Keep security repairs i
 1. Continue manual source review, especially payment state transitions, raw SQL/authZ in each route, upload/object ownership, OAuth redirects, privacy/deletion cascades and AI tool-to-action boundaries.
 2. Review deployed identity provider configuration, authorized parties, session lifetimes, proxy trust, rate-limit distribution and secrets handling (without exposing credentials).
 3. Real Android/Edge/microphone and accessibility tests; exhaustive reachable button matrix is not complete.
-4. Dependency/secret checks, independent external penetration test, restore drill, observability and release verification. No scanners against production authorized in this pass.
+4. Expanded history/secret checks, independent external penetration test, restore drill, observability and release verification. No scanners against production authorized in this pass. Current tracked-text pattern screen has no candidates, but is not a complete secret/history audit.
 5. Deliberate failures tested may log synthetic 500 errors; distinguish those from unexpected regressions. Never include real private messages/secrets in audit evidence.
 
 ## Deployment
 No push or deployment authorized/performed for this audit batch. Backend and frontend sign-out changes must be deployed together; otherwise new sign-out calls would receive 404 on old backend. No migrations, flags, pricing or WhatsApp sending changes. Rollback must consider that removing the fixes reopens confirmed weaknesses.
+
+
+## Final pass-1 verification receipt
+
+| Check | Result |
+| --- | --- |
+| Backend full suite, final sequential run | **754/754 passed, 57 files, no unhandled errors** |
+| Frontend full unit suite | **82/82 passed** |
+| Backend TypeScript + build | PASS |
+| Frontend TypeScript + production build | PASS; existing large-chunk warning remains |
+| Private route credential probes | **74/74 returned 401**, no external requests |
+| Sign-out browser suite | PASS at 390/1280px: failure/retry, duplicate clicks, cookie clear, old JWT denial |
+| Workspace feature browser suite | PASS at five widths |
+| Workspace navigation browser suite | PASS at six widths |
+| Immersive/voice browser suite | PASS at six configurations including reduced motion |
+| Google account linking / connector action browser suites | PASS at two widths each (mocked Google/provider transport) |
+| WhatsApp customer availability / restricted operator browser suites | PASS: eight customer cases and two isolated operator flows |
+| Prettier check | PASS using documented tooling script |
+| Source inventory | 289 files; 65,065 lines before formatting, 77,226 after formatting |
+| JSX button inventory | 143 static declarations; NOT all individually exercised |
+| Tracked-text secret pattern screen | 564 files, zero candidates across four narrow patterns; no history/environment reads |
+
+### Dependency findings — residual issues remain
+The earlier production-only audit was insufficient for development tools. Expanded backend audit initially reported **4 high and 5 moderate** findings. Updating the existing Wrangler development dependency within its allowed major version resolved the high findings. Installed Wrangler is 4.173.1; CLI version smoke passed. No existing production package versions changed. Frontend full dependency audit reports zero advisories. Backend production-only dependencies remain without reported advisories, but the full tree still has **four moderate development-only findings** along drizzle-kit -> @esbuild-kit/esm-loader -> core-utils -> esbuild.
+
+Do not use `npm audit fix --force`: the proposed fix downgrades drizzle-kit across incompatible versions. A narrowly scoped transitive override was attempted, but npm retained an invalid old nested dependency; that override was removed and the final dependency tree validated. No invalid override is committed. Retained development-server advisory is NOT marked fixed. Until an upstream/validated replacement is chosen, do not expose drizzle-kit Studio/esbuild development servers to untrusted networks or browse untrusted sites while such a development server is running. Full migration-tool and alternate Cloudflare deployment compatibility remain unverified; no database migrations were generated/applied against a live service.
+
+### Failed runs and why they are not the final result
+The initial combined backend/browser run had worker exits/timeouts under sandbox resource contention, plus a real API route-contract snapshot mismatch caused by adding `/auth/logout-current`. The expected API route list was updated without relaxing auth assertions. Full backend rerun, executed alone, passed all 754 tests. Final backend run after dev tooling updates also passed all 754; all selected browser suites then passed sequentially. No timeout thresholds or security assertions were weakened. Prettier required a second formatting pass on 11 files; the final check passes. Supporting canonical JS/CSS comparison found mostly identical output plus reviewed JSX whitespace/CSS numeric spelling differences and the explicit new route expectation; it is not a formal proof of equivalence.
+
+### Commit/rollback map
+- **ad46e9f**: security repairs, new regressions and quality configuration. Parent rollback source: **581c81a**.
+- **70a7315**: formatting, plus expected API route list update. Revert independently if formatting causes an issue; do not remove security fixes accidentally.
+- **6addbba**: development-tool lock refresh and inventories.
+- No push or production deployment performed for this audit. Backend/frontend sign-out must ship together. Prefer a targeted corrective commit over reverting a security repair. Inspect later dependencies/conflicts before any revert.
+
+### What remains unverified
+A full manual line-by-line audit of ~65k original lines and exhaustive execution of 143 button declarations is **not complete**. Neither are infrastructure penetration testing, real provider/Android behavior, historical OAuth binding integrity, deployment secret configuration, full privacy/deletion-storage retention or multi-replica PostgreSQL race behavior. Existing Clerk bindings created under the previous policy require review if that identity integration was enabled; do not bulk-delete or silently relink them. Current live production behavior was not attacked or altered. **Do not describe this pass as hack-proof or fully production-certified.**
+
+Raw local evidence: `/home/user/security-audit/`; reproducible tests and inventories are in this repository.

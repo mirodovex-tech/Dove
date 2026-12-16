@@ -1,0 +1,42 @@
+{
+  "base": "581c81a",
+  "fixCommit": "ad46e9f",
+  "formatCommit": "70a7315",
+  "toolingCommit": "6addbba",
+  "deployed": false,
+  "backendTests": {
+    "passed": 754,
+    "files": 57,
+    "finalUnhandledErrors": 0
+  },
+  "frontendTests": {
+    "passed": 82
+  },
+  "backendBuild": "pass",
+  "frontendBuild": "pass_with_existing_chunk_warning",
+  "formatCheck": "pass",
+  "privateRouteProbes": {
+    "count": 74,
+    "statuses": {
+      "401": 74
+    },
+    "externalRequests": 0
+  },
+  "buttonDeclarationsInventoried": 143,
+  "everyButtonExercised": false,
+  "everyLineManuallyReviewed": false,
+  "sourceFilesInventoried": 289,
+  "dependencyAdvisories": {
+    "backendAll": {
+      "high": 0,
+      "moderate": 4
+    },
+    "backendProduction": {
+      "total": 0
+    },
+    "frontendAll": {
+      "total": 0
+    }
+  },
+  "remaining": "See audit-pass-1.md; not a complete penetration test or security certification."
+}
